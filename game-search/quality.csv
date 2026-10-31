@@ -1,0 +1,227 @@
+uid,game,final,failed,group,reason,Q1,Q2,opponents,L1,L2
+R62073,2 slowa do ojca dyr,include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+R16292,3D FPS Web Game (Anion15),exclude,Q2,,,pass,fail,none,fail,fail
+R16264,3D-Multiplayer-FPS-Godot,exclude,Q2,,,pass,fail,none,fail,fail
+R00309,3DWorld (smiley killer),exclude,L1,,"Third-party icons credited to freeimages.com, whose licence is not free; many sounds and textures of unstated origin.",pass,pass,bots,fail,fail
+R26488,A-Blast,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R09801,Abandoned Asylum Adventure,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R00449,Abstract Invaders VR,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R26649,Ace Squared (prototype),exclude,Q1,,,fail,fail,none,fail,fail
+R16166,Alien Arena,include,,L2 freeware data,,pass,pass,bots,pass,pass
+R63266,All Alone,exclude,Q1,,,fail,pass,enemy AI,pass,fail
+R61958,Alpha Shooter,exclude,Q2,,,pass,fail,none,fail,fail
+R61891,Angels 95,exclude,L1,,Third-party RetroWeaponsPack guns and hedge kit shipped without any licence; MIT covers only the project's own work.,pass,pass,enemy AI,fail,fail
+R26780,Anti viRL (Covid AR Shooting),exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R16186,AntWare,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R38791,Arena,include,,L1 strict,,pass,pass,bots,pass,fail
+R62002,Arena of Honour,exclude,Q2,,,pass,fail,none,fail,fail
+R28861,arena-shooter,exclude,L1,,"Assets are not in the repository and ship only inside the compiled game with no licence, so the repo licence cannot cover them.",pass,pass,enemy AI,fail,fail
+R61959,Ares 3D FPS,exclude,L1,,Gun models restricted by their third-party author; quake.pk3 holds a third-party Quake III map.,pass,pass,enemy AI,fail,fail
+R41865,Ashworth Station,include,,L1 strict,,pass,pass,enemy AI,pass,fail
+R61872,AssaultCube Reloaded,exclude,L1,,Commercial game content (Activision / Infinity Ward event icons) plus assets of unknown copyright flagged by the project.,pass,pass,bots,fail,fail
+R15350,Astra Floor,include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+R27330,Attack of the Chaos Monkeys,exclude,L1,,"Author made most assets, but some royalty-free audio clips are third-party with no free licence.",pass,pass,enemy AI,fail,fail
+R00305,AudioQuake,include,,L1 strict,,pass,pass,bots,pass,fail
+R52200,BALLPOINT BREACH,include,,L1 strict,,pass,pass,enemy AI,pass,fail
+R00078,Banana Shooter,exclude,L1 (provenance audit),,Unity project ships Mixamo animation clips and a Mixamo-rigged character; Mixamo terms forbid redistribution despite the MIT claim.,pass,pass,enemy AI,pass,fail
+R63016,Battlephone,exclude,Q2,,,pass,fail,none,fail,fail
+R62159,Beta Decay,exclude,Q2,,,pass,fail,none,fail,fail
+R63862,BetterSpades,exclude,Q2,,,pass,fail,none,fail,fail
+R64227,Black Shades,include,,L1 strict,,pass,pass,enemy AI,pass,fail
+R52184,BLACKWATER: Silent Harbor,exclude,Q1,,,fail,pass,enemy AI,pass,fail
+R00240,Block Buster,exclude,Q2,,,pass,fail,none,fail,fail
+R64391,block_assault (CS:MT),include,,L1 relaxed,,pass,pass,bots,fail,fail
+R46012,Blue Nebula,include,,L1 strict,,pass,pass,bots,pass,fail
+R16175,Boom,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R39516,BoomBoom: Doodle Royale,exclude,Q2,,,pass,fail,none,fail,fail
+R00020,Brainza,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R63008,bSerene (alifegames),include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+R00411,BulletStorm Arena,exclude,L1,,Commercial game content via Sketchfab: Call of Duty character rips and the Counter-Strike de_dust map; three.js Soldier from Mixamo.,pass,pass,bots,fail,fail
+R26840,Cadle,exclude,L1,,"Project explicitly withholds its art from the MIT licence, which contradicts the relaxed reading.",pass,pass,enemy AI,fail,fail
+R63338,Carmine Impact,exclude,L1,,Engine licence excludes assets; Sauerbraten-derived packages include textures needing author permission and a loopix store licence.,pass,pass,bots,fail,fail
+R62189,Castle Brains,exclude,L1,,Uses Mixamo Creature Pack mutant model and animations (store licence forbids redistribution); gun model of unknown origin.,pass,pass,enemy AI,fail,fail
+R63240,Chainboom,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R61943,ChaosEsque Anthology,include,,L1 strict,,pass,pass,enemy AI,pass,fail
+R50097,Chaotic Rage,exclude,L1 (provenance audit),,"Ships Mixamo characters and animations, for example mocap-man-walking.fbx; Mixamo assets may not be redistributed.",pass,pass,enemy AI,pass,fail
+R63871,Citadel,exclude,L1,,Content recreates System Shock (Night Dive IP) and needs the original commercial .RES files.,pass,pass,enemy AI,fail,fail
+R00940,cl-shake,exclude,Q1,,,fail,unknown,unverified,fail,fail
+R00049,Claude of Duty,include,,L1 strict,,pass,pass,enemy AI,pass,fail
+R62210,Codename: X-Phase,exclude,Q2,,,pass,fail,none,fail,fail
+R63224,Codfish,exclude,L1 (provenance audit),,Player and bot GLB models carry a Mixamo rig (mixamorig bones) inside an MIT repository.,pass,pass,bots,pass,fail
+R14239,Combat Arena,exclude,Q2,,,pass,fail,none,fail,fail
+R48728,Coro Solto: Treta Suprema,exclude,L1,,"Audio supplied by a third party with rights unknown, flagged by the project itself.",pass,pass,bots,fail,fail
+R48894,Counter-Strike in the browser,exclude,L1,,"Bots use the Mixamo-rigged Soldier model and clips, not under a free licence.",pass,pass,bots,fail,fail
+R00232,Crazy Canvas,exclude,Q2,,,pass,fail,none,fail,fail
+R55848,Crazy Wars,exclude,Q2,,,pass,fail,none,fail,fail
+R61859,Cube,include,,L2 freeware data,,pass,pass,enemy AI,pass,pass
+R62232,Cube MetalHeart - Sauerbraten Extended,exclude,L1,,"Modified Sauerbraten media redistributed by a third party; media carry individual licences, some requiring permission.",pass,pass,bots,fail,fail
+R63519,D-Day: Normandy,exclude,L1,,"Repository ships commercial Quake II and Half-Life / Day of Defeat texture sets (e1u1..e3u3, halflife, dodtex).",pass,pass,bots,fail,unknown
+R26875,Dead Signal: Exclusion Zone,include,,L1 strict,,pass,pass,enemy AI,pass,fail
+R63216,Deadays,exclude,L1,,Commercial game music shipped: a Half-Life 2 ambient track ripped from a music site.,pass,pass,enemy AI,fail,fail
+R00723,Death Match 3D,exclude,Q2,,,pass,fail,none,fail,fail
+R38920,Der Koloss Community Edition,exclude,L1,,Project states some assets are third-party material it cannot license.,pass,pass,"enemy AI (zombies, hellhounds)",fail,fail
+R61857,Digital Paint: Paintball 2,include,,L2 freeware data,,pass,pass,bots,pass,pass
+R01621,Dungeon Dave,exclude,L1,,"Spritesheets of commercial characters (Sonic, Mega Man, Metroid, Doomguy) ripped from commercial games.",pass,pass,enemy AI,fail,fail
+R00105,Dungeon of Quake,include,,L1 relaxed,,pass,pass,"enemy AI (grunt, knight)",fail,fail
+R26664,Dust Corridor,include,,L1 strict,,pass,pass,enemy AI,pass,fail
+R51451,Echoes of Isolation,exclude,L1,,"All assets come from the Unity Asset Store, whose EULA forbids redistribution.",pass,pass,enemy AI,fail,fail
+R62296,EDM,exclude,L1,,Needs Sauerbraten data not made by the EDM authors; that data includes packages requiring author permission.,pass,pass,bots (inherited),fail,fail
+R62309,Eidolon,include,,L1 relaxed,,pass,pass,bots,fail,fail
+R48712,ET: Legacy,include,,L2 freeware data,,pass,pass,bots (Omni-bot),pass,pass
+R00383,Evodot FPS,exclude,L1,,"Mixamo animations shipped, store licence forbids redistribution; map textures unlicensed.",pass,pass,bots,fail,fail
+R26857,Ex Astris,include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+R00094,First Person Shooter with JS,exclude,Q1,,,fail,fail,moving targets only,fail,fail
+R00372,Flats 6,exclude,Q2,,,pass,fail,none,fail,fail
+R62059,forest chung,include,,L1 relaxed,,pass,pass,enemy AI (monsters),fail,fail
+R00332,FPS Minigame,exclude,L1,,"Art is Unity FPS Microgame template content, third-party under Unity's own terms, not the authors' work.",pass,pass,enemy AI,fail,fail
+R00210,FPS Shooter (Unreal Engine 5.4),exclude,Q2,,,pass,fail,none (spawning targets),fail,fail
+R00371,FPS2,exclude,L1,,Mixamo characters and animations credited with no licence.,pass,pass,bots,fail,fail
+R16276,FPS2 (unfa),include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+R16362,FPS3,exclude,L1,,"Characters are Mixamo models (Max, Steve) credited with no licence.",pass,pass,bots,fail,fail
+R00478,FPS_Project (charliedavenport),exclude,L1,,"Third-party wests_textures credited by URL only, no licence.",pass,pass,enemy AI,fail,fail
+R16190,fpsgame (mrlitong),exclude,Q2,,,pass,unknown,unknown,fail,fail
+R00059,Frag,exclude,L1,,"Enemies use the Quake III Arena 'klesk' character model, commercial game content.",pass,pass,enemy AI (14 AI bots),fail,fail
+R16239,Frogue,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R16347,GhostHunter,exclude,Q1,,,fail,pass,enemy AI (4 ghosts),fail,fail
+R48774,Godot Small FPS,include,,L1 strict,,pass,pass,enemy AI (robots),pass,fail
+R00324,Golab,exclude,Q2,,,pass,fail,none,fail,fail
+R63234,Graveyard Invaders,exclude,L1,,"Icons under the Icons8 multimedia licence, a store licence that is not free.",pass,pass,enemy AI (bosses),fail,fail
+R40000,Greywatch,include,,L1 strict,,pass,pass,bots,pass,fail
+R63912,Halloween 3D,exclude,L1,,Marked all rights reserved by its owner.,pass,pass,enemy AI (monsters),fail,fail
+R50512,HATE (HateArena),exclude,L1,,Third-party dcp models restricted to use in Cube without the author's permission.,pass,pass,bots and monsters,fail,fail
+R46043,HYPER,include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+R54577,Hyperworm EX,exclude,Q1,,,fail,pass,enemy AI,pass,fail
+R63918,Iceball,exclude,Q2,,,pass,fail,none,pass,fail
+R01045,Inexor,include,,L1 relaxed,,pass,pass,bots (inherited),fail,fail
+R26854,Instagib Arena,exclude,L1,,"Includes the 'kuon' pack, which the project says is not under any open licence.",pass,pass,bots,fail,fail
+R61939,Iron Fist,exclude,L1,,"Ships derived Duke Nukem 3D textures, commercial game content.",pass,pass,bots,fail,fail
+R00918,IRONSIGHT,include,,L1 strict,,pass,pass,bots,pass,fail
+R61954,irr chung,include,,L1 relaxed,,pass,pass,enemy AI (monsters),fail,fail
+R00192,Island War,exclude,Q1,,,fail,fail,none,fail,fail
+R33297,Keep Firing 3D,include,,L1 strict,,pass,pass,enemy AI,pass,fail
+R16202,KillBox,exclude,Q2,,,pass,fail,none,fail,fail
+R27418,Killer Crates,exclude,Q2,,,pass,fail,none,fail,fail
+R00813,Kilvault,exclude,Q1,,,fail,pass,enemy AI,pass,fail
+R00425,Knight Errant,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R49685,Last Line,include,,L1 relaxed,,pass,pass,bots,fail,fail
+R16163,Liblast,exclude,Q2,,,pass,fail,none,fail,fail
+R00045,LibreQuake,include,,L1 strict,,pass,pass,enemy AI (monsters),pass,fail
+R62496,LinkinLand,include,,L1 relaxed,,pass,pass,enemy AI (monsters),fail,fail
+R49868,LostNFound,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R00007,Manic Digger,exclude,Q2,,,pass,fail,none,pass,fail
+R00090,Metal Bullets,exclude,L1,,Third-party AK47 model from oyonale.com used without a licence; textures and music uncredited.,pass,pass,"enemy AI (drones, turrets)",fail,fail
+R62032,Military Forces,exclude,L1,,Assets explicitly non-free and not redistributable.,pass,pass,bots,fail,fail
+R64392,Minetest Capture the Flag,exclude,Q2,,,pass,fail,none,unknown,fail
+R62549,MonsterSmash,include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+R64228,Moonbase Assault,exclude,L1,,"Models are third-party, credited 'courtesy of' authors with no licence.",pass,pass,bots,fail,no
+R48998,Mortar Combat,exclude,Q1,,,fail,,,,no
+R16500,Multiplayer FPS (TheTastyGravy),exclude,Q2,,,pass,fail,none,,no
+R00003,Multiplayer-FPS,exclude,Q2,,,pass,fail,none,,no
+R48835,MultiShootGame,exclude,L1,,"Store packs (Megascans, FPS_Weapon_Bundle, WesterTown) and Mixamo characters with no free licence.",pass,pass,bots,fail,no
+R16270,NorwayTrapped,exclude,Q2,,,pass,fail,none,,no
+R00476,Not Quake,exclude,Q1,,,fail,,,,no
+R63090,nQuake,include,,L1 strict,,pass,pass,bots,pass,yes
+R61989,nQuake2,include,,L1 strict,,pass,pass,bots,pass,yes
+R48971,Nucleum,exclude,Q1,,,fail,,,,no
+R61888,Open Quartz,include,,L1 strict,,pass,pass,bots and enemy AI,pass,no
+R12912,OpenFire,include,,L1 strict,,pass,pass,bots,pass,no
+R63142,OpenFrag,exclude,Q2,,,pass,fail,none,,no
+R00119,Operation Ironhold,include,,L1 strict,,pass,pass,enemy AI,pass,no
+R48810,Operation Steel Tide,exclude,Q1,,,fail,,,,no
+R26593,Out aLive,exclude,L1,,"Ships paid Unity Asset Store packs (Realistic Effects Pack2, Infinity Code) under External Assets.",pass,pass,enemy AI,fail,no
+R26791,Overblown,exclude,Q2,,,pass,fail,none,,no
+R55855,Phantom Overload,include,,L1 strict,,pass,pass,enemy AI,pass,no
+R62645,Police Forces - free Ego Shooter,exclude,Q2,,,pass,fail,none,,no
+R63742,Potato Killer,include,,L1 relaxed,,pass,pass,enemy AI,fail,no
+R26495,Professional Hunting Simulator,exclude,L1,,Project flags that some assets are not its own and may carry licence restrictions.,pass,pass,enemy AI (animals),fail,no
+R00398,Project IGI Web,include,,L1 relaxed,,pass,pass,enemy AI,fail,no
+R55253,Q1K3,exclude,Q1,,,fail,,,,no
+R63970,QuakeJS,include,,L1 strict,,pass,pass,bots,pass,yes
+R48188,QuakeShack,exclude,Q1,,,fail,,,,no
+R29142,Quest For Nothing,include,,L1 strict,,pass,pass,enemy AI,pass,no
+R00023,Quetoo,exclude,L1 (provenance audit),,Ships XCSV replicas of Quake III baseq3 textures and Rygel pack Quake models converted from id .MDL without licence.,pass,pass,bots,pass,no
+R00352,RE9-FPS,exclude,L1,,"Commercial Unity Asset Store packs (Hovl Studio, KriptoFX) in Assets/Imports.",pass,pass,enemy AI,fail,no
+R64300,Reaction (Reaction Quake 3),exclude,L1,,"Map textures taken from Max Payne, commercial game content.",pass,pass,bots,fail,no
+R46026,Red Planet Rampage,include,,L1 relaxed,,pass,pass,bots,fail,no
+R26689,Retro Magic,exclude,Q1,,,fail,,,,no
+R61995,Revelade Revolution,exclude,L1,,Many packages marked by the project as unknown source with no explicit licence.,pass,pass,bots and enemy AI,fail,no
+R64445,Rexuiz (Nexuiz Classic),include,,L1 relaxed,,pass,pass,bots,fail,no
+R16413,Rifted Fate,exclude,L1,,Unity Asset Store packs shipped with no free licence.,pass,pass,enemy AI,fail,no
+R15687,Rind,include,,L1 relaxed,,pass,pass,enemy AI,fail,no
+R00089,Riposte: Frontline,exclude,L1,,Suno music limited to non-commercial use and Mixamo animations not redistributable; logo all rights reserved.,pass,pass,bots,fail,no
+R00664,Rootin Tootin Spaceman Shootin,exclude,Q1,,,fail,,,,no
+R26578,Sandbox (Ursina),include,,L1 relaxed,,pass,pass,enemy AI,fail,no
+R49872,Sandstorm (Cla-Go),include,,L1 strict,,pass,pass,bots,pass,no
+R62067,seashore3D chung,include,,L1 relaxed,,pass,pass,enemy AI,fail,no
+R50112,Serious Shooter,exclude,Q2,,,pass,fail,none (targets only),,no
+R06147,Shoot The Furniture,exclude,Q1,,,fail,,,,no
+R00017,Shooter (3Dzavr),exclude,Q2,,,pass,fail,none,,no
+R63117,skruzd,include,,L1 strict,,pass,pass,enemy AI,pass,no
+R00877,Slice: 4D Shooter,exclude,Q1,,,fail,,,,no
+R64301,Spelloff,exclude,Q1,,,fail,,,,no
+R01017,Stab in the Dark,exclude,Q2,,,pass,fail,none,,no
+R16540,Stormwave,exclude,L1 (provenance audit),,"Fence texture is a Textures.com photo, whose licence forbids redistribution; also a Pixabay-licence sound.",pass,pass,enemy AI,pass,no
+R26817,SUPER IS HOT,exclude,Q1,,,fail,,,,no
+R00360,SUPERCOLD,exclude,L1,,"Commercial game content: a SUPERHOT sound clip, a soundboard-site clip and a Destiny 2 weapon recreation.",pass,pass,enemy AI,fail,no
+R26731,Survive The Night,include,,L1 strict,,pass,pass,enemy AI,pass,no
+R26572,Survive the Strange,exclude,Q1,,,fail,,,,no
+R16418,Sweet Tooth,exclude,Q1,,,fail,,,,no
+R00149,System Hazard,include,,L1 relaxed,,pass,pass,enemy AI,fail,no
+R00173,Team-Capture,exclude,Q2,,,pass,fail,none,,no
+R00103,Terminal Overload,exclude,Q2,,,pass,fail,none,,no
+R62846,Tesseract,exclude,L1,,cgtextures (Textures.com) and other third-party folders with no licence; store licence forbids redistribution.,pass,pass,bots,fail,no
+R16187,The Complex Project,exclude,Q1,,,fail,fail,none,fail,fail
+R62871,The Shoot Em Up Project (Shoot),exclude,L1,,Project flags textures as possibly taken from unknown websites.,pass,pass,enemy AI,fail,fail
+R00162,Theasis,include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+R00256,Tomatenquark,exclude,L1 (provenance audit),,L1 game ships a TurboSquid-derived model with no licence and textures made from cgtextures sources.,pass,pass,bots,pass,fail
+R61898,Transfusion,exclude,L1,,"Game data is Blood intellectual property and not open, commercial game content.",pass,pass,bots,fail,fail
+R61860,Tremulous,exclude,Q2,,,pass,fail,none,pass,fail
+R62048,Trepidation,exclude,L1 (provenance audit),,"Bundles the XCSV hi-res pack replicating Quake III baseq3 textures, a derivative of commercial id art.",pass,pass,bots,pass,fail
+R61990,TUER (truly unusual experience of revolution),include,,L1 strict,,pass,pass,enemy AI,pass,fail
+R48980,Turf War: Taipei,include,,L1 strict,,pass,pass,bots,pass,fail
+R50109,Tuxocide,exclude,L1,,Third-party models from downloadfree3d and a RamboTux image with no licence stated.,pass,pass,enemy AI,fail,fail
+R64408,Two Weeks in the Pub,exclude,L1,,"Models are third-party, credited 'courtesy of' with no licence.",pass,pass,enemy AI,fail,fail
+R00085,Ubercube,exclude,Q2,,,pass,fail,none,fail,fail
+R00124,Ultra Nightmare (Foxenstein3D),exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R00301,Unreal Arena,include,,L1 strict,,pass,pass,bots,pass,fail
+R00771,Unreal Shooter,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R16255,Upload it!,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R52793,Urban Terror 4 (ioq3 engine),include,,L2 freeware data,,pass,pass,bots,pass,pass
+R00099,VALHALLA,exclude,L1 (provenance audit),,"Ships an unlicensed third-party Marathon texture pack, Textures.com-textured models and a copyrighted Zeon emblem.",pass,pass,bots,pass,fail
+R63220,Valu,exclude,Q2,,,pass,fail,none,pass,fail
+R16306,Vandata,exclude,L1,,"Ships a Shinji Ikari (Evangelion) character model and Textures.com textures, commercial and store-restricted content.",pass,pass,enemy AI,fail,fail
+R00594,Velocity.io,exclude,Q2,,,pass,fail,none,fail,fail
+R26588,Vitrix,include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+R15601,Vortex Arena,include,,L1 strict,,pass,pass,bots,pass,fail
+R26530,Voxelfield,exclude,Q2,,,pass,fail,none,fail,fail
+R00358,VR-FPS (Xperiments 6.0),exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R62053,WaffleFPS,exclude,Q2,,,pass,fail,none,fail,fail
+R16212,Warehouse Invasion,exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R63745,Warfork,exclude,L1,,"Project states its assets are internal-use under mixed, unsuitable licences; official sounds proprietary.",pass,pass,bots,fail,fail
+R26631,Way Out (LD41),exclude,Q1,,,fail,pass,enemy AI,fail,fail
+R26993,WebGL 3D Shooter Game,exclude,Q1,,,fail,pass,enemy AI,pass,fail
+R21709,WebGL 3D Zombie Survival,exclude,Q1,,,fail,pass,enemy AI,pass,fail
+R61940,World of Padman,include,,L2 freeware data,,pass,pass,bots,pass,pass
+R64399,Xo Beta,include,,L1 strict,,pass,pass,bots,pass,fail
+R63746,Yet Another Doom Clone,exclude,Q1,,,fail,pass,enemy AI,pass,fail
+R48809,Yet Another Zombie Horror,exclude,L1,,"Player and enemy are Mixamo characters (swat: rig, Mixamo animation set), store licence forbids redistribution.",pass,pass,enemy AI,fail,fail
+R62996,ZiggyWarGame3D,exclude,Q2,,,pass,unknown,unknown,fail,fail
+R00434,Zombie Game,exclude,L1,,Zombie is the Mixamo 'Warzombie F Pedroso' character with Mixamo animations.,pass,pass,enemy AI,fail,fail
+R31169,Zombie Survival FPS,include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+R00102,Zomboid Survival,exclude,L1,,"Project says it mostly used online free assets with no licences given, third-party without a free licence.",pass,pass,enemy AI,fail,fail
+N0144,.kkrieger,exclude,Q1,,,fail,pass,enemy AI,pass,fail
+N0041,AssaultCube,include,,L2 freeware data,,pass,pass,bots,pass,pass
+R63380,Battle of Bottles,include,,L1 relaxed,,pass,pass,enemy AI,fail,fail
+N0306-S,Cube 2: Sauerbraten,include,,L2 freeware data,,pass,pass,bots,pass,pass
+N0000,Enemy Lines 3,include,,L1 strict,,pass,pass,enemy AI,pass,fail
+R63287,Ganymede,exclude,Q1,,,fail,fail,none,fail,fail
+N0305,Nazi Zombies: Portable,include,,L1 strict,"kept by student ruling: fan recreation of a commercial mode, own CC-BY-SA assets",pass,pass,enemy AI,pass,fail
+N0409,Nexuiz,include,,L1 strict,,pass,pass,bots,pass,fail
+N0026,OpenArena,include,,L1 strict,,pass,pass,bots,pass,fail
+N0318,OpenSpades,exclude,Q2,,,pass,fail,none,fail,fail
+N0306,Red Eclipse,include,,L1 strict,,pass,pass,bots,pass,fail
+N0308,Smokin' Guns,exclude,L1,,"Media are proprietary and non-free, not licensed for redistribution.",pass,pass,bots,fail,fail
+R60082,The Communist Dogifesto,include,,L1 strict,,pass,pass,enemy AI,pass,fail
+N0035,Unvanquished,include,,L1 strict,,pass,pass,bots,pass,fail
+N0036,Warsow,include,,L1 strict,,pass,pass,bots,pass,fail
+N0317,Xonotic,include,,L1 strict,,pass,pass,bots,pass,fail
