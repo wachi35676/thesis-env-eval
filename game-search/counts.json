@@ -1,0 +1,49 @@
+{
+ "identified_records": 267495,
+ "per_source_records": {
+  "S1-github": 255940,
+  "S2-codeberg": 5204,
+  "S2-gitlab": 2321,
+  "S2-sourceforge": 1484,
+  "S3-itch": 825,
+  "S4-awesome": 46,
+  "S4-libregamewiki": 65,
+  "S4-osgameclones": 682,
+  "S4-trilarion": 279,
+  "S4-wikipedia": 21,
+  "S5-debian": 21,
+  "S5-flathub": 297,
+  "S6-literature": 81,
+  "S7-prior": 229
+ },
+ "unique_after_dedup": 64834,
+ "prefilter": {
+  "P1": 1602,
+  "P2": 39207,
+  "P3": 17272,
+  "P4": 302,
+  "pass": 6451
+ },
+ "retired_groups_A5": 27,
+ "flow": {
+  "stage4_screened": 6451,
+  "stage4_exclude": 4524,
+  "stage4_exclude_E4": 3113,
+  "stage4_keep": 1927,
+  "stage5_eligible": 225,
+  "stage5_exclude": 1699,
+  "stage5_fail_E4": 467,
+  "stage5_fail_E1": 400,
+  "stage4_exclude_E1": 1287,
+  "stage5_fail_E2": 125,
+  "stage5_fail_E5": 36,
+  "stage5_fail_I4": 61,
+  "stage5_fail_E3": 382,
+  "stage5_fail_E7": 65,
+  "stage5_fail_E6": 163,
+  "stage4_exclude_E6": 119,
+  "stage4_exclude_E3": 5,
+  "stage5_unclear": 3
+ },
+ "eligible_canonical": 226
+}
