@@ -1,0 +1,399 @@
+"""UFA adapter for Alien Arena (uid R16166), tier T1, CRX (id Tech 2 derived).
+
+The Linux dedicated server alienarena-ded, built from the study's clone with the guarded
+hook in hook/ufa_hook.c, runs in WSL Ubuntu. The hook is inert unless UFA_PORT is set. It
+listens on loopback, blocks the server frame between control steps, drives one ACE bot
+slot from the wire and answers with one JSON line of authoritative state. See ADAPTER.md.
+
+Wire, one line each way:
+    -> "ACT <fwd> <side> <updown> <dyaw> <dpitch> <fire> <nextweapon>"
+    -> "ITEMS"   (no step, the item entities)
+    -> "QUIT"
+    <- one JSON line
+
+An episode reset is a process relaunch, because the process seeds rand() once and a boot
+takes seconds on ext4.
+"""
+from __future__ import annotations
+
+import math
+import os
+import time
+from typing import Any, Mapping
+
+from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
+                      make_capabilities, run_wsl)
+from ufa.contract import (Action, EV_DAMAGE_DEALT, EV_DAMAGE_TAKEN, EV_DEATH, EV_HIT, EV_KILL,
+                          EV_PICKUP, EV_RESPAWN, EV_ROUND_END, EV_ROUND_START, EV_WEAPON_FIRED,
+                          PITCH_DEG, TURN_DEG, make_event, wrap_deg)
+
+PORT_LO, PORT_HI = 40020, 40040          # assignment block, 40020 to 40039
+XVFB_DISPLAY = 301
+WORK_WIN = r"D:\fps-slr\adapters\work\R16166"
+TOP = "/root/ufa-R16166"
+RT = TOP + "/rt"                         # data1/ and arena/ mirrored from the pristine tree
+DED = TOP + "/build/source/alienarena-ded"
+CLIENT = TOP + "/build/source/alienarena"
+HOME = TOP + "/home"
+
+SPEED = 400                              # the ACE bots' own forward and side command
+MOVES = {0: (0, 0), 1: (SPEED, 0), 2: (-SPEED, 0), 3: (0, -SPEED), 4: (0, SPEED)}
+UNITS_PER_M = 32.0                       # Quake II convention, about 56 units tall when standing
+EYE_HEIGHT = 22.0                        # stock pmove viewheight above the origin, checked live
+ASPECT = 4.0 / 3.0                       # the 800x600 viewer
+BOT_NAMES = ["Cyborg", "Hedorah", "Astral", "Gamara", "Ghidora", "Johnny", "Fafa", "Beavis"]
+
+CFG = """set deathmatch 1
+set dedicated 1
+set dmflags {dmflags}
+set maxclients 16
+set sv_tickrate {tickrate}
+set timedemo 1
+set fraglimit {fraglimit}
+set timelimit {timelimit}
+set sv_botkickthreshold 0
+set skill {skill}
+set sv_public 0
+set public 0
+set g_mapvote 0
+set allow_download 0
+set logfile 0
+set hostname ufa
+"""
+
+
+def _eye_fov_v(fov_h: float) -> float:
+    return 2.0 * math.degrees(math.atan(math.tan(math.radians(fov_h) / 2.0) / ASPECT))
+
+
+class AlienArenaAdapter(Adapter):
+    name = "alien_arena"
+    tier = "T1"
+    engine = "CRX (id Tech 2 derived), Alien Arena 7.72 source build, in-game C hook"
+
+    def __init__(self) -> None:
+        self.cfg: dict[str, Any] = {}
+        self._procs = ProcessGroup("alien-arena-aux")
+        self._server: ProcessGroup | None = None
+        self._ch: JsonLineChannel | None = None
+        self._pop: Any = None
+        self._closed = False
+        self._src: dict[str, Any] = {}
+        self._f0 = 0
+        self._t0 = 0.0
+        self._tick = 0
+        self._was_alive: bool | None = None
+        self._inter = False
+        self._log = ""
+        self._boot_seed: int | None = None
+        self._fresh = False
+        self._items: list[dict[str, Any]] = []
+        self._last: dict[str, Any] = {}
+        self.ctl_port = 0
+        self.net_port = 0
+
+    # ---------------------------------------------------------------- lifecycle
+    def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self.cfg = {"map": "dm-deathray", "bots": 3, "skill": 1, "tickrate": 100, "fraglimit": 0,
+                    "timelimit": 0, "dmflags": 2359312, "connect_timeout": 90.0, "io_timeout": 60.0,
+                    "max_steps": 0, "spawn_steps": 60,
+                    "argv_prefix": ["setarch", "x86_64", "-R"]}
+        self.cfg.update(config or {})
+        self._closed = False
+        c = self.cfg
+        os.makedirs(os.path.join(WORK_WIN, "logs"), exist_ok=True)
+        cfg = CFG.format(**{k: c[k] for k in ("dmflags", "tickrate", "fraglimit", "timelimit", "skill")})
+        run_wsl(f"mkdir -p {HOME}/.local/share; cat > {RT}/arena/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n",
+                timeout=30, check=True)
+        self._boot(seed)
+
+    def _boot(self, seed: int) -> None:
+        c = self.cfg
+        self._stop_server()
+        self.ctl_port = find_free_port(PORT_LO, PORT_HI, kind="tcp")
+        self.net_port = find_free_port(self.ctl_port + 1, PORT_HI, kind="udp")
+        self._log = os.path.join(WORK_WIN, "logs", "server.log")
+        with open(self._log, "w", encoding="ascii"):
+            pass                                  # the log of the last boot only
+        argv = list(c.get("argv_prefix") or []) + [
+            DED, "+set", "ip", "127.0.0.1", "+set", "port", str(self.net_port),
+            "+exec", "ufa_env.cfg", "+map", str(c["map"])]
+        names = ",".join((BOT_NAMES * 3)[:int(c["bots"])])
+        env = {"UFA_PORT": self.ctl_port, "UFA_SEED": max(1, int(seed)), "UFA_BOTS": names,
+               "HOME": HOME}
+        self._server = ProcessGroup("alien-arena")
+        self._pop = self._server.start(argv, wsl=True, cwd=RT, env=env, log_path=self._log)
+        deadline = time.monotonic() + float(c["connect_timeout"])
+        while time.monotonic() < deadline:          # the relay accepts early, so poll inside WSL
+            if self._pop.poll() is not None:
+                raise RuntimeError("server exited during boot; see " + self._log)
+            r = run_wsl(f"ss -ltn 'sport = :{self.ctl_port}' | grep -c LISTEN", timeout=20)
+            if r.stdout.strip().startswith("1"):
+                break
+            time.sleep(0.1)
+        else:
+            raise TimeoutError("hook never listened; see " + self._log)
+        self._ch = JsonLineChannel.connect(
+            "127.0.0.1", self.ctl_port, timeout=20.0, io_timeout=float(c["io_timeout"]),
+            alive=lambda: self._pop.poll() is None)
+        noop = "0 0 0 0 0 0 0"
+        st = self._line("ACT " + noop)
+        for _ in range(int(c["spawn_steps"])):
+            if st.get("spawned"):
+                break
+            st = self._line("ACT " + noop)
+        else:
+            raise RuntimeError("agent never spawned; see " + self._log)
+        self._items = self._line("ITEMS").get("items", [])
+        self._last = st
+        self._boot_seed = int(seed)
+        self._fresh = True
+
+    def _stop_server(self) -> None:
+        ch, srv = self._ch, self._server
+        self._ch, self._server = None, None
+        if ch is not None:
+            try:
+                ch.sock.settimeout(2.0)
+                ch.sock.sendall(b"QUIT\n")
+                if self._pop is not None:
+                    self._pop.wait(timeout=2.0)
+            except Exception:
+                pass
+            ch.close()
+        if srv is not None:
+            srv.close()
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._stop_server()
+        except Exception:
+            pass
+        try:
+            self._procs.close()
+        except Exception:
+            pass
+
+    # ---------------------------------------------------------------- wire
+    def _line(self, text: str) -> dict[str, Any]:
+        assert self._ch is not None
+        self._ch.sock.settimeout(self._ch.io_timeout)
+        self._ch.sock.sendall((text + "\n").encode("ascii"))
+        return self._ch.recv()
+
+    @staticmethod
+    def _encode(a: Action) -> str:
+        fwd, side = MOVES[a.move]
+        updown = 1 if a.jump else (-1 if a.crouch else 0)
+        # id Tech: yaw grows to the left (as the contract), pitch grows DOWN.
+        return (f"{fwd} {side} {updown} {TURN_DEG[a.turn]:.3f} {-PITCH_DEG[a.pitch]:.3f} "
+                f"{int(a.fire)} {int(a.next_weapon)}")
+
+    # ---------------------------------------------------------------- episode
+    def reset(self, seed: int) -> dict[str, Any]:
+        if not (self._fresh and self._boot_seed == int(seed)):
+            self._boot(seed)
+        self._fresh = False
+        st = self._last
+        self._f0 = int(st["f"])
+        self._t0 = float(st["t"])
+        self._tick = 0
+        self._was_alive = True
+        self._inter = bool(st.get("inter"))
+        evs = [make_event(EV_ROUND_START, 0, detail={"seed": int(seed), "map": self.cfg["map"]})]
+        obs = self._to_canonical(st, evs)
+        obs["extra"]["items"] = self._items
+        return obs
+
+    def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        self._fresh = False
+        st = self._line("ACT " + self._encode(action))
+        self._last = st
+        self._tick = int(st["f"]) - self._f0
+        obs = self._to_canonical(st, self._events(st))
+        return obs, obs["events"]
+
+    # ---------------------------------------------------------------- conversion
+    def _events(self, st: dict[str, Any]) -> list[dict[str, Any]]:
+        t = self._tick
+        cn = st.get("cn")
+        ev: list[dict[str, Any]] = []
+        mod = st.get("mod")
+        if st.get("shots"):
+            ev.append(make_event(EV_WEAPON_FIRED, t, source=cn, amount=float(st["shots"]),
+                                 detail=st.get("weapon")))
+        if st.get("hits"):
+            ev.append(make_event(EV_HIT, t, source=cn, amount=float(st["hits"]), detail={"mod": mod}))
+        if st.get("dmg_out"):
+            ev.append(make_event(EV_DAMAGE_DEALT, t, source=cn, amount=float(st["dmg_out"]),
+                                 detail={"mod": mod}))
+        if st.get("dmg_in"):
+            ev.append(make_event(EV_DAMAGE_TAKEN, t, source=st.get("attacker"), target=cn,
+                                 amount=float(st["dmg_in"]), detail={"kind": "enemy", "mod": mod}))
+        if st.get("dmg_self"):
+            ev.append(make_event(EV_DAMAGE_TAKEN, t, source=cn, target=cn,
+                                 amount=float(st["dmg_self"]), detail={"kind": "self", "mod": mod}))
+        if st.get("dmg_world"):
+            ev.append(make_event(EV_DAMAGE_TAKEN, t, source="world", target=cn,
+                                 amount=float(st["dmg_world"]), detail={"kind": "hazard", "mod": mod}))
+        if st.get("d_kills"):
+            ev.append(make_event(EV_KILL, t, source=cn, target=st.get("victim"),
+                                 amount=float(st["d_kills"]), detail={"mod": mod}))
+        if st.get("d_deaths"):
+            k = st.get("killer")
+            kind = "self" if k == cn else ("hazard" if not k or k > 16 else "enemy")
+            ev.append(make_event(EV_DEATH, t, source=k if kind == "enemy" else None, target=cn,
+                                 amount=float(st["d_deaths"]), detail={"kind": kind, "mod": mod}))
+        if st.get("d_pick"):
+            ev.append(make_event(EV_PICKUP, t, target=cn, amount=float(st["d_pick"]),
+                                 detail=st.get("pick")))
+        if "alive" in st:
+            alive = bool(st["alive"])
+            if alive and self._was_alive is False:
+                ev.append(make_event(EV_RESPAWN, t, target=cn))
+            self._was_alive = alive
+        inter = bool(st.get("inter"))
+        if inter and not self._inter:
+            ev.append(make_event(EV_ROUND_END, t, detail={"intermission": True}))
+        self._inter = inter
+        return ev
+
+    def _to_canonical(self, st: dict[str, Any], events: list[dict[str, Any]]) -> dict[str, Any]:
+        if "pos" in st:
+            self._src = st
+        src = self._src
+        yaw, pitch = (src.get("ang") or [0.0, 0.0])[:2]
+        fov = float(src.get("fov") or 90.0)
+        me = {
+            "pos": [float(v) for v in (src.get("pos") or [0.0, 0.0, 0.0])],
+            "yaw_deg": wrap_deg(float(yaw)),
+            "pitch_deg": max(-90.0, min(90.0, -wrap_deg(float(pitch)))),
+            "vel": [float(v) for v in src["vel"]] if src.get("vel") else None,
+            "hp": float(src.get("hp", 0)),
+            "hp_max": float(src["hpmax"]) if "hpmax" in src else None,
+            "armor": float(src["armor"]) if "armor" in src else None,
+            "weapon": (src.get("weapon") or None),
+            "ammo_mag": None,
+            "ammo_reserve": int(src["ammo"]) if src.get("ammo_ok") else None,
+            "alive": bool(src.get("alive")),
+            "crouched": bool(src["ducked"]) if "ducked" in src else None,
+            "fov_deg": _eye_fov_v(fov),
+        }
+        actors = [{"id": p["cn"], "kind": "bot", "team": None if p.get("team", 2) == 2 else str(p["team"]),
+                   "pos": [float(v) for v in p["pos"]], "hp": float(p["hp"]), "alive": bool(p["alive"]),
+                   "hostile": True, "los": bool(p.get("los")), "name": p.get("name")}
+                  for p in st.get("p") or []]
+        done, reason = False, None
+        if st.get("inter"):
+            done, reason = True, "intermission"
+        ms = int(self.cfg.get("max_steps") or 0)
+        if ms and self._tick * 15 >= ms * 2 * int(self.cfg["tickrate"]):
+            done, reason = True, "max_steps"
+        return {
+            "tick": self._tick,
+            "game_time_s": round((float(st["t"]) - self._t0) / 1000.0, 4),
+            "self": me, "actors": actors, "events": events,
+            "episode": {"done": done, "reason": reason},
+            "extra": {"map": self.cfg.get("map"), "server_frame": st.get("f"),
+                      "eye_height_now": float(src["vh"]) if "vh" in src else EYE_HEIGHT,
+                      "fov_h_deg": fov, "score": src.get("score"),
+                      "onground": bool(src.get("ground"))},
+        }
+
+    # ---------------------------------------------------------------- scripted aimer
+    @staticmethod
+    def aim_action(obs: dict[str, Any], *, move: bool = True) -> Action:
+        """Turn and pitch toward the nearest live enemy with los, firing when near its line.
+
+        Contract actions only, so it proves that shots land through the policy's own surface.
+        """
+        me = obs["self"]
+        eye = float((obs.get("extra") or {}).get("eye_height_now") or EYE_HEIGHT)
+        best, bd = None, 1e18
+        for a in obs["actors"]:
+            if a["alive"] and a.get("los"):
+                d = math.dist(a["pos"], me["pos"])
+                if d < bd:
+                    best, bd = a, d
+        if best is None:
+            return Action(move=1 if move else 0, turn=2)
+        dx, dy = best["pos"][0] - me["pos"][0], best["pos"][1] - me["pos"][1]
+        dz = best["pos"][2] - (me["pos"][2] + eye)
+        want = math.degrees(math.atan2(dy, dx))
+        dyaw = wrap_deg(want - me["yaw_deg"])
+        dp = math.degrees(math.atan2(dz, math.hypot(dx, dy))) - me["pitch_deg"]
+        turn = 0
+        if abs(dyaw) > 14.0:
+            turn = 3 if dyaw > 0 else 4
+        elif abs(dyaw) > 4.0:
+            turn = 1 if dyaw > 0 else 2
+        pitch = 0 if abs(dp) < 4.6 else (1 if dp > 0 else 2)
+        return Action(turn=turn, pitch=pitch, fire=1 if abs(dyaw) < 12.0 else 0)
+
+    # ---------------------------------------------------------------- screenshot
+    def screenshot(self, path: str | os.PathLike[str]) -> bool:
+        """The agent's first person view, rendered by a real client on the virtual display.
+
+        The dedicated server renders nothing. A spectator client built from the same source
+        joins on Xvfb with software GL, and the hook copies the agent's player state onto it.
+        The server only runs while we step, so the scripted aimer keeps stepping.
+        """
+        if self._ch is None:
+            return False
+        xv = Xvfb(XVFB_DISPLAY, self._procs, width=800, height=600)
+        xv.start()
+        vport = find_free_port(self.net_port + 1, PORT_HI, kind="udp")
+        vhome = TOP + "/vhome"
+        run_wsl(f"mkdir -p {vhome}/.local/share", timeout=30, check=True)
+        argv = [CLIENT, "+set", "vid_fullscreen", "0", "+set", "vid_width", "800",
+                "+set", "vid_height", "600", "+set", "r_mode", "-1", "+set", "s_initsound", "0",
+                "+set", "in_mouse", "0", "+set", "port", str(vport), "+set", "name", "ufa_view",
+                "+set", "spectator", "1", "+set", "allow_download", "0",
+                "+connect", f"127.0.0.1:{self.net_port}"]
+        clog = os.path.join(WORK_WIN, "logs", "client.log")
+        env = dict(xv.env(), LIBGL_ALWAYS_SOFTWARE="1", HOME=vhome)
+        pop = self._procs.start(argv, wsl=True, cwd=RT, env=env, log_path=clog)
+        t0 = time.monotonic()
+        wait_s = float(self.cfg.get("shot_wait_s", 150.0))
+        obs = self._to_canonical(self._last, [])
+        ok = False
+        best = 0
+        while time.monotonic() - t0 < wait_s and pop.poll() is None:
+            obs, _ = self.step(self.aim_action(obs))
+            time.sleep(0.03)
+            ready = time.monotonic() - t0 > float(self.cfg.get("shot_min_s", 45.0))
+            if ready and obs["self"]["alive"] and any(a.get("los") and a["alive"] for a in obs["actors"]):
+                ok = xv.screenshot(path)
+                best += 1
+                if best >= 2:
+                    break
+        if not ok and pop.poll() is None:
+            ok = xv.screenshot(path)
+        return ok
+
+    # ---------------------------------------------------------------- report
+    def capabilities(self) -> dict[str, Any]:
+        return make_capabilities(
+            tier="T1", engine=self.engine,
+            actions=["move", "turn", "pitch", "fire", "jump", "crouch", "next_weapon"],
+            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+                 "self.pitch_deg": "authoritative", "self.vel": "authoritative",
+                 "self.hp": "authoritative", "self.hp_max": "authoritative",
+                 "self.armor": "authoritative", "self.weapon": "authoritative",
+                 "self.ammo_mag": "absent", "self.ammo_reserve": "authoritative",
+                 "self.alive": "authoritative", "self.crouched": "authoritative",
+                 "self.fov_deg": "derived", "actors": "authoritative",
+                 "actors.los": "authoritative", "events": "authoritative"},
+            speed="lockstep", determinism="expected", headless=True,
+            units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
+            eye_height=EYE_HEIGHT, aspect=ASPECT,
+            notes="Lockstep inside the game module at the shipped sv_tickrate 100; control steps "
+                  "are 13, 13 and 14 ticks in turn, 133.33 ms on average. Reset relaunches the "
+                  "server with a seeded rand(). fov_deg is the vertical angle derived from the "
+                  "server's horizontal ps.fov at 4:3. extra.eye_height_now follows crouch.")
+
+
+ADAPTER_CLASS = AlienArenaAdapter

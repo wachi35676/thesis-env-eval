@@ -1,0 +1,153 @@
+"""UFA adapter for Dust Corridor (three.js, browser), tier T1.
+
+The game ships an automation seam (``window.__game`` and ``window.__harness``)
+for its own Playwright suite. This adapter goes one level below it: a Node
+driver (``hook/driver.mjs``) serves the built game from the adapter's working
+copy, opens it in a HEADLESS Edge (or the Playwright Chromium) and injects
+``hook/ufa_hook.js``, which
+
+  * stops the game's requestAnimationFrame loop and calls the game's own fixed
+    120 Hz update ``game._fixedUpdate`` exactly 16 times per control step
+    (133.3 ms of game time), so the game runs in LOCKSTEP and faster than real
+    time with no rendering cost;
+  * pushes inputs through the game's own input layer (``Input.inject``, the seam
+    its tests use) and applies turn and pitch to ``player.yaw``/``player.pitch``
+    spread evenly over the 16 ticks;
+  * reads every observation field from the live game objects and taps the
+    game's own callbacks (weapon.onFire, combat.onHitConfirm, combat.onKill,
+    playerTarget.onDamaged, player.onDeath, match.onEnd) for events.
+
+``reset(seed)`` reseeds every gameplay RNG, restores a snapshot of the player,
+controller, weapon and grenade state taken at init, puts the player at a fixed
+point before the opposition spawns, and init runs one warm-up match (to fill the
+game's soldier geometry cache, which otherwise consumes RNG draws on first use).
+With that, runs are deterministic within a process and across relaunches.
+
+Nothing in the pristine download is edited: ``hook/apply.py`` copies the built
+``dist/`` into ``D:\\fps-slr\\adapters\\work\\R26664\\dist`` and the driver serves
+that copy.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+from pathlib import Path
+from typing import Any, Mapping
+
+from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
+from ufa.contract import Action, validate_obs
+
+HERE = Path(__file__).resolve().parent
+UID = "R26664"
+PRISTINE = Path(r"D:\fps-slr\games\R26664-dust-corridor\src")
+WORK = Path(r"D:\fps-slr\adapters\work\R26664")
+PORT_BLOCK = (40400, 40420)          # assignment: 40400..40419
+
+
+def ensure_work_copy() -> Path:
+    """Copy the pristine build into the working copy (idempotent). Returns the dist dir."""
+    src, dst = PRISTINE / "dist", WORK / "dist"
+    if not (dst / "index.html").exists():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, dst, dirs_exist_ok=True)
+    return dst
+
+
+class DustCorridorAdapter(Adapter):
+    name = "dust_corridor"
+    tier = "T1"
+    engine = "three.js"
+
+    def __init__(self) -> None:
+        self._procs: ProcessGroup | None = None
+        self._ch: JsonLineChannel | None = None
+        self._info: dict[str, Any] = {}
+        self.config: dict[str, Any] = {}
+
+    # ------------------------------------------------------------------ lifecycle
+    def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self.config = {"channel": "msedge", "width": 1280, "height": 720,
+                       "boot_timeout": 240.0, "node": "node",
+                       "log_path": str(WORK / "driver.log"), **(config or {})}
+        dist = ensure_work_copy()
+        lo, hi = PORT_BLOCK
+        port = find_free_port(lo, hi)
+        http_port = find_free_port(port + 1, hi)
+        self._procs = ProcessGroup(label=self.name)
+        argv = [self.config["node"], str(HERE / "hook" / "driver.mjs"),
+                "--port", str(port), "--http-port", str(http_port), "--dist", str(dist),
+                "--playwright", str(PRISTINE / "node_modules" / "playwright-core"),
+                "--channel", str(self.config["channel"]),
+                "--width", str(self.config["width"]), "--height", str(self.config["height"])]
+        proc = self._procs.start(argv, cwd=WORK, log_path=self.config.get("log_path"))
+        self._ch = JsonLineChannel.connect("127.0.0.1", port,
+                                           timeout=float(self.config["boot_timeout"]),
+                                           io_timeout=60.0, alive=lambda: proc.poll() is None)
+        self._info = self._call({"cmd": "info"})
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        return self._check(self._call({"cmd": "reset", "seed": int(seed)}))
+
+    def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        obs = self._check(self._call({"cmd": "step", "action": action.to_dict()}))
+        return obs, obs["events"]
+
+    def close(self) -> None:
+        if self._ch is not None:
+            try:
+                self._ch.request({"cmd": "close"}, timeout=10.0)
+            except Exception:
+                pass
+            self._ch.close()
+            self._ch = None
+        if self._procs is not None:
+            self._procs.close()
+            self._procs = None
+
+    def capabilities(self) -> dict[str, Any]:
+        aspect = float(self._info.get("aspect") or 16 / 9)
+        return make_capabilities(
+            tier=self.tier, engine=self.engine,
+            actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "next_weapon"],
+            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+                 "self.pitch_deg": "authoritative", "self.vel": "authoritative",
+                 "self.hp": "authoritative", "self.weapon": "authoritative",
+                 "self.ammo_mag": "authoritative", "self.ammo_reserve": "authoritative",
+                 "self.crouched": "authoritative", "self.fov_deg": "authoritative",
+                 "self.armor": "absent",
+                 "actors": "authoritative", "actors.los": "authoritative",
+                 "events": "authoritative"},
+            speed="lockstep", determinism="expected", headless=True,
+            units="m", units_per_m=1.0, fov_deg=True, los=True,
+            eye_height=float(self._info.get("eyeHeight") or 1.62), aspect=aspect,
+            notes=("Headless browser, lockstep on the game's own 120 Hz fixed update (16 ticks per "
+                   "step). `use` has no equivalent (unsupported); `next_weapon` toggles the "
+                   "grenade in hand (the game's only weapon switch, key B). Actors are every AI "
+                   "combatant (6 hostiles, team B), visible or not; los is the game's own BVH "
+                   "occlusion ray from the eye to the chest joint. Map is fixed (WORLD_SEED)."))
+
+    def screenshot(self, path: str | os.PathLike[str]) -> bool:
+        try:
+            r = self._call({"cmd": "screenshot", "path": str(Path(path).resolve())})
+            return bool(r.get("ok")) and Path(path).exists()
+        except Exception:
+            return False
+
+    # ------------------------------------------------------------------ internals
+    def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
+        if self._ch is None:
+            raise RuntimeError("adapter not launched")
+        reply = self._ch.request(msg, timeout=60.0)
+        if isinstance(reply, dict) and "error" in reply:
+            raise RuntimeError(f"game error: {reply['error']}")
+        return reply
+
+    def _check(self, obs: dict[str, Any]) -> dict[str, Any]:
+        if self.config.get("debug_validate"):
+            probs = validate_obs(obs)
+            if probs:
+                raise ValueError("non-canonical obs: " + "; ".join(probs[:5]))
+        return obs
+
+
+ADAPTER_CLASS = DustCorridorAdapter

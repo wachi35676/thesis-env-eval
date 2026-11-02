@@ -1,0 +1,1157 @@
+diff --git a/engine/common/common.c b/engine/common/common.c
+index c198aa0..2079d76 100644
+--- a/engine/common/common.c
++++ b/engine/common/common.c
+@@ -6809,7 +6809,19 @@ void COM_Init (void)
+ 	wantquit = false;
+ 
+ 	//random should be random from the start...
++#ifdef NZP_BRIDGE
++	{	//armed bridge: the seed comes from the harness, not the wall clock
++		const char *nzpb_on = getenv("NZP_BRIDGE"), *nzpb_seed = getenv("NZP_BRIDGE_SEED");
++		if (nzpb_on && !strcmp(nzpb_on, "1"))
++			srand(nzpb_seed ? (unsigned int)strtoul(nzpb_seed, NULL, 10) : 0u);
++		else
++			srand(time(0));
++	}
++#else
++#line 6812 /* nzpb */
+ 	srand(time(0));
++#endif
++#line 6813 /* nzpb */
+ 
+ #ifdef LOADERTHREAD
+ 	COM_InitWorkerThread();
+diff --git a/engine/server/sv_main.c b/engine/server/sv_main.c
+index 8bc36e9..9f95e5f 100644
+--- a/engine/server/sv_main.c
++++ b/engine/server/sv_main.c
+@@ -20,6 +20,10 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #include "quakedef.h"
+ #include "netinc.h"
+ #include "fs.h"	//for updates
++#ifdef NZP_BRIDGE
++#include "sv_nzpbridge.h"
++#endif
++#line 23 /* nzpb */
+ #ifdef SQL
+ #include "sv_sql.h"
+ #endif
+@@ -5542,6 +5546,10 @@ float SV_Frame (void)
+ 		delay = max(delay, 1);	//when idle, don't keep waking up for no reason
+ 
+ // keep the random time dependent
++#ifdef NZP_BRIDGE
++	if (!nzpb_active)
++#endif
++#line 5545 /* nzpb */
+ 	rand ();
+ 
+ 	if (!sv.gamespeed)
+diff --git a/engine/server/sv_nzpbridge.c b/engine/server/sv_nzpbridge.c
+new file mode 100644
+index 0000000..2aca1d3
+--- /dev/null
++++ b/engine/server/sv_nzpbridge.c
+@@ -0,0 +1,920 @@
++/*
++ * NZ:P lockstep bridge for the thesis study (guarded instrument patch).
++ *
++ * This file is compiled only when -DNZP_BRIDGE is given: it is #included at the end of
++ * sv_sys_unix.c inside #ifdef NZP_BRIDGE, so a build without the define contains none of it.
++ * Even in a bridge build nothing here runs unless NZP_BRIDGE=1 is in the environment at start.
++ *
++ * What it does when armed, and nothing else:
++ *  1. The wall clock is replaced by a virtual clock (Sys_DoubleTime returns nzpb_vclock), which
++ *     advances by exactly one physics tick per server frame, only when the bridge says so.
++ *  2. The per frame rand() in SV_Frame is skipped, and srand(seed) is called at every reset,
++ *     so QuakeC random() is a function of the seed and the action stream only.
++ *  3. SV_Physics runs exactly one fixed tick per server frame.
++ *  4. One agent body is created in a free client slot through the engine's own bot slot
++ *     mechanism (the code of PF_spawnclient, DP_SV_BOTCLIENT) and the game's own
++ *     ClientConnect and PutClientInServer. Its usercmd is built here with EVERY button bit,
++ *     so use (button7), reload (button5), switch (button4) and the rest reach the game code
++ *     through the engine's own SV_RunCmd and the game's own SV_RunClientCommand.
++ *  5. The authoritative server state is read from edict fields and QuakeC globals after each
++ *     control step and written as one JSON line on a loopback TCP socket.
++ * No QuakeC is changed, no game rule is changed, and no game field is written except the ones
++ * a real client's usercmd writes (v_angle, movement, buttons, impulse) and the fixangle
++ * acknowledgement a real client performs.
++ */
++#include <sys/socket.h>
++#include <netinet/in.h>
++#include <netinet/tcp.h>
++#include <arpa/inet.h>
++#include <math.h>
++#include "sv_nzpbridge.h"
++
++int nzpb_active;
++double nzpb_vclock = 1000.0;
++
++#define NZPB_VCLOCK_BASE 1000.0
++
++static int nzpb_port = 27960;
++static int nzpb_hz = 60;
++static int nzpb_ticks_per_step = 8;
++static int nzpb_slot = -1;           /* client index of the agent, -1 when there is none */
++static unsigned int nzpb_seed;
++static char nzpb_map[64] = "nzp_warehouse";
++static int nzpb_episode;
++static long long nzpb_tick_total;    /* ticks since the last reset */
++static long long nzpb_steps;         /* control steps since the last reset */
++static int nzpb_spawncount_at_reset;
++
++/* the action held for the current control step */
++static float a_fwd, a_side, a_up, a_yaw_dps, a_pitch_dps;
++static unsigned int a_buttons;
++static unsigned int a_impulse;
++static int a_first_tick;
++/* the agent's own full precision view, as a real client keeps it */
++static float nzpb_view_pitch, nzpb_view_yaw, nzpb_sent_pitch, nzpb_sent_yaw;
++static int nzpb_view_valid;
++
++/* Human limited layer publication (added 2026-09-19, docs/stage3/fleet/nzp/HUMANLIKE-FTEQW.md).
++   Read once at start from NZP_BRIDGE_HL. When it is not "1" nothing below is written and the STEP,
++   RESET and STATE replies are byte identical to the bridge without it. When it is "1" each reply
++   gains one extra "hl" object with READ ONLY diagnostics: the camera state the layer needs
++   (viewzoom, punchangle, eye), a per physics tick sample of the agent's view within the control
++   step, and engine traces to the layer's declared target points. No game field is written. */
++static int nzpb_hl;
++#define NZPB_HL_MAXTICKS 64
++typedef struct {
++	long long tick;
++	float pitch, yaw, punch[3], ofs_z, org[3], viewzoom, zoom, stance, downed;
++	int adopted, fixangle;
++} nzpb_hl_tick_t;
++static nzpb_hl_tick_t nzpb_hl_ticks[NZPB_HL_MAXTICKS];
++static int nzpb_hl_nticks;
++/* Hearing (added 2026-09-19, ruling R52): every SV_StartSound emission during the control step,
++   recorded read only by NZPB_HLSound from inside the engine's own sound path (sv_send.c), with the
++   agent's eye and view at the moment of emission. Published only when NZP_BRIDGE_HL=1. */
++#define NZPB_HL_MAXSND 512
++typedef struct {
++	long long tick;
++	int ent, owner, has_me, seen_ok, chan, vol, unicast;
++	float attn, org[3], eye[3], vang[2];
++	unsigned int flags;
++	char cls[40], ocls[40], sample[80];
++} nzpb_hl_snd_t;
++static nzpb_hl_snd_t nzpb_hl_snd[NZPB_HL_MAXSND];
++static int nzpb_hl_nsnd, nzpb_hl_snd_over;
++static int nzpb_hl_adopted, nzpb_hl_fixangle;   /* set by NZPB_RunAgent for the tick it ran */
++
++/* ---------------------------------------------------------------- setup */
++
++void NZPB_Init(void)
++{
++	const char *s = getenv("NZP_BRIDGE");
++	nzpb_active = (s && !strcmp(s, "1"));
++	if (!nzpb_active)
++		return;
++	if ((s = getenv("NZP_BRIDGE_PORT")))
++		nzpb_port = atoi(s);
++	if ((s = getenv("NZP_BRIDGE_HZ")))
++		nzpb_hz = atoi(s);
++	if ((s = getenv("NZP_BRIDGE_TICKS_PER_STEP")))
++		nzpb_ticks_per_step = atoi(s);
++	if (nzpb_hz < 10) nzpb_hz = 10;
++	if (nzpb_ticks_per_step < 1) nzpb_ticks_per_step = 1;
++	if ((s = getenv("NZP_BRIDGE_SEED")))
++		nzpb_seed = (unsigned int)strtoul(s, NULL, 10);
++	nzpb_hl = ((s = getenv("NZP_BRIDGE_HL")) && !strcmp(s, "1"));
++	nzpb_vclock = NZPB_VCLOCK_BASE;
++	srand(nzpb_seed);
++}
++
++double NZPB_TickLen(void)
++{
++	return 1.0 / (double)nzpb_hz;
++}
++
++int NZPB_IsAgentSlot(int i)
++{
++	return nzpb_active && i == nzpb_slot;
++}
++
++/* ---------------------------------------------------------------- the agent body */
++
++static client_t *NZPB_Agent(void)
++{
++	if (nzpb_slot < 0 || nzpb_slot >= sv.allocated_client_slots)
++		return NULL;
++	if (svs.clients[nzpb_slot].state != cs_spawned)
++		return NULL;
++	return &svs.clients[nzpb_slot];
++}
++
++/* The body is created exactly as PF_spawnclient (pr_cmds.c, DP_SV_BOTCLIENT) creates a bot slot,
++   then connected exactly as SV_SpawnServer re-enters a bot on a new map (sv_init.c). */
++static int NZPB_SpawnAgent(void)
++{
++	extern int nextuserid;
++	int i;
++	client_t *cl;
++	edict_t *ent;
++	for (i = 0; i < sv.allocated_client_slots; i++)
++	{
++		cl = &svs.clients[i];
++		if (cl->state == cs_free && !cl->protocol)
++			break;
++	}
++	if (i == sv.allocated_client_slots)
++		return -1;
++	cl = &svs.clients[i];
++	cl->userid = ++nextuserid;
++	cl->protocol = SCP_BAD;
++	cl->state = cs_spawned;
++	cl->connection_started = realtime;
++	cl->spawned = true;
++	sv.spawned_client_slots++;
++	cl->netchan.message.allowoverflow = true;
++	cl->netchan.message.maxsize = 0;
++	cl->datagram.allowoverflow = true;
++	cl->datagram.maxsize = 0;
++	/* the network primitives a connecting client gets (sv_main.c, SVC_DirectConnect). Player
++	   movement snaps to this coordinate type, so it must not depend on whether a map was loaded
++	   before the slot was first used */
++	cl->netchan.netprim = cl->datagram.prim = cl->backbuf.prim = cl->netchan.message.prim = svs.netprim;
++	cl->msecs = 0;
++	cl->isindependant = false;
++	memset(&cl->lastcmd, 0, sizeof(cl->lastcmd));
++	InfoBuf_SetKey(&cl->userinfo, "name", "nzp_agent");
++	ent = EDICT_NUM_PB(svprogfuncs, i+1);
++	cl->edict = ent;
++	SV_ExtractFromUserinfo(cl, false);
++	SV_SpawnParmsToQC(cl);
++	SV_SetUpClientEdict(cl, ent);
++
++	host_client = cl;
++	sv_player = ent;
++	pr_global_struct->time = sv.world.physicstime;
++	pr_global_struct->self = EDICT_TO_PROG(svprogfuncs, ent);
++	if (pr_global_ptrs->ClientConnect)
++		PR_ExecuteProgram(svprogfuncs, *pr_global_ptrs->ClientConnect);
++	pr_global_struct->time = sv.world.physicstime;
++	pr_global_struct->self = EDICT_TO_PROG(svprogfuncs, ent);
++	if (pr_global_ptrs->PutClientInServer)
++		PR_ExecuteProgram(svprogfuncs, *pr_global_ptrs->PutClientInServer);
++	VectorCopy(ent->v->origin, ent->v->oldorigin);
++	host_client = NULL;
++	sv_player = NULL;
++	nzpb_slot = i;
++	nzpb_view_valid = 0;
++	return i;
++}
++
++static void NZPB_DropAgent(void)
++{
++	client_t *cl;
++	if (nzpb_slot < 0 || nzpb_slot >= svs.allocated_client_slots)
++	{
++		nzpb_slot = -1;
++		return;
++	}
++	cl = &svs.clients[nzpb_slot];
++	if (cl->state >= cs_connected && sv.state == ss_active)
++		SV_DropClient(cl);
++	cl->state = cs_free;
++	cl->protocol = 0;
++	cl->msecs = 0;
++	nzpb_slot = -1;
++}
++
++static float wrap180(float a)
++{
++	while (a > 180.0f) a -= 360.0f;
++	while (a < -180.0f) a += 360.0f;
++	return a;
++}
++
++/* One physics tick of agent input, called from SV_Physics before the world tick, the same place
++   in the frame where a networked client's usercmd would have been run by SV_ReadPackets. */
++void NZPB_RunAgent(void)
++{
++	client_t *cl = NZPB_Agent();
++	client_t *oldhost = host_client;
++	edict_t *oldplayer = sv_player, *ent;
++	usercmd_t ucmd;
++	float dt = (float)NZPB_TickLen();
++	float pitch, yaw;
++	if (!cl)
++		return;
++	ent = cl->edict;
++	nzpb_hl_adopted = nzpb_hl_fixangle = 0;
++
++	/* a real client acknowledges fixangle by adopting the server's angles; do the same */
++	if (ent->v->fixangle)
++	{
++		nzpb_hl_fixangle = 1;
++		ent->v->v_angle[0] = ent->v->angles[0];
++		ent->v->v_angle[1] = ent->v->angles[1];
++		ent->v->v_angle[2] = 0;
++		ent->v->fixangle = 0;
++	}
++	/* A real client integrates its view in full precision and sends it quantised to 1/65536 of a
++	   turn. Keep the same split: the bridge holds the unquantised view and re-adopts the server's
++	   view whenever the game itself moved it (fixangle, recoil, anything beyond one quantum). */
++	if (!nzpb_view_valid || fabs(wrap180(ent->v->v_angle[1] - nzpb_sent_yaw)) > 0.01f
++		|| fabs(ent->v->v_angle[0] - nzpb_sent_pitch) > 0.01f)
++	{
++		nzpb_view_pitch = ent->v->v_angle[0];
++		nzpb_view_yaw = ent->v->v_angle[1];
++		nzpb_view_valid = 1;
++		nzpb_hl_adopted = 1;
++	}
++	/* turning is a RATE applied on every tick */
++	nzpb_view_pitch += a_pitch_dps * dt;
++	nzpb_view_yaw = wrap180(nzpb_view_yaw + a_yaw_dps * dt);
++	if (nzpb_view_pitch < -70.0f) nzpb_view_pitch = -70.0f;   /* sv_minpitch default */
++	if (nzpb_view_pitch > 80.0f) nzpb_view_pitch = 80.0f;     /* sv_maxpitch default */
++	pitch = nzpb_view_pitch;
++	yaw = nzpb_view_yaw;
++	{
++		short sp = (short)(int)lrint(ANGLE2SHORT(pitch)), sy = (short)(int)lrint(ANGLE2SHORT(yaw));
++		memset(&ucmd, 0, sizeof(ucmd));
++		ucmd.angles[0] = sp;
++		ucmd.angles[1] = sy;
++		ucmd.angles[2] = 0;
++		nzpb_sent_pitch = SHORT2ANGLE(sp);
++		nzpb_sent_yaw = SHORT2ANGLE(sy);
++	}
++	ent->v->v_angle[0] = nzpb_sent_pitch;
++	ent->v->v_angle[1] = nzpb_sent_yaw;
++	ent->v->v_angle[2] = 0;
++	ent->xv->movement[0] = a_fwd;
++	ent->xv->movement[1] = a_side;
++	ent->xv->movement[2] = a_up;
++
++	ucmd.msec = dt * 1000.0f;
++	ucmd.forwardmove = (int)a_fwd;
++	ucmd.sidemove = (int)a_side;
++	ucmd.upmove = (int)a_up;
++	ucmd.buttons = a_buttons;
++	ucmd.impulse = a_first_tick ? a_impulse : 0;   /* an impulse is a one shot, like a key press */
++	ucmd.sequence = (unsigned int)nzpb_tick_total;
++	a_first_tick = 0;
++
++	host_client = cl;
++	sv_player = ent;
++	cl->localtime = sv.time;
++	SV_PreRunCmd();
++	SV_RunCmd(&ucmd, true);    /* recurse=true: no speed cheat accounting, which is wall clock */
++	SV_PostRunCmd();
++	cl->lastcmd = ucmd;
++	cl->msecs = 0;
++	host_client = oldhost;
++	sv_player = oldplayer;
++}
++
++/* ---------------------------------------------------------------- JSON output */
++
++static char *ob;
++static size_t obl, obcap;
++
++static void J(const char *fmt, ...)
++{
++	va_list ap;
++	int n;
++	for (;;)
++	{
++		if (obcap - obl < 256)
++		{
++			obcap = obcap ? obcap * 2 : 65536;
++			ob = realloc(ob, obcap);
++		}
++		va_start(ap, fmt);
++		n = vsnprintf(ob + obl, obcap - obl, fmt, ap);
++		va_end(ap);
++		if (n >= 0 && (size_t)n < obcap - obl)
++		{
++			obl += n;
++			return;
++		}
++		obcap *= 2;
++		ob = realloc(ob, obcap);
++	}
++}
++
++static void JF(const char *key, double v)
++{
++	if (isnan(v) || isinf(v))
++		J("\"%s\":null,", key);
++	else
++		J("\"%s\":%.9g,", key, v);
++}
++
++static void JV(const char *key, const float *v)
++{
++	J("\"%s\":[%.9g,%.9g,%.9g],", key, v[0], v[1], v[2]);
++}
++
++static void JS(const char *key, const char *s)
++{
++	const char *c;
++	J("\"%s\":\"", key);
++	for (c = s ? s : ""; *c; c++)
++	{
++		if (*c == '"' || *c == '\\')
++			J("\\%c", *c);
++		else if ((unsigned char)*c < 0x20)
++			J("\\u%04x", (unsigned char)*c);
++		else
++			J("%c", *c);
++	}
++	J("\",");
++}
++
++static void Jend(void)
++{
++	if (obl && ob[obl-1] == ',')
++		obl--;
++}
++
++static double GF(const char *name)
++{
++	eval_t *v = PR_FindGlobal(svprogfuncs, name, 0, NULL);
++	return v ? v->_float : NAN;
++}
++
++static double EF(edict_t *e, const char *name)
++{
++	eval_t *v = svprogfuncs->GetEdictFieldValue(svprogfuncs, e, name, ev_float, NULL);
++	return v ? v->_float : NAN;
++}
++
++static const char *ECLS(edict_t *e)
++{
++	return PR_GetString(svprogfuncs, e->v->classname);
++}
++
++static int interactable(const char *c)
++{
++	return !strncmp(c, "door", 4) || !strncmp(c, "perk_", 5) || !strcmp(c, "power_switch")
++		|| !strcmp(c, "buy_weapon") || !strcmp(c, "weapon_wall") || !strcmp(c, "mystery")
++		|| !strcmp(c, "window") || !strcmp(c, "zapper_switch") || !strncmp(c, "func_teleporter", 15);
++}
++
++/* ---------------------------------------------------------------- human limited layer (read only) */
++
++static int EV3(edict_t *e, const char *name, float *out)
++{
++	eval_t *v = svprogfuncs->GetEdictFieldValue(svprogfuncs, e, name, ev_vector, NULL);
++	if (!v)
++	{
++		out[0] = out[1] = out[2] = 0;
++		return 0;
++	}
++	out[0] = v->_vector[0]; out[1] = v->_vector[1]; out[2] = v->_vector[2];
++	return 1;
++}
++
++/* called after every physics tick of a STEP when NZP_BRIDGE_HL=1: the agent's view as the game
++   holds it at the end of that tick, and whether the bridge re-adopted a view the game moved */
++static void NZPB_HLSample(void)
++{
++	client_t *cl = NZPB_Agent();
++	edict_t *me;
++	nzpb_hl_tick_t *t;
++	if (!nzpb_hl || !cl || nzpb_hl_nticks >= NZPB_HL_MAXTICKS || !svprogfuncs)
++		return;
++	me = cl->edict;
++	t = &nzpb_hl_ticks[nzpb_hl_nticks++];
++	t->tick = nzpb_tick_total;
++	t->pitch = me->v->v_angle[0];
++	t->yaw = me->v->v_angle[1];
++	EV3(me, "punchangle", t->punch);
++	t->ofs_z = me->v->view_ofs[2];
++	VectorCopy(me->v->origin, t->org);
++	t->viewzoom = me->xv->viewzoom;
++	t->zoom = EF(me, "zoom");
++	t->stance = EF(me, "stance");
++	t->downed = EF(me, "downed");
++	t->adopted = nzpb_hl_adopted;
++	t->fixangle = nzpb_hl_fixangle;
++	nzpb_hl_adopted = nzpb_hl_fixangle = 0;
++}
++
++/* a clear segment from the eye to a point; hitting the entity that owns the point counts as clear */
++static int NZPB_HLClear(edict_t *me, vec3_t eye, vec3_t pt, edict_t *owner)
++{
++	trace_t tr = World_Move(&sv.world, eye, vec3_origin, vec3_origin, pt, MOVE_NOMONSTERS, (wedict_t*)me);
++	if (tr.startsolid)
++		return 0;
++	if (tr.fraction >= 1.0f)
++		return 1;
++	return owner && (edict_t *)tr.ent == owner;
++}
++
++/* Hearing: called from SV_StartSound (sv_send.c) for every sound the game emits, after the engine
++   has resolved its precache index and before it multicasts it. It copies what the engine is about to
++   send (entity, origin, channel, sample, volume, attenuation, flags) plus the agent's eye and view at
++   that moment. It changes nothing: no game field is written and no random number is drawn. */
++void NZPB_HLSound(int ent, const float *origin, int seenmask, int channel, const char *sample,
++                  int volume, float attenuation, unsigned int chflags)
++{
++	client_t *cl;
++	nzpb_hl_snd_t *s;
++	if (!nzpb_active || !nzpb_hl || !svprogfuncs || sv.state != ss_active)
++		return;
++	if (nzpb_hl_nsnd >= NZPB_HL_MAXSND)
++	{
++		nzpb_hl_snd_over++;
++		return;
++	}
++	s = &nzpb_hl_snd[nzpb_hl_nsnd++];
++	memset(s, 0, sizeof(*s));
++	s->tick = nzpb_tick_total;
++	s->ent = ent;
++	s->unicast = -1;
++	if (ent > 0 && ent < sv.world.num_edicts)
++	{
++		edict_t *e = EDICT_NUM_PB(svprogfuncs, ent);
++		if (!ED_ISFREE(e))
++		{
++			Q_strncpyz(s->cls, ECLS(e), sizeof(s->cls));
++			if (e->v->owner)
++			{
++				edict_t *o = PROG_TO_EDICT(svprogfuncs, e->v->owner);
++				s->owner = NUM_FOR_EDICT(svprogfuncs, o);
++				if (!ED_ISFREE(o))
++					Q_strncpyz(s->ocls, ECLS(o), sizeof(s->ocls));
++			}
++		}
++	}
++	if (origin)
++		VectorCopy(origin, s->org);
++	s->chan = channel;
++	s->vol = volume;
++	s->attn = attenuation;
++	s->flags = chflags;
++	Q_strncpyz(s->sample, sample ? sample : "", sizeof(s->sample));
++	if (chflags & CF_SV_UNICAST)
++		s->unicast = NUM_FOR_EDICT(svprogfuncs, PROG_TO_EDICT(svprogfuncs, pr_global_struct->msg_entity));
++	cl = NZPB_Agent();
++	if (cl && cl->edict)
++	{
++		edict_t *me = cl->edict;
++		s->has_me = 1;
++		VectorAdd(me->v->origin, me->v->view_ofs, s->eye);
++		s->vang[0] = me->v->v_angle[0];
++		s->vang[1] = me->v->v_angle[1];
++		s->seen_ok = (((int)me->xv->dimension_see) & seenmask) != 0;
++	}
++}
++
++static void JQ(const char *s)
++{
++	const char *c;
++	J("\"");
++	for (c = s ? s : ""; *c; c++)
++	{
++		if (*c == '"' || *c == '\\')
++			J("\\%c", *c);
++		else if ((unsigned char)*c < 0x20)
++			J("\\u%04x", (unsigned char)*c);
++		else
++			J("%c", *c);
++	}
++	J("\"");
++}
++
++static void NZPB_HLWrite(client_t *cl, edict_t *me, vec3_t eye)
++{
++	extern cvar_t sv_aim;
++	int i, first;
++	float punch[3];
++	J("\"hl\":{");
++	J("\"proto\":\"nzp-hl-2\",");
++	JF("viewzoom", me->xv->viewzoom);
++	EV3(me, "punchangle", punch);
++	JV("punchangle", punch);
++	JF("new_ofs_z", EF(me, "new_ofs_z"));
++	JV("eye", eye);
++	JF("sv_aim", sv_aim.value);
++	JF("autoaimdot", cl->autoaimdot);
++	/* per tick samples within the control step just run: [tick, pitch, yaw, punch x, punch y,
++	   view_ofs z, origin z, viewzoom, zoom, stance, downed, adopted, fixangle] */
++	J("\"ticks\":[");
++	for (i = 0; i < nzpb_hl_nticks; i++)
++	{
++		nzpb_hl_tick_t *t = &nzpb_hl_ticks[i];
++		J("%s[%lld,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%g,%g,%g,%d,%d]", i ? "," : "", t->tick, t->pitch, t->yaw,
++			t->punch[0], t->punch[1], t->ofs_z, t->org[2], t->viewzoom, t->zoom, t->stance, t->downed, t->adopted, t->fixangle);
++	}
++	J("],");
++	/* every live zombie and dog: [ent, is_dog, target point xyz = origin + (mins+maxs)/2 (the point
++	   the engine's own aim builtin uses, pr_cmds.c PF_aim), half width x, half width y,
++	   clear segment from the eye to that point (MOVE_NOMONSTERS), half height z] */
++	J("\"tz\":[");
++	first = 1;
++	for (i = 1; i < sv.world.num_edicts; i++)
++	{
++		edict_t *e = EDICT_NUM_PB(svprogfuncs, i);
++		const char *c;
++		vec3_t tp;
++		int k;
++		if (ED_ISFREE(e))
++			continue;
++		c = ECLS(e);
++		if (strcmp(c, "ai_zombie") && strcmp(c, "ai_dog"))
++			continue;
++		if (e->v->health <= 0)
++			continue;
++		for (k = 0; k < 3; k++)
++			tp[k] = e->v->origin[k] + 0.5f * (e->v->mins[k] + e->v->maxs[k]);
++		J("%s[%d,%d,%.9g,%.9g,%.9g,%.9g,%.9g,%d,%.9g]", first ? "" : ",", i, c[3] == 'd', tp[0], tp[1], tp[2],
++			0.5 * (e->v->maxs[0] - e->v->mins[0]), 0.5 * (e->v->maxs[1] - e->v->mins[1]), NZPB_HLClear(me, eye, tp, NULL),
++			0.5 * (e->v->maxs[2] - e->v->mins[2]));
++		first = 0;
++	}
++	J("],");
++	/* every interactable the observation lists: [ent, clear segment from the eye to its centre,
++	   absmin xyz, absmax xyz, solid] (the extents let the sweep measure segments that cross a
++	   barricade window, which is SOLID_TRIGGER and so never stops a trace) */
++	J("\"ti\":[");
++	first = 1;
++	for (i = 1; i < sv.world.num_edicts; i++)
++	{
++		edict_t *e = EDICT_NUM_PB(svprogfuncs, i);
++		vec3_t ctr;
++		int k;
++		if (ED_ISFREE(e) || !interactable(ECLS(e)))
++			continue;
++		for (k = 0; k < 3; k++)
++			ctr[k] = 0.5f * (e->v->absmin[k] + e->v->absmax[k]);
++		J("%s[%d,%d,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%g]", first ? "" : ",", i, NZPB_HLClear(me, eye, ctr, e),
++			e->v->absmin[0], e->v->absmin[1], e->v->absmin[2], e->v->absmax[0], e->v->absmax[1], e->v->absmax[2], e->v->solid);
++		first = 0;
++	}
++	J("],");
++	/* hearing: every sound emitted during the step, in emission order: [tick, emitter ent, owner ent,
++	   emitter class, owner class, origin xyz, agent eye xyz at emission, agent pitch, agent yaw,
++	   dimension mask admits the agent, channel, volume 0..255, attenuation, flags, sample, unicast
++	   target ent (-1 when multicast), agent present] */
++	J("\"snd_over\":%d,", nzpb_hl_snd_over);
++	J("\"snd\":[");
++	for (i = 0; i < nzpb_hl_nsnd; i++)
++	{
++		nzpb_hl_snd_t *s = &nzpb_hl_snd[i];
++		J("%s[%lld,%d,%d,", i ? "," : "", s->tick, s->ent, s->owner);
++		JQ(s->cls); J(","); JQ(s->ocls);
++		J(",%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%d,%d,%d,%.9g,%u,", s->org[0], s->org[1], s->org[2],
++			s->eye[0], s->eye[1], s->eye[2], s->vang[0], s->vang[1], s->seen_ok, s->chan, s->vol, s->attn, s->flags);
++		JQ(s->sample);
++		J(",%d,%d]", s->unicast, s->has_me);
++	}
++	J("]");
++	J("},");
++}
++
++static void NZPB_WriteState(const char *kind)
++{
++	client_t *cl = NZPB_Agent();
++	edict_t *me = cl ? cl->edict : NULL;
++	int i, first;
++	int gameover = 0;
++	vec3_t eye;
++	obl = 0;
++	J("{");
++	JS("kind", kind);
++	J("\"episode\":%d,\"seed\":%u,\"step\":%lld,\"tick\":%lld,\"hz\":%d,\"ticks_per_step\":%d,",
++		nzpb_episode, nzpb_seed, nzpb_steps, nzpb_tick_total, nzpb_hz, nzpb_ticks_per_step);
++	JS("map", nzpb_map);
++	J("\"spawncount\":%d,\"map_restarted\":%d,", svs.spawncount, svs.spawncount != nzpb_spawncount_at_reset);
++	JF("sv_time", sv.time);
++	JF("physicstime", sv.world.physicstime);
++	JF("frametime", svprogfuncs ? pr_global_struct->frametime : NAN);
++	if (sv.state != ss_active || !svprogfuncs)
++	{
++		J("\"active\":0}");
++		return;
++	}
++	J("\"active\":1,");
++
++	/* round and world state: QuakeC globals (defs/custom.qc) */
++	J("\"g\":{");
++	JF("time", pr_global_struct->time);
++	JF("rounds", GF("rounds"));
++	JF("Total_Zombies", GF("Total_Zombies"));
++	JF("Current_Zombies", GF("Current_Zombies"));
++	JF("Remaining_Zombies", GF("Remaining_Zombies"));
++	JF("isPowerOn", GF("isPowerOn"));
++	JF("activated_power_switches", GF("activated_power_switches"));
++	JF("dogRound", GF("dogRound"));
++	JF("roundinit", GF("roundinit"));
++	JF("player_count", GF("player_count"));
++	Jend();
++	J("},");
++
++	for (i = 1; i < sv.world.num_edicts; i++)
++	{
++		edict_t *e = EDICT_NUM_PB(svprogfuncs, i);
++		if (!ED_ISFREE(e) && !strcmp(ECLS(e), "gameover_watcher"))
++			gameover = 1;
++	}
++	J("\"gameover\":%d,", gameover);
++
++	/* the agent body: engine edict fields plus the game's own fields */
++	if (me)
++	{
++		J("\"me\":{");
++		J("\"ent\":%d,", nzpb_slot + 1);
++		JV("origin", me->v->origin);
++		JV("v_angle", me->v->v_angle);
++		JV("velocity", me->v->velocity);
++		JV("view_ofs", me->v->view_ofs);
++		JF("health", me->v->health);
++		JF("max_health", me->v->max_health);
++		JF("points", EF(me, "points"));
++		JF("score", EF(me, "score"));
++		JF("kills", EF(me, "kills"));
++		JF("downed", EF(me, "downed"));
++		JF("perks", EF(me, "perks"));
++		JF("weapon", me->v->weapon);
++		JF("currentammo", me->v->currentammo);
++		JF("currentmag", EF(me, "currentmag"));
++		JF("weapon_count", EF(me, "weapon_count"));
++		JF("zoom", EF(me, "zoom"));
++		JF("stance", EF(me, "stance"));
++		JF("semi_actions", EF(me, "semi_actions"));
++		JF("flags", me->v->flags);
++		JF("movetype", me->v->movetype);
++		JF("solid", me->v->solid);
++		/* the buttons as the game code sees them after the last tick: button0, button2, button3..8 */
++		J("\"buttons\":[%g,%g,%g,%g,%g,%g,%g,%g],", me->v->button0, me->v->button2,
++			EF(me, "button3"), EF(me, "button4"), EF(me, "button5"), EF(me, "button6"), EF(me, "button7"), EF(me, "button8"));
++		JF("impulse", me->v->impulse);
++		JS("classname", ECLS(me));
++		Jend();
++		J("},");
++		VectorAdd(me->v->origin, me->v->view_ofs, eye);
++		if (nzpb_hl)
++			NZPB_HLWrite(cl, me, eye);
++	}
++	else
++		J("\"me\":null,");
++
++	/* zombies and dogs alive, with an authoritative world-only line of sight from the eye */
++	J("\"z\":[");
++	first = 1;
++	for (i = 1; i < sv.world.num_edicts; i++)
++	{
++		edict_t *e = EDICT_NUM_PB(svprogfuncs, i);
++		const char *c;
++		if (ED_ISFREE(e))
++			continue;
++		c = ECLS(e);
++		if (strcmp(c, "ai_zombie") && strcmp(c, "ai_dog"))
++			continue;
++		if (e->v->health <= 0)
++			continue;
++		{
++			int los = -1;
++			if (me)
++			{
++				vec3_t tgt;
++				trace_t tr;
++				VectorCopy(e->v->origin, tgt);
++				tgt[2] += 20;
++				tr = World_Move(&sv.world, eye, vec3_origin, vec3_origin, tgt, MOVE_NOMONSTERS, (wedict_t*)me);
++				los = tr.fraction >= 1.0f && !tr.startsolid;
++			}
++			J("%s[%d,%d,%.9g,%.9g,%.9g,%.9g,%d]", first ? "" : ",", i, c[3] == 'd', e->v->origin[0], e->v->origin[1], e->v->origin[2], e->v->health, los);
++			first = 0;
++		}
++	}
++	J("],");
++
++	/* doors, power, perks, wall buys, box, windows: [ent, class, centre, solid, state, cost, health] */
++	J("\"it\":[");
++	first = 1;
++	for (i = 1; i < sv.world.num_edicts; i++)
++	{
++		edict_t *e = EDICT_NUM_PB(svprogfuncs, i);
++		const char *c;
++		double st, co;
++		if (ED_ISFREE(e))
++			continue;
++		c = ECLS(e);
++		if (!interactable(c))
++			continue;
++		st = EF(e, "state");
++		co = EF(e, "cost");
++		J("%s[%d,\"%s\",%.9g,%.9g,%.9g,%g,%g,%g,%g]", first ? "" : ",", i, c,
++			(e->v->absmin[0]+e->v->absmax[0])*0.5, (e->v->absmin[1]+e->v->absmax[1])*0.5, (e->v->absmin[2]+e->v->absmax[2])*0.5,
++			e->v->solid, isnan(st) ? -1.0 : st, isnan(co) ? -1.0 : co, e->v->health);
++		first = 0;
++	}
++	J("]");
++	J("}");
++}
++
++/* ---------------------------------------------------------------- the loop */
++
++static void NZPB_Frame(void)
++{
++	/* one server frame is exactly one physics tick on the virtual clock */
++	nzpb_vclock += NZPB_TickLen();
++	SV_Frame();
++	nzpb_tick_total++;
++}
++
++static int nzpb_listen = -1, nzpb_conn = -1;
++static char ib[8192];
++static size_t ibl;
++
++static int NZPB_ReadLine(char *out, size_t outsz)
++{
++	for (;;)
++	{
++		char *nl = memchr(ib, '\n', ibl);
++		ssize_t n;
++		if (nl)
++		{
++			size_t len = nl - ib;
++			if (len >= outsz)
++				len = outsz - 1;
++			memcpy(out, ib, len);
++			out[len] = 0;
++			if (len && out[len-1] == '\r')
++				out[len-1] = 0;
++			memmove(ib, nl + 1, ibl - (nl - ib) - 1);
++			ibl -= (nl - ib) + 1;
++			return 1;
++		}
++		if (ibl >= sizeof(ib))
++			ibl = 0;
++		n = recv(nzpb_conn, ib + ibl, sizeof(ib) - ibl, 0);
++		if (n <= 0)
++			return 0;
++		ibl += n;
++	}
++}
++
++static void NZPB_Send(void)
++{
++	size_t off = 0;
++	J("\n");
++	while (off < obl)
++	{
++		ssize_t n = send(nzpb_conn, ob + off, obl - off, 0);
++		if (n <= 0)
++			return;
++		off += n;
++	}
++}
++
++static void NZPB_Reset(unsigned int seed, const char *map)
++{
++	int guard;
++	NZPB_DropAgent();
++	/* every episode starts from the same clock and the same seed, so an in-process reset and a
++	   fresh launch take the same path */
++	nzpb_vclock = NZPB_VCLOCK_BASE;
++	realtime = 0;
++	nzpb_seed = seed;
++	srand(nzpb_seed);
++	Q_strncpyz(nzpb_map, map, sizeof(nzpb_map));
++	Cbuf_AddText(va("map %s\n", nzpb_map), RESTRICT_LOCAL);
++	Cbuf_Execute();
++	for (guard = 0; guard < 600 && sv.state != ss_active; guard++)
++		NZPB_Frame();
++	nzpb_spawncount_at_reset = svs.spawncount;
++	nzpb_episode++;
++	nzpb_tick_total = 0;
++	nzpb_steps = 0;
++	nzpb_hl_nticks = 0;
++	nzpb_hl_nsnd = nzpb_hl_snd_over = 0;
++	a_fwd = a_side = a_up = a_yaw_dps = a_pitch_dps = 0;
++	a_buttons = a_impulse = 0;
++	if (sv.state == ss_active)
++		NZPB_SpawnAgent();
++}
++
++void NZPB_Run(void)
++{
++	struct sockaddr_in sa;
++	int one = 1;
++	char line[4096];
++
++	nzpb_listen = socket(AF_INET, SOCK_STREAM, 0);
++	setsockopt(nzpb_listen, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
++	memset(&sa, 0, sizeof(sa));
++	sa.sin_family = AF_INET;
++	sa.sin_port = htons(nzpb_port);
++	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++	if (bind(nzpb_listen, (struct sockaddr*)&sa, sizeof(sa)) < 0 || listen(nzpb_listen, 1) < 0)
++	{
++		fprintf(stderr, "NZPB: cannot listen on 127.0.0.1:%d\n", nzpb_port);
++		exit(3);
++	}
++	printf("NZPB: listening on 127.0.0.1:%d hz=%d ticks_per_step=%d\n", nzpb_port, nzpb_hz, nzpb_ticks_per_step);
++	fflush(stdout);
++	nzpb_conn = accept(nzpb_listen, NULL, NULL);
++	if (nzpb_conn < 0)
++		exit(4);
++	setsockopt(nzpb_conn, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
++
++	while (NZPB_ReadLine(line, sizeof(line)))
++	{
++		if (!strncmp(line, "STEP ", 5))
++		{
++			int k;
++			float f, s, u, y, p;
++			unsigned int b, im;
++			if (sscanf(line + 5, "%f %f %f %f %f %u %u", &f, &s, &u, &y, &p, &b, &im) != 7)
++			{
++				obl = 0; J("{\"kind\":\"error\",\"error\":\"bad STEP\"}"); NZPB_Send();
++				continue;
++			}
++			a_fwd = f; a_side = s; a_up = u; a_yaw_dps = y; a_pitch_dps = p;
++			a_buttons = b; a_impulse = im; a_first_tick = 1;
++			nzpb_hl_nticks = 0;
++			nzpb_hl_nsnd = nzpb_hl_snd_over = 0;
++			for (k = 0; k < nzpb_ticks_per_step; k++)
++			{
++				NZPB_Frame();
++				if (nzpb_hl)
++					NZPB_HLSample();
++			}
++			nzpb_steps++;
++			NZPB_WriteState("step");
++			NZPB_Send();
++		}
++		else if (!strncmp(line, "RESET ", 6))
++		{
++			unsigned int seed = 0;
++			char map[64] = "nzp_warehouse";
++			sscanf(line + 6, "%u %63s", &seed, map);
++			NZPB_Reset(seed, map);
++			NZPB_WriteState("reset");
++			NZPB_Send();
++		}
++		else if (!strncmp(line, "STATE", 5))
++		{
++			NZPB_WriteState("state");
++			NZPB_Send();
++		}
++		else if (!strncmp(line, "CVAR ", 5))
++		{
++			cvar_t *v = Cvar_FindVar(line + 5);
++			obl = 0;
++			J("{\"kind\":\"cvar\",");
++			JS("name", line + 5);
++			if (v) JS("value", v->string); else J("\"value\":null,");
++			Jend();
++			J("}");
++			NZPB_Send();
++		}
++		else if (!strncmp(line, "CMD ", 4))
++		{
++			/* console commands are for configuration before a reset (cvars); every use is logged
++			   by the python side into the run record */
++			Cbuf_AddText(va("%s\n", line + 4), RESTRICT_LOCAL);
++			Cbuf_Execute();
++			obl = 0; J("{\"kind\":\"cmd\",\"ok\":1}"); NZPB_Send();
++		}
++		else if (!strncmp(line, "HELLO", 5))
++		{
++			obl = 0;
++			J("{\"kind\":\"hello\",\"proto\":\"nzp-bridge-1\",\"hz\":%d,\"ticks_per_step\":%d,\"port\":%d}", nzpb_hz, nzpb_ticks_per_step, nzpb_port);
++			NZPB_Send();
++		}
++		else if (!strncmp(line, "CLOSE", 5))
++		{
++			obl = 0; J("{\"kind\":\"bye\"}"); NZPB_Send();
++			break;
++		}
++		else
++		{
++			obl = 0; J("{\"kind\":\"error\",\"error\":\"unknown command\"}"); NZPB_Send();
++		}
++	}
++	close(nzpb_conn);
++	close(nzpb_listen);
++	exit(0);
++}
+diff --git a/engine/server/sv_nzpbridge.h b/engine/server/sv_nzpbridge.h
+new file mode 100644
+index 0000000..4b95e9c
+--- /dev/null
++++ b/engine/server/sv_nzpbridge.h
+@@ -0,0 +1,24 @@
++/*
++ * NZ:P lockstep bridge for the thesis study (guarded instrument patch).
++ *
++ * Every use of this header is inside #ifdef NZP_BRIDGE. A build without -DNZP_BRIDGE never
++ * includes it and compiles to the upstream binary byte for byte (see bridges/nzp/HARNESS.md).
++ * A build WITH -DNZP_BRIDGE is still dormant unless the environment variable NZP_BRIDGE is "1"
++ * when the process starts: every hook below then returns on its first branch.
++ */
++#ifndef SV_NZPBRIDGE_H
++#define SV_NZPBRIDGE_H
++
++extern int nzpb_active;          /* 1 only when armed; read once at process start */
++extern double nzpb_vclock;       /* the virtual clock that Sys_DoubleTime returns when armed */
++
++void NZPB_Init(void);            /* reads the environment once; called first thing in main */
++void NZPB_Run(void);             /* the lockstep loop; replaces the wall clock main loop when armed */
++double NZPB_TickLen(void);       /* seconds per physics tick */
++int NZPB_IsAgentSlot(int i);     /* true for the client slot that holds the agent body */
++void NZPB_RunAgent(void);        /* applies the agent's usercmd for exactly one physics tick */
++/* records one SV_StartSound emission, read only, when NZP_BRIDGE_HL=1 (hearing, 2026-09-19) */
++void NZPB_HLSound(int ent, const float *origin, int seenmask, int channel, const char *sample,
++                  int volume, float attenuation, unsigned int chflags);
++
++#endif
+diff --git a/engine/server/sv_phys.c b/engine/server/sv_phys.c
+index 6346058..0bde762 100644
+--- a/engine/server/sv_phys.c
++++ b/engine/server/sv_phys.c
+@@ -23,6 +23,10 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #if !defined(CLIENTONLY) || defined(CSQC_DAT)
+ 
+ #include "pr_common.h"
++#ifdef NZP_BRIDGE
++#include "sv_nzpbridge.h"
++#endif
++#line 26 /* nzpb */
+ 
+ /*
+ 
+@@ -2567,6 +2571,15 @@ qboolean SV_Physics (void)
+ 
+ 	if (maxtics>1&&sv.spawned_observer_slots==0&&sv.spawned_client_slots==0)
+ 		maxtics = 1;	//no players on the server. let timings slide
++#ifdef NZP_BRIDGE
++	if (nzpb_active)
++	{	//lockstep: exactly one fixed tick per server frame
++		maxtic = NZPB_TickLen();
++		mintic = maxtic * 0.5;
++		maxtics = 1;
++	}
++#endif
++#line 2570 /* nzpb */
+ 
+ 	//keep gravity tracking the cvar properly
+ 	movevars.gravity = sv_gravity.value;
+@@ -2622,6 +2635,11 @@ qboolean SV_Physics (void)
+ 		return moved;
+ 	}
+ 
++#ifdef NZP_BRIDGE
++	if (nzpb_active)
++		NZPB_RunAgent();
++#endif
++#line 2625 /* nzpb */
+ 	if (svs.gametype != GT_HALFLIFE && /*sv.botsonthemap &&*/ progstype == PROG_QW)
+ 	{
+ 		//DP_SV_BOTCLIENT - make the bots move with qw physics.
+@@ -2646,6 +2664,11 @@ qboolean SV_Physics (void)
+ 			memset(&ucmd, 0, sizeof(ucmd));
+ 			for (i = 0; i < sv.allocated_client_slots; i++)
+ 			{
++#ifdef NZP_BRIDGE
++				if (NZPB_IsAgentSlot(i))
++					continue;	//the agent's usercmd is run by NZPB_RunAgent, with every button
++#endif
++#line 2649 /* nzpb */
+ 				if (svs.clients[i].state > cs_zombie && svs.clients[i].protocol == SCP_BAD && svs.clients[i].msecs >= 1000.0/77)
+ 				{	//then this is a bot
+ 					oldhost = host_client;
+diff --git a/engine/server/sv_send.c b/engine/server/sv_send.c
+index 1768124..f14e7b8 100644
+--- a/engine/server/sv_send.c
++++ b/engine/server/sv_send.c
+@@ -21,6 +21,10 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ 
+ #include "quakedef.h"
+ #include "pr_common.h"
++#ifdef NZP_BRIDGE
++#include "sv_nzpbridge.h"
++#endif
++#line 24 /* nzpb */
+ 
+ #ifndef CLIENTONLY
+ 
+@@ -1337,6 +1341,11 @@ void SV_StartSound (int ent, vec3_t origin, float *velocity, int seenmask, int c
+ 		}
+ 	}
+ 
++#ifdef NZP_BRIDGE
++	if (nzpb_active)	//read only record of the emission for the human limited layer's hearing channel
++		NZPB_HLSound(ent, origin, seenmask, channel, sample, volume, attenuation, chflags);
++#endif
++#line 1340 /* nzpb */
+ 	if (reliable || !sv_phs.value || !attenuation)	// no PHS flag
+ 		use_phs = false;
+ 	else
+diff --git a/engine/server/sv_sys_unix.c b/engine/server/sv_sys_unix.c
+index a6c9ab9..44c7413 100644
+--- a/engine/server/sv_sys_unix.c
++++ b/engine/server/sv_sys_unix.c
+@@ -27,6 +27,10 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #include <sys/types.h>
+ #include <dlfcn.h>
+ #include "quakedef.h"
++#ifdef NZP_BRIDGE
++#include "sv_nzpbridge.h"
++#endif
++#line 30 /* nzpb */
+ 
+ 
+ #undef malloc
+@@ -262,11 +266,21 @@ static void Sys_InitClock(void)
+ }
+ double Sys_DoubleTime (void)
+ {
++#ifdef NZP_BRIDGE
++	if (nzpb_active)
++		return nzpb_vclock;
++#endif
++#line 265 /* nzpb */
+ 	quint64_t denum, num = Sys_GetClock(&denum);
+ 	return num / (long double)denum;
+ }
+ unsigned int Sys_Milliseconds (void)
+ {
++#ifdef NZP_BRIDGE
++	if (nzpb_active)
++		return (unsigned int)(nzpb_vclock * 1000.0);
++#endif
++#line 270 /* nzpb */
+ 	quint64_t denum, num = Sys_GetClock(&denum);
+ 	num *= 1000;
+ 	return num / denum;
+@@ -1016,6 +1030,10 @@ int main(int argc, char *argv[])
+ 	char bindir[MAX_OSPATH];
+ 
+ 	signal(SIGPIPE, SIG_IGN);
++#ifdef NZP_BRIDGE
++	NZPB_Init();
++#endif
++#line 1019 /* nzpb */
+ 	tcgetattr(STDIN_FILENO, &orig);
+ 	changes = orig;
+ 
+@@ -1105,6 +1123,12 @@ int main(int argc, char *argv[])
+ 
+ 	SV_Init (&parms);
+ 
++#ifdef NZP_BRIDGE
++	if (nzpb_active)
++		NZPB_Run();	//never returns
++#endif
++#line 1107 /* nzpb */
++
+ // run one frame immediately for first heartbeat
+ 	maxsleep = SV_Frame();
+ 
+@@ -1399,3 +1423,7 @@ qboolean Sys_RunInstaller(void)
+ 	return Sys_DoInstall();
+ }
+ #endif
++
++#ifdef NZP_BRIDGE
++#include "sv_nzpbridge.c"
++#endif

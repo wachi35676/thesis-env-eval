@@ -1,0 +1,255 @@
+"""UFA adapter for BALLPOINT BREACH (R52200), a three.js single-player wave shooter.
+
+Tier T1 (browser family): a headless Microsoft Edge loads the game built from a
+WORKING COPY (D:\\fps-slr\\adapters\\work\\R52200, see ``hook/apply_hook.py``).
+``hook/driver.mjs`` (Node 22, no packages) serves ``dist``, attaches over the Chrome
+DevTools Protocol, injects ``hook/init.js`` before the page scripts (seeded
+Math.random, virtual clock, queued requestAnimationFrame) and ``hook/hook.js`` after
+load (state reader, event taps, manual frame stepping), and exposes a JSON-lines
+control port to this adapter.
+
+Lockstep: one control step = 8 calls of the game's own ``updatePlaying(1/60)``,
+i.e. exactly 133.3 ms of game time, with no rendering between steps.
+
+Frame conversion (three.js is y-up, forward = -z at yaw 0):
+  canonical (x, y, z) = (three.x, -three.z, three.y)
+  yaw_deg   = deg(player.yaw) + 90, wrapped (counter-clockwise from +x)
+  pitch_deg = deg(player.pitch) (positive up)
+"""
+from __future__ import annotations
+
+import math
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any, Mapping
+
+from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
+from ufa.contract import (PITCH_DEG, TURN_DEG, Action, empty_obs, make_event, validate_obs,
+                          wrap_deg)
+
+HERE = Path(__file__).resolve().parent
+HOOK = HERE / "hook"
+WORK = Path(r"D:\fps-slr\adapters\work\R52200")
+DIST = WORK / "dist"
+PORT_BLOCK = (40140, 40160)          # assignment: 40140..40159
+EDGE_CANDIDATES = [
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+]
+EYE_HEIGHT = 1.58                     # PlayerController camera offset above body position
+
+
+def _free_mem_gb() -> float | None:
+    if sys.platform != "win32":
+        return None
+    try:
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
+            capture_output=True, text=True, timeout=30).stdout.strip()
+        return int(out) / (1024 * 1024)
+    except Exception:
+        return None
+
+
+def memory_guard(log=print, min_start_gb: float = 4.0, want_gb: float = 6.0,
+                 max_wait_s: float = 600.0) -> float | None:
+    """Brief rule: wait while < 6 GB free, never start below 4 GB."""
+    t0 = time.monotonic()
+    while True:
+        gb = _free_mem_gb()
+        if gb is None or gb >= want_gb:
+            return gb
+        if time.monotonic() - t0 > max_wait_s:
+            if gb >= min_start_gb:
+                return gb
+            raise RuntimeError(f"memory guard: only {gb:.1f} GB free")
+        log(f"memory guard: {gb:.1f} GB free, waiting 60 s")
+        time.sleep(60)
+
+
+class BallpointBreachAdapter(Adapter):
+    name = "ballpoint_breach"
+    tier = "T1"
+    engine = "three.js (browser, headless Edge + CDP)"
+
+    def __init__(self) -> None:
+        self._procs: ProcessGroup | None = None
+        self._ch: JsonLineChannel | None = None
+        self._last: dict[str, Any] | None = None
+        self._t0_tick = 0
+        self._t0_time = 0.0
+        self._steps = 0
+        self._done = False
+        self.config: dict[str, Any] = {}
+
+    # ------------------------------------------------------------------ lifecycle
+    def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self.config = {"max_steps": 0, "connect_timeout": 120.0, "log_path": None,
+                       "port_block": PORT_BLOCK, **(config or {})}
+        if not (DIST / "index.html").exists():
+            subprocess.run([sys.executable, str(HOOK / "apply_hook.py"), "apply"], check=True)
+        edge = next((p for p in EDGE_CANDIDATES if Path(p).exists()), None)
+        node = shutil.which("node")
+        if edge is None or node is None:
+            raise RuntimeError(f"need Edge and Node (edge={edge}, node={node})")
+        memory_guard()
+        lo, hi = self.config["port_block"]
+        http_port = find_free_port(lo, hi)
+        cdp_port = find_free_port(http_port + 1, hi)
+        ctl_port = find_free_port(cdp_port + 1, hi)
+        profile = WORK.parent / f"R52200-edge-profile-{cdp_port}"
+        profile.mkdir(parents=True, exist_ok=True)
+        log = self.config.get("log_path") or str(WORK.parent / "R52200-driver.log")
+        self._procs = ProcessGroup(label=self.name)
+        edge_proc = self._procs.start(
+            [edge, "--headless=new", f"--remote-debugging-port={cdp_port}",
+             "--remote-debugging-address=127.0.0.1", f"--user-data-dir={profile}",
+             "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+             "--disable-background-networking", "--disable-sync", "--mute-audio",
+             "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
+             "--disable-backgrounding-occluded-windows", "--enable-unsafe-swiftshader",
+             "--use-angle=swiftshader", "--window-size=960,540", "about:blank"],
+            log_path=log)
+        drv = self._procs.start(
+            [node, str(HOOK / "driver.mjs"), "--dist", str(DIST), "--hook", str(HOOK),
+             "--http", str(http_port), "--cdp", str(cdp_port), "--ctl", str(ctl_port)],
+            cwd=HOOK, log_path=log)
+        self._ch = JsonLineChannel.connect(
+            "127.0.0.1", ctl_port, timeout=float(self.config["connect_timeout"]), io_timeout=60.0,
+            alive=lambda: drv.poll() is None and edge_proc.poll() is None)
+        hello = self._call({"cmd": "hello"})
+        self._sens = float(hello.get("sens", 0.00185))
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        raw = self._call({"cmd": "reset", "seed": int(seed)})
+        self._t0_tick = int(raw["tick"])
+        self._t0_time = float(raw["game_time_s"])
+        self._steps = 0
+        self._done = False
+        self._last = self._to_canonical(raw)
+        return self._last
+
+    def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        if self._done and self._last is not None:
+            # Episode already over: the game is frozen in its defeat/victory screen.
+            obs = dict(self._last)
+            obs["events"] = []
+            return obs, []
+        turn = math.radians(TURN_DEG[action.turn])
+        pitch = math.radians(PITCH_DEG[action.pitch])
+        raw = self._call({"cmd": "step", "action": action.to_dict(), "turn": turn, "pitch": pitch})
+        self._steps += 1
+        self._last = self._to_canonical(raw)
+        self._done = self._last["episode"]["done"]
+        return self._last, self._last["events"]
+
+    def close(self) -> None:
+        if self._ch is not None:
+            try:
+                self._ch.request({"cmd": "close"}, timeout=5.0)
+            except Exception:
+                pass
+            self._ch.close()
+            self._ch = None
+        if self._procs is not None:
+            try:
+                self._procs.close()
+            except Exception:
+                pass
+            self._procs = None
+
+    def capabilities(self) -> dict[str, Any]:
+        return make_capabilities(
+            tier=self.tier, engine=self.engine,
+            actions=["move", "turn", "pitch", "fire", "jump", "reload", "use", "next_weapon"],
+            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+                 "self.pitch_deg": "authoritative", "self.vel": "authoritative",
+                 "self.hp": "authoritative", "self.weapon": "authoritative",
+                 "self.ammo_mag": "authoritative", "self.ammo_reserve": "authoritative",
+                 "self.fov_deg": "authoritative", "self.crouched": "absent",
+                 "self.armor": "absent", "actors": "authoritative",
+                 "actors.los": "authoritative", "events": "authoritative"},
+            speed="lockstep", determinism="expected", headless=True,
+            units="m", units_per_m=1.0, fov_deg=True, los=True,
+            eye_height=EYE_HEIGHT, aspect=16 / 9,
+            notes=("Browser game under headless Edge, stepped through the game's own updatePlaying(1/60) "
+                   "8 times per control step. No crouch exists in the game. `use` fires the grapple (Q). "
+                   "`next_weapon` cycles the weapon wheel. Units are three.js world units, which the game "
+                   "scales as metres (eye 1.58, walk 8.4/s). Enemies are AI (`enemy_ai`); all of them are "
+                   "listed, los from the game's own ArenaQueries.hasLineOfSight from the camera."))
+
+    # ------------------------------------------------------------------ internals
+    def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
+        if self._ch is None:
+            raise RuntimeError("adapter not launched")
+        reply = self._ch.request(msg, timeout=60.0)
+        if isinstance(reply, dict) and "error" in reply:
+            raise RuntimeError(f"game error: {str(reply['error'])[:500]}")
+        return reply
+
+    @staticmethod
+    def _p(v: list[float]) -> list[float]:
+        return [float(v[0]), float(-v[2]), float(v[1])]
+
+    def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
+        obs = empty_obs()
+        tick = int(raw["tick"]) - self._t0_tick
+        obs["tick"] = tick
+        obs["game_time_s"] = round(float(raw["game_time_s"]) - self._t0_time, 6)
+        s = raw["self"]
+        mode = raw["mode"]
+        alive = float(s["hp"]) > 0 and mode != "defeat"
+        obs["self"].update({
+            "pos": self._p(s["pos"]), "vel": self._p(s["vel"]),
+            "yaw_deg": wrap_deg(math.degrees(float(s["yaw"])) + 90.0),
+            "pitch_deg": max(-90.0, min(90.0, math.degrees(float(s["pitch"])))),
+            "hp": float(s["hp"]), "hp_max": float(s["hp_max"]), "armor": None,
+            "weapon": s["weapon"],
+            "ammo_mag": None if s["mag"] is None else int(s["mag"]),
+            "ammo_reserve": None if s["reserve"] is None else int(s["reserve"]),
+            "alive": bool(alive), "crouched": None, "fov_deg": float(s["fov"]),
+        })
+        obs["actors"] = [{
+            "id": a["id"], "kind": "enemy_ai", "team": "enemy", "pos": self._p(a["pos"]),
+            "hp": float(a["hp"]), "alive": bool(a["alive"]), "hostile": True, "los": a["los"],
+            "type": a["kind"], "state": a["state"], "hp_max": float(a["hp_max"]),
+        } for a in raw["actors"]]
+        obs["events"] = [make_event(e["type"], int(e["tick"]) - self._t0_tick, e.get("source"),
+                                    e.get("target"),
+                                    None if e.get("amount") is None else float(e["amount"]),
+                                    e.get("detail"))
+                         for e in raw["events"]]
+        max_steps = int(self.config.get("max_steps") or 0)
+        if mode == "defeat":
+            obs["episode"] = {"done": True, "reason": "death"}
+        elif mode == "victory":
+            obs["episode"] = {"done": True, "reason": "victory"}
+        elif max_steps and self._steps >= max_steps:
+            obs["episode"] = {"done": True, "reason": "max_steps"}
+        ex = dict(raw.get("extra") or {})
+        ex.update({"mode": mode, "grounded": s.get("grounded"), "weapon_phase": s.get("phase"),
+                   "camera_yaw_deg": wrap_deg(math.degrees(float(s["cam_yaw"])) + 90.0),
+                   "camera_pitch_deg": math.degrees(float(s["cam_pitch"])),
+                   "eye": self._p(s["eye"]), "aspect": s.get("aspect"), "units": "three.js world units (metre scale)"})
+        obs["extra"] = ex
+        if self.config.get("debug_validate"):
+            probs = validate_obs(obs)
+            if probs:
+                raise ValueError("non-canonical obs: " + "; ".join(probs[:5]))
+        return obs
+
+    # ------------------------------------------------------------------ optional
+    def screenshot(self, path: str | os.PathLike[str]) -> bool:
+        """The game's own WebGL frame (first person), rendered and captured by CDP."""
+        if self._ch is None:
+            return False
+        r = self._call({"cmd": "screenshot", "path": str(Path(path).resolve())})
+        return bool(r.get("ok"))
+
+
+ADAPTER_CLASS = BallpointBreachAdapter

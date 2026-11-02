@@ -1,0 +1,204 @@
+"""UFA adapter for Battle of Bottles (R63380), Godot 3.4.4, tier T1.
+
+The game runs as the official Linux X11 Godot 3.4.4 binary inside WSL Ubuntu on the
+private virtual display :308 (Xvfb), from a WORKING COPY of the project at
+``D:\\fps-slr\\adapters\\work\\R63380\\game`` made by ``hook/apply.py``. The only
+change to that copy is one extra autoload, ``ufa_hook.gd``, which is inert unless
+``UFA_PORT`` is set. The hook speaks newline-delimited JSON over TCP and steps the
+game in lockstep (``--fixed-fps 60``, 8 physics ticks = 133.3 ms per control step).
+
+Episode = the shipped zombie map (``Map3.tscn``) entered through the host path of
+``Multiplayer.host_game`` (an ENet server on a port from this adapter's block instead
+of the hardcoded 25575, no LAN broadcast). The opponents are the shipped PvE zombies,
+spawned in waves by ``Map3.gd`` and pathfinding to the player.
+"""
+from __future__ import annotations
+
+import math
+import os
+import subprocess
+import time
+from pathlib import Path
+from typing import Any, Mapping
+
+from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
+                      make_capabilities, run_wsl, win_to_wsl_path)
+from ufa.contract import Action, make_event, validate_obs, wrap_deg
+
+UID = "R63380"
+PORT_BLOCK = (40160, 40180)          # TCP hook 40160..40169, UDP ENet 40170..40179
+XVFB_DISPLAY = 308
+WORK = Path(r"D:\fps-slr\adapters\work\R63380")
+MIRROR = "/root/ufa-work/R63380"     # ext4 mirror of WORK/game and the Godot binary
+GAME_DIR = f"{MIRROR}/game"
+GODOT = f"{MIRROR}/Godot_v3.4.4-stable_x11.64"
+HOOK_SRC = Path(__file__).resolve().parent / "hook" / "ufa_hook.gd"
+TICK_HZ = 60
+TICKS_PER_STEP = 8
+EYE_HEIGHT = 1.06402                 # Rotation_Helper offset in Player.tscn
+
+
+def _free_gb() -> float:
+    """Free physical memory on the Windows host, in GB."""
+    r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
+                       capture_output=True, text=True, timeout=60)
+    return float(r.stdout.strip()) / (1024 * 1024)
+
+
+def _g2c(v: list[float]) -> list[float]:
+    """Godot (x, y-up, z) -> canonical z-up right-handed (x, -z, y)."""
+    return [float(v[0]), float(-v[2]), float(v[1])]
+
+
+class BattleOfBottlesAdapter(Adapter):
+    name = "battle_of_bottles"
+    tier = "T1"
+    engine = "godot3.4.4"
+
+    def __init__(self) -> None:
+        self._procs: ProcessGroup | None = None
+        self._ch: JsonLineChannel | None = None
+        self._last: dict[str, Any] | None = None
+        self._steps = 0
+        self.config: dict[str, Any] = {}
+
+    # ------------------------------------------------------------------ lifecycle
+    def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self.config = {"max_steps": 0, "connect_timeout": 120.0, "render": False,
+                       "resolution": "960x540", "display": XVFB_DISPLAY,
+                       "log_path": str(WORK / "game.log"), **(config or {})}
+        for _ in range(10):                  # memory guard of the adapter brief
+            if _free_gb() >= 6.0:
+                break
+            time.sleep(60)
+        if _free_gb() < 4.0:
+            raise RuntimeError("memory guard: less than 4 GB free, not starting the game")
+        hook_wsl = win_to_wsl_path(HOOK_SRC)
+        r = run_wsl(f"test -x {GODOT} && cmp -s {hook_wsl} {GAME_DIR}/ufa_hook.gd && echo ok",
+                    timeout=30)
+        if "ok" not in r.stdout:
+            raise RuntimeError("mirror missing or hook out of date: run hook/apply.py apply")
+        tcp_port = find_free_port(PORT_BLOCK[0], PORT_BLOCK[0] + 10)
+        udp_port = find_free_port(PORT_BLOCK[0] + 10, PORT_BLOCK[1], kind="udp")
+        self._procs = ProcessGroup(label=self.name)
+        w, h = (int(v) for v in str(self.config["resolution"]).split("x"))
+        xvfb = Xvfb(int(self.config["display"]), self._procs, width=w, height=h)
+        xvfb.start()
+        env = {**xvfb.env(), "UFA_PORT": str(tcp_port), "UFA_ENET_PORT": str(udp_port),
+               "UFA_RENDER": "1" if self.config["render"] else "0",
+               "XDG_DATA_HOME": f"{MIRROR}/xdg", "GODOT_SILENCE_ROOT_WARNING": "1",
+               "LIBGL_ALWAYS_SOFTWARE": "1"}
+        argv = [GODOT, "--path", GAME_DIR,
+                "--fixed-fps", str(TICK_HZ), "--disable-vsync", "--audio-driver", "Dummy",
+                "--resolution", str(self.config["resolution"])]
+        lp = self.config.get("log_path")
+        if lp:
+            Path(lp).write_bytes(b"")
+        proc = self._procs.start(argv, wsl=True, env=env, log_path=lp)
+        self._ch = JsonLineChannel.connect("127.0.0.1", tcp_port,
+                                           timeout=float(self.config["connect_timeout"]),
+                                           io_timeout=60.0, alive=lambda: proc.poll() is None)
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        raw = self._call({"cmd": "reset", "seed": int(seed)}, timeout=120.0)
+        self._steps = 0
+        self._last = self._to_canonical(raw)
+        return self._last
+
+    def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        raw = self._call({"cmd": "step", "action": action.to_dict()})
+        self._steps += 1
+        self._last = self._to_canonical(raw)
+        return self._last, self._last["events"]
+
+    def close(self) -> None:
+        if self._ch is not None:
+            try:
+                self._ch.send({"cmd": "close"})
+            except Exception:
+                pass
+            time.sleep(0.5)
+            self._ch.close()
+            self._ch = None
+        if self._procs is not None:
+            self._procs.close()
+            self._procs = None
+
+    def capabilities(self) -> dict[str, Any]:
+        return make_capabilities(
+            tier=self.tier, engine=self.engine,
+            actions=["move", "turn", "pitch", "fire", "jump", "reload", "next_weapon"],
+            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+                 "self.pitch_deg": "authoritative", "self.vel": "authoritative",
+                 "self.hp": "authoritative", "self.weapon": "authoritative",
+                 "self.ammo_mag": "authoritative", "self.alive": "authoritative",
+                 "self.fov_deg": "authoritative", "actors": "authoritative",
+                 "actors.los": "authoritative", "events": "derived"},
+            speed="lockstep", determinism="expected", headless=True,
+            units="m", units_per_m=1.0, fov_deg=True, los=True,
+            eye_height=EYE_HEIGHT, aspect=16 / 9,
+            notes=("Godot 3.4.4 Linux build under Xvfb :308, lockstep --fixed-fps 60, "
+                   "8 ticks per step, rendering disabled except for screenshots. Zombie "
+                   "map (shipped PvE waves). No crouch or use in the game; ammo reserve is "
+                   "unlimited (null). Events derived per physics tick from authoritative "
+                   "counters (ammo, health, dead flag, zombie health)."))
+
+    # ------------------------------------------------------------------ internals
+    def _call(self, msg: dict[str, Any], timeout: float = 60.0) -> dict[str, Any]:
+        if self._ch is None:
+            raise RuntimeError("adapter not launched")
+        reply = self._ch.request(msg, timeout=timeout)
+        if "error" in reply:
+            raise RuntimeError(f"game error: {reply['error']}")
+        return reply
+
+    def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
+        tick = int(raw["tick"])
+        fx, fy, fz = raw["fwd"]
+        yaw = wrap_deg(math.degrees(math.atan2(-fz, fx)))
+        pitch = math.degrees(math.asin(max(-1.0, min(1.0, fy))))
+        alive = not bool(raw["dead"])
+        actors = [{"id": f"z{z['id']}", "kind": "enemy_ai", "team": "zombies",
+                   "pos": _g2c(z["pos"]), "hp": float(z["hp"]), "alive": float(z["hp"]) > 0,
+                   "hostile": True, "los": bool(z["los"])} for z in raw["zombies"]]
+        events = [make_event(e["type"], int(e["tick"]), e.get("source"), e.get("target"),
+                             e.get("amount"), e.get("detail")) for e in raw["events"]]
+        max_steps = int(self.config.get("max_steps") or 0)
+        done = bool(max_steps and self._steps >= max_steps)
+        obs = {
+            "tick": tick, "game_time_s": float(raw.get("gt", tick / TICK_HZ)),
+            "self": {"pos": _g2c(raw["pos"]), "yaw_deg": yaw, "pitch_deg": pitch,
+                     "vel": _g2c(raw["vel"]), "hp": float(raw["hp"]),
+                     "hp_max": float(raw["hp_max"]), "armor": None,
+                     "weapon": str(raw["weapon"]), "ammo_mag": int(raw["ammo"]),
+                     "ammo_reserve": None, "alive": alive, "crouched": None,
+                     "fov_deg": float(raw["fov"])},
+            "actors": actors, "events": events,
+            "episode": {"done": done, "reason": "max_steps" if done else None},
+            "extra": {"map": "zombie_map", "wave": raw.get("wave"),
+                      "zombies_queued": raw.get("queued"), "kills": raw.get("kills"),
+                      "deaths": raw.get("deaths"), "shots": raw.get("shots"),
+                      "reloading": raw.get("reloading"), "zooming": raw.get("zooming"),
+                      "spectating": raw.get("spectating"), "on_floor": raw.get("on_floor"),
+                      "mag_max": raw.get("mag_max"), "eye": _g2c(raw["eye"]),
+                      "phys_frame": raw.get("phys_frame"),
+                      "eye_height_now": raw.get("eye_h")},
+        }
+        if self.config.get("debug_validate"):
+            probs = validate_obs(obs)
+            if probs:
+                raise ValueError("non-canonical obs: " + "; ".join(probs[:5]))
+        return obs
+
+    # ------------------------------------------------------------------ optional
+    def screenshot(self, path: str | os.PathLike[str]) -> bool:
+        """The game's own viewport (the agent's first-person camera), saved by the hook."""
+        if self._ch is None:
+            return False
+        out = Path(path).resolve()
+        reply = self._call({"cmd": "shot", "path": win_to_wsl_path(out)}, timeout=60.0)
+        return bool(reply.get("shot")) and out.exists()
+
+
+ADAPTER_CLASS = BattleOfBottlesAdapter

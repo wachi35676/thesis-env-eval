@@ -1,0 +1,24 @@
+{
+ "steps": 384,
+ "shots": 8,
+ "hits": 6,
+ "kills": 1,
+ "events": [
+  "damage_dealt",
+  "hit",
+  "kill",
+  "pickup",
+  "weapon_fired"
+ ],
+ "hit_verified": true,
+ "end_hp": 26,
+ "cadence_s_per_step": 0.1333333453125,
+ "replay_same_process_first_diff": null,
+ "replay_relaunch_first_diff": null,
+ "replay_steps": 384,
+ "net_polls": 48,
+ "net_endpoints": [
+  "TCP 127.0.0.1:41200 127.0.0.1:52552",
+  "TCP 127.0.0.1:41200 127.0.0.1:52565"
+ ]
+}

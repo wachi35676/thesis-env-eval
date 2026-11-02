@@ -1,0 +1,191 @@
+diff -ruN orig/Makefile new/Makefile
+--- orig/Makefile	2026-11-02 12:47:17.294568200 +0500
++++ new/Makefile	2026-11-02 12:47:45.054552200 +0500
+@@ -31,7 +31,7 @@
+  obj/upgrades.o obj/game_effects.o \
+  obj/state_play.o obj/play_misc.o obj/play_inventory.o obj/play_menu_doorpad.o \
+  obj/play_upgrades.o obj/play_recycler.o obj/play_datapads.o obj/play_game_menu.o \
+- obj/play_intro.o obj/play_outro.o \
++ obj/play_intro.o obj/play_outro.o obj/ufa_hook.o \
+  obj/state_menu.o obj/state_edit.o
+ PROCGL := obj/procgl_base.o \
+  obj/viewer.o obj/postproc.o obj/shader.o obj/gbuffer.o \
+@@ -98,6 +98,8 @@
+ obj/state_play.o: src/BORK_of_DOOM/state_play.c src/BORK_of_DOOM/bork.h \
+  $(PROCGL) $(PROCGL_LIBS)
+ 	$(CC) $(CFLAGS) -o obj/state_play.o -c src/BORK_of_DOOM/state_play.c $(INCLUDES)
++obj/ufa_hook.o: src/BORK_of_DOOM/ufa_hook.c src/BORK_of_DOOM/ufa_hook.h
++	$(CC) $(CFLAGS) -o obj/ufa_hook.o -c src/BORK_of_DOOM/ufa_hook.c $(INCLUDES)
+ obj/play_misc.o: src/BORK_of_DOOM/play_misc.c src/BORK_of_DOOM/bork.h \
+  src/BORK_of_DOOM/game_states.h src/BORK_of_DOOM/map_area.h src/BORK_of_DOOM/entity.h \
+  $(PROCGL) $(PROCGL_LIBS)
+diff -ruN orig/src/BORK_of_DOOM/bullet.c new/src/BORK_of_DOOM/bullet.c
+--- orig/src/BORK_of_DOOM/bullet.c	2026-11-02 12:47:17.607183800 +0500
++++ new/src/BORK_of_DOOM/bullet.c	2026-11-02 12:47:44.813974200 +0500
+@@ -10,6 +10,7 @@
+ #include "upgrades.h"
+ #include "recycler.h"
+ #include "state_play.h"
++#include "ufa_hook.h"
+ #include "game_states.h"
+ 
+ void bork_bullet_init(struct bork_bullet* blt, vec3 pos, vec3 dir)
+@@ -98,7 +99,9 @@
+                 vec3_sub(push, surr_ent->pos, blt->pos);
+                 float dist = vec3_len(push);
+                 float dist_f = MAX(1 - (dist / 3.0f), 0);
++                int ufa_hp = surr_ent->HP;
+                 surr_ent->HP -= dist_f * 50;
++                UFA(ufa_note_hit(surr_ent, ufa_hp - surr_ent->HP, blt->type, 1));
+                 vec3_set_len(push, push, 0.2 * dist_f);
+                 push[2] += 0.025;
+                 vec3_add(surr_ent->vel, surr_ent->vel, push);
+@@ -210,6 +213,7 @@
+             if(closest_ent) {
+                 if(closest_ent->flags & BORK_ENTFLAG_ENEMY) closest_ent->aware_ticks = PLAY_SECONDS(20);
+                 closest_ent->HP -= blt->damage;
++                UFA(ufa_note_hit(closest_ent, blt->damage, blt->type, 0));
+                 blt->flags |= BORK_BULLET_DEAD;
+                 if(!(closest_ent->flags & BORK_ENTFLAG_STATIONARY)
+                 && closest_ent->freeze_ticks < 60 && blt->type != 8) {
+diff -ruN orig/src/BORK_of_DOOM/item_use_funcs.c new/src/BORK_of_DOOM/item_use_funcs.c
+--- orig/src/BORK_of_DOOM/item_use_funcs.c	2026-11-02 12:47:18.890678500 +0500
++++ new/src/BORK_of_DOOM/item_use_funcs.c	2026-11-02 12:47:44.996802600 +0500
+@@ -10,6 +10,7 @@
+ #include "upgrades.h"
+ #include "recycler.h"
+ #include "state_play.h"
++#include "ufa_hook.h"
+ #include "game_states.h"
+ 
+ #define RANDF   ((float)rand() / RAND_MAX)
+@@ -364,6 +365,7 @@
+ 
+ static void melee_callback(struct bork_entity* item, struct bork_play_data* d)
+ {
++    UFA(ufa_note_melee());
+     const struct bork_entity_profile* item_prof = &BORK_ENT_PROFILES[item->type];
+     mat4 view;
+     bork_entity_get_view(&d->plr, view);
+@@ -403,6 +405,7 @@
+ 
+ static void prod_callback(struct bork_entity* item, struct bork_play_data* d)
+ {
++    UFA(ufa_note_melee());
+     const struct bork_entity_profile* item_prof = &BORK_ENT_PROFILES[item->type];
+     mat4 view;
+     bork_entity_get_view(&d->plr, view);
+diff -ruN orig/src/BORK_of_DOOM/play_misc.c new/src/BORK_of_DOOM/play_misc.c
+--- orig/src/BORK_of_DOOM/play_misc.c	2026-11-02 12:47:21.424475900 +0500
++++ new/src/BORK_of_DOOM/play_misc.c	2026-11-02 12:47:44.945592400 +0500
+@@ -12,6 +12,7 @@
+ #include "recycler.h"
+ #include "game_states.h"
+ #include "state_play.h"
++#include "ufa_hook.h"
+ 
+ #define RANDF   ((float)rand() / RAND_MAX)
+ 
+@@ -243,6 +244,7 @@
+         else if(defense == 1) damage = ceil((float)damage * 0.6f);
+     }
+     d->plr.HP -= damage;
++    UFA(ufa_note_player_hurt(damage));
+     d->plr.pain_ticks += damage * 2;
+ }
+ 
+@@ -260,6 +262,7 @@
+ 
+ void game_explosion(struct bork_play_data* d, vec3 pos, float intensity)
+ {
++    ++ufa_explosion_depth;
+     /*  Apply explosion to other entities   */
+     static bork_entity_arr_t surr = {};
+     ARR_TRUNCATE(surr, 0);
+@@ -312,6 +315,7 @@
+             vec3_add(d->plr.vel, d->plr.vel, push);
+         }
+     }
++    --ufa_explosion_depth;
+     create_explosion(d, pos, intensity);
+ }
+ 
+diff -ruN orig/src/BORK_of_DOOM/state_play.c new/src/BORK_of_DOOM/state_play.c
+--- orig/src/BORK_of_DOOM/state_play.c	2026-11-02 12:47:23.188276700 +0500
++++ new/src/BORK_of_DOOM/state_play.c	2026-11-02 12:47:45.103853100 +0500
+@@ -13,6 +13,7 @@
+ #include "recycler.h"
+ #include "game_states.h"
+ #include "state_play.h"
++#include "ufa_hook.h"
+ 
+ #define RANDF   ((float)rand() / RAND_MAX)
+ 
+@@ -598,6 +599,7 @@
+ {
+     const struct bork_entity_profile* prof = &BORK_ENT_PROFILES[item->type];
+     pg_audio_play(&d->core->sounds[BORK_SND_PICKUP], 0.5);
++    UFA(ufa_note_pickup(item));
+     if(item->flags & BORK_ENTFLAG_IS_AMMO) {
+         int ammo_type = item->type - BORK_ITEM_BULLETS;
+         if(item->type != BORK_ITEM_BULLETS
+@@ -2652,3 +2654,7 @@
+     snprintf(announcement, 64, "LOADED SAVE: %s", save->name);
+     hud_announce(d, announcement);
+ }
++
++/*  UFA hook: entry points to the static tick and draw   */
++void ufa_play_tick(struct pg_game_state* s) { bork_play_tick(s); }
++void ufa_play_draw(struct pg_game_state* s) { bork_play_draw(s); }
+diff -ruN orig/src/main.c new/src/main.c
+--- orig/src/main.c	2026-11-02 12:47:24.230613000 +0500
++++ new/src/main.c	2026-11-02 12:47:43.581313700 +0500
+@@ -4,6 +4,7 @@
+ #include "procgl/procgl.h"
+ #include "BORK_of_DOOM/bork.h"
+ #include "handle_crash.h"
++#include "BORK_of_DOOM/ufa_hook.h"
+ 
+ int main(int argc, char *argv[])
+ {
+@@ -64,7 +65,9 @@
+     bork.fullscreen = fullscreen;
+     bork.mouse_sensitivity = mouse_sens;
+     bork.joy_sensitivity = joy_sens;
+-    if(argc >= 2 && strcmp(argv[1], "edit") == 0) {
++    if(getenv("UFA_HOOK_PORT")) {
++        ufa_hook_main(&game, &bork);
++    } else if(argc >= 2 && strcmp(argv[1], "edit") == 0) {
+         bork_editor_start(&game, &bork);
+     } else {
+         bork_menu_start(&game, &bork);
+diff -ruN orig/src/procgl/procgl_base.c new/src/procgl/procgl_base.c
+--- orig/src/procgl/procgl_base.c	2026-11-02 12:47:28.335949100 +0500
++++ new/src/procgl/procgl_base.c	2026-11-02 12:47:43.607909500 +0500
+@@ -327,6 +327,26 @@
+     return 0;
+ }
+ 
++/*  UFA hook: the same state changes SDL key events make in pg_poll_input   */
++void pg_ufa_ctrl(uint8_t ctrl, int down)
++{
++    uint8_t s = ctrl_state[ctrl];
++    int is_down = (s == PG_CONTROL_HIT || s == PG_CONTROL_HELD);
++    if(down && !is_down) {
++        ctrl_state[ctrl] = PG_CONTROL_HIT;
++        ctrl_changes[ctrl_changed++] = ctrl;
++    } else if(!down && is_down) {
++        ctrl_state[ctrl] = PG_CONTROL_RELEASED;
++        ctrl_changes[ctrl_changed++] = ctrl;
++    }
++}
++
++void pg_ufa_reset_ctrl(void)
++{
++    memset(ctrl_state, 0, sizeof(ctrl_state));
++    ctrl_changed = 0;
++}
++
+ void pg_flush_input(void)
+ {
+     int i;

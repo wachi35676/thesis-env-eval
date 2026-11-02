@@ -1,0 +1,420 @@
+"""UFA adapter for ET: Legacy (uid R48712), tier T1, id Tech 3 family.
+
+The game runs as a Linux dedicated server (etlded plus a rebuilt qagame) in WSL
+Ubuntu. The qagame carries the hook in hook/thesis_ctl.c, inert unless the cvar
+thesis_port is set. The hook opens a loopback TCP port, blocks the server frame
+on one action line per control step, drives one server-side client slot through
+trap_BotUserCommand (the seam Omni-bot uses), and answers with one JSON line of
+authoritative state. See ADAPTER.md.
+
+Wire protocol, always one line each way:
+    -> "ACT <fwd> <right> <up> <dyaw> <dpitch> <buttons> <wbuttons> <weapon> <flags>"
+    -> "CMD <console text>"   (no-op step, the text goes to the server console)
+    -> "RESTART"              (stock map_restart)
+    -> "QUIT"
+    <- one JSON state line
+"""
+from __future__ import annotations
+
+import math
+import os
+import time
+from typing import Any, Mapping
+
+from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
+                      make_capabilities, run_wsl)
+from ufa.contract import (Action, EV_DAMAGE_DEALT, EV_DAMAGE_TAKEN, EV_DEATH,
+                          EV_HIT, EV_KILL, EV_LEVEL_CHANGE, EV_OBJECTIVE, EV_PICKUP,
+                          EV_RESPAWN, EV_ROUND_END, EV_ROUND_START, EV_WEAPON_FIRED,
+                          PITCH_DEG, TURN_DEG, make_event, wrap_deg)
+
+PORT_LO, PORT_HI = 40460, 40480          # assignment block (20 ports)
+XVFB_DISPLAY = 323
+WORK_WIN = r"D:\fps-slr\adapters\work\R48712"
+RT = "/root/ufa-R48712/rt"               # runtime assembled by hook/build_runtime.sh
+
+BUTTON_ATTACK, BUTTON_ACTIVATE = 1, 64
+WBUTTON_RELOAD = 8
+F_NEXTWEP, F_CROUCHHOLD = 0x04, 0x08     # hook TB_F_* flag bits
+PMF_DUCKED = 1
+GS_INTERMISSION = 3                      # gamestate_t, bg_public.h
+
+DEATH_KIND = {1: "enemy", 2: "team", 3: "self", 4: "hazard"}
+NOOP = "0 0 0 0 0 0 0 0 0"
+MOVES = {0: (0, 0), 1: (127, 0), 2: (-127, 0), 3: (0, -127), 4: (0, 127)}
+TEAMS = {1: "axis", 2: "allies"}
+UNITS_PER_M = 40.0                       # 72 unit tall body read as 1.8 m (approximate)
+EYE_HEIGHT = 40.0                        # DEFAULT_VIEWHEIGHT, above the origin
+ASPECT = 4.0 / 3.0
+# cg_fov 90 is horizontal at 4:3 in the client; the vertical angle follows.
+FOV_V = 2.0 * math.degrees(math.atan(1.0 / ASPECT))
+
+WEAPONS = {
+    0: "none", 1: "knife", 2: "luger", 3: "mp40", 4: "grenade", 5: "panzerfaust",
+    6: "flamethrower", 7: "colt", 8: "thompson", 9: "grenade_pineapple", 10: "sten",
+    11: "syringe", 12: "ammo_pack", 13: "arty", 14: "silenced_luger", 15: "dynamite",
+    19: "medkit", 20: "binoculars", 21: "pliers", 22: "smoke_marker", 23: "kar98",
+    24: "carbine", 25: "garand", 26: "landmine", 27: "satchel", 28: "satchel_det",
+    29: "smoke_bomb", 30: "mobile_mg42", 31: "k43", 32: "fg42", 34: "mortar",
+    35: "akimbo_colt", 36: "akimbo_luger", 37: "gpg40", 38: "m7", 39: "silenced_colt",
+    40: "garand_scope", 41: "k43_scope", 42: "fg42_scope", 43: "mortar_set",
+    44: "adrenaline", 45: "akimbo_silenced_colt", 46: "akimbo_silenced_luger",
+    47: "mobile_mg42_set", 48: "kabar", 49: "mobile_browning", 50: "mobile_browning_set",
+    51: "mortar2", 52: "mortar2_set", 53: "bazooka", 54: "mp34", 55: "airstrike",
+}
+
+CFG = """set g_customConfig ""
+set sv_advert 0
+set sv_pure 0
+set g_protect 1
+set omnibot_enable {omni}
+set omnibot_path "{rt}/legacy/omni-bot"
+set g_gametype {gametype}
+set g_doWarmup 0
+set sv_maxclients 24
+set g_forcerespawn -1
+set g_redlimbotime 3000
+set g_bluelimbotime 3000
+set sv_cheats 1
+set timelimit 0
+set g_log ""
+set sv_master1 ""
+set sv_master2 ""
+set sv_master3 ""
+set sv_master4 ""
+set sv_master5 ""
+"""
+
+
+class EtLegacyAdapter(Adapter):
+    name = "et_legacy"
+    tier = "T1"
+    engine = "id Tech 3 (ET: Legacy 2.86.2, dedicated server, qagame hook)"
+
+    def __init__(self) -> None:
+        self.cfg: dict[str, Any] = {}
+        self._procs = ProcessGroup("et_legacy")
+        self._ch: JsonLineChannel | None = None
+        self._pop: Any = None
+        self._closed = False
+        self._last: dict[str, Any] | None = None
+        self._self_last: dict[str, Any] = {}
+        self._t0 = 0
+        self._tick = 0
+        self._was_alive: bool | None = None
+        self._gamestate: int | None = None
+        self._obj_cs: str | None = None
+        self._log = ""
+        self.ctl_port = 0
+        self.net_port = 0
+
+    # ---------------------------------------------------------------- lifecycle
+    def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self.cfg = {"map": "oasis", "gametype": 2, "bots": 6, "agent_class": 1, "team": "r",
+                    "sv_fps": 30, "kticks": 4, "connect_timeout": 60.0, "io_timeout": 60.0,
+                    "max_steps": 0, "spawn_steps": 120, "bot_settle_steps": 60,
+                    "det_shim": True, "wrap": None, "exact_rate": 1}
+        self.cfg.update(config or {})
+        self._closed = False       # a relaunch must be closable again
+        c = self.cfg
+        self.ctl_port = find_free_port(PORT_LO, PORT_HI, kind="tcp")
+        self.net_port = find_free_port(self.ctl_port + 1, PORT_HI, kind="udp")
+        logs = os.path.join(WORK_WIN, "logs")
+        os.makedirs(logs, exist_ok=True)
+        self._log = os.path.join(logs, f"server-{int(time.time())}.log")
+        cfg = CFG.format(omni=1 if c["bots"] else 0, rt=RT, gametype=int(c["gametype"]))
+        run_wsl(f"cat > {RT}/legacy/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n", timeout=30, check=True)
+        fixedtime = int(1000 / int(c["sv_fps"]))
+        wrap = c["wrap"]
+        if wrap is None:      # same seed, same world across launches, see ADAPTER.md section 4
+            wrap = ["setarch", "x86_64", "-R"]
+            if c["det_shim"]:
+                wrap = ["env", f"LD_PRELOAD={RT}/det_shim.so", f"UFA_SEED={int(seed)}", *wrap]
+        argv = [*wrap, f"{RT}/etlded.x86_64",
+                "+set", "fs_basepath", RT, "+set", "fs_homepath", RT,
+                "+set", "dedicated", "1", "+set", "net_ip", "127.0.0.1",
+                "+set", "net_port", str(self.net_port), "+set", "fs_game", "legacy",
+                "+set", "com_hunkMegs", "256", "+set", "sv_fps", str(c["sv_fps"]),
+                "+set", "timedemo", "1", "+set", "fixedtime", str(fixedtime),
+                "+set", "thesis_exact_rate", str(int(c["exact_rate"])),
+                "+set", "thesis_port", str(self.ctl_port), "+set", "thesis_agents", "1",
+                "+set", "thesis_class", str(c["agent_class"]), "+set", "thesis_team", str(c["team"]),
+                "+set", "thesis_kticks", str(c["kticks"]),
+                "+set", "thesis_seed", str(max(1, int(seed))),
+                "+exec", "ufa_env.cfg", "+map", str(c["map"])]
+        self._pop = self._procs.start(argv, wsl=True, cwd=RT, log_path=self._log)
+        self._ch = JsonLineChannel.connect(
+            "127.0.0.1", self.ctl_port, timeout=float(c["connect_timeout"]),
+            io_timeout=float(c["io_timeout"]), alive=lambda: self._pop.poll() is None)
+        st = self._act(NOOP)
+        if c["bots"]:
+            for _ in range(int(c["bot_settle_steps"])):   # Omni-bot loads after G_InitGame
+                st = self._act(NOOP)
+            st = self._cmd(f"bot maxbots {int(c['bots'])}")
+            for _ in range(int(c["bot_settle_steps"])):
+                st = self._act(NOOP)
+        self._last = st
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if self._ch is not None:
+                try:
+                    self._ch.sock.settimeout(2.0)
+                    self._ch.sock.sendall(b"QUIT\n")
+                    time.sleep(0.3)
+                except OSError:
+                    pass
+                self._ch.close()
+        except Exception:
+            pass
+        try:
+            self._procs.close()
+        except Exception:
+            pass
+
+    # ---------------------------------------------------------------- wire
+    def _line(self, text: str) -> dict[str, Any]:
+        assert self._ch is not None
+        self._ch.sock.settimeout(self._ch.io_timeout)
+        self._ch.sock.sendall((text + "\n").encode("ascii"))
+        return self._ch.recv()
+
+    def _act(self, payload: str) -> dict[str, Any]:
+        return self._line("ACT " + payload)
+
+    def _cmd(self, text: str) -> dict[str, Any]:
+        return self._line("CMD " + text)
+
+    @staticmethod
+    def _encode(a: Action) -> str:
+        fwd, rgt = MOVES[a.move]
+        up = 127 if a.jump else 0
+        buttons = (BUTTON_ATTACK if a.fire else 0) | (BUTTON_ACTIVATE if a.use else 0)
+        wb = WBUTTON_RELOAD if a.reload else 0
+        flags = (F_NEXTWEP if a.next_weapon else 0) | (F_CROUCHHOLD if a.crouch else 0)
+        # id Tech: viewangles yaw grows to the left (as the contract), pitch grows DOWN.
+        return (f"{fwd} {rgt} {up} {TURN_DEG[a.turn]:.2f} {-PITCH_DEG[a.pitch]:.2f} "
+                f"{buttons} {wb} 0 {flags}")
+
+    # ---------------------------------------------------------------- episode
+    def reset(self, seed: int) -> dict[str, Any]:
+        self._cmd(f"set thesis_seed {max(1, int(seed))}")
+        st = self._line("RESTART")
+        for _ in range(int(self.cfg["spawn_steps"])):
+            ag = (st.get("agents") or [{}])[0]
+            if ag.get("alive") and "pos" in ag:
+                break
+            st = self._act(NOOP)
+        else:
+            raise RuntimeError("agent never spawned after RESTART; see " + self._log)
+        self._t0 = int(st["time"])
+        self._tick = 0
+        self._was_alive = True
+        self._gamestate = st.get("gamestate")
+        self._obj_cs = st.get("obj_cs")
+        self._last = st
+        evs = [make_event(EV_ROUND_START, 0, detail={"seed": int(seed), "map": self.cfg["map"]})]
+        return self._to_canonical(st, evs)
+
+    def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        st = self._act(self._encode(action))
+        self._tick += int(self.cfg["kticks"])
+        self._last = st
+        obs = self._to_canonical(st, self._events(st))
+        return obs, obs["events"]
+
+    # ---------------------------------------------------------------- conversion
+    def _events(self, st: dict[str, Any]) -> list[dict[str, Any]]:
+        t = self._tick
+        ag = (st.get("agents") or [{}])[0]
+        cn = ag.get("cn")
+        ev: list[dict[str, Any]] = []
+        if ag.get("shots"):
+            ev.append(make_event(EV_WEAPON_FIRED, t, source=cn, amount=float(ag["shots"]),
+                                 detail=WEAPONS.get(ag.get("weapon"))))
+        # hits and dmg_out are live enemy clients only; the hook keeps every other
+        # target in its own bucket, so nothing below credits the agent by mistake.
+        vic = ag.get("vic") if (ag.get("vic") or 0) >= 0 else None
+        if ag.get("hits"):
+            ev.append(make_event(EV_HIT, t, source=cn, target=vic, amount=float(ag["hits"]),
+                                 detail={"kind": "enemy"}))
+        if ag.get("dmg_out"):
+            ev.append(make_event(EV_DAMAGE_DEALT, t, source=cn, target=vic,
+                                 amount=float(ag["dmg_out"]), detail={"kind": "enemy"}))
+        if ag.get("h_team"):
+            ev.append(make_event(EV_HIT, t, source=cn, amount=float(ag["h_team"]),
+                                 detail={"kind": "team"}))
+        for key, kind in (("d_team", "team"), ("d_corpse", "corpse"), ("d_world", "world")):
+            if ag.get(key):
+                ev.append(make_event(EV_DAMAGE_DEALT, t, source=cn, amount=float(ag[key]),
+                                     detail={"kind": kind}))
+        for key, kind in (("in_enemy", "enemy"), ("in_team", "team"), ("in_self", "self"),
+                          ("in_world", "hazard")):
+            if ag.get(key):
+                ev.append(make_event(EV_DAMAGE_TAKEN, t, target=cn, amount=float(ag[key]),
+                                     source=cn if kind == "self" else None, detail={"kind": kind}))
+        # A kill or death needs the player_die tap as well as the counter delta. The
+        # counters alone jump across a round restart, when ClientSpawn restores them
+        # (measured: a false death of amount 2 with no player_die behind it).
+        if ag.get("d_kills") and (ag.get("k_vic") or -1) >= 0:   # never team or self
+            ev.append(make_event(EV_KILL, t, source=cn, target=ag["k_vic"],
+                                 amount=float(ag["d_kills"]),
+                                 detail={"kind": "enemy", "mod": ag.get("k_mod")}))
+        if ag.get("dth"):
+            kind = DEATH_KIND.get(ag["dth"], "unknown")
+            by = cn if kind == "self" else (ag.get("dth_by") if (ag.get("dth_by") or 0) >= 0 else None)
+            ev.append(make_event(EV_DEATH, t, source=by, target=cn, amount=1.0,
+                                 detail={"kind": kind, "mod": ag.get("dth_mod")}))
+        if ag.get("d_pickups"):
+            ev.append(make_event(EV_PICKUP, t, target=cn, amount=float(ag["d_pickups"])))
+        for key, what in (("d_plants", "plant"), ("d_defuse", "defuse"),
+                          ("d_constr", "construct"), ("d_revdone", "revive")):
+            if ag.get(key):
+                ev.append(make_event(EV_OBJECTIVE, t, source=cn, amount=float(ag[key]), detail=what))
+        if "pos" in ag:
+            alive = bool(ag.get("alive"))
+            if alive and self._was_alive is False:
+                ev.append(make_event(EV_RESPAWN, t, target=cn))
+            self._was_alive = alive
+        cs = st.get("obj_cs")
+        if cs != self._obj_cs:
+            if self._obj_cs is not None:
+                ev.append(make_event(EV_OBJECTIVE, t, detail={"obj_cs": cs}))
+            self._obj_cs = cs
+        gs = st.get("gamestate")
+        if gs != self._gamestate:
+            ev.append(make_event(EV_ROUND_END if gs == GS_INTERMISSION else EV_LEVEL_CHANGE,
+                                 t, detail={"gamestate": gs}))
+            self._gamestate = gs
+        return ev
+
+    def _to_canonical(self, st: dict[str, Any], events: list[dict[str, Any]]) -> dict[str, Any]:
+        ag = (st.get("agents") or [{}])[0]
+        if "pos" in ag:
+            self._self_last = ag
+        src = self._self_last
+        team = src.get("team")
+        yaw, pitch = (src.get("ang") or [0.0, 0.0])[:2]
+        me = {
+            "pos": [float(v) for v in (src.get("pos") or [0.0, 0.0, 0.0])],
+            "yaw_deg": wrap_deg(float(yaw)),
+            "pitch_deg": max(-90.0, min(90.0, -wrap_deg(float(pitch)))),
+            "vel": [float(v) for v in src["vel"]] if src.get("vel") else None,
+            "hp": float(src.get("hp", 0)),
+            "hp_max": float(src["hpmax"]) if "hpmax" in src else None,
+            "armor": None,
+            "weapon": WEAPONS.get(src.get("weapon")) if "weapon" in src else None,
+            "ammo_mag": int(src["clip"]) if "clip" in src else None,
+            "ammo_reserve": int(src["ammo"]) if "ammo" in src else None,
+            "alive": bool(ag.get("alive")),
+            "crouched": bool(int(src["pmf"]) & PMF_DUCKED) if "pmf" in src else None,
+            "fov_deg": FOV_V,
+        }
+        actors = []
+        for p in st.get("players") or []:
+            t = p.get("team")
+            actors.append({"id": p["cn"], "kind": "bot", "team": TEAMS.get(t, str(t)),
+                           "pos": [float(v) for v in p["pos"]], "hp": float(p["hp"]),
+                           "alive": bool(p["alive"]), "hostile": (t != team) if team else None,
+                           "los": bool(p.get("visible"))})
+        gs = st.get("gamestate")
+        done, reason = False, None
+        if gs == GS_INTERMISSION:
+            done, reason = True, "intermission"
+        ms = int(self.cfg.get("max_steps") or 0)
+        if ms and self._tick >= ms * int(self.cfg["kticks"]):
+            done, reason = True, "max_steps"
+        return {
+            "tick": self._tick,
+            "game_time_s": round((int(st["time"]) - self._t0) / 1000.0, 4),
+            "self": me, "actors": actors, "events": events,
+            "episode": {"done": done, "reason": reason},
+            "extra": {"map": self.cfg.get("map"), "gamestate": gs,
+                      "server_time_ms": st.get("time"), "class": src.get("class"),
+                      "team": TEAMS.get(team), "limbo": bool(ag.get("limbo")),
+                      "score": src.get("score"), "xp": src.get("xp"), "kills": src.get("kills"),
+                      "deaths": src.get("deaths"), "rays": src.get("rays"),
+                      "viewheight": src.get("vh"), "eye_height_now": src.get("vh", EYE_HEIGHT),
+                      "team_hits": ag.get("h_team", 0), "team_kills_step": ag.get("d_tk", 0),
+                      "self_kills_step": ag.get("d_sk", 0), "onground": bool(src.get("onground")),
+                      "objectives": st.get("objectives"), "obj_cs": st.get("obj_cs")},
+        }
+
+    # ---------------------------------------------------------------- screenshot
+    def screenshot(self, path: str | os.PathLike[str]) -> bool:
+        """First person view of the agent, from a spectator client on the virtual display.
+
+        The dedicated server renders nothing, so a real ET: Legacy client joins it on
+        Xvfb :323 with software GL and follows the agent's slot. The server only runs
+        while we step, so the agent keeps stepping (walking) during the capture.
+        """
+        if self._ch is None:
+            return False
+        cn = self._self_last.get("cn", 0)
+        logs = os.path.join(WORK_WIN, "logs")
+        vport = find_free_port(self.net_port + 1, PORT_HI, kind="udp")
+        view = (f'set ufa_f "follow {cn}; wait 60; vstr ufa_f"\n'
+                'set cg_drawGun 1\nvstr ufa_f\n')
+        run_wsl(f"mkdir -p {RT}/vhome/legacy; cat > {RT}/vhome/legacy/ufa_view.cfg <<'UFAEOF'\n"
+                f"{view}UFAEOF\n", timeout=30, check=True)
+        xv = Xvfb(XVFB_DISPLAY, self._procs, width=800, height=600)
+        xv.start()
+        argv = [*self.cfg.get("client_wrap", []), f"{RT}/etl.x86_64", "+set", "fs_basepath", RT, "+set", "fs_homepath", f"{RT}/vhome",
+                "+set", "fs_game", "legacy", "+set", "net_port", str(vport),
+                "+set", "r_fullscreen", "0", "+set", "r_mode", "-1",
+                "+set", "r_customwidth", "800", "+set", "r_customheight", "600",
+                "+set", "com_introplayed", "1", "+set", "s_initsound", "0",
+                "+set", "cl_allowDownload", "0", "+set", "com_motd", "0",   # no motd.etlegacy.com packet
+                "+set", "com_hunkMegs", "256",
+                "+set", "name", "ufa_view", "+connect", f"127.0.0.1:{self.net_port}",
+                "+exec", "ufa_view.cfg"]
+        clog = os.path.join(logs, f"client-{int(time.time())}.log")
+        env = dict(xv.env(), LIBGL_ALWAYS_SOFTWARE="1")
+        pop = self._procs.start(argv, wsl=True, cwd=RT, env=env, log_path=clog)
+        t0 = time.monotonic()
+        wait_s = float(self.cfg.get("shot_wait_s", 60.0))
+        esc_at = [wait_s - 18.0, wait_s - 12.0]     # close the limbo panel once the map is up
+        ok = False
+        while time.monotonic() - t0 < wait_s and pop.poll() is None:
+            rays = self._self_last.get("rays") or [0] * 9       # 9 clearance probes, 4 is ahead
+            st = self._act(self._encode(Action(turn=0 if rays[4] >= 500 else 2)))
+            if "pos" in (st.get("agents") or [{}])[0]:
+                self._self_last = st["agents"][0]
+            time.sleep(0.08)
+            if esc_at and time.monotonic() - t0 > esc_at[0]:
+                esc_at.pop(0)
+                run_wsl(f"DISPLAY={xv.display} xdotool mousemove 400 300 key Escape", timeout=15)
+        if pop.poll() is None:
+            ok = xv.screenshot(path)
+        return ok
+
+    # ---------------------------------------------------------------- report
+    def capabilities(self) -> dict[str, Any]:
+        return make_capabilities(
+            tier="T1", engine=self.engine,
+            actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use",
+                     "next_weapon"],
+            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+                 "self.pitch_deg": "authoritative", "self.vel": "authoritative",
+                 "self.hp": "authoritative", "self.hp_max": "authoritative",
+                 "self.armor": "absent", "self.weapon": "authoritative",
+                 "self.ammo_mag": "authoritative", "self.ammo_reserve": "authoritative",
+                 "self.alive": "authoritative", "self.crouched": "authoritative",
+                 "self.fov_deg": "derived", "actors": "authoritative",
+                 "actors.los": "authoritative", "events": "derived"},
+            speed="lockstep", determinism="expected" if self.cfg.get("det_shim", True) else "none",
+            headless=True,
+            units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
+            eye_height=EYE_HEIGHT, aspect=ASPECT,
+            notes="Lockstep inside qagame; server frames 30 Hz, 4 frames per control step, "
+                  "133, 133 or 134 ms on level.time. Determinism holds for a replay from a fresh "
+                  "launch (same seed, same actions, resets included) under det_shim and ASLR off. "
+                  "Two episodes inside one process differ, because Omni-bot keeps state over "
+                  "map_restart. fov_deg is the client default cg_fov 90 at 4:3, constant; the hook "
+                  "does not see zoom. Screenshot uses a spectator client on Xvfb.")
+
+
+ADAPTER_CLASS = EtLegacyAdapter

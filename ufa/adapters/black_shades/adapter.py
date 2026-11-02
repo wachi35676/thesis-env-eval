@@ -1,0 +1,218 @@
+"""UFA adapter for Black Shades 2.5.2 (T1, in-engine C++ hook, lockstep).
+
+The hook (``hook/ufa_hook.cpp``) replaces the shipped frame loop with a request loop
+when UFA_BS_PORT is set. Each control step runs eight fixed 1/60 s game ticks through
+the game's own Game::Tick() and Game::DrawGLScene(), and reports the person array.
+
+The game is Linux here: it runs in WSL Ubuntu under Xvfb, from the working copy at
+D:\\fps-slr\\adapters\\work\\R64227 built by ``hook/build.sh``.
+
+Game frame: x and z span the ground and y is up, with camera.rotation 0 facing -z.
+Canonical frame: x = game x, y = -game z, z = game y. That keeps the frame right
+handed. ``camera.rotation`` grows to the right, so yaw_deg = 90 - rotation, and
+``camera.rotation2`` grows downward, so pitch_deg = -rotation2.
+"""
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+from typing import Any, Mapping
+
+from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
+                      make_capabilities, run_wsl)
+from ufa.contract import Action, STEP_S, make_event, wrap_deg
+
+PORT_BLOCK = (40180, 40199)
+XVFB_DISPLAY = 309
+WORK_WSL = "/mnt/d/fps-slr/adapters/work/R64227"
+BINARY = f"{WORK_WSL}/inst/bin/blackshades"
+HOME_WSL = "/root/ufa-R64227-home"       # config and score files of the hooked run
+
+TICKS_PER_STEP = 8                        # 8 / 60 s = 133.3 ms
+WIDTH, HEIGHT = 800, 600                  # the shipped default window
+EYE_HEIGHT = 6.5                          # measured at rest: eye z 7.51, pos z 1.0; game units
+
+WEAPONS = {0: "none", 1: "sniper_rifle", 2: "assault_rifle", 3: "magnum", 4: "handgun",
+           5: "grenade", 6: "knife", 7: "shotgun"}
+KIND = {"assassin": "enemy_ai", "zombie": "enemy_ai", "civilian": "npc", "vip": "npc"}
+TEAM = {"assassin": "assassins", "zombie": "zombies", "civilian": "civilians", "vip": "vip"}
+
+
+def _pos(v: list[float]) -> list[float]:
+    """Game (x, y up, z) to canonical (x, y, z up)."""
+    return [v[0], -v[2], v[1]]
+
+
+def _detail(text: str) -> Any:
+    """Turn the hook's comma separated marks into a dict, for filtering by a reader."""
+    if not text:
+        return None
+    parts = text.split(",")
+    out: dict[str, Any] = {}
+    for mark in parts:
+        if mark == "friendly_fire":
+            out["friendly_fire"] = True
+        elif mark == "corpse":
+            out["corpse"] = True
+        elif mark == "bleed":
+            out["bleed"] = True          # health lost after an earlier hit by this source
+        elif mark == "bullet_absorbed":
+            out["bullet_absorbed"] = True  # the game restores person 0 to 100 on a bullet hit
+        elif mark == "hazard_or_own_grenade":
+            out["hazard"] = True         # own grenade or a fall: no person is the source
+    if not out:
+        return text
+    if parts[-1] in KIND:
+        out["victim"] = parts[-1]
+    return out
+
+
+class BlackShadesAdapter(Adapter):
+    name = "black_shades"
+    tier = "T1"
+    engine = "custom C++ with Zig 0.11 (Black Shades 2.5.2)"
+
+    def __init__(self) -> None:
+        self._procs: ProcessGroup | None = None
+        self._ch: JsonLineChannel | None = None
+        self._xvfb: Xvfb | None = None
+        self._last: dict[str, Any] | None = None
+        self._time0 = 0.0                 # level timer at the reset observation
+        self.config: dict[str, Any] = {}
+
+    # ------------------------------------------------------------------ lifecycle
+    def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self.config = {"port_block": PORT_BLOCK, "display": XVFB_DISPLAY, "mission": 0,
+                       "connect_timeout": 60.0, **(config or {})}
+        lo, hi = self.config["port_block"]
+        port = find_free_port(lo, hi)
+        self._procs = ProcessGroup(label=self.name)
+        self._xvfb = Xvfb(int(self.config["display"]), self._procs, width=WIDTH, height=HEIGHT)
+        self._xvfb.start()
+        run_wsl(f"mkdir -p {HOME_WSL}/config {HOME_WSL}/data", timeout=20)
+        env = {**self._xvfb.env(), "UFA_BS_PORT": str(port), "ALSOFT_DRIVERS": "null",
+               "XDG_CONFIG_HOME": f"{HOME_WSL}/config", "XDG_DATA_HOME": f"{HOME_WSL}/data",
+               "LIBGL_ALWAYS_SOFTWARE": "1"}
+        proc = self._procs.start([BINARY], cwd=WORK_WSL, env=env, wsl=True,
+                                 log_path=self.config.get("log_path"))
+        # The Windows side of the WSL localhost relay accepts before the game listens and
+        # then drops the socket, so a cold start must wait for the listener inside WSL.
+        deadline = time.monotonic() + float(self.config["connect_timeout"])
+        while True:
+            if proc.poll() is not None:
+                raise ConnectionError("game exited before listening")
+            r = run_wsl(f"ss -ltnH 'sport = :{port}' | grep -q LISTEN && echo up", timeout=20)
+            if "up" in r.stdout:
+                break
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"game not listening on {port}")
+            time.sleep(0.25)
+        self._ch = JsonLineChannel.connect("127.0.0.1", port,
+                                           timeout=float(self.config["connect_timeout"]),
+                                           io_timeout=60.0, alive=lambda: proc.poll() is None)
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        raw = self._call({"cmd": "reset", "seed": int(seed),
+                          "mission": int(self.config.get("mission", 0))})
+        self._time0 = float(raw["timeremaining"])
+        self._last = self._to_canonical(raw)
+        return self._last
+
+    def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        # jump stays 0: the game has no jump, and an unsupported field must be a no-op.
+        # The hook still maps slot 4 to the dive; nothing here sends it.
+        a = [action.move, action.turn, action.pitch, action.fire, 0,
+             action.crouch, action.reload, action.use, action.next_weapon]
+        raw = self._call({"cmd": "step", "a": a, "ticks": TICKS_PER_STEP})
+        self._last = self._to_canonical(raw)
+        return self._last, self._last["events"]
+
+    def close(self) -> None:
+        if self._ch is not None:
+            try:
+                self._ch.send({"cmd": "close"})
+            except Exception:
+                pass
+            self._ch.close()
+            self._ch = None
+        if self._procs is not None:
+            try:
+                self._procs.close()
+            except Exception:
+                pass
+            self._procs = None
+        self._xvfb = None
+
+    def capabilities(self) -> dict[str, Any]:
+        auth = "authoritative"
+        return make_capabilities(
+            tier=self.tier, engine=self.engine,
+            actions=["move", "turn", "pitch", "fire", "crouch", "reload", "use"],
+            obs={"self.pos": auth, "self.yaw_deg": auth, "self.pitch_deg": auth,
+                 "self.hp": auth, "self.fov_deg": auth, "actors": auth,
+                 "actors.los": auth, "events": "derived"},
+            speed="lockstep", determinism="expected", headless=False,
+            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            eye_height=EYE_HEIGHT, aspect=WIDTH / HEIGHT,
+            notes="Lockstep at 60 Hz through the game's own Tick and Draw. Needs a GL "
+                  "window, so it runs under Xvfb. No jump exists, so jump is a no-op; "
+                  "the game's dive is not reachable through the contract. next_weapon "
+                  "exists only behind the game's debug flag. use is disarm, or taking a "
+                  "gun from a body when crouched. game_time_s reads the level timer. "
+                  "Bots target the VIP, never the player, and a bullet that strikes the "
+                  "player is absorbed by the game: see ADAPTER.md.")
+
+    def screenshot(self, path: str | os.PathLike[str]) -> bool:
+        if self._xvfb is None:
+            return False
+        return bool(self._xvfb.screenshot(Path(path)))
+
+    # ------------------------------------------------------------------ internals
+    def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
+        if self._ch is None:
+            raise RuntimeError("adapter not launched")
+        reply = self._ch.request(msg, timeout=60.0)
+        if "error" in reply:
+            raise RuntimeError(f"game error: {reply['error']}")
+        return reply
+
+    def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
+        s = raw["self"]
+        tick = int(raw["tick"])
+        pitch = max(-90.0, min(90.0, -float(s["rot2"])))
+        ammo = int(s["ammo"])
+        me = {"pos": _pos(s["pos"]), "yaw_deg": wrap_deg(90.0 - float(s["rot"])),
+              "pitch_deg": pitch, "vel": _pos(s["vel"]), "hp": float(s["health"]),
+              "hp_max": 100.0, "armor": None, "weapon": WEAPONS.get(s["gun"], str(s["gun"])),
+              "ammo_mag": max(ammo, 0), "ammo_reserve": int(s["reloads"]),
+              "alive": float(s["health"]) > 0.0, "crouched": int(s["anim"]) == 7,
+              "fov_deg": 10.0 if s["zoom"] else 90.0}
+        actors = []
+        for a in raw["actors"]:
+            t = a["type"]
+            actors.append({"id": int(a["id"]), "kind": KIND.get(t, "npc"), "pos": _pos(a["pos"]),
+                           "alive": float(a["health"]) > 0.0 and bool(a["existing"]),
+                           "team": TEAM.get(t),
+                           "hp": float(a["health"]),
+                           "hostile": t in ("assassin", "zombie"),
+                           "los": a["los"] == 1})
+        events = [make_event(e["type"], e["tick"],
+                             None if e["source"] < 0 else e["source"],
+                             None if e["target"] < 0 else e["target"],
+                             e["amount"], _detail(e["detail"])) for e in raw["events"]]
+        reason = raw.get("reason") or None
+        # The game's own clock: Tick() lowers timeremaining by the frame multiplier.
+        game_time = self._time0 - float(raw["timeremaining"])
+        return {"tick": tick, "game_time_s": game_time, "self": me, "actors": actors,
+                "events": events, "episode": {"done": bool(raw["done"]), "reason": reason},
+                "extra": {"mission": raw["mission"], "score": raw["score"],
+                          "time_remaining_s": raw["timeremaining"],
+                          "eye": _pos(s["eye"]), "facing": _pos(s["facing"]),
+                          "eye_height_now": float(s["eye"][1]) - float(s["pos"][1]),
+                          "aiming": bool(s["aiming"]), "aim_amount": s["aimamount"],
+                          "reloading_s": s["reloading"],
+                          "view_distance": raw["viewdistance"], "step_s": STEP_S}}
+
+
+ADAPTER_CLASS = BlackShadesAdapter

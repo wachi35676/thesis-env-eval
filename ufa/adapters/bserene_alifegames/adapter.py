@@ -1,0 +1,180 @@
+"""UFA adapter for bSerene (alifegames), tier T1.
+
+The game is rebuilt from its GPL source with a hook behind ``hook/apply.py`` (see ADAPTER.md).
+The hook owns the main loop's keyboard, clock and message pump. One control step is eight
+passes of the game's own RunGame loop at a virtual 60 Hz, so the game is in true lockstep.
+The executable is a plain Win32 program that opens no window and uses no DirectX, so it runs
+natively on Windows with no display at all.
+"""
+from __future__ import annotations
+
+import math
+import os
+import struct
+import zlib
+from pathlib import Path
+from typing import Any, Mapping
+
+from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
+from ufa.contract import STEP_S, Action, make_event
+
+GAME_DIR = Path(r"D:\fps-slr\adapters\work\R63008\game")
+EXE = GAME_DIR / "Game_ufa.exe"
+PORT_BLOCK = (40240, 40259)
+EYE_HEIGHT = 2.0              # the camera sits at y = 2 on flat ground (World::World)
+FOV_V_DEG = 2.0 * math.degrees(math.atan(0.75))   # field 1.0 at 640 x 480: 90 deg wide, 73.74 high
+SHOT_ENERGY = 7.0             # ENERGYNEEDFORSHOT
+TURN_DEG = 0.15 * 2.0 * math.degrees(STEP_S)      # TURNRUNSPEED * runspeed (MINrs) per step
+
+
+class BsereneAdapter(Adapter):
+    name = "bserene_alifegames"
+    tier = "T1"
+    engine = "custom C++ (Direct3D Retained Mode replaced by a null layer)"
+
+    def __init__(self) -> None:
+        self._procs: ProcessGroup | None = None
+        self._ch: JsonLineChannel | None = None
+        self._last: dict[str, Any] | None = None
+        self._prev_pos: list[float] | None = None
+        self.config: dict[str, Any] = {}
+
+    # ------------------------------------------------------------------ lifecycle
+    def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self.config = {"arena": 1, "difficulty": 100, "max_steps": 0, "port_block": PORT_BLOCK,
+                       "connect_timeout": 20.0, **(config or {})}
+        if not EXE.exists():
+            raise FileNotFoundError(f"{EXE} is missing, run ufa/adapters/{self.name}/hook/apply.py")
+        lo, hi = self.config["port_block"]
+        port = find_free_port(lo, hi)
+        self._procs = ProcessGroup(label=self.name)
+        proc = self._procs.start([str(EXE)], cwd=GAME_DIR, env={"UFA_PORT": str(port)},
+                                 log_path=self.config.get("log_path"))
+        self._ch = JsonLineChannel.connect("127.0.0.1", port,
+                                           timeout=float(self.config["connect_timeout"]),
+                                           io_timeout=30.0, alive=lambda: proc.poll() is None)
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        raw = self._call({"cmd": "reset", "seed": int(seed) & 0x7FFFFFFF,
+                          "arena": int(self.config["arena"]),
+                          "difficulty": int(self.config["difficulty"]),
+                          "max_steps": int(self.config["max_steps"])})
+        self._prev_pos = None
+        self._last = self._to_canonical(raw)
+        return self._last
+
+    def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        msg: dict[str, Any] = {"cmd": "step"}
+        msg.update(action.to_dict())
+        raw = self._call(msg)
+        self._last = self._to_canonical(raw)
+        return self._last, self._last["events"]
+
+    def close(self) -> None:
+        if self._ch is not None:
+            try:
+                self._ch.send({"cmd": "close"})
+            except Exception:
+                pass
+            self._ch.close()
+            self._ch = None
+        if self._procs is not None:
+            self._procs.close()
+            self._procs = None
+
+    def capabilities(self) -> dict[str, Any]:
+        return make_capabilities(
+            tier=self.tier, engine=self.engine,
+            actions=["move", "turn", "fire", "jump", "use"],
+            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+                 "self.pitch_deg": "authoritative", "self.hp": "authoritative",
+                 "self.armor": "authoritative", "self.fov_deg": "authoritative",
+                 "self.ammo_mag": "derived", "self.vel": "derived",
+                 "actors": "authoritative", "actors.los": "authoritative",
+                 "events": "authoritative"},
+            speed="lockstep", determinism="expected", headless=True,
+            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            eye_height=EYE_HEIGHT, aspect=640 / 480,
+            turn_deg={"slow": round(TURN_DEG, 3), "fast": round(TURN_DEG, 3)},
+            notes="Rebuilt from source with a null retained-mode layer. The view never pitches. "
+                  "jump is F7 levitation. use drops a bomb crystal (F6) when one is carried, otherwise converts energy to health (F4). The weapon reloads by itself in 1 s. "
+                  "Turn is capped at the shipped 0.3 rad/s.")
+
+    # ------------------------------------------------------------------ internals
+    def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
+        if self._ch is None:
+            raise RuntimeError("adapter not launched")
+        reply = self._ch.request(msg, timeout=60.0)
+        if "error" in reply:
+            raise RuntimeError(f"game error: {reply['error']}")
+        return reply
+
+    def _to_canonical(self, r: dict[str, Any]) -> dict[str, Any]:
+        """Game axes are x and z on the ground, y up, angle from +x towards +z, radians.
+        Seen from above that is counter-clockwise, so canonical (x, y, z) = (x, z, y)."""
+        pos = [float(r["x"]), float(r["z"]), float(r["y"]) - EYE_HEIGHT]
+        vel = None
+        if self._prev_pos is not None:
+            vel = [round((a - b) / STEP_S, 4) for a, b in zip(pos, self._prev_pos)]
+        self._prev_pos = pos
+        yaw = float(r["yaw"])
+        if yaw <= -180.0:
+            yaw += 360.0
+        actors = []
+        for a in r["actors"]:
+            selene = a["n"] == 0
+            actors.append({"id": "selene" if selene else f"monster{a['n']}",
+                           "kind": "npc" if selene else "enemy_ai",
+                           "team": "player" if selene else "monsters",
+                           "pos": [float(a["x"]), float(a["z"]), float(a["y"]) - (EYE_HEIGHT if selene else 0.0)],
+                           "hp": float(a["hp"]), "alive": bool(a["a"]),
+                           "hostile": not selene, "los": bool(a["los"])})
+        events = []
+        for e in r["events"]:
+            events.append(make_event(e["type"], int(e["tick"]), e["source"] or None,
+                                     e["target"] or None, e["amount"], e["detail"] or None))
+        reason = r["reason"] or None
+        return {
+            "tick": int(r["tick"]), "game_time_s": float(r["game_time_s"]),
+            "self": {"pos": pos, "yaw_deg": yaw, "pitch_deg": 0.0, "vel": vel,
+                     "hp": float(r["hp"]), "hp_max": None, "armor": float(r["armor"]),
+                     "weapon": "projectile", "ammo_mag": int(float(r["energy"]) // SHOT_ENERGY),
+                     "ammo_reserve": None, "alive": not r["dead"], "crouched": None,
+                     "fov_deg": FOV_V_DEG},
+            "actors": actors, "events": events,
+            "episode": {"done": bool(r["done"]), "reason": reason},
+            "extra": {"energy": float(r["energy"]), "reload_s": float(r["reload"]),
+                      "crystals": int(r["crystals"]), "credits": int(r["credits"]),
+                      "invis_time_s": float(r["invis_s"]), "invisible": bool(r["invisible"]),
+                      "levitating": bool(r["levitating"]), "falling": bool(r["falling"]),
+                      "score": int(r["score"]), "monsters_live": int(r["live"]),
+                      "monsters_dead": int(r["deadm"]), "monsters_at_start": int(r["mstart"]),
+                      "arena_half_extent": float(r["extent"]), "render_radius": float(r["rr"]),
+                      "arena": int(r["arena"]), "difficulty": int(r["difficulty"]),
+                      "eye_height_now": EYE_HEIGHT},
+        }
+
+    # ------------------------------------------------------------------ optional
+    def screenshot(self, path: str | os.PathLike[str]) -> bool:
+        """The agent's first-person view, drawn from the live scene graph by the hook."""
+        if self._ch is None:
+            return False
+        ppm = GAME_DIR / "ufa_shot.ppm"
+        self._call({"cmd": "shot", "path": str(ppm)})
+        data = ppm.read_bytes()
+        parts = data.split(b"\n", 3)
+        w, h = (int(x) for x in parts[1].split())
+        px = parts[3]
+        raw = b"".join(b"\x00" + px[y * w * 3:(y + 1) * w * 3] for y in range(h))
+
+        def chunk(t: bytes, d: bytes) -> bytes:
+            return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+        Path(path).write_bytes(b"\x89PNG\r\n\x1a\n"
+                               + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                               + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+        ppm.unlink(missing_ok=True)
+        return True
+
+
+ADAPTER_CLASS = BsereneAdapter

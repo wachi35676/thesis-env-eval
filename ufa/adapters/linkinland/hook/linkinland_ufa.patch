@@ -1,0 +1,375 @@
+--- a/com/main/MainFrame.java
++++ b/com/main/MainFrame.java
+@@ -68,6 +68,14 @@
+ 	public static void main(String[] args) {
+ 		GameLoader gl=new GameLoader();
+ 		MainFrame mf=new MainFrame(gl,args);
++		if(Ufa.ACTIVE){
++			try {
++				Ufa.serve(mf,args);
++			} catch (java.io.IOException e) {
++				e.printStackTrace();
++				System.exit(1);
++			}
++		}
+ 	}
+ 
+ 	private MainFrame(GameLoader gameLoader,String[] args){
+@@ -77,7 +85,7 @@
+ 
+ 		setTitle(VERSION);
+ 		setSize(WIDTH,HEIGHT+BOTTOM_BORDER);
+-		setLocation(100,10);
++		setLocation(Ufa.ACTIVE?0:100,Ufa.ACTIVE?0:10);
+ 		setLayout(null);
+ 
+ 		center=new JPanel();
+@@ -88,10 +96,12 @@
+ 
+ 		buildBottom();
+ 
+-		addKeyListener(this);
+-		center.addMouseListener(this);
+-		center.addMouseMotionListener(this);
+-		center.addMouseWheelListener(this);
++		if(!Ufa.ACTIVE){
++			addKeyListener(this);
++			center.addMouseListener(this);
++			center.addMouseMotionListener(this);
++			center.addMouseWheelListener(this);
++		}
+ 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+ 
+ 		//no cursor?
+@@ -106,7 +116,7 @@
+ 		setVisible(true);
+ 		requestFocus();
+ 
+-		if(!engine.isAlive()) {
++		if(!engine.isAlive() && !Ufa.ACTIVE) {
+ 			engine.start();
+ 		}
+ 	}
+@@ -189,8 +199,10 @@
+ 		sight_y=HEIGHT/2;
+ 
+ 		try {
+-			robot = new Robot();
+-			robot.mouseMove(sight_x,sight_y);
++			if(!Ufa.ACTIVE){
++				robot = new Robot();
++				robot.mouseMove(sight_x,sight_y);
++			}
+ 
+ 		} catch (AWTException e) {
+ 			e.printStackTrace();
+@@ -335,7 +347,11 @@
+ 			game.MOVZ=game.HEIGHT/2-100;
+ 		}
+ 
+-		draw();
++		if(Ufa.skipDraw()){
++			game.ufaSort();
++		}else{
++			draw();
++		}
+ 
+ 		if(!game.crouch && game.MOVZ<game.HEIGHT/2){
+ 			game.MOVZ=game.HEIGHT/2;
+@@ -487,7 +503,44 @@
+ 		updateTextPanels();
+ 	}
+ 
++	Game ufaGame() {
++		return game;
++	}
++
++	void ufaNewGame(String[] args) {
++		diffX=0;
++		diffY=0;
++		game=new Game(this,args);
++		showLife();
++		updateTextPanels();
++	}
++
++	void ufaLook(double dx,double dy) {
++		diffX+=dx;
++		diffY+=dy;
++	}
++
++	void ufaDraw() {
++		draw();
++		Toolkit.getDefaultToolkit().sync();
++	}
++
++	BufferedImage ufaFrame() {
++		BufferedImage im=new BufferedImage(WIDTH,HEIGHT+BOTTOM_BORDER,BufferedImage.TYPE_INT_RGB);
++		Graphics g=im.getGraphics();
++		g.drawImage(buf,0,0,null);
++		g.translate(0,HEIGHT);
++		bottom.paint(g);
++		g.dispose();
++		return im;
++	}
++
+ 	void gameOver(GameStatistics gameStatistics) {
++
++		if(Ufa.ACTIVE){
++			Ufa.onGameOver();
++			return;
++		}
+ 
+ 		engine.setRunning(false);
+ 		new GameOver(this,gameStatistics);
+--- a/com/main/Game.java
++++ b/com/main/Game.java
+@@ -98,7 +98,7 @@
+ 		scene.init();
+ 		scene.deleteEmptyBlocks();
+ 
+-		weapons=Weapon.loadWeapons();
++		weapons=Ufa.ACTIVE?Weapon.ufaWeapons():Weapon.loadWeapons();
+ 		footSteps=GameSounds.getClip(GameSounds.SOUNDS_DIRECTORY+""+File.separator+"footsteps.wav");
+ 
+ 		observerPoint=new DPoint3D(0,0,0);
+@@ -338,6 +338,10 @@
+ 				continue;
+ 			}
+ 
++			if(Ufa.far(this,bl,nEW_POSX,nEW_POSY,Ufa.MARGIN_BODY)) {
++				continue;
++			}
++
+ 			if(currentZ+BARYCENTRIC_HEIGHT>bl.getMaxZ(currentZ+BARYCENTRIC_HEIGHT)) {
+ 				continue;
+ 			} else if(currentZ+BARYCENTRIC_HEIGHT<bl.getMinZ(currentZ+BARYCENTRIC_HEIGHT)) {
+@@ -380,16 +384,19 @@
+ 					&& !isCHEAT_GOD()) {
+ 				double distance=DPoint3D.calculateNorm(getPlayerDistanceFromObject(nEW_POSX,nEW_POSY,dro));
+ 				if(distance<Monster.REACH) {
++					Ufa.damageTaken(dro);
+ 					hitPlayer();
+ 				}
+ 			}else if(intersection!=null){
+ 
+ 				if(dro.getIndex()==DrawObject.AMMO_INDEX) {
+ 					dro.setVisible(false);
++					Ufa.pickup(dro,"ammo");
+ 					fillAmmo();
+ 					return true;
+ 				}else if(dro.getIndex()==DrawObject.FIRST_AID_KIT_INDEX) {
+ 					dro.setVisible(false);
++					Ufa.pickup(dro,"first_aid_kit");
+ 					fillLife();
+ 					return true;
+ 				}
+@@ -570,6 +577,7 @@
+ 				nearDistance<=weapons[selected_weapon].getRange())
+ 				) {
+ 			gameStatistics.checkKilled(nearestHit);
++			Ufa.shotHit(nearestHit);
+ 		}
+ 
+ 	}
+@@ -646,6 +654,45 @@
+ 		LATERAL_SPEED = lATERAL_SPEED;
+ 	}
+ 
++	/** One pass of the FireThread loop body, run synchronously by the UFA hook. */
++	boolean ufaFireOnce() {
++		if(weapons[selected_weapon].fire(isCHEAT_GOD())) {
++			checkShoot(mainFrame.sight_x,mainFrame.sight_y);
++			mainFrame.updateTextPanels();
++			return true;
++		}
++		return false;
++	}
++
++	/** The two sorts draw() does every frame; collision and height read the sorted order. */
++	void ufaSort() {
++		if(scene.map==null) {
++			return;
++		}
++		Arrays.sort(scene.map.blocks,new BlockComparator(POSX,POSY));
++		Collections.sort(scene.objects,new ObjectsComparator(POSX,POSY));
++	}
++
++	Scene ufaScene() {
++		return scene;
++	}
++
++	double ufaZ() {
++		return currentZ;
++	}
++
++	int ufaSelected() {
++		return selected_weapon;
++	}
++
++	Weapon[] ufaWeapons() {
++		return weapons;
++	}
++
++	int ufaMaxLife() {
++		return MAX_LIFE;
++	}
++
+ 	private boolean keepFire=false;
+ 	void fire(MainFrame mainFrame) {
+ 
+@@ -751,6 +798,10 @@
+ 			Block bl = blocks[i];
+ 
+ 			if(bl==null){
++				continue;
++			}
++
++			if(Ufa.far(this,bl,PX,PY,Ufa.MARGIN_POINT)) {
+ 				continue;
+ 			}
+ 
+--- a/com/Monster.java
++++ b/com/Monster.java
+@@ -34,7 +34,7 @@
+ 
+ 	private ScreamingThread screaming=null;
+ 	private Clip screamingClip=null;
+-	boolean isScreamingAllowed=true;
++	boolean isScreamingAllowed=!com.main.Ufa.ACTIVE;
+ 
+ 	public Monster(){
+ 		//DO NOTHING
+@@ -158,7 +158,7 @@
+ 
+ 	private void resurrection() {
+ 
+-		double val=Math.random();
++		double val=com.main.Ufa.random();
+ 
+ 		if(val>resurrection_probability){
+ 
+@@ -167,7 +167,7 @@
+ 			System.out.println("resurrection!");
+ 
+ 			double r=SPAWNING_DISTANCE;
+-			double angle=Math.PI*Math.random();
++			double angle=Math.PI*com.main.Ufa.random();
+ 
+ 			double rx=r*Math.cos(angle);
+ 			double ry=r*Math.sin(angle);
+@@ -179,6 +179,7 @@
+ 					cm.translate(rx,ry,0);
+ 				}
+ 			}
++			com.main.Ufa.respawned(this);
+ 		}
+ 	}
+ 
+--- a/com/sound/GameSounds.java
++++ b/com/sound/GameSounds.java
+@@ -16,6 +16,10 @@
+ 
+ 
+ 	public static Clip getClip(String file){
++
++		if(com.main.Ufa.ACTIVE) {
++			return com.main.Ufa.nullClip();
++		}
+ 
+ 		File shotSoundFile=new File(file);
+ 		AudioInputStream ais;
+--- a/com/scene/Scene.java
++++ b/com/scene/Scene.java
+@@ -25,6 +25,8 @@
+ 
+ 	private Game game=null;
+ 	private CubicMesh[][] object3D;
++	private static CubicMesh[][] ufaObject3D=null;
++	private static Texture[] ufaObjectTextures=null;
+ 	public Texture[] objectTextures;
+ 	public static Texture[] wallTextures;
+ 	public static  Texture[] worldTextures;
+@@ -43,8 +45,17 @@
+ 	public void init(){
+ 
+ 		GameLoader gameLoader = game.getMainFrame().getGameLoader();
+-		loadObjectMeshes();
+-		loadTextures();
++		if(com.main.Ufa.ACTIVE && ufaObject3D!=null) {
++			object3D=ufaObject3D;
++			objectTextures=ufaObjectTextures;
++		} else {
++			loadObjectMeshes();
++			loadTextures();
++			if(com.main.Ufa.ACTIVE) {
++				ufaObject3D=object3D;
++				ufaObjectTextures=objectTextures;
++			}
++		}
+ 		loadScene(gameLoader);
+ 	}
+ 
+--- a/com/scene/Weapon.java
++++ b/com/scene/Weapon.java
+@@ -48,6 +48,27 @@
+ 	static{
+ 		reload_audio=GameSounds.getClip(GameSounds.SOUNDS_DIRECTORY+""+File.separator+"reload.wav");
+ 
++	}
++
++	private static Weapon[] ufaCache=null;
++	private int ufaAmmo=0;
++	private int ufaLoaded=0;
++
++	/** Armed only: the first call loads, later calls restore the starting ammunition. */
++	public static Weapon[] ufaWeapons(){
++		if(ufaCache==null){
++			ufaCache=loadWeapons();
++			for (int i = 0; i < ufaCache.length; i++) {
++				ufaCache[i].ufaAmmo=ufaCache[i].AMMO;
++				ufaCache[i].ufaLoaded=ufaCache[i].LOADED_AMMO;
++			}
++		}
++		for (int i = 0; i < ufaCache.length; i++) {
++			ufaCache[i].AMMO=ufaCache[i].ufaAmmo;
++			ufaCache[i].LOADED_AMMO=ufaCache[i].ufaLoaded;
++			ufaCache[i].cock();
++		}
++		return ufaCache;
+ 	}
+ 
+ 	public static Weapon[] loadWeapons(){
+--- a/com/main/loader/GameLoader.java
++++ b/com/main/loader/GameLoader.java
+@@ -126,7 +126,9 @@
+ 
+ 		buildLevelPanel(r,centerRight);
+ 
+-		setVisible(true);
++		if(!com.main.Ufa.ACTIVE) {
++			setVisible(true);
++		}
+ 	}
+ 
+ 	private void buildLevelPanel(int r, JPanel center2) {
+@@ -201,6 +203,10 @@
+ 
+ 	public String getMap(){
+ 
++		if(com.main.Ufa.ACTIVE) {
++			return com.main.Ufa.MAP;
++		}
++
+ 		if(selectedIndex>=0) {
+ 			return mapRadios[selectedIndex].getActionCommand();
+ 		}
+@@ -224,6 +230,9 @@
+ 	}
+ 
+ 	public int getGameLevel() {
++		if(com.main.Ufa.ACTIVE) {
++			return com.main.Ufa.LEVEL;
++		}
+ 		if(chooseLevelEasy.isSelected()) {
+ 			return Game.LEVEL_EASY;
+ 		}else if(chooseLevelNormal.isSelected()){

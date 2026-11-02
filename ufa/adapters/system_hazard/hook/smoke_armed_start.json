@@ -1,0 +1,444 @@
+{
+  "ufa_contract": "1.0",
+  "adapter_spec": "ufa.adapters.system_hazard.adapter",
+  "started_at": "2026-11-03T03:26:18",
+  "host": {
+    "python": "3.12.13",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "args": {
+    "episodes": 3,
+    "steps": 600,
+    "seed": 1,
+    "det_steps": 200,
+    "config": {
+      "armed_start": true
+    },
+    "det_relaunch": false,
+    "humanlike": false,
+    "timeout_s": 1800.0
+  },
+  "phases": {
+    "launch": {
+      "status": "ok",
+      "seconds": 2.828
+    },
+    "capabilities": {
+      "status": "ok",
+      "seconds": 0.0
+    },
+    "episodes": {
+      "status": "ok",
+      "seconds": 18.766
+    },
+    "determinism": {
+      "status": "ok",
+      "seconds": 4.422
+    },
+    "probes": {
+      "status": "ok",
+      "seconds": 8.25
+    },
+    "screenshot": {
+      "status": "ok",
+      "seconds": 0.187
+    },
+    "close": {
+      "status": "ok"
+    }
+  },
+  "errors": [],
+  "timed_out": false,
+  "adapter": {
+    "class": "SystemHazardAdapter",
+    "name": "system_hazard",
+    "tier": "T1",
+    "engine": "unity-2017.3.1f1-mono"
+  },
+  "capabilities": {
+    "tier": "T1",
+    "engine": "unity-2017.3.1f1-mono",
+    "actions": {
+      "move": true,
+      "turn": true,
+      "pitch": true,
+      "fire": true,
+      "jump": true,
+      "crouch": true,
+      "reload": true,
+      "use": true,
+      "next_weapon": false
+    },
+    "obs": {
+      "self.pos": "authoritative",
+      "self.yaw_deg": "authoritative",
+      "self.pitch_deg": "authoritative",
+      "self.vel": "authoritative",
+      "self.hp": "authoritative",
+      "self.hp_max": "authoritative",
+      "self.ammo_mag": "authoritative",
+      "self.ammo_reserve": "authoritative",
+      "self.fov_deg": "authoritative",
+      "actors": "authoritative",
+      "actors.los": "authoritative",
+      "events": "derived"
+    },
+    "speed": {
+      "mode": "lockstep",
+      "real_time_factor_max": null
+    },
+    "determinism": "expected",
+    "headless": true,
+    "units": "game_units",
+    "units_per_m": null,
+    "humanlike": {
+      "fov_deg": true,
+      "los": true,
+      "supported": true,
+      "eye_height": 1.783,
+      "aspect": 1.7777777777777777,
+      "turn_deg": null
+    },
+    "notes": "Windows player in -batchmode, no window. 8 frames of 1/60 s per step. One gun, so next_weapon is a no-op."
+  },
+  "capability_problems": [],
+  "episodes": {
+    "episodes": [
+      {
+        "episode": 0,
+        "seed": 1,
+        "steps": 600,
+        "wall_s": 3.721,
+        "game_s": 80.0,
+        "alive_fraction": 1.0,
+        "done_reason": null
+      },
+      {
+        "episode": 1,
+        "seed": 2,
+        "steps": 600,
+        "wall_s": 3.721,
+        "game_s": 80.0,
+        "alive_fraction": 1.0,
+        "done_reason": null
+      },
+      {
+        "episode": 2,
+        "seed": 3,
+        "steps": 600,
+        "wall_s": 3.927,
+        "game_s": 80.0,
+        "alive_fraction": 1.0,
+        "done_reason": null
+      }
+    ],
+    "steps": 1800,
+    "wall_s": 11.369,
+    "game_s": 240.0,
+    "steps_per_s": 158.32,
+    "real_time_factor": 21.109,
+    "game_s_per_step": 0.13333
+  },
+  "determinism": {
+    "steps": 200,
+    "relaunched": false,
+    "deterministic": true,
+    "first_divergence_step": null,
+    "diverging_fields": [],
+    "example": null
+  },
+  "probes": {
+    "move": {
+      "status": "pass",
+      "declared_supported": true,
+      "displacement": {
+        "forward": 2.1757,
+        "back": 2.1817,
+        "left": 2.35,
+        "right": 2.3
+      },
+      "noop_drift": 0.0,
+      "threshold": 0.001
+    },
+    "turn": {
+      "status": "pass",
+      "declared_supported": true,
+      "realised_fast_deg_per_step": 20.694,
+      "realised_slow_deg_per_step": 8.047
+    },
+    "pitch": {
+      "status": "pass",
+      "declared_supported": true,
+      "delta_up_deg": 20.785,
+      "delta_down_deg": -14.056
+    },
+    "fire": {
+      "status": "pass",
+      "declared_supported": true,
+      "weapon_fired_events": 12,
+      "ammo_changed": true
+    },
+    "jump": {
+      "status": "pass",
+      "declared_supported": true,
+      "max_rise": 0.596
+    },
+    "crouch": {
+      "status": "pass",
+      "declared_supported": true,
+      "crouched_seen": true,
+      "eye_height_moved": true
+    },
+    "next_weapon": {
+      "status": "unsupported",
+      "declared_supported": false,
+      "weapon_before": "laser_gun",
+      "weapons_after": [
+        "laser_gun"
+      ]
+    },
+    "reload": {
+      "status": "fail",
+      "declared_supported": true,
+      "mag_before": 9,
+      "mag_max_after": 9
+    }
+  },
+  "screenshot": {
+    "ok": true,
+    "path": "D:\\fps-slr\\adapters\\work\\R00149\\dev\\armed\\screenshot.png"
+  },
+  "validation": {
+    "obs_checked": 2354,
+    "obs_invalid": 0,
+    "top_problems": []
+  },
+  "events_seen": {
+    "round_start": 13,
+    "weapon_fired": 85
+  },
+  "sample_obs": {
+    "tick": 0,
+    "game_time_s": 0,
+    "self": {
+      "pos": [
+        -7.418201e-08,
+        0.150223389,
+        0.08712399
+      ],
+      "yaw_deg": 90.0,
+      "pitch_deg": 0.0,
+      "vel": [
+        0,
+        0,
+        0
+      ],
+      "hp": 26,
+      "hp_max": 100,
+      "armor": null,
+      "weapon": "laser_gun",
+      "ammo_mag": 25,
+      "ammo_reserve": 0,
+      "alive": true,
+      "crouched": false,
+      "fov_deg": 60
+    },
+    "actors": [
+      {
+        "id": "e1",
+        "kind": "enemy_ai",
+        "team": "enemy",
+        "pos": [
+          -65.42332,
+          -2.37974358,
+          -4.431445
+        ],
+        "hp": 80,
+        "alive": true,
+        "hostile": true,
+        "los": false,
+        "name": "walker",
+        "centre": [
+          -65.4249,
+          -2.20975113,
+          -2.781445
+        ]
+      },
+      {
+        "id": "e2",
+        "kind": "enemy_ai",
+        "team": "enemy",
+        "pos": [
+          -60.9522247,
+          23.6119518,
+          -4.431446
+        ],
+        "hp": 70,
+        "alive": true,
+        "hostile": true,
+        "los": false,
+        "name": "ranged",
+        "centre": [
+          -60.9522247,
+          23.6119518,
+          -3.88144684
+        ]
+      },
+      {
+        "id": "e3",
+        "kind": "enemy_ai",
+        "team": "enemy",
+        "pos": [
+          -49.14189,
+          -7.867449,
+          -4.42136
+        ],
+        "hp": 150,
+        "alive": true,
+        "hostile": true,
+        "los": false,
+        "name": "ranged",
+        "centre": [
+          -49.14189,
+          -7.867449,
+          -3.87136078
+        ]
+      },
+      {
+        "id": "e4",
+        "kind": "enemy_ai",
+        "team": "enemy",
+        "pos": [
+          -35.20907,
+          0.834499359,
+          -4.431445
+        ],
+        "hp": 80,
+        "alive": true,
+        "hostile": true,
+        "los": false,
+        "name": "walker",
+        "centre": [
+          -35.2040253,
+          1.004425,
+          -2.781445
+        ]
+      },
+      {
+        "id": "e5",
+        "kind": "enemy_ai",
+        "team": "enemy",
+        "pos": [
+          -34.8983536,
+          59.24397,
+          3.601306
+        ],
+        "hp": 400,
+        "alive": true,
+        "hostile": true,
+        "los": false,
+        "name": "turret",
+        "centre": [
+          -35.5458832,
+          60.34045,
+          3.96533966
+        ]
+      },
+      {
+        "id": "e6",
+        "kind": "enemy_ai",
+        "team": "enemy",
+        "pos": [
+          -21.9135036,
+          -20.2797585,
+          0.06855488
+        ],
+        "hp": 80,
+        "alive": true,
+        "hostile": true,
+        "los": false,
+        "name": "walker",
+        "centre": [
+          -21.8352375,
+          -20.1288471,
+          1.7185545
+        ]
+      }
+    ],
+    "events": [
+      {
+        "type": "round_start",
+        "tick": 0,
+        "source": null,
+        "target": null,
+        "amount": null,
+        "detail": "seed 1"
+      }
+    ],
+    "episode": {
+      "done": false,
+      "reason": null
+    },
+    "extra": {
+      "energy_packs": 1,
+      "shots": 0,
+      "hits": 0,
+      "kills_agent": 0,
+      "stamina_lantern": false,
+      "scene": "GamePlay",
+      "grounded": true,
+      "map": "GamePlay",
+      "frames": 0,
+      "eye": [
+        -7.418201e-08,
+        0.150223389,
+        1.87045729
+      ],
+      "eye_height_now": 1.7833333,
+      "aspect": 1.77777779
+    }
+  },
+  "wall_s_total": 35.81,
+  "verdict": {
+    "status": "PASS",
+    "reasons": [],
+    "warnings": [
+      "probe reload: declared supported but failed",
+      "no hit or damage_dealt event: the fire probe only proves a shot was fired, so confirm with a scripted aimer that shots can land, and record hit_verified in STATUS.json"
+    ],
+    "schema_valid": true,
+    "obs_checked": 2354,
+    "obs_invalid": 0,
+    "steps_per_s": 158.32,
+    "real_time_factor": 21.109,
+    "deterministic": true,
+    "probes": {
+      "move": "pass",
+      "turn": "pass",
+      "pitch": "pass",
+      "fire": "pass",
+      "jump": "pass"
+    },
+    "events_seen": [
+      "round_start",
+      "weapon_fired"
+    ],
+    "events_missing": [
+      "damage_dealt",
+      "damage_taken",
+      "kill",
+      "death",
+      "respawn",
+      "pickup",
+      "hit",
+      "objective",
+      "round_end",
+      "level_change",
+      "error"
+    ],
+    "humanlike_supported": true,
+    "speed_mode": "lockstep",
+    "screenshot": "D:\\fps-slr\\adapters\\work\\R00149\\dev\\armed\\screenshot.png",
+    "wall_s_total": 35.81
+  }
+}

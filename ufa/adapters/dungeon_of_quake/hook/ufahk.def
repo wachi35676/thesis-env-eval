@@ -1,0 +1,4 @@
+LIBRARY UFAHK.dll
+EXPORTS
+timeBeginPeriod=winmm.timeBeginPeriod
+timeEndPeriod=winmm.timeEndPeriod

@@ -1,0 +1,146 @@
+{
+ "aimer": {
+  "steps": 3000,
+  "totals": {
+   "weapon_fired": 168,
+   "hit": 85,
+   "hit_amount": 1806.068,
+   "damage_dealt": 85,
+   "damage_dealt_amount": 1806.068,
+   "kill": 14,
+   "damage_taken": 113,
+   "damage_taken_amount": 2810.893000000001,
+   "pickup": 22,
+   "death": 20,
+   "respawn": 20
+  },
+  "kinds": {
+   "damage_taken:enemy": 83,
+   "death:enemy": 19,
+   "damage_taken:self": 10,
+   "damage_taken:hazard": 20,
+   "death:hazard": 1
+  },
+  "weapons": {
+   "Gunblade": 2339,
+   "null": 467,
+   "Grenade Launcher": 22,
+   "Lasergun": 18,
+   "Rocket Launcher": 154
+  },
+  "next_weapon": {
+   "presses": 75,
+   "changed": 15,
+   "seen": [
+    [
+     null,
+     "Gunblade"
+    ],
+    [
+     "Gunblade",
+     "Grenade Launcher"
+    ],
+    [
+     null,
+     "Gunblade"
+    ],
+    [
+     null,
+     "Gunblade"
+    ],
+    [
+     "Gunblade",
+     "Lasergun"
+    ],
+    [
+     null,
+     "Gunblade"
+    ],
+    [
+     "Gunblade",
+     "Rocket Launcher"
+    ],
+    [
+     "Gunblade",
+     "Rocket Launcher"
+    ]
+   ]
+  },
+  "cadence_ms": {
+   "mean": 133.33333333333334,
+   "min": 133,
+   "max": 134,
+   "values": {
+    "133": 2000,
+    "134": 1000
+   }
+  }
+ },
+ "crouch": {
+  "standing": 30.0,
+  "seq": [
+   [
+    12.0,
+    true
+   ],
+   [
+    12.0,
+    true
+   ],
+   [
+    12.0,
+    true
+   ],
+   [
+    12.0,
+    true
+   ],
+   [
+    12.0,
+    true
+   ],
+   [
+    12.0,
+    true
+   ],
+   [
+    30.0,
+    false
+   ],
+   [
+    30.0,
+    false
+   ],
+   [
+    30.0,
+    false
+   ],
+   [
+    30.0,
+    false
+   ],
+   [
+    30.0,
+    false
+   ],
+   [
+    30.0,
+    false
+   ]
+  ]
+ },
+ "determinism_aslr_off": {
+  "steps": 1000,
+  "relaunches": 3,
+  "first_divergence": [
+   null,
+   null
+  ]
+ },
+ "other_seed_differs_at": 0,
+ "determinism_aslr_on": {
+  "steps": 1000,
+  "first_divergence": null,
+  "vs_aslr_off": null
+ }
+}

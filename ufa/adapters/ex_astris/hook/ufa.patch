@@ -1,0 +1,808 @@
+--- a/barcode/src/barcode/gamestate.cpp	2026-11-03 04:31:20.789087269 +0500
++++ b/barcode/src/barcode/gamestate.cpp	2026-11-03 04:31:20.809087265 +0500
+@@ -22,6 +22,8 @@
+ #include <hydra/component/transformcomponent.hpp>
+ 
+ #include <hydra/network/netclient.hpp>
++#include <hydra/ufa.hpp>
++#include <chrono>
+ 
+ using world = Hydra::World::World;
+ 
+@@ -129,6 +131,7 @@
+ 		if (_paused)
+ 			delta = 0;
+ 
++		Hydra::ufaInput().clock += delta; // UFA hook: the time this frame really consumes
+ 		_physicsSystem.tick(delta);
+ 		_cameraSystem.tick(delta);
+ 		_bulletSystem.tick(delta);
+@@ -160,7 +163,11 @@
+ 		_cameraSystem.setCamInternals(*_cc);
+ 		_cameraSystem.setCamDef(_playerTransform->position, forwardVector, upVector, rightVector, *_cc);
+ 
+-		_dgp->render(cameraPos, *_cc, *_playerTransform);
++		if (!Hydra::ufaInput().skipRender) { // UFA: frames nobody will look at skip the 3D pass
++			auto ufaT0 = std::chrono::high_resolution_clock::now();
++			_dgp->render(cameraPos, *_cc, *_playerTransform);
++			Hydra::ufaInput().profDgpMs += std::chrono::duration<double, std::milli>(std::chrono::high_resolution_clock::now() - ufaT0).count();
++		}
+ 
+ 		if (enableHitboxDebug) { 
+ 			for (auto& kv : _hitboxBatch.batch.objects)
+--- a/barcode/src/main.cpp	2026-11-03 04:31:20.841087258 +0500
++++ b/barcode/src/main.cpp	2026-11-03 04:31:20.857087253 +0500
+@@ -43,6 +43,128 @@
+ 	Hydra::World::World::_map.clear();
+ }
+ 
++// ---------------------------------------------------------------- UFA hook
++// Armed only when UFA_CLIENT_CTRL_PORT is set (see hydra/ufa.hpp). Lockstep:
++// the client advances only when the controller sends a step, at a fixed 1/60 s
++// per frame, and replies with authoritative state read from the ECS.
++#include <hydra/ufa.hpp>
++#include <hydra/ufactl.hpp>
++#include <hydra/component/playercomponent.hpp>
++#include <hydra/component/lifecomponent.hpp>
++#include <hydra/component/weaponcomponent.hpp>
++#include <hydra/component/aicomponent.hpp>
++#include <hydra/component/perkcomponent.hpp>
++#include <hydra/component/pickupcomponent.hpp>
++#include <hydra/component/rigidbodycomponent.hpp>
++#include <hydra/component/cameracomponent.hpp>
++#include <hydra/component/transformcomponent.hpp>
++#include <hydra/system/bulletphysicssystem.hpp>
++#include <hydra/network/netclient.hpp>
++#include <btBulletDynamicsCommon.h>
++#include <json.hpp>
++#include <typeinfo>
++#include <cstdlib>
++#include <string>
++
++namespace UfaHook {
++	using json = nlohmann::json;
++	static json vec3(const glm::vec3& v) { return json::array({v.x, v.y, v.z}); }
++
++	static json state(Hydra::IState* st, long long frame) {
++		using world = Hydra::World::World;
++		using namespace Hydra::Component;
++		json s;
++		s["frame"] = frame;
++		const char* sn = "other";
++		if (st) {
++			if (typeid(*st) == typeid(Barcode::GameState)) sn = "game";
++			else if (typeid(*st) == typeid(Barcode::LoseState)) sn = "lose";
++			else if (typeid(*st) == typeid(Barcode::WinState)) sn = "win";
++			else if (typeid(*st) == typeid(Barcode::MenuState)) sn = "menu";
++		}
++		s["state"] = sn;
++		s["shots"] = Hydra::ufaInput().shots;
++		s["clock"] = Hydra::ufaInput().clock;
++		s["net"] = Hydra::Network::NetClient::running;
++		s["player"] = nullptr;
++		json actors = json::array();
++		if (std::string(sn) != "game") { s["actors"] = actors; return s; }
++
++		std::vector<std::shared_ptr<Hydra::World::Entity>> ents;
++		world::getEntitiesWithComponents<PlayerComponent, TransformComponent, CameraComponent>(ents);
++		glm::vec3 eye(0);
++		Hydra::World::EntityID selfId = 0;
++		if (!ents.empty()) {
++			auto e = ents[0];
++			selfId = e->id;
++			auto pc = e->getComponent<PlayerComponent>();
++			auto tc = e->getComponent<TransformComponent>();
++			auto cc = e->getComponent<CameraComponent>();
++			eye = tc->position;
++			json p;
++			p["id"] = e->id;
++			p["pos"] = vec3(tc->position);
++			p["yaw"] = cc->cameraYaw;
++			p["pitch"] = cc->cameraPitch;
++			p["fov"] = cc->fov;
++			p["aspect"] = cc->aspect;
++			p["frozen"] = pc->frozen;
++			p["on_ground"] = pc->onGround;
++			if (auto lc = e->getComponent<LifeComponent>()) { p["hp"] = lc->health; p["hp_max"] = lc->maxHP; }
++			if (auto rb = e->getComponent<RigidBodyComponent>()) {
++				auto v = static_cast<btRigidBody*>(rb->getRigidBody())->getLinearVelocity();
++				p["vel"] = json::array({v.x(), v.y(), v.z()});
++			}
++			if (auto we = pc->getWeapon()) if (auto w = we->getComponent<WeaponComponent>()) {
++				p["mag"] = w->currmagammo; p["mag_max"] = w->maxmagammo;
++				p["reserve"] = w->currammo; p["reserve_max"] = w->maxammo;
++				p["reloading"] = w->_isReloading; p["damage"] = w->damage;
++			}
++			if (auto pk = e->getComponent<PerkComponent>()) {
++				p["perks"] = pk->activePerks.size();
++				p["abilities"] = pk->activeAbilities.size();
++			}
++			s["player"] = p;
++		}
++		ents.clear();
++		auto phys = static_cast<Hydra::System::BulletPhysicsSystem*>(Hydra::IEngine::getInstance()->getState()->getPhysicsSystem());
++		world::getEntitiesWithComponents<AIComponent, TransformComponent>(ents);
++		for (auto& e : ents) {
++			auto tc = e->getComponent<TransformComponent>();
++			json a;
++			a["id"] = e->id;
++			a["name"] = e->name;
++			a["pos"] = vec3(tc->position);
++			if (auto lc = e->getComponent<LifeComponent>()) { a["hp"] = lc->health; a["hp_max"] = lc->maxHP; }
++			else { a["hp"] = nullptr; a["hp_max"] = nullptr; }
++			a["los"] = nullptr;
++			if (selfId && phys) {
++				glm::vec3 target = tc->position + glm::vec3(0, 1.5f, 0);
++				glm::vec3 d = target - eye;
++				float len = glm::length(d);
++				if (len > 1e-3f) {
++					glm::vec3 from = eye + d / len * std::min(1.6f, len * 0.5f);
++					auto cb = static_cast<btCollisionWorld::ClosestRayResultCallback*>(phys->rayTestFromTo(from, target));
++					bool los = true;
++					if (cb->hasHit()) {
++						int ui = cb->m_collisionObject ? cb->m_collisionObject->getUserIndex() : -1;
++						float hitDist = cb->m_closestHitFraction * glm::length(target - from);
++						los = (ui == (int)e->id) || (hitDist >= glm::length(target - from) - 1.5f);
++					}
++					delete cb;
++					a["los"] = los;
++				}
++			}
++			actors.push_back(a);
++		}
++		s["actors"] = actors;
++		ents.clear();
++		world::getEntitiesWithComponents<PickUpComponent>(ents);
++		s["pickups"] = ents.size();
++		return s;
++	}
++}
++// ---------------------------------------------------------------- end UFA hook
+ namespace Barcode {
+ 	using namespace Hydra;
+ 
+@@ -71,11 +193,82 @@
+ 			_state->load();
+ 			_quit = false;
+ 
++			// UFA hook state (inert unless UFA_CLIENT_CTRL_PORT is set)
++			auto& ufa = Hydra::ufaInput();
++			Hydra::UfaCtl ufaCtl;
++			int ufaFramesLeft = 0;
++			bool ufaPending = false, ufaRenderAll = std::getenv("UFA_RENDER_ALL") != nullptr;
++			// Nothing reads pixels, so by default no frame is drawn. A step with "render":true draws its last
++			// frame. UFA_PRESENT_ALL restores the old behaviour of drawing the HUD and swapping on every frame.
++			bool ufaPresentAll = std::getenv("UFA_PRESENT_ALL") != nullptr, ufaProf = std::getenv("UFA_PROFILE") != nullptr;
++			bool ufaWantRender = false, ufaZeroDelta = false;
++			auto ufaUiDraw = ImGui::GetIO().RenderDrawListsFn;
++			double ufaProfMs[5] = {0, 0, 0, 0, 0}; // events, runFrame (with the 3D pass), hud, swap, json
++			auto ufaNow = [] { return std::chrono::high_resolution_clock::now(); };
++			auto ufaMs = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
++			long long ufaFrame = 0;
++			if (ufa.active && !ufaCtl.listenAndAccept(std::atoi(std::getenv("UFA_CLIENT_CTRL_PORT"))))
++				return;
+ 			while (!_quit && _state && !_view->isClosed()) {
+ 				auto nowTime = std::chrono::high_resolution_clock::now();
+ 				float delta = std::chrono::duration<float, std::chrono::milliseconds::period>(nowTime - lastTime).count() / 1000.f;
+ 				lastTime = nowTime;
++				if (ufa.active) {
++					delta = 1.0f / 60.0f;
++					while (ufaFramesLeft <= 0) {
++						if (ufaPending) {
++							auto ufaJ0 = ufaNow();
++							auto ufaReply = UfaHook::state(_state.get(), ufaFrame);
++							if (ufaProf) {
++								ufaProfMs[4] = ufaMs(ufaJ0, ufaNow());
++								ufaReply["prof"] = { {"events", ufaProfMs[0]}, {"run_frame", ufaProfMs[1]}, {"dgp", ufa.profDgpMs},
++									{"hud", ufaProfMs[2]}, {"swap", ufaProfMs[3]}, {"state", ufaProfMs[4]} };
++								for (double& m : ufaProfMs) m = 0;
++								ufa.profDgpMs = 0;
++							}
++							ufaCtl.writeLine(ufaReply.dump());
++							ufaPending = false;
++						}
++						std::string line;
++						if (!ufaCtl.readLine(line)) { _quit = true; break; }
++						auto req = [&]{ try { return nlohmann::json::parse(line); } catch (...) { return nlohmann::json(); } }();
++						std::string cmd = req.is_object() ? req.value("cmd", std::string("")) : std::string("");
++						if (cmd == "step") {
++							int n = std::max(1, req.value("frames", 8));
++							ufa.fwd = req.value("fwd", false); ufa.back = req.value("back", false);
++							ufa.left = req.value("left", false); ufa.right = req.value("right", false);
++							ufa.jump = req.value("jump", false); ufa.reload = req.value("reload", false);
++							ufa.fire = req.value("fire", false); ufa.ability = req.value("ability", false);
++							ufa.dyaw = req.value("dyaw", 0.0f) / n; ufa.dpitch = req.value("dpitch", 0.0f) / n;
++							ufaWantRender = req.value("render", false);
++							ufaZeroDelta = false;
++							ufaFramesLeft = n;
++							ufaPending = true;
++						} else if (cmd == "render") {
++							// One drawn frame for a screenshot: no input, and no game time passes.
++							ufa.fwd = ufa.back = ufa.left = ufa.right = ufa.jump = ufa.reload = ufa.fire = ufa.ability = false;
++							ufa.dyaw = ufa.dpitch = 0.0f;
++							ufaWantRender = ufaZeroDelta = true;
++							ufaFramesLeft = 1;
++							ufaPending = true;
++						} else if (cmd == "respawn") {
++							setState<GameState>();
++							ufaCtl.writeLine("{\"ok\":true}");
++						} else if (cmd == "quit") {
++							ufaCtl.writeLine("{\"ok\":true}");
++							_exit(0);
++						} else {
++							ufaCtl.writeLine(UfaHook::state(_state.get(), ufaFrame).dump());
++						}
++					}
++					if (_quit) break;
++					ufa.skipRender = !ufaRenderAll && !(ufaWantRender && ufaFramesLeft == 1);
++					if (ufaZeroDelta) delta = 0.0f;
++					ufaFramesLeft--;
++					ufaFrame++;
++				}
+ 
++				auto ufaT0 = ufaNow();
+ 				{ // Fetch new events
+ 					_view->update(_uiRenderer.get());
+ 					_uiRenderer->newFrame();
+@@ -84,9 +277,21 @@
+ 				_deadSystem.tick(delta);
+ 				_renderer->cleanup();
+ 
++				auto ufaT1 = ufaNow();
+ 				_state->runFrame(delta);
++				auto ufaT2 = ufaNow();
++				const bool ufaPresent = !ufa.active || ufaPresentAll || !ufa.skipRender;
++				if (ufa.active)
++					ImGui::GetIO().RenderDrawListsFn = ufaPresent ? ufaUiDraw : nullptr; // the HUD logic still runs
+ 				_uiRenderer->render(delta);
+-				_view->finalize();
++				auto ufaT3 = ufaNow();
++				if (ufaPresent)
++					_view->finalize();
++				if (ufaProf) {
++					auto ufaT4 = ufaNow();
++					ufaProfMs[0] += ufaMs(ufaT0, ufaT1); ufaProfMs[1] += ufaMs(ufaT1, ufaT2);
++					ufaProfMs[2] += ufaMs(ufaT2, ufaT3); ufaProfMs[3] += ufaMs(ufaT3, ufaT4);
++				}
+ 
+ 				if (_newState) {
+ 					_uiRenderer->reset();
+@@ -178,9 +383,15 @@
+ 	(void)argv;
+ 	try {
+ 		reportMemoryLeaks();
+-		srand(time(NULL));
++		const char* ufaSeed = std::getenv("UFA_SEED"); // UFA hook
++		srand(ufaSeed ? (unsigned)std::strtoul(ufaSeed, nullptr, 10) : time(NULL));
+ 		Barcode::Engine engine;
+-		engine.setState<Barcode::MenuState>();
++		if (Hydra::ufaInput().active) { // UFA hook: skip the menu, join the server named by the env
++			if (const char* a = std::getenv("UFA_SERVER_ADDR")) { strncpy(Barcode::GameState::addr, a, sizeof(Barcode::GameState::addr) - 1); }
++			if (const char* p = std::getenv("UFA_SERVER_PORT")) Barcode::GameState::port = std::atoi(p);
++			engine.setState<Barcode::GameState>();
++		} else
++			engine.setState<Barcode::MenuState>();
+ 		engine.run();
+ 		return 0;
+ 	} catch (const char * msg) {
+--- a/hydra/include/hydra/ufa.hpp	2026-11-03 02:16:47.110882963 +0500
++++ b/hydra/include/hydra/ufa.hpp	2026-11-03 04:31:20.889087245 +0500
+@@ -0,0 +1,24 @@
++// UFA hook (Universal FPS Adapter, thesis study). Disarmed unless the process
++// environment holds UFA_CLIENT_CTRL_PORT; when disarmed every patched code path reads
++// the real SDL keyboard and mouse exactly as upstream does.
++#pragma once
++#include <hydra/ext/api.hpp>
++
++namespace Hydra {
++	struct UfaInput {
++		bool active = false;      // true only when UFA_CLIENT_CTRL_PORT is set
++		bool fwd = false, back = false, left = false, right = false;
++		bool jump = false, reload = false, fire = false, ability = false;
++		float dyaw = 0.0f;        // radians added to cameraYaw this frame
++		float dpitch = 0.0f;      // radians added to cameraPitch this frame
++		bool skipRender = false;  // skip the 3D pass on frames nobody will look at
++		long long shots = 0;      // successful player weapon->shoot() calls
++		long long reloads = 0;
++		double clock = 0.0;       // sum of the delta the game itself consumed, in seconds
++		// Server authority: what LifeComponent::applyDamage really did. Counters only.
++		long long hitsAI = 0, hitsSpawner = 0, hitsPlayer = 0, headshots = 0, aiKilled = 0;
++		long long dmgAI = 0, dmgSpawner = 0, dmgPlayer = 0;
++		double profDgpMs = 0.0;   // time in the 3D pass, only read when UFA_PROFILE is set
++	};
++	HYDRA_BASE_API UfaInput& ufaInput();
++}
+--- a/hydra/include/hydra/ufactl.hpp	2026-11-03 02:16:47.110882963 +0500
++++ b/hydra/include/hydra/ufactl.hpp	2026-11-03 04:31:20.925087238 +0500
+@@ -0,0 +1,71 @@
++// UFA hook: a minimal blocking newline-delimited control channel (POSIX only).
++// The process listens on 127.0.0.1:<port>, accepts one controller, and then
++// exchanges one JSON line per request. Used only when a UFA_*_CTRL_PORT is set.
++#pragma once
++#ifdef __linux__
++#include <sys/socket.h>
++#include <netinet/in.h>
++#include <netinet/tcp.h>
++#include <arpa/inet.h>
++#include <unistd.h>
++#include <cstring>
++#include <cstdio>
++#include <string>
++
++namespace Hydra {
++	class UfaCtl {
++	public:
++		bool listenAndAccept(int port) {
++			int ls = socket(AF_INET, SOCK_STREAM, 0);
++			if (ls < 0) return false;
++			int one = 1;
++			setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
++			sockaddr_in a{};
++			a.sin_family = AF_INET;
++			a.sin_port = htons(port);
++			a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++			if (bind(ls, (sockaddr*)&a, sizeof(a)) < 0 || listen(ls, 1) < 0) {
++				perror("ufa: bind/listen");
++				::close(ls);
++				return false;
++			}
++			fprintf(stderr, "UFA control listening on %d\n", port);
++			_fd = accept(ls, nullptr, nullptr);
++			::close(ls);
++			if (_fd < 0) return false;
++			setsockopt(_fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
++			return true;
++		}
++		// Blocking read of one line (without the newline). False on EOF.
++		bool readLine(std::string& out) {
++			out.clear();
++			for (;;) {
++				size_t nl = _buf.find('\n');
++				if (nl != std::string::npos) {
++					out = _buf.substr(0, nl);
++					_buf.erase(0, nl + 1);
++					return true;
++				}
++				char tmp[4096];
++				ssize_t n = recv(_fd, tmp, sizeof(tmp), 0);
++				if (n <= 0) return false;
++				_buf.append(tmp, n);
++			}
++		}
++		bool writeLine(const std::string& s) {
++			std::string m = s + "\n";
++			size_t off = 0;
++			while (off < m.size()) {
++				ssize_t n = send(_fd, m.data() + off, m.size() - off, MSG_NOSIGNAL);
++				if (n <= 0) return false;
++				off += n;
++			}
++			return true;
++		}
++		bool ok() const { return _fd >= 0; }
++	private:
++		int _fd = -1;
++		std::string _buf;
++	};
++}
++#endif
+--- a/hydra/src/ufa.cpp	2026-11-03 02:16:47.110882963 +0500
++++ b/hydra/src/ufa.cpp	2026-11-03 04:31:20.953087232 +0500
+@@ -0,0 +1,9 @@
++#include <hydra/ufa.hpp>
++#include <cstdlib>
++
++namespace Hydra {
++	UfaInput& ufaInput() {
++		static UfaInput in = [] { UfaInput u; u.active = std::getenv("UFA_CLIENT_CTRL_PORT") != nullptr; return u; }();
++		return in;
++	}
++}
+--- a/hydra_graphics/src/system/camerasystem.cpp	2026-11-03 04:31:20.981087226 +0500
++++ b/hydra_graphics/src/system/camerasystem.cpp	2026-11-03 04:31:20.997087223 +0500
+@@ -6,6 +6,7 @@
+ #include <algorithm>
+ 
+ #include <hydra/engine.hpp>
++#include <hydra/ufa.hpp>
+ #include <hydra/view/view.hpp>
+ #include <SDL2/SDL.h>
+ 
+@@ -55,7 +56,12 @@
+ 	for (int_openmp_t i = 0; i < (int_openmp_t)entities.size(); i++) {
+ 		auto cc = entities[i]->getComponent<Hydra::Component::CameraComponent>();
+ 		if (i == 0) {
+-			if (toggleMouse) {
++			if (Hydra::ufaInput().active) {
++				// UFA: the hook supplies the per-frame view deltas; mouse and keys are ignored.
++				auto& u = Hydra::ufaInput();
++				cc->cameraYaw = cc->cameraYaw + u.dyaw;
++				cc->cameraPitch = std::min(std::max(cc->cameraPitch + u.dpitch, glm::radians(-89.9999f)), glm::radians(89.9999f));
++			} else if (toggleMouse) {
+ 				cc->mouseControl = !cc->mouseControl;
+ 				SDL_WarpMouseInWindow(static_cast<SDL_Window*>(view->getHandler()), viewSize.x / 2, viewSize.y / 2);
+ 			} else if (cc->mouseControl) {
+--- a/hydra_physics/src/component/lifecomponent.cpp	2026-11-03 04:31:21.025087217 +0500
++++ b/hydra_physics/src/component/lifecomponent.cpp	2026-11-03 04:31:21.045087214 +0500
+@@ -10,6 +10,10 @@
+ 
+ #include <hydra/component/lifecomponent.hpp>
+ #include <imgui/imgui.h>
++#include <hydra/ufa.hpp>
++#include <hydra/component/perkcomponent.hpp>
++#include <hydra/component/aicomponent.hpp>
++#include <hydra/component/spawnercomponent.hpp>
+ 
+ using namespace Hydra::World;
+ using namespace Hydra::Component;
+@@ -18,6 +22,14 @@
+ 
+ void Hydra::Component::LifeComponent::applyDamage(int damage) {
+ 	health -= damage;
++	// UFA hook: counts only, the health change above is the shipped one. On the server
++	// only the player entity carries a PerkComponent; it has no PlayerComponent there.
++	if (auto e = Hydra::World::World::getEntity(entityID)) {
++		auto& u = Hydra::ufaInput();
++		if (e->getComponent<PerkComponent>()) { u.hitsPlayer++; u.dmgPlayer += damage; }
++		else if (e->getComponent<AIComponent>()) { u.hitsAI++; u.dmgAI += damage; }
++		else if (e->getComponent<SpawnerComponent>()) { u.hitsSpawner++; u.dmgSpawner += damage; }
++	}
+ }
+ 
+ bool Hydra::Component::LifeComponent::statusCheck() {
+--- a/hydra_physics/src/pathing/behaviour.cpp	2026-11-03 04:31:21.085087204 +0500
++++ b/hydra_physics/src/pathing/behaviour.cpp	2026-11-03 04:31:21.101087200 +0500
+@@ -15,6 +15,14 @@
+ #include <glm/gtx/transform.hpp>
+ 
+ #include <btBulletDynamicsCommon.h>
++#include <cstdlib>
++
++// UFA hook: with UFA_SEED set the melee damage roll comes from the seeded rand() stream.
++static unsigned ufaEntropy(std::random_device& rd) {
++	static const bool seeded = std::getenv("UFA_SEED") != nullptr;
++	return seeded ? (unsigned)rand() : rd();
++}
++
+ 
+ Behaviour::Behaviour(std::shared_ptr<Hydra::World::Entity> enemy)
+ {
+@@ -194,7 +202,7 @@
+ 	}
+ 	else
+ 	{
+-		std::mt19937 rng(rd());
++		std::mt19937 rng(ufaEntropy(rd));
+ 		std::uniform_int_distribution<> randDmg(thisEnemy.ai->damage - 1, thisEnemy.ai->damage + 2);
+ 		if (attackTimer > 2.5)
+ 		{
+@@ -361,7 +369,7 @@
+ 	}
+ 	else
+ 	{
+-		std::mt19937 rng(rd());
++		std::mt19937 rng(ufaEntropy(rd));
+ 		std::uniform_int_distribution<> randDmg(thisEnemy.ai->damage - 1, thisEnemy.ai->damage + 2);
+ 		glm::vec3 playerDir = glm::normalize(targetPlayer.transform->position - thisEnemy.transform->position);
+ 
+--- a/hydra_physics/src/system/bulletphysicssystem.cpp	2026-11-03 04:31:21.141087192 +0500
++++ b/hydra_physics/src/system/bulletphysicssystem.cpp	2026-11-03 04:31:21.157087189 +0500
+@@ -26,6 +26,7 @@
+ #include <hydra/component/spawnercomponent.hpp>
+ #include <btBulletDynamicsCommon.h>
+ #include <BulletCollision/CollisionDispatch/btGhostObject.h>
++#include <hydra/ufa.hpp>
+ 
+ inline static btQuaternion cast(const glm::quat& r) { return btQuaternion{r.x, r.y, r.z, r.w}; }
+ inline static btVector3 cast(const glm::vec3& v) { return btVector3{v.x, v.y, v.z}; }
+@@ -245,6 +246,7 @@
+ 
+ 				if (!Hydra::IEngine::getInstance()->getDeadSystem()) {
+ 					lifeComponent->applyDamage(accumulatedDamage);
++					if (headshot) Hydra::ufaInput().headshots++; // UFA hook: count only
+ 				}
+ 
+ 				auto targetEntity = Hydra::World::World::getEntity(lifeComponent->entityID);
+--- a/hydra_physics/src/system/perksystem.cpp	2026-11-03 04:31:21.197087182 +0500
++++ b/hydra_physics/src/system/perksystem.cpp	2026-11-03 04:31:21.213087178 +0500
+@@ -1,4 +1,5 @@
+ #include <hydra/system/perksystem.hpp>
++#include <hydra/ufa.hpp>
+ 
+ #include <imgui/imgui.h>
+ #include <fstream>
+@@ -31,7 +32,7 @@
+ 		}
+ 
+ 		//Use active ability
+-		if (keysArray[SDL_SCANCODE_F] 
++		if ((Hydra::ufaInput().active ? Hydra::ufaInput().ability : (bool)keysArray[SDL_SCANCODE_F]) 
+ 			&& !perks->usedAbilityLastFrame 
+ 			&& !perks->activeAbilities.empty()
+ 			&& perks->activeAbilities[perks->activeAbility]->cooldown <= 0) {
+@@ -56,7 +57,7 @@
+ 			}
+ 		}
+ 
+-		perks->usedAbilityLastFrame = keysArray[SDL_SCANCODE_F];
++		perks->usedAbilityLastFrame = Hydra::ufaInput().active ? Hydra::ufaInput().ability : (bool)keysArray[SDL_SCANCODE_F];
+ 		
+ 		perkDescriptionTimer -= delta;
+ 		if (perkDescriptionTimer > 0){
+--- a/hydra_physics/src/system/playersystem.cpp	2026-11-03 04:31:21.241087173 +0500
++++ b/hydra_physics/src/system/playersystem.cpp	2026-11-03 04:31:21.257087169 +0500
+@@ -18,6 +18,29 @@
+ #include <btBulletDynamicsCommon.h>
+ 
+ #include <hydra/engine.hpp>
++#include <hydra/ufa.hpp>
++
++// UFA: the action override replaces the SDL keyboard only when the hook is armed.
++static inline bool ufaKey(const Uint8* keys, int sc) {
++	auto& u = Hydra::ufaInput();
++	if (!u.active)
++		return keys[sc];
++	switch (sc) {
++	case SDL_SCANCODE_W: return u.fwd;
++	case SDL_SCANCODE_S: return u.back;
++	case SDL_SCANCODE_A: return u.left;
++	case SDL_SCANCODE_D: return u.right;
++	case SDL_SCANCODE_SPACE: return u.jump;
++	case SDL_SCANCODE_R: return u.reload;
++	default: return false;
++	}
++}
++static inline bool ufaFire(bool mouseControl) {
++	auto& u = Hydra::ufaInput();
++	if (!u.active)
++		return mouseControl && (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_LEFT));
++	return u.fire;
++}
+ 
+ using namespace Hydra::System;
+ using namespace Hydra::Component;
+@@ -59,34 +82,34 @@
+ 			glm::vec3 rightDir = glm::vec3(glm::vec4{ 1, 0, 0, 0 } *rotation);
+ 			glm::vec3 right = glm::normalize(glm::vec3(rightDir.x, 0, rightDir.z));
+ 
+-			if (keysArray[SDL_SCANCODE_W])
++			if (ufaKey(keysArray, SDL_SCANCODE_W))
+ 				movement->velocity += movement->movementSpeed * forward * delta;
+ 
+-			if (keysArray[SDL_SCANCODE_R])
++			if (ufaKey(keysArray, SDL_SCANCODE_R))
+ 				weapon->_isReloading = true;
+ 
+-			if (keysArray[SDL_SCANCODE_S]) {
++			if (ufaKey(keysArray, SDL_SCANCODE_S)) {
+ 				movement->velocity -= movement->movementSpeed * forward * delta;
+ 			}
+ 
+-			if (keysArray[SDL_SCANCODE_A])
++			if (ufaKey(keysArray, SDL_SCANCODE_A))
+ 				movement->velocity -= movement->movementSpeed * right * delta;
+ 
+-			if (keysArray[SDL_SCANCODE_D])
++			if (ufaKey(keysArray, SDL_SCANCODE_D))
+ 				movement->velocity += movement->movementSpeed * right * delta;
+ 
+ 			player->lastJump += delta;
+-			if (keysArray[SDL_SCANCODE_SPACE] && player->onGround && player->lastJump >= 0.2f) {
++			if (ufaKey(keysArray, SDL_SCANCODE_SPACE) && player->onGround && player->lastJump >= 0.2f) {
+ 				rbc->setLinearVelocity(btVector3(0, 6, 0));
+ 				player->lastJump = 0;
+ 			}
+ 			player->onGround = false;
+ 
+-			//if (keysArray[SDL_SCANCODE_P])
++			//if (ufaKey(keysArray, SDL_SCANCODE_P))
+ 			//{
+ 			//	perks->newPerks.push_back(Hydra::Component::PerkComponent::PERK_RED);
+ 			//}
+-			//if (keysArray[SDL_SCANCODE_L])
++			//if (ufaKey(keysArray, SDL_SCANCODE_L))
+ 			//{
+ 			//	perks->newPerks.push_back(Hydra::Component::PerkComponent::PERK_GREEN);
+ 			//}
+@@ -95,10 +118,10 @@
+ 			else
+ 				weaponMesh->animationIndex = 0;
+ 
+-			//if (keysArray[SDL_SCANCODE_P])
+-				//perks->newPerks.push_back(Hydra::Component::PerkComponent::PERK_BLINDINGLIGHT);
++			//if (ufaKey(keysArray, SDL_SCANCODE_P))
++				//perks->newPerks.push_back(Hydra::Component::PerkComponent::PERK_BLINDINGLIGHT);
+ 
+-			if (camera->mouseControl && SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_LEFT)) {
++			if (ufaFire(camera->mouseControl)) {
+ 				
+ 				//TODO: Make pretty?
+ 				glm::quat bulletOrientation = glm::angleAxis(-camera->cameraYaw, glm::vec3(0, 1, 0)) * (glm::angleAxis(-camera->cameraPitch, glm::vec3(1, 0, 0)));
+@@ -110,6 +133,7 @@
+ 						float rn = 500;//rand() % 1000;
+ 						rn /= 10000;
+ 
++						Hydra::ufaInput().shots++;
+ 						soundFx->soundsToPlay.push_back("assets/sounds/plazma.ogg");
+ 
+ 						rn *= 0.8;
+@@ -127,10 +151,10 @@
+ 					}
+ 			}
+ 		}
+-		if (!keysArray[SDL_SCANCODE_W]
+-			&& !keysArray[SDL_SCANCODE_S]
+-			&& !keysArray[SDL_SCANCODE_A]
+-			&& !keysArray[SDL_SCANCODE_D]) {
++		if (!ufaKey(keysArray, SDL_SCANCODE_W)
++			&& !ufaKey(keysArray, SDL_SCANCODE_S)
++			&& !ufaKey(keysArray, SDL_SCANCODE_A)
++			&& !ufaKey(keysArray, SDL_SCANCODE_D)) {
+ 			movement->velocity *= delta;
+ 		}
+ 
+--- a/server/include/server/gameserver.hpp	2026-11-03 04:31:21.285087163 +0500
++++ b/server/include/server/gameserver.hpp	2026-11-03 04:31:21.321087156 +0500
+@@ -36,6 +36,9 @@
+ 		inline BarcodeServer::Server* getServer() { return this->_server; }
+ 		void syncEntity(Hydra::World::Entity* entity);
+ 		void deleteEntity(Hydra::World::EntityID ent);
++		// UFA hook: read-only views for the controller
++		inline size_t ufaLevel() const { return level; }
++		inline size_t ufaPlayers() const { return _players.size(); }
+ 	private:
+ 
+ 		std::chrono::time_point<std::chrono::high_resolution_clock> _lastTime;
+--- a/server/src/gameserver.cpp	2026-11-03 04:31:21.361087145 +0500
++++ b/server/src/gameserver.cpp	2026-11-03 04:31:21.377087141 +0500
+@@ -1,4 +1,5 @@
+ #include <server/gameserver.hpp>
++#include <hydra/ufa.hpp>
+ #include <server/packets.hpp>
+ #include <server/tilegeneration.hpp>
+ #include <hydra/component/transformcomponent.hpp>
+@@ -538,6 +539,10 @@
+ 	//Check for new Clients
+ 	auto nowTime = std::chrono::high_resolution_clock::now();
+ 	float delta = std::chrono::duration<float, std::chrono::milliseconds::period>(nowTime - _lastTime).count() / 1000.f;
++	static const bool ufaLockstep = std::getenv("UFA_SERVER_CTRL_PORT") != nullptr; // UFA hook
++	if (ufaLockstep)
++		delta = 1.0f / 30.0f;
++	Hydra::ufaInput().clock += delta; // UFA hook: the time this tick really consumes
+ 	_lastTime = nowTime;
+ 	{
+ 		this->_handleDisconnects();
+@@ -637,6 +642,7 @@
+ 		for (Hydra::World::EntityID eID : _lifeSystem.isKilled()) {
+ 			if (auto e = world::getEntity(eID)) {
+ 				if (auto ai = e->getComponent<Hydra::Component::AIComponent>(); ai) {
++					Hydra::ufaInput().aiKilled++; // UFA hook: count only
+ 					auto oldTransform = e->getComponent<Hydra::Component::TransformComponent>();
+ 					auto oldMesh = e->getComponent<Hydra::Component::MeshComponent>();
+ 					if (!oldTransform || !oldMesh)
+@@ -717,7 +723,8 @@
+ 			this->_sendWorld();
+ 			_packetDelay = 0;
+ 		}
+-		mySleep(1000 / 30);
++		if (!ufaLockstep)
++			mySleep(1000 / 30);
+ 	}
+ 	_sendPathInfo();
+ }
+--- a/server/src/main.cpp	2026-11-03 04:31:21.405087135 +0500
++++ b/server/src/main.cpp	2026-11-03 04:31:21.421087132 +0500
+@@ -12,6 +12,11 @@
+ #include <server/gameserver.hpp>
+ #include <hydra/engine.hpp>
+ #include <server/packets.hpp>
++#include <hydra/ufactl.hpp>
++#include <hydra/ufa.hpp>
++#include <hydra/component/aicomponent.hpp>
++#include <json.hpp>
++#include <cstdlib>
+ 
+ #include <cstdio>
+ #include <chrono>
+@@ -103,7 +108,11 @@
+ }
+ 
+ int main(int argc, char** argv) {
+-	srand(time(NULL));
++	// UFA hook: UFA_SEED, UFA_SERVER_PORT and UFA_SERVER_CTRL_PORT are read only when set.
++	const char* ufaSeed = std::getenv("UFA_SEED");
++	srand(ufaSeed ? (unsigned)std::strtoul(ufaSeed, nullptr, 10) : time(NULL));
++	const char* ufaPort = std::getenv("UFA_SERVER_PORT");
++	const char* ufaCtrl = std::getenv("UFA_SERVER_CTRL_PORT");
+ 	(void)argc;
+ 	(void)argv;
+ 	setup();
+@@ -118,9 +127,50 @@
+ 	//registerComponents_sound(map);
+ 	((GServer::Engine::Bogdan*)engine.getState())->psystem = (void*)(&server._physicsSystem);
+ 	engine._state.point = &onPickUp;
+-	if (server.initialize(4545)) {
++	if (server.initialize(ufaPort ? std::atoi(ufaPort) : 4545)) {
+ 		Hydra::World::World::reset();
+ 		server.start();
++		if (ufaCtrl) {
++			// Lockstep: the controller decides how many fixed 1/30 s ticks run.
++			Hydra::UfaCtl ctl;
++			if (!ctl.listenAndAccept(std::atoi(ufaCtrl)))
++				return 2;
++			std::string line;
++			long long ticks = 0;
++			double tickMs = 0.0;
++			while (ctl.readLine(line)) {
++				nlohmann::json req = [&]{ try { return nlohmann::json::parse(line); } catch (...) { return nlohmann::json(); } }();
++				std::string cmd = req.is_object() ? req.value("cmd", std::string("")) : std::string("");
++				if (cmd == "tick") {
++					int n = req.value("n", 1);
++					for (int i = 0; i < n; i++) {
++						auto t0 = std::chrono::high_resolution_clock::now();
++						server.run();
++						tickMs += std::chrono::duration<double, std::milli>(std::chrono::high_resolution_clock::now() - t0).count();
++						ticks++;
++					}
++				} else if (cmd == "quit") {
++					ctl.writeLine("{\"ok\":true}");
++					break;
++				}
++				nlohmann::json rep;
++				rep["ok"] = true;
++				rep["ticks"] = ticks;
++				auto& u = Hydra::ufaInput();
++				rep["clock"] = u.clock;
++				rep["hits_ai"] = u.hitsAI; rep["dmg_ai"] = u.dmgAI;
++				rep["hits_spawner"] = u.hitsSpawner; rep["dmg_spawner"] = u.dmgSpawner;
++				rep["hits_player"] = u.hitsPlayer; rep["dmg_player"] = u.dmgPlayer;
++				rep["headshots"] = u.headshots; rep["ai_killed"] = u.aiKilled;
++				rep["tick_ms"] = tickMs; tickMs = 0.0;
++				rep["level"] = server.ufaLevel();
++				rep["players"] = server.ufaPlayers();
++				rep["ai"] = Hydra::Component::AIComponent::componentHandler->getActiveComponents().size();
++				ctl.writeLine(rep.dump());
++			}
++			fflush(stdout);
++			_exit(0);
++		}
+ 		while (true) {
+ 			server.run();
+ 		}
+--- a/server/src/tilegeneration.cpp	2026-11-03 04:31:21.457087124 +0500
++++ b/server/src/tilegeneration.cpp	2026-11-03 04:31:21.473087120 +0500
+@@ -4,6 +4,7 @@
+ #include <json.hpp>
+ #include <imgui/imgui.h>
+ #include <algorithm> //std::shuffle
++#include <cstdlib>
+ #include <random> //std::default_random_engine
+ #include <chrono> //std::chrono::system_clock
+ 
+@@ -230,7 +231,7 @@
+ 	world::getEntitiesWithComponents<Hydra::Component::SpawnPointComponent, Hydra::Component::TransformComponent>(entities);
+ 
+ 	//Randomize order
+-	unsigned seed = std::chrono::system_clock::now().time_since_epoch().count();
++	unsigned seed = std::getenv("UFA_SEED") ? (unsigned)rand() : (unsigned)std::chrono::system_clock::now().time_since_epoch().count(); // UFA hook: seeded when armed
+ 	shuffle(entities.begin(), entities.end(), std::default_random_engine(seed));
+ 	for (size_t i = 0; i < entities.size() && playerSpawns.size() < numberOfPlayers; i++) {
+ 		auto sp = entities[i]->getComponent<Hydra::Component::SpawnPointComponent>();
+@@ -252,7 +253,7 @@
+ 	std::vector<std::shared_ptr<Hydra::World::Entity>> entities;
+ 	world::getEntitiesWithComponents<Hydra::Component::SpawnPointComponent, Hydra::Component::TransformComponent>(entities);
+ 	//Randomize order
+-	unsigned seed = std::chrono::system_clock::now().time_since_epoch().count();
++	unsigned seed = std::getenv("UFA_SEED") ? (unsigned)rand() : (unsigned)std::chrono::system_clock::now().time_since_epoch().count(); // UFA hook: seeded when armed
+ 	shuffle(entities.begin(), entities.end(), std::default_random_engine(seed));
+ 
+ 	size_t spawned = 0;
+@@ -421,7 +422,7 @@
+ 		}
+ 	}
+ 
+-	unsigned seed = std::chrono::system_clock::now().time_since_epoch().count();
++	unsigned seed = std::getenv("UFA_SEED") ? (unsigned)rand() : (unsigned)std::chrono::system_clock::now().time_since_epoch().count(); // UFA hook: seeded when armed
+ 	shuffle(entities.begin(), entities.end(), std::default_random_engine(seed));
+ 
+ 	for (size_t i = 0; i < entities.size(); i++) {

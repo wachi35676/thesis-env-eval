@@ -1,0 +1,50 @@
+{
+ "aimer": {
+  "steps": 1500,
+  "seed": 5,
+  "steps_with_los_enemy": 1146,
+  "events": {
+   "weapon_fired": 272,
+   "hit": 61,
+   "damage_dealt": 61,
+   "damage_taken": 57,
+   "death": 10,
+   "respawn": 10,
+   "kill": 3,
+   "pickup": 3
+  },
+  "damage_dealt_total": 726.0,
+  "acc_hits": 61,
+  "acc_shots": 272,
+  "kills": 3,
+  "deaths": 10
+ },
+ "body": {
+  "eye_stand": 26.0,
+  "items_listed": 80,
+  "eye_crouch": 12.0,
+  "crouched_flag": true,
+  "eye_after_release": 26.0,
+  "turn_left_slow_deg": 9.196,
+  "pitch_up_deg": 9.196,
+  "jump_rise": 44.85,
+  "next_weapon_seq": [
+   "nipper",
+   "nipper",
+   "punchy",
+   "punchy",
+   "punchy",
+   "punchy",
+   "punchy",
+   "punchy",
+   "punchy"
+  ],
+  "game_s_per_step": 0.133,
+  "use_step_ok": true
+ },
+ "pointlimit": {
+  "done_at_step": 69,
+  "reason": "intermission",
+  "round_end_seen": true
+ }
+}

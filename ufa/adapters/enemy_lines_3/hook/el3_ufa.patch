@@ -1,0 +1,148 @@
+diff -ruN -x '*.o' src.lf-orig/Makefile src/Makefile
+--- src.lf-orig/Makefile	2026-11-01 00:27:02.664084900 +0500
++++ src/Makefile	2026-11-01 00:27:03.147552500 +0500
+@@ -12,7 +12,7 @@
+ 
+ all: $(TARGET)
+ 
+-OFILES = audio.o config.o container.o entity.o font_data.o font.o font_ogl.o font_ttf.o frustum.o game.o help.o hiscore.o main.o mapbase.o map.o mapswitch.o menu.o random.o shot.o skybox.o sphere.o tile.o timeoutlist.o tips.o util.o generators/hole.o generators/intreg1.o generators/invert.o generators/lab.o generators/pyr.o generators/randomize_height.o generators/stamp.o generators/util.o elements/energy.o elements/goal_keys.o elements/goal_kills.o elements/goal_survive.o elements/interval.o elements/level.o elements/score.o elements/supercharge.o elements/timeleft.o models/block1_e.o models/block1_n.o models/block1_r.o models/block1_s.o models/block1_w.o models/block2_e.o models/block2_n.o models/block2_r.o models/block2_s.o models/block2_w.o models/block3_e.o models/block3_n.o models/block3_r.o models/block3_s.o models/block3_w.o models/floor1.o models/key.o models/pill.o models/robot.o models/skip.o models/weapon.o tweak/tweak_release.o
++OFILES = audio.o config.o container.o entity.o font_data.o font.o font_ogl.o font_ttf.o frustum.o game.o help.o hiscore.o main.o mapbase.o map.o mapswitch.o menu.o random.o shot.o skybox.o sphere.o tile.o timeoutlist.o tips.o util.o generators/hole.o generators/intreg1.o generators/invert.o generators/lab.o generators/pyr.o generators/randomize_height.o generators/stamp.o generators/util.o elements/energy.o elements/goal_keys.o elements/goal_kills.o elements/goal_survive.o elements/interval.o elements/level.o elements/score.o elements/supercharge.o elements/timeleft.o models/block1_e.o models/block1_n.o models/block1_r.o models/block1_s.o models/block1_w.o models/block2_e.o models/block2_n.o models/block2_r.o models/block2_s.o models/block2_w.o models/block3_e.o models/block3_n.o models/block3_r.o models/block3_s.o models/block3_w.o models/floor1.o models/key.o models/pill.o models/robot.o models/skip.o models/weapon.o tweak/tweak_release.o ufa_hook.o
+ 
+ $(TARGET): $(OFILES)
+ 	$(CXX) -o $(TARGET) $(OFILES) $(LDFLAGS)
+diff -ruN -x '*.o' src.lf-orig/container.h src/container.h
+--- src.lf-orig/container.h	2026-11-01 00:27:02.621384800 +0500
++++ src/container.h	2026-11-01 00:27:03.080834500 +0500
+@@ -15,6 +15,7 @@
+ 
+ 
+ class Container {
++	friend struct UfaAccess;
+ 	std::list <Entity *> entities;
+ 	Game *game;
+ public:
+diff -ruN -x '*.o' src.lf-orig/elements/energy.h src/elements/energy.h
+--- src.lf-orig/elements/energy.h	2026-11-01 00:27:02.502378700 +0500
++++ src/elements/energy.h	2026-11-01 00:28:27.449888800 +0500
+@@ -15,6 +15,7 @@
+ // health, laser energy etc.
+ 
+ class Energy {
++	friend struct UfaAccess;
+ 	unsigned int max;
+ 	unsigned int current;
+ 
+diff -ruN -x '*.o' src.lf-orig/game.cc src/game.cc
+--- src.lf-orig/game.cc	2026-11-01 00:27:02.648496100 +0500
++++ src/game.cc	2026-11-01 00:27:03.147552500 +0500
+@@ -16,6 +16,7 @@
+ #include "audio.h"
+ #include "timeoutlist.h"
+ #include "hiscore.h"
++#include "ufa_hook.h"
+ 
+ #include "generators/generators.h"
+ #include "tweak/tweak.h"
+@@ -300,6 +301,7 @@
+ 				break;
+ 			}
+ 			Audio::play(AS_LASER,AC_LASER);
++			ufa_event("weapon_fired",1,"laser",NULL);
+ 			if (supercharge.get()!=SC_LASER) laser_energy_.reduce(Tweak::i_balance_lasercost());
+ 			glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ 			glLoadIdentity();
+@@ -314,6 +316,7 @@
+ 
+ 			if (selected&&selected->isactive()) {
+ 				Shot::add(gunpos,unproject(x,y));
++				ufa_event("hit",1,"laser",selected);
+ 				selected->hit();
+ 				if (selected->get_type()==ET_MONSTER) {
+ 					score.gain(Tweak::i_score_monsterkill());
+@@ -356,10 +359,11 @@
+ 		case A_DAMAGE:
+ 			if (supercharge.get()==SC_LIFE) break;
+ 			goal_kills.gotone();;
+-			life_energy_.reduce(
++			{ int ufa_amt=
+ 				Tweak::i_balance_lifecosti()*static_cast<int>(difficulty)+
+-				Random::sget(Tweak::i_balance_lifecostrand())
+-			);
++				Random::sget(Tweak::i_balance_lifecostrand());
++			life_energy_.reduce(ufa_amt);
++			ufa_event("damage_taken",ufa_amt,"robot_contact",NULL); }
+ 			Audio::schedule_play(120,AS_HURT,AC_HURT);
+ 			if (life_energy_.empty()) {
+ 				end_game();
+@@ -378,6 +382,7 @@
+ 			} break;
+ 		case A_PICKED:
+ 			Audio::play(AS_PICK,AC_PICK);
++			ufa_event("pickup",x,"entitytype",NULL);
+ 			pick(static_cast<e_entitytype>(x));
+ 			cap();
+ 			break;
+@@ -397,6 +402,7 @@
+ 			break;
+ 	}
+ 	if (won) {
++		ufa_event("objective",static_cast<int>(type),"level_goal",NULL);
+ 		state=GS_FINISHED; 
+ 		end_=ticks_;
+ 		Audio::schedule_play(1000,AS_PASSED,AC_TITLE);
+@@ -433,6 +439,7 @@
+ 		case ET_EXTRA_SCORE: score.gain(Tweak::i_score_extra()); break;
+ 		case ET_EXTRA_POISON: 
+ 			life_energy_.reduce(Tweak::i_extra_poison()); 
++			ufa_event("damage_taken",Tweak::i_extra_poison(),"poison_pickup",NULL);
+ 			Audio::play(AS_HURT,AC_HURT);
+ 			break;
+ 
+@@ -450,6 +457,7 @@
+ 
+ 
+ void Game::end_game() {
++	ufa_event("death",0,"end_game",NULL);
+ 
+ 	Hiscore::report(score.get(),difficulty,level.get());
+ 	life_energy_.set_current(0);
+diff -ruN -x '*.o' src.lf-orig/game.h src/game.h
+--- src.lf-orig/game.h	2026-11-01 00:27:02.649497000 +0500
++++ src/game.h	2026-11-01 00:27:03.079833600 +0500
+@@ -82,6 +82,7 @@
+ 
+ 
+ class Game {
++	friend struct UfaAccess;
+ 	Container container_;
+ 	Entity * player_;
+ 	Map *map_;
+diff -ruN -x '*.o' src.lf-orig/main.cc src/main.cc
+--- src.lf-orig/main.cc	2026-11-01 00:27:02.663084400 +0500
++++ src/main.cc	2026-11-01 00:27:03.078835700 +0500
+@@ -23,6 +23,7 @@
+ #include "tweak/tweak.h"
+ 
+ #include "release.h"
++#include "ufa_hook.h"
+ 
+ namespace PRJID {
+ 
+@@ -187,7 +188,7 @@
+ 	load_resources(dir);
+ 
+ 	std::cout << "Testing speed: " << std::endl;
+-	if (!testspeed()) { return EXIT_SUCCESS; }
++	if (!ufa_hook_enabled() && !testspeed()) { return EXIT_SUCCESS; }
+ 
+ 
+ 	std::cout << "Uploading Models: " << std::endl;
+@@ -205,6 +206,8 @@
+ 
+ 	Random::sseed();
+ 
++	if (ufa_hook_enabled()) return ufa_hook_main(screen);
++
+ 	Game *game=NULL;
+ 	Menu menu(C3(245,140));
+ 

@@ -1,0 +1,216 @@
+"""Dungeon of Quake 0.1-alpha adapter, T1, in-process hook in the official win64 release.
+
+The source of this game cannot be used here (see ADAPTER.md), so the shipped exe runs under Wine
+in WSL on Xvfb and a small DLL (hook/ufahk.c) is loaded into it through one renamed import in a
+working copy. The DLL gives a virtual clock, a frame gate at SwapBuffers, and reads and writes
+the game's globals at fixed addresses. It speaks newline JSON on one local port.
+
+Frames: game y is up, canonical z is up. Canonical (x, y, z) = game (x, -z, y). ``self.pos`` and
+``actors[].pos`` are the feet: game positions are box centres, so half the box height is removed.
+"""
+from __future__ import annotations
+
+import math
+import os
+import shlex
+import time
+from pathlib import Path
+from typing import Any, Mapping
+
+from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
+                      make_capabilities, run_wsl, win_to_wsl_path)
+from ufa.contract import STEP_S, Action, make_event
+
+PORT_BLOCK = (40380, 40399)
+DISPLAY = 319
+WORK = "/root/r00105"
+HERE = Path(__file__).resolve().parent
+
+FRAMES_PER_STEP = 8
+FRAME_S = 166667 / 1e7
+PLAYER_HALF_Y = 2.25        # PLAYER_SIZE.y, box half height
+EYE_ABOVE_CENTRE = 0.9      # PLAYER_HEAD_CENTER_OFFSET
+EYE_HEIGHT = PLAYER_HALF_Y + EYE_ABOVE_CENTRE
+HALF_Y = (3.7, 3.0)         # grunt, knight box half height
+HP_MAX = 10.0
+WEAPONS = ("shotgun", "machinegun", "laserrifle")
+KINDS = ("grunt", "knight")
+TURN = {0: 0.0, 1: 9.2, 2: -9.2, 3: 27.5, 4: -27.5}
+PITCH = {0: 0.0, 1: 9.2, 2: -9.2}
+SHIPPED_MAPS = ("ARENA", "bridge", "example0", "just a jump", "parkour0", "test_bum")
+
+
+def to_can(v: list[float]) -> list[float]:
+    return [v[0], -v[2], v[1]]
+
+
+class DungeonOfQuakeAdapter(Adapter):
+    name = "dungeon_of_quake"
+    tier = "T1"
+    engine = "custom Odin / raylib, official win64 release under Wine"
+
+    def __init__(self) -> None:
+        self._procs: ProcessGroup | None = None
+        self._xvfb: Xvfb | None = None
+        self._ch: JsonLineChannel | None = None
+        self.config: dict[str, Any] = {}
+        self._last: dict[str, Any] | None = None
+        self._map = "ARENA"
+
+    # ------------------------------------------------------------------ lifecycle
+    def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self.config = {"map": "ARENA", "connect_timeout": 120.0, "max_steps": 0,
+                       "width": 640, "height": 360, "draw": False, **(config or {})}
+        self._map = str(self.config["map"])
+        if self._map not in SHIPPED_MAPS:
+            raise ValueError(f"map {self._map!r} is not one the release ships: {SHIPPED_MAPS}")
+        hook = win_to_wsl_path(HERE / "hook")
+        run_wsl(f"sed 's/\\r$//' {shlex.quote(hook)}/apply.sh | bash -s -- {shlex.quote(hook)} "
+                f"&& cp {shlex.quote(WORK + '/game/maps/' + self._map + '.dqm')} "
+                f"{shlex.quote(WORK + '/game/maps/_quickload.dqm')}", timeout=300)
+        lo, hi = PORT_BLOCK
+        port = find_free_port(lo, hi)
+        self._procs = ProcessGroup(label=self.name)
+        self._xvfb = Xvfb(DISPLAY, self._procs, width=int(self.config["width"]),
+                          height=int(self.config["height"]))
+        self._xvfb.start()
+        env = {**self._xvfb.env(), "WINEPREFIX": WORK + "/wp", "WINEARCH": "win64",
+               "WINEDEBUG": "-all", "WINEDLLOVERRIDES": "mscoree,mshtml=",
+               "LIBGL_ALWAYS_SOFTWARE": "1", "UFA_PORT": str(port)}
+        if self.config["draw"]:
+            env["UFA_DRAW"] = "1"
+        proc = self._procs.start(["wine", "dq_ufa.exe"], cwd=WORK + "/game", env=env, wsl=True,
+                                 log_path=self.config.get("log_path"))
+        deadline = time.monotonic() + float(self.config["connect_timeout"])
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                raise ConnectionError("the game exited before its hook listened")
+            r = run_wsl(f"ss -ltn | grep -c ':{port} ' || true", timeout=20)
+            if r.stdout.strip() not in ("", "0"):
+                break
+            time.sleep(0.3)
+        else:
+            raise TimeoutError(f"the hook did not listen on {port}")
+        self._ch = JsonLineChannel.connect("127.0.0.1", port, timeout=30.0, io_timeout=60.0,
+                                           alive=lambda: proc.poll() is None)
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        raw = self._call({"cmd": "reset", "seed": int(seed)})
+        self._last = self._to_canonical(raw, reset=True)
+        return self._last
+
+    def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        msg = {"cmd": "step", "move": int(action.move), "yaw": TURN[int(action.turn)],
+               "pitch": PITCH[int(action.pitch)], "fire": int(action.fire),
+               "jump": int(action.jump), "next_weapon": int(action.next_weapon)}
+        raw = self._call(msg)
+        self._last = self._to_canonical(raw)
+        return self._last, self._last["events"]
+
+    def close(self) -> None:
+        if self._ch is not None:
+            try:
+                self._ch.send({"cmd": "close"})
+            except Exception:
+                pass
+            self._ch.close()
+            self._ch = None
+        if self._procs is not None:
+            try:
+                run_wsl(f"WINEPREFIX={WORK}/wp wineserver -k 2>/dev/null; true", timeout=20)
+            except Exception:
+                pass
+            self._procs.close()
+            self._procs = None
+        self._xvfb = None
+
+    def capabilities(self) -> dict[str, Any]:
+        return make_capabilities(
+            tier=self.tier, engine=self.engine,
+            actions=["move", "turn", "pitch", "fire", "jump", "next_weapon"],
+            obs={"self.pos": "authoritative", "self.vel": "authoritative",
+                 "self.yaw_deg": "authoritative", "self.pitch_deg": "authoritative",
+                 "self.hp": "authoritative", "self.ammo_mag": "authoritative",
+                 "self.weapon": "authoritative", "self.fov_deg": "authoritative",
+                 "actors": "authoritative", "actors.los": "authoritative",
+                 "events": "derived"},
+            speed="lockstep", determinism="expected", headless=True,
+            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            eye_height=EYE_HEIGHT, aspect=float(self.config.get("width", 640)) /
+            float(self.config.get("height", 360)),
+            notes="Official win64 release under Wine on Xvfb (headless means a virtual display). "
+                  "Lockstep: 8 frames of 1/60 s on a virtual clock. No crouch, reload or use in "
+                  "the game. Only the player damages enemies. Events are derived frame by frame "
+                  "from game state inside the hook.")
+
+    def screenshot(self, path: str | os.PathLike[str]) -> bool:
+        """Draw one frame, grab it from the virtual display, then put the simulation back."""
+        if self._ch is None or self._xvfb is None:
+            return False
+        self._call({"cmd": "shot"})
+        return self._xvfb.screenshot(path)
+
+    # ------------------------------------------------------------------ internals
+    def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
+        if self._ch is None:
+            raise RuntimeError("adapter not launched")
+        reply = self._ch.request(msg, timeout=60.0)
+        if "error" in reply:
+            raise RuntimeError(f"hook error: {reply['error']}")
+        return reply
+
+    def _to_canonical(self, r: dict[str, Any], reset: bool = False) -> dict[str, Any]:
+        tick = int(r["tick"])
+        ld = r["l"]
+        n = math.sqrt(sum(c * c for c in ld)) or 1.0
+        yaw = math.degrees(math.atan2(-ld[2], ld[0]))
+        if yaw <= -180.0:
+            yaw += 360.0
+        pitch = math.degrees(math.asin(max(-1.0, min(1.0, ld[1] / n))))
+        p = to_can(r["p"])
+        p[2] -= PLAYER_HALF_Y
+        hp = float(r["hp"])
+        gun = int(r["gun"])
+        alive = hp > 0
+        actors = []
+        for k, i, x, y, z, h, los, vx, vy, vz, mov in r["es"]:
+            live = h > 0
+            actors.append({"id": f"{KINDS[k]}{i}", "kind": "enemy_ai", "team": "enemy",
+                           "pos": [x, -z, y - HALF_Y[k]], "hp": h, "alive": live, "hostile": True,
+                           "los": bool(los) if live else False,
+                           "vel": [vx, -vz, vy], "moving": bool(mov), "class": KINDS[k]})
+        events = []
+        if reset:
+            events.append(make_event("round_start", 0, "world", None, None, self._map))
+        for e in r["ev"]:
+            events.append(make_event(e["t"], e["tick"], e["s"], e["g"] or None, e["a"], e["d"] or None))
+        fin = bool(r["fin"])
+        done, reason = False, None
+        if fin:
+            done, reason = True, "level_finished"
+        elif not alive:
+            done, reason = True, "death"
+        return {
+            "tick": tick, "game_time_s": tick * FRAMES_PER_STEP * FRAME_S,
+            "self": {"pos": p, "yaw_deg": yaw, "pitch_deg": pitch, "vel": to_can(r["v"]),
+                     "hp": hp, "hp_max": HP_MAX, "armor": None,
+                     "weapon": WEAPONS[gun] if 0 <= gun < 3 else None,
+                     "ammo_mag": int(r["am"][gun]) if 0 <= gun < 3 else None,
+                     "ammo_reserve": None, "alive": alive, "crouched": False,
+                     "fov_deg": float(r["fov"])},
+            "actors": actors, "events": events,
+            "episode": {"done": done, "reason": reason},
+            "extra": {"map": self._map, "eye_height_now": EYE_HEIGHT, "on_ground": bool(r["gt"]),
+                      "paused": bool(r["paused"]), "ammo": {w: r["am"][i] for i, w in enumerate(WEAPONS)},
+                      "dead_enemies": int(r["dead"]), "gun_pickups_left": int(r["ngp"]),
+                      "health_pickups_left": int(r["nhp"]),
+                      "finish_pos": _feet(r["finish"]), "start_pos": _feet(r["start"]),
+                      "engine_frames": int(r["frames"])},
+        }
+
+
+def _feet(v: list[float]) -> list[float]:
+    return to_can(v)
+
+
+ADAPTER_CLASS = DungeonOfQuakeAdapter

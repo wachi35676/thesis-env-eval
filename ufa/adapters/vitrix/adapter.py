@@ -1,0 +1,147 @@
+"""UFA adapter for Vitrix, C0rupted/Vitrix, GPL-3.0.  Tier T1, in-process Python hook.
+
+The game is pure Python on Vitrix Engine (an Ursina fork) and Panda3D. ``hook/driver.py`` runs the game's own
+``singleplayer.py`` from memory inside the game's venv (offscreen window, fixed 1/60 s clock, no real
+time) and speaks newline-delimited JSON over local TCP. This adapter starts it through a
+``ProcessGroup`` (killed by PID), converts nothing beyond schema checks (the driver already
+produces the canonical frame) and exposes the contract.
+
+``hook/apply.py`` builds the working copy at ``D:/fps-slr/adapters/work/R26588/game`` from the
+pristine download; no game file is edited.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Mapping
+
+from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
+from ufa.contract import Action, validate_obs
+
+HERE = Path(__file__).resolve().parent
+WORK_ROOT = Path(r"D:\fps-slr\adapters\work\R26588")
+WORK_GAME = WORK_ROOT / "game"
+GAME_PY = WORK_ROOT / "venv" / "Scripts" / "python.exe"
+MEMGUARD = Path(r"D:\fps-slr\adapters\memguard.ps1")
+
+#: assigned block (assign/R26588.json); the driver listens on one port inside it
+PORT_BLOCK = (41360, 41379)
+
+
+class VitrixAdapter(Adapter):
+    name = "vitrix"
+    tier = "T1"
+    engine = "Vitrix Engine 4.2.0 (Ursina fork, Python 3.12, Panda3D 1.10.16)"
+
+    def __init__(self) -> None:
+        self._procs: ProcessGroup | None = None
+        self._ch: JsonLineChannel | None = None
+        self._last: dict[str, Any] | None = None
+        self.config: dict[str, Any] = {}
+
+    # ------------------------------------------------------------------ lifecycle
+    def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self.config = {"port_block": PORT_BLOCK, "connect_timeout": 120.0, "size": "1280x720",
+                       "memguard": True, "log_path": None, "zombies": 2, "respawn_steps": 40, **(config or {})}
+        if self.config["memguard"] and MEMGUARD.exists():
+            rc = subprocess.run(["powershell", "-NoProfile", "-File", str(MEMGUARD)],
+                                capture_output=True, text=True).returncode
+            if rc != 0:
+                raise RuntimeError("memory guard: not enough free memory to start the game")
+        if not (WORK_GAME / "vitrix" / "ufa_driver.py").exists():
+            sys.path.insert(0, str(HERE / "hook"))
+            import apply as _apply  # type: ignore
+            _apply.apply()
+        shutil.copy2(HERE / "hook" / "driver.py", WORK_GAME / "vitrix" / "ufa_driver.py")
+        lo, hi = self.config["port_block"]
+        port = find_free_port(lo, hi)
+        self._procs = ProcessGroup(label=self.name)
+        argv = [str(GAME_PY), "-u", "ufa_driver.py", "--port", str(port), "--seed", str(int(seed)),
+                "--size", str(self.config["size"])]
+        argv += ["--zombies", str(int(self.config["zombies"])), "--respawn-steps", str(int(self.config["respawn_steps"]))]
+        if self.config.get("render"):
+            argv.append("--render")
+        proc = self._procs.start(argv, cwd=WORK_GAME / "vitrix", log_path=self.config.get("log_path"))
+        self._ch = JsonLineChannel.connect("127.0.0.1", port, timeout=float(self.config["connect_timeout"]),
+                                           io_timeout=120.0, alive=lambda: proc.poll() is None)
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        raw = self._call({"cmd": "reset", "seed": int(seed)})
+        self._last = self._to_canonical(raw)
+        return self._last
+
+    def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        raw = self._call({"cmd": "step", "action": action.to_dict()})
+        self._last = self._to_canonical(raw)
+        return self._last, self._last["events"]
+
+    def close(self) -> None:
+        if self._ch is not None:
+            try:
+                self._ch.send({"cmd": "close"})
+            except Exception:
+                pass
+            try:
+                self._ch.close()
+            except Exception:
+                pass
+            self._ch = None
+        if self._procs is not None:
+            try:
+                self._procs.close()
+            except Exception:
+                pass
+            self._procs = None
+
+    def capabilities(self) -> dict[str, Any]:
+        return make_capabilities(
+            tier=self.tier, engine=self.engine,
+            actions=["move", "turn", "pitch", "fire", "jump", "reload", "use", "next_weapon"],
+            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative", "self.pitch_deg": "authoritative",
+                 "self.vel": "derived", "self.hp": "authoritative", "self.weapon": "authoritative",
+                 "self.fov_deg": "authoritative", "self.ammo_mag": "authoritative",
+                 "self.ammo_reserve": "authoritative", "self.armor": "absent",
+                 "actors": "authoritative", "actors.los": "authoritative",
+                 "events.weapon_fired": "derived", "events.hit": "derived",
+                 "events.damage_dealt": "derived", "events.kill": "derived",
+                 "events.damage_taken": "derived", "events.death": "derived",
+                 "events.pickup": "derived", "events.round_start": "authoritative"},
+            speed="lockstep", determinism="expected", headless=True,
+            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            eye_height=2.0, aspect=16 / 9,
+            notes="Fixed 1/60 s clock, 8 ticks per control step. The game's real-time reload thread "
+                  "(time.sleep 3 s) is re-driven on game ticks. Zombies are released by the driver pressing "
+                  "the game's own L key (no spawner in singleplayer.py). Actor and self pos are feet; "
+                  "actors are 2 tall, so a human-like layer should use target_height 1.0 "
+                  "(extra.target_height). Game units, scale not stated. No armour or crouch.")
+
+    # ------------------------------------------------------------------ internals
+    def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
+        if self._ch is None:
+            raise RuntimeError("adapter not launched")
+        reply = self._ch.request(msg, timeout=120.0)
+        if "error" in reply:
+            raise RuntimeError(f"game error: {reply['error']}\n{reply.get('trace', '')}")
+        return reply
+
+    def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
+        if self.config.get("debug_validate"):
+            probs = validate_obs(raw)
+            if probs:
+                raise ValueError("non-canonical obs: " + "; ".join(probs[:5]))
+        return raw
+
+    def screenshot(self, path: str | os.PathLike[str]) -> bool:
+        if self._ch is None:
+            return False
+        try:
+            reply = self._call({"cmd": "screenshot", "path": str(Path(path).resolve())})
+            return bool(reply.get("ok"))
+        except Exception:
+            return False
+
+
+ADAPTER_CLASS = VitrixAdapter
