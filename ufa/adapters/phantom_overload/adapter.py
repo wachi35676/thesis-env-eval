@@ -106,8 +106,12 @@ class PhantomOverloadAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         a = action.to_dict()
-        msg = {"move": a["move"], "yaw_deg": TURN_DEG[a["turn"]],
-               "pitch_deg": PITCH_DEG[a["pitch"]], "fire": a["fire"]}
+        if a.get("look") is not None:
+            # contract 1.1 look: a rate; the hook adds dyaw/8 and dpitch/8 each of the 8 ticks
+            yaw_d, pit_d = float(a["look"][0]), float(a["look"][1])
+        else:
+            yaw_d, pit_d = TURN_DEG[a["turn"]], PITCH_DEG[a["pitch"]]
+        msg = {"move": a["move"], "yaw_deg": yaw_d, "pitch_deg": pit_d, "fire": a["fire"]}
         raw = self._call({"cmd": "step", "action": msg})
         self._steps += 1
         obs = self._to_canonical(raw)
@@ -139,7 +143,7 @@ class PhantomOverloadAdapter(Adapter):
         self._proc = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -150,7 +154,8 @@ class PhantomOverloadAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "authoritative",
                  "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
-            units="m", units_per_m=1.0, fov_deg=True, los=True,
+            units="m", units_per_m=1.0, fov_deg=True, los=True, look=True,
+            target_height=0.985,
             eye_height=self._eye_height if self._eye_height is not None else 1.66,
             aspect=16 / 9,
             notes=("Godot 4.7.2 runtime, game source run unmodified with an external SceneTree "
@@ -164,6 +169,8 @@ class PhantomOverloadAdapter(Adapter):
                    "disable_multithreaded_worldgen=true (an existing debug option) for "
                    "determinism. The headless renderer logs RID errors for lights and meshes; "
                    "physics is unaffected. The game reads no wall clock. Death ends the episode."))
+        caps["fire_release"] = True   # shipped Player._input fires on the press event only: one press, one shot
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
@@ -203,25 +210,25 @@ class PhantomOverloadAdapter(Adapter):
             n_fired = int(p["shots"]) - int(pp["shots"])
             for rec in log:
                 if rec.get("fired"):
-                    events.append(make_event("weapon_fired", int(rec["tick"]), source="Player",
+                    events.append(make_event("weapon_fired", int(rec["tick"]), source="self",
                                              amount=1.0, detail={"weapon": "gun"}))
                 if rec.get("kill"):
                     tgt = rec.get("target") or None
-                    events.append(make_event("hit", int(rec["tick"]), source="Player", target=tgt))
-                    events.append(make_event("damage_dealt", int(rec["tick"]), source="Player",
+                    events.append(make_event("hit", int(rec["tick"]), source="self", target=tgt))
+                    events.append(make_event("damage_dealt", int(rec["tick"]), source="self",
                                              target=tgt, amount=1.0))
-                    events.append(make_event("kill", int(rec["tick"]), source="Player", target=tgt))
+                    events.append(make_event("kill", int(rec["tick"]), source="self", target=tgt))
             if n_fired > sum(1 for r in log if r.get("fired")):
-                events.append(make_event("weapon_fired", tick, source="Player", amount=1.0,
+                events.append(make_event("weapon_fired", tick, source="self", amount=1.0,
                                          detail={"weapon": "gun", "inferred": True}))
             if int(p["pickups"]) > int(pp["pickups"]):
                 gained = (ammo or 0) - (int(pp["ammo"]) if pp["ammo"] is not None else 0)
-                events.append(make_event("pickup", tick, source="Player",
+                events.append(make_event("pickup", tick, source="self",
                                          amount=float(max(gained, 0)), detail={"kind": "ammo"}))
             if pp["dead"] is False and not alive:
                 src = prev.get("nearest") or None
-                events.append(make_event("damage_taken", tick, source=src, target="Player", amount=1.0))
-                events.append(make_event("death", tick, source=src, target="Player"))
+                events.append(make_event("damage_taken", tick, source=src, target="self", amount=1.0))
+                events.append(make_event("death", tick, source=src, target="self"))
         if not alive:
             done, reason = True, "death"
         elif float(p["pos"][1]) < -60.0:

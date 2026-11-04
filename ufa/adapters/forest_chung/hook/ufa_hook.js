@@ -18,7 +18,8 @@
   const realSetTimeout = window.setTimeout.bind(window);
   let vt = 2.0e12;   // fixed and above any real time, so parity tests on tframe (sidestep direction) repeat
   let inStep = false, vq = [], vid = 1000000;
-  let tickN = 0, events = [], ended = null, start = null, prev = null, dead = false;
+  let prevFire = 0, forceWar = false;
+  let t0 = 0, tickN = 0, events = [], ended = null, start = null, prev = null, dead = false;
 
   // Gameplay randomness (skeleton moves, sword damage, the skeleton rider and its horse) runs on its
   // own seeded stream, so the cosmetic animals, birds and the AI aircraft, whose state depends on how
@@ -116,11 +117,12 @@
     try { realTick(0); } finally { inStep = false; }
   }
 
-  function reset(seed) {
+  function reset(seed, opts) {
     seed = (seed >>> 0) || 1;
+    forceWar = !!(opts && opts.force_war); prevFire = 0;
     vq = []; ended = null; dead = false; events = []; tickN = 0;
     restoreSnap();
-    vt = 2.0e12 + 1e5;
+    vt = 2.0e12 + 1e5; t0 = vt;
     Math.seedrandom(String(seed));
     gs = (seed * 2654435761) >>> 0;
     // the skeleton rider and its horse start where the game puts them, not where the page left them
@@ -133,7 +135,9 @@
     cos1 = Math.cos(degtorad(o1)); sin1 = Math.sin(degtorad(o1));
     cos2 = 1; sin2 = 0;
     resetkeys(); tkeytir = 0; tattacksword = 0; tsoundouch = 0; tblood = 0; nouch = 0;
-    warskeleton = 1; tcollide = 0; tmovehorse = 0;
+    // shipped: the rider is peaceful with probability 0.5 (forest_chung.html init). Drawn here from the
+    // seed alone, so it is 0.5 and repeatable. force_war is an opt-in diagnostic only.
+    warskeleton = forceWar ? 1 : ((((seed * 2246822519) >>> 0) / 4294967296) < 0.5 ? 0 : 1); tcollide = 0; tmovehorse = 0;
     for (let i = 0; i < ttir.length; i++) { ttir[i] = 0; tirsize[i] = 1.0; }
     resetskeleton();
     for (let i = 0; i <= nskeleton; i++) { tskeletonmove[i] = 0; tskeletonattack[i] = 0; }
@@ -152,7 +156,15 @@
   function step(a) {
     events = [];
     tickN++;
-    const dyaw = (TURN[a.turn] || 0) / SUB, dpitch = (PITCH[a.pitch] || 0) / SUB;
+    // look (dyaw_deg, dpitch_deg per step) is a RATE: 1/SUB of it is added on each of the SUB sub-ticks,
+    // never assigned at once (R10). Positive dyaw = left = o1 grows, positive dpitch = up = o2 grows.
+    // While look is set the core sends turn = pitch = 0; aim and unknown keys are ignored.
+    const lk = Array.isArray(a.look) && a.look.length === 2 && isFinite(a.look[0]) && isFinite(a.look[1]) ? a.look : null;
+    const dyaw = (lk ? lk[0] : (TURN[a.turn] || 0)) / SUB, dpitch = (lk ? lk[1] : (PITCH[a.pitch] || 0)) / SUB;
+    // fire is edge triggered: press on 0 to 1, no new press while it stays 1 (the game clears keys[32]
+    // itself when it takes the swing, and one keydown is one swing). Release is 1 to 0.
+    const press = a.fire && !prevFire ? 1 : 0;
+    prevFire = a.fire ? 1 : 0;
     if (a.next_weapon) weapon = weapon === 'sword' ? 'axe' : 'sword';
     for (let s = 0; s < SUB; s++) {
       if (dead || ended) { vt += SUBMS; runDue(); continue; }
@@ -161,12 +173,12 @@
       if (dpitch) { o2 = Math.max(-79, Math.min(79, o2 + dpitch)); }
       keys[38] = a.move === 1 ? 1 : 0;
       keys[40] = a.move === 2 ? 1 : 0;
-      keys[32] = (a.fire && s === 0) ? 1 : 0;
+      keys[32] = (press && s === 0) ? 1 : 0;
       const before = snapshot();
       subTick();
       keys[32] = 0;
       const after = snapshot();
-      diff(before, after, a.fire && s === 0);
+      diff(before, after, press && s === 0);
       if (vie < -19) markDead();
     }
     keys[38] = 0; keys[40] = 0;
@@ -181,19 +193,19 @@
   function markDead() {
     if (dead) return;
     dead = true; ended = 'death';
-    ev('death', 'skeleton', 'player', null, { hp: vie });
+    ev('death', 'skeleton', 'self', null, { hp: vie });
     ev('round_end', null, null, null, { reason: 'player_died' });
   }
 
   function diff(b, a, pressed) {
-    if (a.ta !== b.ta) ev('weapon_fired', 'player', null, null, { weapon });
+    if (a.ta !== b.ta) ev('weapon_fired', 'self', null, null, { weapon });
     for (let i = 0; i <= nskeleton; i++) {
       const d = b.sv[i] - a.sv[i];
       if (d > 0) {
         const id = 'skel' + i;
-        ev('hit', 'player', id, d, { weapon });
-        ev('damage_dealt', 'player', id, d, { weapon, hp_left: a.sv[i] });
-        if (b.sv[i] >= 0 && a.sv[i] < 0) ev('kill', 'player', id, null, { weapon });
+        ev('hit', 'self', id, d, { weapon });
+        ev('damage_dealt', 'self', id, d, { weapon, hp_left: a.sv[i] });
+        if (b.sv[i] >= 0 && a.sv[i] < 0) ev('kill', 'self', id, null, { weapon });
       }
     }
     const dv = b.vie - a.vie;
@@ -201,7 +213,7 @@
       let src = 'skeleton';
       for (let i = 0; i < nskeleton; i++) if (a.sa[i] > b.sa[i]) { src = 'skel' + i; break; }
       if (src === 'skeleton' && a.sa[nskeleton] > b.sa[nskeleton]) src = 'skel' + nskeleton;
-      ev('damage_taken', src, 'player', dv, { hp_left: a.vie });
+      ev('damage_taken', src, 'self', dv, { hp_left: a.vie });
     }
   }
 
@@ -227,7 +239,7 @@
     const vx = prev ? (x - prev.x) / (STEP_MS / 1000) : 0, vy = prev ? (y - prev.y) / (STEP_MS / 1000) : 0;
     const eyeH = z - zsol;
     return {
-      tick: tickN, game_time_s: tickN * STEP_MS / 1000,
+      tick: tickN, game_time_s: Math.max(0, (tframe - t0) / 1000),
       self: { pos: [x, y, zsol], yaw_deg: wrapDeg(o1), pitch_deg: Math.max(-90, Math.min(90, o2)),
         vel: [vx, vy, 0], hp: Math.max(0, vie), hp_max: 100, armor: null, weapon,
         ammo_mag: null, ammo_reserve: null, alive: !dead, crouched: null, fov_deg: 47 },

@@ -48,6 +48,7 @@ EDGE_CANDIDATES = [
 ]
 FPS = 60.0
 STAND_EYE = 64 * 0.0254          # PHYS.standEye
+TARGET_H = 1.30                  # measured: game.aimPoint(chest) minus actor pos, standing, 9 bots, 1.29 to 1.31 m
 
 
 # =================================================================== CDP over WebSocket
@@ -203,7 +204,7 @@ class SandstormClaGoAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "width": 1280, "height": 720, "boot_timeout": 90.0,
                        "log_path": None, "mode": "comp", "team": "CT", "diff": "normal",
-                       "size": 5, "skip_freeze": True, "end_on_death": True, **(config or {})}
+                       "size": 5, "skip_freeze": False, "end_on_death": True, **(config or {})}
         self._manifest = apply_hook.apply()
         lo, hi = PORT_BLOCK
         self._http_port = find_free_port(lo, hi)
@@ -214,7 +215,7 @@ class SandstormClaGoAdapter(Adapter):
         edge = next((p for p in EDGE_CANDIDATES if Path(p).exists()), None)
         if edge is None:
             raise RuntimeError("msedge.exe not found")
-        profile = apply_hook.WORK / f"profile-{cdp_port}"
+        profile = apply_hook.WORK / f"profile-{cdp_port}-{os.getpid()}-{int(time.time())}"
         profile.mkdir(parents=True, exist_ok=True)
         w, h = int(self.config["width"]), int(self.config["height"])
         argv = [edge, "--headless=new", f"--remote-debugging-port={cdp_port}",
@@ -286,7 +287,11 @@ class SandstormClaGoAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         cdp = self._need()
-        a = {"move": action.move, "dyaw": TURN_DEG[action.turn], "dpitch": PITCH_DEG[action.pitch],
+        if action.look is not None:
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])   # rate, spread over 8 frames in the hook
+        else:
+            dyaw, dpitch = TURN_DEG[action.turn], PITCH_DEG[action.pitch]
+        a = {"move": action.move, "dyaw": dyaw, "dpitch": dpitch,
              "fire": action.fire, "jump": action.jump, "crouch": action.crouch,
              "reload": action.reload, "use": action.use, "next_weapon": action.next_weapon}
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.step({json.dumps(a)}))"))
@@ -331,7 +336,7 @@ class SandstormClaGoAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=STAND_EYE,
+            eye_height=STAND_EYE, look=True, target_height=TARGET_H,
             aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
             notes=("Browser game in headless Edge, hook inline after js/main.js. Default mode is the shipped "
                    "5v5 bomb-defusal ('comp', agent on CT against 4 CT bots versus 5 T bots), one episode is "
@@ -372,7 +377,7 @@ class SandstormClaGoAdapter(Adapter):
         done = bool(raw["over"])
         reason = raw["reason"] if done else None
         return {
-            "tick": fr, "game_time_s": fr / FPS,
+            "tick": fr, "game_time_s": float(raw["gtime"]),
             "self": {"pos": [float(x3), float(-z3), float(y3)],
                      "yaw_deg": wrap_deg(90.0 + math.degrees(p["yaw"])),
                      "pitch_deg": math.degrees(p["pitch"]),
@@ -389,7 +394,7 @@ class SandstormClaGoAdapter(Adapter):
                       "time_left_s": raw["timeLeft"], "frozen": raw["frozen"], "money": p["money"],
                       "helmet": p["helmet"], "sliding": p["sliding"], "on_ground": p["onGround"],
                       "scoped": p["scoped"], "planting": p["planting"], "defusing": p["defusing"],
-                      "sprinting": p["sprinting"], "slot": p["slot"], "has_c4": p["hasC4"],
+                      "sprinting": p["sprinting"], "slot": p["slot"], "fire_needs_release": bool(p["needsRelease"]), "has_c4": p["hasC4"],
                       "has_defuser": p["hasDefuser"], "reloading": p["reloading"],
                       "in_site": raw["inSite"], "in_buy_zone": raw["inBuyZone"], "bomb": raw["bomb"],
                       "kills": raw["kills"], "deaths": raw["deaths"], "game_time_exact_s": raw["gtime"],

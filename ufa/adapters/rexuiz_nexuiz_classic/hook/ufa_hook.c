@@ -49,6 +49,7 @@ extern kbutton_t in_forward, in_back, in_moveleft, in_moveright, in_attack, in_j
 extern int in_impulse;
 extern cvar_t scr_fov;
 extern cvar_t sys_ticrate;
+extern cvar_t in_pitch_min, in_pitch_max;
 extern void UFA_Xrand_Select (int which);
 extern void UFA_Xrand_Seed (unsigned long long seed);
 extern unsigned UFA_Xrand_Hash (void);
@@ -443,8 +444,9 @@ static void apply_step_frame (void)
 	cl.viewangles[PITCH] -= cmd_dpitch / UFA_FRAMES;   /* Quake pitch is positive DOWN */
 	cl.viewangles[YAW] = ANGLEMOD(cl.viewangles[YAW]);
 	if (cl.viewangles[PITCH] > 180) cl.viewangles[PITCH] -= 360;
-	if (cl.viewangles[PITCH] > 80) cl.viewangles[PITCH] = 80;
-	if (cl.viewangles[PITCH] < -80) cl.viewangles[PITCH] = -80;
+	/* Pass 3: the shipped engine bound (CL_AdjustAngles, in_pitch_min -90 / in_pitch_max 90,
+	 * unset by any shipped cfg), not a tighter limit of the hook's own. */
+	cl.viewangles[PITCH] = bound(in_pitch_min.value, cl.viewangles[PITCH], in_pitch_max.value);
 }
 
 static void cmd_step (const char *args)

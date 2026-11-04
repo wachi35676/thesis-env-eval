@@ -367,11 +367,11 @@ static void send_state(void) {
     int *am = PTR(int, V_AMMO);
     n += sprintf(sb + n, "{\"tick\":%d,\"frames\":%lld,\"p\":[%.5f,%.5f,%.5f],\"v\":[%.5f,%.5f,%.5f],"
                  "\"l\":[%.6f,%.6f,%.6f],\"e\":[%.6f,%.6f,%.6f],\"hp\":%.4f,\"gun\":%d,\"am\":[%d,%d,%d],"
-                 "\"gt\":%d,\"paused\":%d,\"fin\":%d,\"dead\":%d,\"fov\":%.3f,\"es\":[",
+                 "\"gt\":%d,\"paused\":%d,\"fin\":%d,\"dead\":%d,\"fov\":%.3f,\"tp\":%.7f,\"es\":[",
                  tick, (long long)AT(int64_t, V_FRAMES), p->x, p->y, p->z, v->x, v->y, v->z, l->x, l->y, l->z,
                  eu[0], eu[1], eu[2], AT(float, V_HEALTH), (int)AT(int64_t, V_GUN), am[0], am[1], am[2],
                  AT(uint8_t, V_GROUND) & 1, AT(uint8_t, V_PAUSED) & 1, AT(uint8_t, V_MAPDONE) & 1,
-                 AT(int, V_DEAD), AT(float, V_FOVY));
+                 AT(int, V_DEAD), AT(float, V_FOVY), (double)AT(float, V_TIMEPASSED));
     int first = 1;
     for (int k = 0; k < 2; k++) for (int i = 0; i < e_n(k); i++) {
         V3 c = *e_pos(k, i), w = *e_vel(k, i);

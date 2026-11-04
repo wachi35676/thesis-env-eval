@@ -42,6 +42,9 @@ STAND_EYE = 4.5                # playerent maxeyeheight (entity.h)
 UNITS_PER_M = 2.8              # standing eye 4.5 units ~ 1.6 m (approximate, no official scale)
 CS_ALIVE, CS_DEAD = 0, 1
 HP_MAX = 100.0
+# Torso centre above an actor's feet: the body hit cylinder in weapon.cpp intersect() runs from
+# the feet to the eye (height eyeheight = 4.5 standing), so its middle is 2.25 units up.
+TARGET_HEIGHT = 2.25
 
 
 def _free_gb() -> float:
@@ -106,8 +109,12 @@ class AssaultCubeAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         mv = {0: (0, 0), 1: (1, 0), 2: (-1, 0), 3: (0, 1), 4: (0, -1)}[action.move]
-        dyaw_ac = -TURN_DEG[action.turn]          # canonical left (+) is ac yaw decreasing
-        dpitch = PITCH_DEG[action.pitch]
+        if action.look is not None:               # contract 1.1: turn and pitch are 0 here
+            dyaw_ac, dpitch = -float(action.look[0]), float(action.look[1])
+        else:
+            dyaw_ac = -TURN_DEG[action.turn]      # canonical left (+) is ac yaw decreasing
+            dpitch = PITCH_DEG[action.pitch]
+        # the hook spreads dyaw and dpitch evenly over the step's 8 engine frames (ruling R10)
         raw = self._call(f"step {mv[0]} {mv[1]} {dyaw_ac:.4f} {dpitch:.4f} {int(action.fire)} "
                          f"{int(action.jump)} {int(action.crouch)} {int(action.reload)} "
                          f"{int(action.next_weapon)} {1 if self.config.get('render') else 0}")
@@ -153,7 +160,7 @@ class AssaultCubeAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=STAND_EYE, aspect=w / h,
+            eye_height=STAND_EYE, aspect=w / h, look=True, target_height=TARGET_HEIGHT,
             notes=("AssaultCube 1.3.0.2 rebuilt from the release source in WSL with a lockstep C++ "
                    "hook (UFA_PORT); offline Bot Deathmatch with the shipped bots. Events come from "
                    "the game's own cubescript hooks onHit/onKill/onPickup/onSpawn bound to a C++ "
@@ -162,7 +169,10 @@ class AssaultCubeAdapter(Adapter):
                    "fov_deg is the vertical fov derived from the horizontal dynfov() and the aspect. "
                    "Same-seed runs reproduce after the 2026-11-03 fixes, see ADAPTER.md section 4. Bot "
                    "heads have no hit sphere unless render is on, because the game only computes it in "
-                   "the render pass. Audio and the package server ping are disabled by config."))
+                   "the render pass. Audio and the package server ping are disabled by config. "
+                   "Contract 1.1: look, and every discrete turn and pitch, are applied as a rate of "
+                   "one eighth per engine frame over the step's 8 frames; target_height 2.25 is the "
+                   "middle of the body hit cylinder; game_time_s is the engine's lastmillis."))
 
     # ------------------------------------------------------------------ internals
     def _call(self, line: str, timeout: float = 60.0) -> dict[str, Any]:
@@ -205,8 +215,8 @@ class AssaultCubeAdapter(Adapter):
                            "hostile": (d["team"] != p["team"]) if team_mode else True,
                            "los": bool(d["los"]) if dalive else False,
                            "name": d["name"], "weapon": d["gunname"], "frags": d["frags"]})
-        events = [make_event(e["type"], int(e["tick"]), e.get("source"), e.get("target"),
-                             e.get("amount"), e.get("detail")) for e in raw.get("events", [])]
+        events = [make_event(e["type"], int(e["tick"]), *_agent_ids(e), e.get("amount"), e.get("detail"))
+                  for e in raw.get("events", [])]
         done = bool(raw.get("intermission"))
         return {
             "tick": int(raw["tick"]), "game_time_s": raw["millis"] / 1000.0,
@@ -214,6 +224,7 @@ class AssaultCubeAdapter(Adapter):
             "episode": {"done": done, "reason": "intermission" if done else None},
             "extra": {"map": raw["map"], "mode": raw["mode"], "frags": p["frags"], "deaths": p["deaths"],
                       "shots": p["shots"], "onfloor": bool(p["onfloor"]), "fov_h_deg": raw["fovh"],
+                      "fire_needs_release": bool(p.get("needs_release", 0)),
                       "eye_pos_ac": p["o"], "yaw_ac": p["yaw"], "eye_height_now": float(p["eyeheight"]),
                       "units": "assaultcube units (pos = feet; actor pos = feet)"},
         }
@@ -231,6 +242,17 @@ class AssaultCubeAdapter(Adapter):
         _ppm_to_png(ppm, out)
         ppm.unlink(missing_ok=True)
         return out.exists()
+
+
+def _agent_ids(e: Mapping[str, Any]) -> tuple[Any, Any]:
+    """The hook names the agent "player"; the contract's agent id is "self" (contract 1.1 pass).
+    Friendly fire by the agent (team modes only) carries source null from the hook, which the core
+    would credit to the agent, so it is given the source "friendly_fire" instead."""
+    src, tgt = e.get("source"), e.get("target")
+    det = e.get("detail")
+    if isinstance(det, Mapping) and det.get("friendly_fire") and src is None:
+        src = "friendly_fire"
+    return ("self" if src == "player" else src), ("self" if tgt == "player" else tgt)
 
 
 def _ppm_to_png(src: Path, dst: Path) -> None:

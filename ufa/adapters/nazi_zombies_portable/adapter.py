@@ -47,6 +47,14 @@ BTN_FIRE, BTN_JUMP, BTN_GRENADE, BTN_SWITCH, BTN_RELOAD, BTN_MELEE, BTN_USE, BTN
 IMPULSE_STANCE_TOGGLE = 31             # weapon_core.qc Impulse_Functions, Change_StanceToggle
 STANCE_STAND, STANCE_CROUCH, STANCE_PRONE = 2, 1, 0
 FOV_CVAR = 90.0                        # FTEQW default `fov`; no shipped cfg sets it
+STEP_S = TICKS_PER_STEP * TICK_S       # 0.1333 s of game time per control step
+#: torso point above a zombie's origin: weapon_core.qc scores a body hit at or above origin_z as
+#: UPPER_TORSO; the zombie box is z -32..30 (zombie_core.qc) and the dog box -32..16 (dog_core.qc),
+#: so +8 is inside the upper torso of a zombie and inside a dog's body
+TARGET_HEIGHT = 8.0
+#: Weapon_IsSemiAutomatic (weapon_utilities.qc): firetype SEMIAUTO, GRENADE or TESLA in
+#: GetFiretype (weapon_stats.qc). These fire once per press of button0.
+SEMI_AUTO = {1, 2, 4, 8, 10, 11, 12, 13, 21, 23, 28, 29, 30, 31, 36, 42, 43, 47, 56, 57, 58, 59}
 
 #: shared/shared_defs.qc W_* ids of the base weapons (Pack-a-Punch forms fall back to weapon_<id>)
 WEAPONS = {1: "colt", 2: "kar98k", 3: "thompson", 4: "357", 5: "bar", 6: "ballistic_knife",
@@ -105,6 +113,7 @@ class NazizombiesPortableAdapter(Adapter):
         self._last_self: dict[str, Any] | None = None
         self._held: set[int] = set()
         self._tick0 = 0
+        self._svtime0: float | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
 
@@ -142,6 +151,8 @@ class NazizombiesPortableAdapter(Adapter):
         # false 90 degree snap at step 1), so a no-op step is absorbed and the clock starts after it
         raw = self._raw("STEP 0 0 0 0 0 0 0")
         self._tick0 = int(raw.get("tick", 0))
+        st = raw.get("sv_time")
+        self._svtime0 = float(st) if st is not None else None
         self._steps = 0
         self._prev = None
         self._last_self = None
@@ -176,20 +187,25 @@ class NazizombiesPortableAdapter(Adapter):
 
     def capabilities(self) -> dict[str, Any]:
         A = "authoritative"
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use", "next_weapon"],
             obs={"self.pos": A, "self.yaw_deg": A, "self.pitch_deg": A, "self.vel": A, "self.hp": A,
                  "self.weapon": A, "self.ammo_mag": A, "self.ammo_reserve": A, "self.alive": A,
                  "self.crouched": A, "self.fov_deg": A, "actors": A, "actors.los": A, "events": "derived"},
-            speed="lockstep", determinism="expected", headless=True,
+            speed="lockstep", determinism="expected", headless=True, look=True,
+            target_height=TARGET_HEIGHT,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
             eye_height=32.0, aspect=4.0 / 3.0,
             notes=("FTEQW f937b9d dedicated server with the project's guarded NZ:P bridge, NZ:P QuakeC "
                    "6ed6305: lockstep 8 x 1/60 s ticks per step on a virtual clock. armor is null (the "
                    "game has none). alive is false while downed. eye_height is standing: the live "
                    "eye height above self.pos is extra.eye_height_now (32, 7 crouched, -16 prone or downed). "
-                   "units_per_m=32 is an approximation."))
+                   "units_per_m=32 is an approximation. look is a per tick rate in the bridge "
+                   "(dyaw / 0.1333 s over 8 ticks). game_time_s is the server's sv.time since reset. "
+                   "target_height=8 is the upper torso above a zombie origin. Semi automatic weapons "
+                   "set extra.fire_needs_release."))
+        return caps
 
     # ------------------------------------------------------------------ optional
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
@@ -312,8 +328,17 @@ class NazizombiesPortableAdapter(Adapter):
         if stance is not None and not me.get("downed"):
             if (a.crouch and stance == STANCE_STAND) or (not a.crouch and stance != STANCE_STAND):
                 impulse = IMPULSE_STANCE_TOGGLE
-        return (f"{fwd:.6f} {side:.6f} 0 {TURN_DPS.get(a.turn, 0.0):.6f} "
-                f"{PITCH_DPS.get(a.pitch, 0.0):.6f} {buttons} {impulse}")
+        look = getattr(a, "look", None)
+        if look is not None:
+            # contract 1.1: a RATE over the step's 8 ticks (the bridge integrates it per tick, and
+            # clamps pitch to sv_minpitch/sv_maxpitch); positive dyaw is left = Quake yaw up,
+            # positive dpitch is up = Quake pitch down. turn and pitch are 0 while look is set.
+            yaw_dps = float(look[0]) / STEP_S
+            pitch_dps = -float(look[1]) / STEP_S
+        else:
+            yaw_dps = TURN_DPS.get(a.turn, 0.0)
+            pitch_dps = PITCH_DPS.get(a.pitch, 0.0)
+        return f"{fwd:.6f} {side:.6f} 0 {yaw_dps:.6f} {pitch_dps:.6f} {buttons} {impulse}"
 
     def _events(self, raw: dict[str, Any], prev: dict[str, Any] | None) -> list[dict[str, Any]]:
         tick = int(raw.get("tick", 0)) - self._tick0
@@ -425,8 +450,14 @@ class NazizombiesPortableAdapter(Adapter):
             reason = "gameover" if raw.get("gameover") else "map_restarted"
         g = raw.get("g") or {}
         self._prev = raw
+        st = raw.get("sv_time")
+        if st is not None and self._svtime0 is not None:
+            gts = round(float(st) - self._svtime0, 6)   # the server's own clock (sv.time)
+        else:
+            gts = round(tick * TICK_S, 6)
+        wid_now = int(me.get("weapon") or 0) if me else 0
         return {
-            "tick": tick, "game_time_s": round(tick * TICK_S, 6),
+            "tick": tick, "game_time_s": gts,
             "self": s, "actors": actors, "events": events,
             "episode": {"done": done, "reason": reason},
             "extra": {"map": raw.get("map"), "sv_time": raw.get("sv_time"), "round": g.get("rounds"),
@@ -440,7 +471,8 @@ class NazizombiesPortableAdapter(Adapter):
                       "eye_z_offset": None if not me else me["view_ofs"][2],
                       "eye_height_now": None if not me else float(me["view_ofs"][2]),   # above self.pos, as the layer adds it
                       "interactables": raw.get("it"), "units": "quake", "control_step": self._steps,
-                      "frames_per_step": TICKS_PER_STEP},
+                      "frames_per_step": TICKS_PER_STEP,
+                      "fire_needs_release": wid_now in SEMI_AUTO},
         }
 
 

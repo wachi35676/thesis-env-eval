@@ -33,6 +33,7 @@ XVFB_DISPLAY = 330
 RUN_WSL = "/root/ufa_build/R01045/run"
 
 EYE_HEIGHT = 14.0         # fpsent eyeheight (shared/ents.hpp physent())
+TARGET_HEIGHT = 7.5       # collision box feet to eye+aboveeye (14+1), centre above the feet
 UNITS_PER_M = 8.33        # eye 14 + aboveeye 1 = 15 units ~ 1.8 m (approximate, no official scale)
 CS_ALIVE = 0
 AI_NONE = 0
@@ -136,12 +137,19 @@ class InexorAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         mv = {0: (0, 0), 1: (1, 0), 2: (-1, 0), 3: (0, 1), 4: (0, -1)}[action.move]
-        dyaw = -TURN_DEG[action.turn]       # canonical left (+) is game yaw decreasing
-        dpitch = PITCH_DEG[action.pitch]
+        # Both the continuous look and the discrete turn and pitch verbs go through the hook's
+        # spread path, one eighth before each of the step's 8 engine frames (R10, pass 3). The
+        # hook's one-frame dyaw/dpitch arguments are always sent as 0.
+        dyaw = dpitch = 0.0
+        if action.look is not None:
+            lyaw, lpitch = -float(action.look[0]), float(action.look[1])
+        else:
+            lyaw = -float(TURN_DEG[action.turn])     # canonical left (+) is game yaw decreasing
+            lpitch = float(PITCH_DEG[action.pitch])
         c = self.config
         raw = self._call(f"step {mv[0]} {mv[1]} {dyaw:.4f} {dpitch:.4f} {int(action.fire)} "
                          f"{int(action.jump)} {int(action.next_weapon)} {int(c['autorespawn'])} "
-                         f"{int(c['render_every'])}")
+                         f"{int(c['render_every'])} {lyaw:.6f} {lpitch:.6f}")
         self._steps += 1
         obs = self._to_canonical(raw)
         ms = int(c.get("max_steps") or 0)
@@ -174,7 +182,7 @@ class InexorAdapter(Adapter):
                  "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=w / h,
+            eye_height=EYE_HEIGHT, aspect=w / h, look=True, target_height=TARGET_HEIGHT,
             notes=("Inexor source commit 2304251b rebuilt in WSL without CEF and gRPC, with the game's "
                    "own media-essential data. Client and dedicated server run in lockstep on a virtual "
                    "clock, ENet included. Opponents are the game's own bots in free for all. The game "
@@ -229,7 +237,9 @@ class InexorAdapter(Adapter):
                            "name": d["name"], "skill": d["skill"], "frags": d["frags"],
                            "armor": d["armour"], "state": d["state"],
                            "yaw_deg": wrap_deg(-90.0 - d["yaw"])})
-        events = [make_event(e["type"], int(e["tick"]), e.get("source"), e.get("target"),
+        me = p["cn"]   # the agent is "self" in source and target (contract 1.1 replay counting)
+        sid = lambda v: "self" if v is not None and v == me else v
+        events = [make_event(e["type"], int(e["tick"]), sid(e.get("source")), sid(e.get("target")),
                              e.get("amount"), e.get("detail")) for e in raw.get("events", [])]
         done = bool(raw.get("intermission"))
         return {

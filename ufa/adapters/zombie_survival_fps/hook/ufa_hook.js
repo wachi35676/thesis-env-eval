@@ -89,6 +89,7 @@
   var heldKeys = {};
   var realRender = null, installed = false;
   var eul = null;
+  var fireHeld = false;
   var zidNext = 0;
 
   function push(type, source, target, amount, detail) {
@@ -172,9 +173,14 @@
       o_cw.apply(this, arguments);
       push('objective', 'self', null, null, { kind: 'wave_complete', wave: w });
     };
-    // rendering stub: stepping never renders; render() draws on demand
+    // rendering stub: stepping never draws, but keeps render()'s matrix update; render() draws on demand
     realRender = renderer.render.bind(renderer);
-    renderer.render = function () {};
+    // The shipped render() also refreshes world matrices, and the game reads camera.matrix for
+    // its walking heading (PointerLockControls.moveForward). Keep that part, skip only the drawing.
+    renderer.render = function (sc, cam) {
+      if (sc && sc.autoUpdate !== false) sc.updateMatrixWorld();
+      if (cam && cam.parent === null) cam.updateMatrixWorld();
+    };
   }
 
   function clearGameKeys() {
@@ -193,6 +199,7 @@
     simRandom = mulberry32(seed); uuidN = 0; zidNext = 0;
     clearGameKeys(); heldKeys = {};
     if (mouseHeld || isAutoFiring) mouse('mouseup', 0);
+    fireHeld = false;
     zombieSpawnTimer = null; nextWaveTimer = null;
     resetGameState();
     controls.getObject().position.set(0, 2, 0);
@@ -200,6 +207,11 @@
     velocity.set(0, 0, 0); direction.set(0, 0, 0);
     moveForward = moveBackward = moveLeft = moveRight = false;
     prevTime = performance.now();
+    // the audio listener's THREE.Clock reads performance.now(), which restarts at PB on reset;
+    // without this its first delta is negative and the panner ramp throws (render-pass matrix update)
+    try { if (audioListener && audioListener._clock) { audioListener._clock.oldTime = performance.now(); audioListener.timeDelta = 0; } } catch (e) { /* no audio */ }
+    // camera.matrix is read for the walking heading: refresh it, do not carry the last episode's
+    scene.updateMatrixWorld(true);
     startWaveSystem();
     return snapshot(0, null);
   }
@@ -217,7 +229,7 @@
     });
     var w = WEAPONS[currentWeapon];
     var out = {
-      tick: tickNo, events: events, errors: errors.slice(),
+      tick: tickNo, clock_s: (prevTime - PB) / 1000, events: events, errors: errors.slice(),
       pos: { x: p.x, y: p.y, z: p.z }, vel: { x: vel[0], y: vel[1], z: vel[2] },
       yaw: eul.y, pitch: eul.x, fov: camera.fov, aspect: camera.aspect,
       health: playerHealth, maxHealth: maxHealth, weapon: currentWeapon,
@@ -243,10 +255,18 @@
       if (!!want[k] !== !!heldKeys[k]) { key(k, !!want[k]); heldKeys[k] = !!want[k]; }
     });
     if (a.next_weapon) mouse('mousedown', 2);
-    // trigger: left mouse held. The rifle clears mouseHeld after each shot, so it needs a fresh press.
-    if (a.fire) { if (!mouseHeld) mouse('mousedown', 0); }
-    else if (mouseHeld || isAutoFiring) mouse('mouseup', 0);
-    var dyaw = (TURN[a.turn | 0] || 0) * DEG / n, dpit = (PITCH[a.pitch | 0] || 0) * DEG / n;
+    // trigger, as the shipped input: press on the 0 -> 1 edge, hold while fire stays 1, release on 0.
+    // The rifle fires once per press (it clears mouseHeld itself), so it needs a release between
+    // shots (the adapter declares fire_release); the machine gun auto-fires while held.
+    if (a.fire) { if (!fireHeld) { mouse('mousedown', 0); fireHeld = true; } }
+    else if (fireHeld) { mouse('mouseup', 0); fireHeld = false; }
+    var dyaw, dpit;
+    if (a.look) {
+      // continuous look (dyaw, dpitch in degrees, + = left / up) as a RATE: 1/n of it on every tick
+      dyaw = (+a.look[0] || 0) * DEG / n; dpit = (+a.look[1] || 0) * DEG / n;
+    } else {
+      dyaw = (TURN[a.turn | 0] || 0) * DEG / n; dpit = (PITCH[a.pitch | 0] || 0) * DEG / n;
+    }
     for (var i = 0; i < n; i++) {
       if (dyaw || dpit) {
         eul.setFromQuaternion(camera.quaternion, 'YXZ');

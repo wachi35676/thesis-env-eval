@@ -35,6 +35,7 @@ GODOT = f"{MIRROR}/Godot_v3.4.4-stable_x11.64"
 HOOK_SRC = Path(__file__).resolve().parent / "hook" / "ufa_hook.gd"
 TICK_HZ = 60
 TICKS_PER_STEP = 8
+TARGET_HEIGHT = -0.107242            # zombie body capsule centre relative to the node origin
 EYE_HEIGHT = 1.06402                 # Rotation_Helper offset in Player.tscn
 
 
@@ -86,7 +87,7 @@ class BattleOfBottlesAdapter(Adapter):
         xvfb = Xvfb(int(self.config["display"]), self._procs, width=w, height=h)
         xvfb.start()
         env = {**xvfb.env(), "UFA_PORT": str(tcp_port), "UFA_ENET_PORT": str(udp_port),
-               "UFA_RENDER": "1" if self.config["render"] else "0",
+               "UFA_RENDER": "1" if self.config["render"] else "0", "UFA_NOSHARD": "0" if self.config.get("shards_collide", True) else "1",
                "XDG_DATA_HOME": f"{MIRROR}/xdg", "GODOT_SILENCE_ROOT_WARNING": "1",
                "LIBGL_ALWAYS_SOFTWARE": "1"}
         argv = [GODOT, "--path", GAME_DIR,
@@ -138,6 +139,7 @@ class BattleOfBottlesAdapter(Adapter):
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=16 / 9,
+            look=True, target_height=TARGET_HEIGHT,
             notes=("Godot 3.4.4 Linux build under Xvfb :308, lockstep --fixed-fps 60, "
                    "8 ticks per step, rendering disabled except for screenshots. Zombie "
                    "map (shipped PvE waves). No crouch or use in the game; ammo reserve is "
@@ -183,7 +185,8 @@ class BattleOfBottlesAdapter(Adapter):
                       "spectating": raw.get("spectating"), "on_floor": raw.get("on_floor"),
                       "mag_max": raw.get("mag_max"), "eye": _g2c(raw["eye"]),
                       "phys_frame": raw.get("phys_frame"),
-                      "eye_height_now": raw.get("eye_h")},
+                      "eye_height_now": raw.get("eye_h"),
+                      "fire_needs_release": bool(raw.get("fire_needs_release"))},
         }
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)

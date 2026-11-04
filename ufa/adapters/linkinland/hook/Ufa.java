@@ -39,7 +39,9 @@ import com.scene.Weapon;
  *
  * Protocol, one line per command and one JSON line per reply:
  *   reset SEED
- *   step MOVE TURN PITCH FIRE JUMP CROUCH RELOAD NEXTWEAPON RENDER
+ *   step MOVE TURN PITCH FIRE JUMP CROUCH RELOAD NEXTWEAPON RENDER [DYAW DPITCH]
+ *             DYAW DPITCH (contract 1.1 look, degrees, + = left / up) replace TURN and PITCH
+ *             and are spread evenly over the step's 2 or 3 engine frames, as turns are
  *   draw      render the current frame into the game window
  *   shot PATH render and write the game frame, with its LIFE and AMMO panel, as PNG (Linux path)
  *   close
@@ -308,6 +310,9 @@ public final class Ufa {
 		boolean reload = !"0".equals(t[7]);
 		boolean next = !"0".equals(t[8]);
 		skipDraw = "0".equals(t[9]);
+		boolean look = t.length >= 12;
+		double lookYaw = look ? Double.parseDouble(t[10]) : 0.0;
+		double lookPitch = look ? Double.parseDouble(t[11]) : 0.0;
 
 		Game game = mf.ufaGame();
 		if (move != prevMove) {
@@ -350,8 +355,8 @@ public final class Ufa {
 		prevFire = fire;
 
 		int frames = (int) ((steps + 1) * 8 / 3 - steps * 8 / 3);
-		double dYaw = TURN_DEG[turn] * DEG / frames;
-		double dPitch = PITCH_DEG[pitch] * DEG / frames;
+		double dYaw = (look ? lookYaw : TURN_DEG[turn]) * DEG / frames;
+		double dPitch = (look ? lookPitch : PITCH_DEG[pitch]) * DEG / frames;
 		for (int i = 0; i < frames && !dead; i++) {
 			if (firing && tick >= nextShot) {
 				// one pass of the FireThread loop, on the game clock
@@ -420,6 +425,7 @@ public final class Ufa {
 				.append(",\"slot\":").append(g.ufaSelected())
 				.append(",\"mag\":").append(w.LOADED_AMMO).append(",\"res\":").append(w.AMMO)
 				.append(",\"melee\":").append(w.isHitWeapon() ? 1 : 0)
+				.append(",\"auto\":").append(w.isAutomaticWeapon() ? 1 : 0)
 				.append(",\"crouch\":").append(g.crouch ? 1 : 0)
 				.append(",\"dead\":").append(dead ? 1 : 0)
 				.append(",\"kills\":").append(g.getGameStatistics().getKilled())
@@ -445,7 +451,8 @@ public final class Ufa {
 				first = false;
 				b.append('[').append(i).append(',').append(c.x).append(',').append(c.y).append(',').append(z0)
 						.append(',').append(((Monster) d).getLife()).append(',').append(d.isVisible() ? 1 : 0)
-						.append(',').append(see ? 1 : 0).append(',').append(d.getIndex()).append(']');
+						.append(',').append(see ? 1 : 0).append(',').append(d.getIndex())
+						.append(',').append(cm.getLenDZ()).append(']');
 			} else if (d.getIndex() == DrawObject.AMMO_INDEX || d.getIndex() == DrawObject.FIRST_AID_KIT_INDEX) {
 				DPoint3D c = cm.findCentroid();
 				if (!firstItem) {

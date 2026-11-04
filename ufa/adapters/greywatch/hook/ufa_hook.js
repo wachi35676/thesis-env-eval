@@ -151,7 +151,7 @@
     U.act = null;
     for (var n = 0; n < 240 && g.state !== "playing"; n++) tick(g);
     if (g.state !== "playing") throw new Error("never reached playing, state " + g.state);
-    U.tick = 0; U.events = [];
+    U.tick = 0; U.events = []; U.clock0 = g.lightningClock;
     ev("round_start", null, null, null, { map: g.mapDef.id });
     U.ready = true;
     return JSON.stringify(U.obs());
@@ -178,9 +178,9 @@
         los: o.alive ? !g.map.rays.blocked(eye, ctr) : false });
     });
     var ev0 = U.events; U.events = [];
-    return { tick: U.tick, state: g.state, pos: bv(p.position), floorY: p.floorY, eye: bv(eye),
+    return { tick: U.tick, clock: g.lightningClock - U.clock0, state: g.state, pos: bv(p.position), floorY: p.floorY, eye: bv(eye),
       yaw: c.yaw, pitch: c.pitch, hp: p.health, hpMax: p.maxHealth, alive: !!p.alive,
-      crouched: !!p.crouching, grounded: !!p.grounded, weapon: p.weaponName, ammo: p.ammo,
+      fireNeedsRelease: !!(p.fireMode && p.fireMode.semiAuto), crouched: !!p.crouching, grounded: !!p.grounded, weapon: p.weaponName, ammo: p.ammo,
       mag: p.magSize, reloading: !!p.reloading, fov: c.camera.fov, team: p.team, bots: out,
       seat: g.driving ? 1 : 0, tickets: Array.from(g.conquest.tickets || []),
       winner: g.conquest.winner, map: g.mapDef.id,

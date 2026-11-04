@@ -37,6 +37,9 @@ WORK_WSL = "/mnt/d/fps-slr/adapters/work/N0000"
 SUBTICKS_PER_STEP = 8
 FOV_V_DEG = 60.0          # gluPerspective(60, w/h, ...) in main.cc setmode()
 EYE_HEIGHT = 0.5          # Game::rotrans translates the camera 0.5 above pos
+# Robot model (models/robot.cc) spans y -0.003 .. 0.464 above its pos, unscaled in
+# Entity::draw; legs to 0.197, body 0.197 .. 0.321, head 0.349 .. 0.464.
+TARGET_HEIGHT = 0.26      # body centre of a robot above its pos
 
 # e_entitytype (entitytype.h)
 ET_NAMES = {0: "none", 1: "player", 2: "monster", 3: "monster2", 4: "gladiator", 5: "falling",
@@ -147,8 +150,15 @@ class EnemyLines3Adapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         render = 1 if self.config.get("render") else 0
-        raw = self._cmd(f"step {action.move} {action.turn} {action.pitch} {action.fire} "
-                        f"{action.jump} {render}")
+        cmd = (f"step {action.move} {action.turn} {action.pitch} {action.fire} "
+               f"{action.jump} {render}")
+        if action.look is not None:
+            # Contract 1.1 look. Canonical: +dyaw turns left, +dpitch looks up. Native:
+            # canonical yaw = rot.y, canonical pitch = -rot.x, so dpitch flips sign.
+            # The hook spreads it over the step's 8 sub ticks and clamps rot.x to +/-70.
+            dy, dp = action.look
+            cmd += f" {float(dy):.6f} {-float(dp):.6f}"
+        raw = self._cmd(cmd)
         self._steps += 1
         self._last = self._to_canonical(raw)
         return self._last, self._last["events"]
@@ -168,7 +178,7 @@ class EnemyLines3Adapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -181,7 +191,7 @@ class EnemyLines3Adapter(Adapter):
                  "events": "authoritative", "episode": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT,
+            eye_height=EYE_HEIGHT, look=True, target_height=TARGET_HEIGHT,
             aspect=float(self.config.get("width", 480)) / float(self.config.get("height", 360)),
             notes=("Single player; enemies are robots (enemy_ai). Units are map tiles (40 x 40 "
                    "arena, height levels 0..5); metric scale unknown. ammo_mag is the laser "
@@ -191,6 +201,10 @@ class EnemyLines3Adapter(Adapter):
                    "(extra.eye_height_now). Level goals auto-advance to the next level. "
                    "actors.los is a ray march through the game's own tile map with the game's "
                    "own passability test (Map::isvalid), not an engine LOS call."))
+        # Pass 3: the only weapon, the laser, fires once per mouse button down (game.cc
+        # handle_game_event); the hook presses only on the fire 0 to 1 edge.
+        caps["fire_release"] = True
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:

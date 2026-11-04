@@ -48,6 +48,7 @@ static int  tb_conn     = -1;
 static int  tb_agent    = -1;     /* client slot of the agent */
 static int  tb_spawned  = 0;
 static int  tb_kticks   = 7;
+static int  tb_autorespawn = 0; /* opt-in diagnostic: a dead agent presses attack */
 static int  tb_subframe = 0;
 static int  tb_steps    = 0;
 static char tb_rx[TB_RXBUF];
@@ -63,6 +64,7 @@ static struct {
 	float dyaw, dpitch;
 } tb_act;
 static float tb_yaw0, tb_pitch0;     /* view at the start of the step */
+static float tb_lyaw, tb_lpitch;     /* pass 3: view the previous subframe commanded */
 static int   tb_wwant = 0;           /* pending weapon, held until it completes */
 
 /* per step accumulators */
@@ -459,7 +461,7 @@ static void TB_PushCmd(int subframe)
 	}
 	if (subframe == 0) {
 		tb_yaw0   = cl->ps.viewangles[YAW];
-		tb_pitch0 = cl->ps.viewangles[PITCH];
+		tb_pitch0 = AngleNormalize180(cl->ps.viewangles[PITCH]);
 		if (tb_act.nextwep && cl->ps.stats[STAT_HEALTH] > 0) {
 			tb_wwant = TB_NextCarried(cl);
 		}
@@ -471,8 +473,10 @@ static void TB_PushCmd(int subframe)
 	cmd.rightmove   = (signed char)tb_act.rgt;
 	cmd.upmove      = (signed char)tb_act.up;
 	cmd.buttons     = tb_act.buttons;
-	/* A dead body presses attack, the stock respawn key (g_active.c, ClientThink_real). */
-	if (cl->ps.stats[STAT_HEALTH] <= 0) {
+	/* Pass 3: shipped default, the agent respawns only when its own action presses
+	 * fire or use, or after g_forcerespawn (20 s), as a human does. thesis_autorespawn 1
+	 * is an opt-in diagnostic that presses attack while dead (g_active.c ClientThink_real). */
+	if (tb_autorespawn && cl->ps.stats[STAT_HEALTH] <= 0) {
 		cmd.buttons |= BUTTON_ATTACK;
 	}
 	cmd.weapon = cl->ps.weapon;
@@ -486,15 +490,35 @@ static void TB_PushCmd(int subframe)
 
 	/* The step's rotation is spread over its frames, so the view moves at a rate
 	 * and does not jump inside one physics frame. The end of step angle is exact. */
+	if (subframe > 0) {
+		/* Pass 3 (as ET Legacy): the game itself moved the view inside this step. A
+		 * respawn or a teleport sets the spawn or destination angles (SetClientViewAngle,
+		 * g_client.c ClientSpawn, g_misc.c TeleportPlayer), and the engine clamps pitch
+		 * (bg_pmove.c PM_UpdateViewAngles). Re-base on the game's view so the remaining
+		 * shares apply from there, each still dyaw / kticks, instead of putting the
+		 * step-start view back. The controlled slot thinks in the same server frame as
+		 * its command (G_RunClient), so ps carries no frame lag and a small margin over
+		 * the short-angle quantisation (0.0055 deg) is enough. */
+		float share = (float)subframe / (float)tb_kticks;
+		float vy    = cl->ps.viewangles[YAW];
+		float vp    = AngleNormalize180(cl->ps.viewangles[PITCH]);
+
+		if (fabs(AngleNormalize180(vy - tb_lyaw)) > 0.5f || fabs(vp - tb_lpitch) > 0.5f) {
+			tb_yaw0   = vy - tb_act.dyaw * share;
+			tb_pitch0 = vp - tb_act.dpitch * share;
+		}
+	}
 	f     = (float)(subframe + 1) / (float)tb_kticks;
 	yaw   = AngleMod(tb_yaw0 + tb_act.dyaw * f);
-	pitch = AngleNormalize180(tb_pitch0) + tb_act.dpitch * f;
+	pitch = tb_pitch0 + tb_act.dpitch * f;
 	if (pitch > 89.f) {
 		pitch = 89.f;
 	}
 	if (pitch < -89.f) {
 		pitch = -89.f;
 	}
+	tb_lyaw   = yaw;
+	tb_lpitch = pitch;
 	cmd.angles[YAW]   = ANGLE2SHORT(yaw) - cl->ps.delta_angles[YAW];
 	cmd.angles[PITCH] = ANGLE2SHORT(pitch) - cl->ps.delta_angles[PITCH];
 	cmd.angles[ROLL]  = 0;
@@ -521,6 +545,7 @@ void ThesisCtl_Init(void)
 		return;
 	}
 	tb_kticks = (k > 0) ? k : 7;
+	tb_autorespawn = trap_Cvar_VariableIntegerValue("thesis_autorespawn") ? 1 : 0;
 	tb_rxlen  = 0;
 	if (!TB_Listen(port)) {
 		TB_Fatal("listen failed");

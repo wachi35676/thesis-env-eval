@@ -277,7 +277,17 @@ class TheasisAdapter(Adapter):
             if time.monotonic() > deadline:
                 raise TimeoutError("game did not finish loading (window.__ufa.ready() false)")
             time.sleep(0.25)
+        # Babylon's animation clock (scene._animationTimeLast) starts on the first frame with no pending
+        # asset requests, and the weapon fire lock ends on that clock. Pending loads finish in real time,
+        # so reset waits for them to drain (and stay drained) before the settling frames run.
+        calm = 0
+        while calm < 4:
+            calm = calm + 1 if cdp.eval("__ufa.pending()") == 0 else 0
+            if time.monotonic() > deadline:
+                raise TimeoutError("pending asset requests did not drain")
+            time.sleep(0.15)
         raw = json.loads(cdp.eval("JSON.stringify(__ufa.reset())"))
+        self.clock_started = bool(cdp.eval("__ufa.clockStarted()"))
         self._steps = 0
         obs = self._to_canonical(raw)
         self._last = obs
@@ -287,6 +297,9 @@ class TheasisAdapter(Adapter):
         cdp = self._need()
         a = {"move": action.move, "dyaw": TURN_DEG[action.turn], "dpitch": PITCH_DEG[action.pitch],
              "fire": action.fire, "next_weapon": action.next_weapon}
+        if action.look is not None:
+            a["look"] = [float(action.look[0]), float(action.look[1])]
+            a["dyaw"] = a["dpitch"] = 0.0
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.step({json.dumps(a)}))"))
         self._steps += 1
         obs = self._to_canonical(raw)
@@ -317,7 +330,7 @@ class TheasisAdapter(Adapter):
             self._httpd = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -329,7 +342,7 @@ class TheasisAdapter(Adapter):
                  "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=STAND_EYE,
+            eye_height=STAND_EYE, look=True, target_height=0.0,
             aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
             notes=("Browser game in headless Edge, patched bundle plus a JS hook. No jump, crouch, reload "
                    "or use action exists (pickups are collected by walking within 4 units). Move is W/S/A/D "
@@ -337,6 +350,8 @@ class TheasisAdapter(Adapter):
                    "19 monsters (5 skulls that shoot, 5 skeletons, 5 zombies and 4 dragons that melee) are "
                    "listed every step with the game's own occlusion test. Health never ends the game, so "
                    "the adapter ends the episode at health <= 0. Every reset reloads the page."))
+        caps["fire_release"] = True    # the game fires from pointer-down only, once per press, every weapon
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:
@@ -376,7 +391,7 @@ class TheasisAdapter(Adapter):
         if done:
             events.append(make_event("round_end", fr, None, None, None, reason))
         return {
-            "tick": fr, "game_time_s": fr / FPS,
+            "tick": fr, "game_time_s": int(raw.get("eframe", fr)) / FPS,
             "self": {"pos": [float(x3), float(z3), float(y3) - eye],
                      "yaw_deg": wrap_deg(90.0 - math.degrees(p["rot"][1])),
                      "pitch_deg": -math.degrees(p["rot"][0]),

@@ -1,5 +1,5 @@
---- a/barcode/src/barcode/gamestate.cpp	2026-11-03 04:31:20.789087269 +0500
-+++ b/barcode/src/barcode/gamestate.cpp	2026-11-03 04:31:20.809087265 +0500
+--- a/barcode/src/barcode/gamestate.cpp	2026-11-04 03:20:01.065847086 +0500
++++ b/barcode/src/barcode/gamestate.cpp	2026-11-04 03:20:01.085847082 +0500
 @@ -22,6 +22,8 @@
  #include <hydra/component/transformcomponent.hpp>
  
@@ -30,9 +30,9 @@
  
  		if (enableHitboxDebug) { 
  			for (auto& kv : _hitboxBatch.batch.objects)
---- a/barcode/src/main.cpp	2026-11-03 04:31:20.841087258 +0500
-+++ b/barcode/src/main.cpp	2026-11-03 04:31:20.857087253 +0500
-@@ -43,6 +43,128 @@
+--- a/barcode/src/main.cpp	2026-11-04 03:20:01.153847065 +0500
++++ b/barcode/src/main.cpp	2026-11-04 03:20:01.177847059 +0500
+@@ -43,6 +43,130 @@
  	Hydra::World::World::_map.clear();
  }
  
@@ -78,6 +78,8 @@
 +		s["state"] = sn;
 +		s["shots"] = Hydra::ufaInput().shots;
 +		s["clock"] = Hydra::ufaInput().clock;
++		s["net_sent"] = Hydra::ufaInput().netSent; s["net_recv"] = Hydra::ufaInput().netRecv;
++		s["net_waits"] = Hydra::ufaInput().netWaits; s["net_timeouts"] = Hydra::ufaInput().netTimeouts;
 +		s["net"] = Hydra::Network::NetClient::running;
 +		s["player"] = nullptr;
 +		json actors = json::array();
@@ -161,7 +163,7 @@
  namespace Barcode {
  	using namespace Hydra;
  
-@@ -71,11 +193,82 @@
+@@ -71,11 +195,83 @@
  			_state->load();
  			_quit = false;
  
@@ -212,6 +214,7 @@
 +							ufa.jump = req.value("jump", false); ufa.reload = req.value("reload", false);
 +							ufa.fire = req.value("fire", false); ufa.ability = req.value("ability", false);
 +							ufa.dyaw = req.value("dyaw", 0.0f) / n; ufa.dpitch = req.value("dpitch", 0.0f) / n;
++							ufa.netExpect = req.value("expect_recv", 0LL);
 +							ufaWantRender = req.value("render", false);
 +							ufaZeroDelta = false;
 +							ufaFramesLeft = n;
@@ -244,7 +247,7 @@
  				{ // Fetch new events
  					_view->update(_uiRenderer.get());
  					_uiRenderer->newFrame();
-@@ -84,9 +277,21 @@
+@@ -84,9 +280,21 @@
  				_deadSystem.tick(delta);
  				_renderer->cleanup();
  
@@ -267,7 +270,7 @@
  
  				if (_newState) {
  					_uiRenderer->reset();
-@@ -178,9 +383,15 @@
+@@ -178,9 +386,15 @@
  	(void)argv;
  	try {
  		reportMemoryLeaks();
@@ -285,9 +288,9 @@
  		engine.run();
  		return 0;
  	} catch (const char * msg) {
---- a/hydra/include/hydra/ufa.hpp	2026-11-03 02:16:47.110882963 +0500
-+++ b/hydra/include/hydra/ufa.hpp	2026-11-03 04:31:20.889087245 +0500
-@@ -0,0 +1,24 @@
+--- a/hydra/include/hydra/ufa.hpp	2026-11-04 02:32:47.214483051 +0500
++++ b/hydra/include/hydra/ufa.hpp	2026-11-04 03:20:01.221847050 +0500
+@@ -0,0 +1,34 @@
 +// UFA hook (Universal FPS Adapter, thesis study). Disarmed unless the process
 +// environment holds UFA_CLIENT_CTRL_PORT; when disarmed every patched code path reads
 +// the real SDL keyboard and mouse exactly as upstream does.
@@ -309,11 +312,21 @@
 +		long long hitsAI = 0, hitsSpawner = 0, hitsPlayer = 0, headshots = 0, aiKilled = 0;
 +		long long dmgAI = 0, dmgSpawner = 0, dmgPlayer = 0;
 +		double profDgpMs = 0.0;   // time in the 3D pass, only read when UFA_PROFILE is set
++		// Lockstep delivery barrier: bytes this process sent to and received from its game
++		// peer, and the peer's sent count the controller says must be here before the game
++		// reads the network (0 = no barrier, the disarmed default). Counting changes nothing.
++		long long netSent = 0, netRecv = 0, netExpect = 0;
++		long long netWaits = 0, netTimeouts = 0;
 +	};
 +	HYDRA_BASE_API UfaInput& ufaInput();
++	// Bytes queued in the kernel for an SDL_net TCPsocket, -1 on error.
++	HYDRA_BASE_API long long ufaPendingBytes(void* sdlnetTcpSocket);
++	// Block (up to 5 s) until netRecv plus the bytes queued on the given sockets reach
++	// netExpect. No-op when netExpect is 0.
++	HYDRA_BASE_API void ufaAwaitBytes(void* const* sockets, int n);
 +}
---- a/hydra/include/hydra/ufactl.hpp	2026-11-03 02:16:47.110882963 +0500
-+++ b/hydra/include/hydra/ufactl.hpp	2026-11-03 04:31:20.925087238 +0500
+--- a/hydra/include/hydra/ufactl.hpp	2026-11-04 02:32:47.214483051 +0500
++++ b/hydra/include/hydra/ufactl.hpp	2026-11-04 03:20:01.249847043 +0500
 @@ -0,0 +1,71 @@
 +// UFA hook: a minimal blocking newline-delimited control channel (POSIX only).
 +// The process listens on 127.0.0.1:<port>, accepts one controller, and then
@@ -386,20 +399,45 @@
 +	};
 +}
 +#endif
---- a/hydra/src/ufa.cpp	2026-11-03 02:16:47.110882963 +0500
-+++ b/hydra/src/ufa.cpp	2026-11-03 04:31:20.953087232 +0500
-@@ -0,0 +1,9 @@
+--- a/hydra/src/ufa.cpp	2026-11-04 02:32:47.214483051 +0500
++++ b/hydra/src/ufa.cpp	2026-11-04 03:20:01.317847026 +0500
+@@ -0,0 +1,34 @@
 +#include <hydra/ufa.hpp>
 +#include <cstdlib>
++#include <chrono>
++#include <thread>
++#include <sys/ioctl.h>
 +
 +namespace Hydra {
 +	UfaInput& ufaInput() {
 +		static UfaInput in = [] { UfaInput u; u.active = std::getenv("UFA_CLIENT_CTRL_PORT") != nullptr; return u; }();
 +		return in;
 +	}
++	long long ufaPendingBytes(void* sock) {
++		// SDL_net 2.x: struct _TCPsocket { int ready; SOCKET channel; ... }
++		if (!sock) return -1;
++		int fd = reinterpret_cast<int*>(sock)[1];
++		int n = 0;
++		if (ioctl(fd, FIONREAD, &n) != 0) return -1;
++		return n;
++	}
++	void ufaAwaitBytes(void* const* socks, int n) {
++		auto& u = ufaInput();
++		if (u.netExpect <= 0 || u.netRecv >= u.netExpect) return;
++		u.netWaits++;
++		auto t0 = std::chrono::steady_clock::now();
++		while (true) {
++			long long have = u.netRecv;
++			bool err = false;
++			for (int i = 0; i < n; i++) { long long b = ufaPendingBytes(socks[i]); if (b < 0) err = true; else have += b; }
++			if (have >= u.netExpect || err) return;
++			if (std::chrono::steady_clock::now() - t0 > std::chrono::seconds(5)) { u.netTimeouts++; return; }
++			std::this_thread::sleep_for(std::chrono::microseconds(100));
++		}
++	}
 +}
---- a/hydra_graphics/src/system/camerasystem.cpp	2026-11-03 04:31:20.981087226 +0500
-+++ b/hydra_graphics/src/system/camerasystem.cpp	2026-11-03 04:31:20.997087223 +0500
+--- a/hydra_graphics/src/system/camerasystem.cpp	2026-11-04 03:20:01.369847013 +0500
++++ b/hydra_graphics/src/system/camerasystem.cpp	2026-11-04 03:20:01.389847009 +0500
 @@ -6,6 +6,7 @@
  #include <algorithm>
  
@@ -422,8 +460,8 @@
  				cc->mouseControl = !cc->mouseControl;
  				SDL_WarpMouseInWindow(static_cast<SDL_Window*>(view->getHandler()), viewSize.x / 2, viewSize.y / 2);
  			} else if (cc->mouseControl) {
---- a/hydra_physics/src/component/lifecomponent.cpp	2026-11-03 04:31:21.025087217 +0500
-+++ b/hydra_physics/src/component/lifecomponent.cpp	2026-11-03 04:31:21.045087214 +0500
+--- a/hydra_physics/src/component/lifecomponent.cpp	2026-11-04 03:20:01.445846996 +0500
++++ b/hydra_physics/src/component/lifecomponent.cpp	2026-11-04 03:20:01.473846991 +0500
 @@ -10,6 +10,10 @@
  
  #include <hydra/component/lifecomponent.hpp>
@@ -450,8 +488,8 @@
  }
  
  bool Hydra::Component::LifeComponent::statusCheck() {
---- a/hydra_physics/src/pathing/behaviour.cpp	2026-11-03 04:31:21.085087204 +0500
-+++ b/hydra_physics/src/pathing/behaviour.cpp	2026-11-03 04:31:21.101087200 +0500
+--- a/hydra_physics/src/pathing/behaviour.cpp	2026-11-04 03:20:01.577846966 +0500
++++ b/hydra_physics/src/pathing/behaviour.cpp	2026-11-04 03:20:01.621846956 +0500
 @@ -15,6 +15,14 @@
  #include <glm/gtx/transform.hpp>
  
@@ -485,8 +523,8 @@
  		std::uniform_int_distribution<> randDmg(thisEnemy.ai->damage - 1, thisEnemy.ai->damage + 2);
  		glm::vec3 playerDir = glm::normalize(targetPlayer.transform->position - thisEnemy.transform->position);
  
---- a/hydra_physics/src/system/bulletphysicssystem.cpp	2026-11-03 04:31:21.141087192 +0500
-+++ b/hydra_physics/src/system/bulletphysicssystem.cpp	2026-11-03 04:31:21.157087189 +0500
+--- a/hydra_physics/src/system/bulletphysicssystem.cpp	2026-11-04 03:20:01.709846936 +0500
++++ b/hydra_physics/src/system/bulletphysicssystem.cpp	2026-11-04 03:20:01.789846919 +0500
 @@ -26,6 +26,7 @@
  #include <hydra/component/spawnercomponent.hpp>
  #include <btBulletDynamicsCommon.h>
@@ -503,8 +541,8 @@
  				}
  
  				auto targetEntity = Hydra::World::World::getEntity(lifeComponent->entityID);
---- a/hydra_physics/src/system/perksystem.cpp	2026-11-03 04:31:21.197087182 +0500
-+++ b/hydra_physics/src/system/perksystem.cpp	2026-11-03 04:31:21.213087178 +0500
+--- a/hydra_physics/src/system/perksystem.cpp	2026-11-04 03:20:01.945846883 +0500
++++ b/hydra_physics/src/system/perksystem.cpp	2026-11-04 03:20:01.997846873 +0500
 @@ -1,4 +1,5 @@
  #include <hydra/system/perksystem.hpp>
 +#include <hydra/ufa.hpp>
@@ -529,8 +567,8 @@
  		
  		perkDescriptionTimer -= delta;
  		if (perkDescriptionTimer > 0){
---- a/hydra_physics/src/system/playersystem.cpp	2026-11-03 04:31:21.241087173 +0500
-+++ b/hydra_physics/src/system/playersystem.cpp	2026-11-03 04:31:21.257087169 +0500
+--- a/hydra_physics/src/system/playersystem.cpp	2026-11-04 03:20:02.125846843 +0500
++++ b/hydra_physics/src/system/playersystem.cpp	2026-11-04 03:20:02.153846838 +0500
 @@ -18,6 +18,29 @@
  #include <btBulletDynamicsCommon.h>
  
@@ -641,8 +679,83 @@
  			movement->velocity *= delta;
  		}
  
---- a/server/include/server/gameserver.hpp	2026-11-03 04:31:21.285087163 +0500
-+++ b/server/include/server/gameserver.hpp	2026-11-03 04:31:21.321087156 +0500
+--- a/hydra_network/src/network/tcpclient.cpp	2026-11-04 03:20:02.225846821 +0500
++++ b/hydra_network/src/network/tcpclient.cpp	2026-11-04 03:20:02.253846815 +0500
+@@ -1,6 +1,7 @@
+ #include <hydra/network/tcpclient.hpp>
+ #include <vector>
+ #include <SDL2/SDL_net.h>
++#include <hydra/ufa.hpp>
+ 
+ using namespace Hydra::Network;
+ typedef signed long ssize_t;
+@@ -33,7 +34,9 @@
+ 	if (!_connected)
+ 		return -1;
+ 	((Packet*)data)->client = -7;
+-	return SDLNet_TCP_Send(this->_tcp, data, length);
++	int r = SDLNet_TCP_Send(this->_tcp, data, length);
++	if (r > 0) Hydra::ufaInput().netSent += r; // UFA hook: count only
++	return r;
+ }
+ 
+ std::vector<Packet*> TCPClient::receiveData() {
+@@ -48,12 +51,14 @@
+ 	}
+ 
+ 	static uint8_t tmpbuf[0x1000];
++	{ void* s = this->_tcp; Hydra::ufaAwaitBytes(&s, 1); } // UFA hook: lockstep delivery barrier
+ 	while (SDLNet_CheckSockets(this->_sset, 0) == 1) {
+ 		int64_t lenTmp = SDLNet_TCP_Recv(this->_tcp, tmpbuf, sizeof(tmpbuf));
+ 		if (lenTmp <= 0) {
+ 			close();
+ 			return packets;
+ 		}
++		Hydra::ufaInput().netRecv += lenTmp; // UFA hook: count only
+ 		_data.insert(_data.end(), &tmpbuf[0], &tmpbuf[lenTmp]);
+ 		_waitingForData = 0;
+ 	}
+--- a/server/src/clienthandler.cpp	2026-11-04 03:20:02.337846796 +0500
++++ b/server/src/clienthandler.cpp	2026-11-04 03:20:02.353846792 +0500
+@@ -1,4 +1,5 @@
+ #include <server/clienthandler.hpp>
++#include <hydra/ufa.hpp>
+ #define SocketSetSize 4
+ 
+ using namespace BarcodeServer;
+@@ -35,6 +36,11 @@
+ 
+ int ClientHandler::getActivity() {
+ 	int pending = 0;
++	if (Hydra::ufaInput().netExpect > 0) { // UFA hook: lockstep delivery barrier
++		std::vector<void*> socks;
++		for (auto* c : this->_clients) socks.push_back((void*)c->socket);
++		Hydra::ufaAwaitBytes(socks.data(), (int)socks.size());
++	}
+ 	for (size_t i = 0; i < this->_sets.size(); i++) {
+ 		pending += SDLNet_CheckSockets(this->_sets[i].set, 0);
+ 	}
+@@ -52,7 +58,9 @@
+ 		curr = 0;
+ 		offset = 0;
+ 		while (SDLNet_SocketReady(this->_clients[i]->socket)) {
+-			long lenTmp = SDLNet_TCP_Recv(this->_clients[i]->socket, this->_msg + offset, MAX_NETWORK_LENGTH - offset) + offset;
++			long ufaGot = SDLNet_TCP_Recv(this->_clients[i]->socket, this->_msg + offset, MAX_NETWORK_LENGTH - offset);
++			if (ufaGot > 0) Hydra::ufaInput().netRecv += ufaGot; // UFA hook: count only
++			long lenTmp = ufaGot + offset;
+ 			if (lenTmp > 0) {
+ 				size_t len = lenTmp;
+ 				while (curr < len && curr < MAX_NETWORK_LENGTH) {
+@@ -110,6 +118,7 @@
+ 
+ int ClientHandler::sendData(char * data, int len, int clientID) {
+ 	int k = SDLNet_TCP_Send(this->getSocketFromID(clientID), data, len);
++	if (k > 0) Hydra::ufaInput().netSent += k; // UFA hook: count only
+ 	if (k > 0)
+ 		return k;
+ 	else {
+--- a/server/include/server/gameserver.hpp	2026-11-04 03:20:02.405846780 +0500
++++ b/server/include/server/gameserver.hpp	2026-11-04 03:20:02.441846771 +0500
 @@ -36,6 +36,9 @@
  		inline BarcodeServer::Server* getServer() { return this->_server; }
  		void syncEntity(Hydra::World::Entity* entity);
@@ -653,8 +766,8 @@
  	private:
  
  		std::chrono::time_point<std::chrono::high_resolution_clock> _lastTime;
---- a/server/src/gameserver.cpp	2026-11-03 04:31:21.361087145 +0500
-+++ b/server/src/gameserver.cpp	2026-11-03 04:31:21.377087141 +0500
+--- a/server/src/gameserver.cpp	2026-11-04 03:20:02.649846724 +0500
++++ b/server/src/gameserver.cpp	2026-11-04 03:20:02.685846717 +0500
 @@ -1,4 +1,5 @@
  #include <server/gameserver.hpp>
 +#include <hydra/ufa.hpp>
@@ -690,8 +803,8 @@
  	}
  	_sendPathInfo();
  }
---- a/server/src/main.cpp	2026-11-03 04:31:21.405087135 +0500
-+++ b/server/src/main.cpp	2026-11-03 04:31:21.421087132 +0500
+--- a/server/src/main.cpp	2026-11-04 03:20:02.785846694 +0500
++++ b/server/src/main.cpp	2026-11-04 03:20:02.833846682 +0500
 @@ -12,6 +12,11 @@
  #include <server/gameserver.hpp>
  #include <hydra/engine.hpp>
@@ -717,7 +830,7 @@
  	(void)argc;
  	(void)argv;
  	setup();
-@@ -118,9 +127,50 @@
+@@ -118,9 +127,53 @@
  	//registerComponents_sound(map);
  	((GServer::Engine::Bogdan*)engine.getState())->psystem = (void*)(&server._physicsSystem);
  	engine._state.point = &onPickUp;
@@ -738,6 +851,7 @@
 +				std::string cmd = req.is_object() ? req.value("cmd", std::string("")) : std::string("");
 +				if (cmd == "tick") {
 +					int n = req.value("n", 1);
++					Hydra::ufaInput().netExpect = req.value("expect_recv", 0LL);
 +					for (int i = 0; i < n; i++) {
 +						auto t0 = std::chrono::high_resolution_clock::now();
 +						server.run();
@@ -758,6 +872,8 @@
 +				rep["hits_player"] = u.hitsPlayer; rep["dmg_player"] = u.dmgPlayer;
 +				rep["headshots"] = u.headshots; rep["ai_killed"] = u.aiKilled;
 +				rep["tick_ms"] = tickMs; tickMs = 0.0;
++				rep["net_sent"] = u.netSent; rep["net_recv"] = u.netRecv;
++				rep["net_waits"] = u.netWaits; rep["net_timeouts"] = u.netTimeouts;
 +				rep["level"] = server.ufaLevel();
 +				rep["players"] = server.ufaPlayers();
 +				rep["ai"] = Hydra::Component::AIComponent::componentHandler->getActiveComponents().size();
@@ -769,8 +885,8 @@
  		while (true) {
  			server.run();
  		}
---- a/server/src/tilegeneration.cpp	2026-11-03 04:31:21.457087124 +0500
-+++ b/server/src/tilegeneration.cpp	2026-11-03 04:31:21.473087120 +0500
+--- a/server/src/tilegeneration.cpp	2026-11-04 03:20:03.049846633 +0500
++++ b/server/src/tilegeneration.cpp	2026-11-04 03:20:03.069846629 +0500
 @@ -4,6 +4,7 @@
  #include <json.hpp>
  #include <imgui/imgui.h>

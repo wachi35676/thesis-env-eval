@@ -48,6 +48,7 @@ MIN_FREE_GB = 6.0
 HARD_FREE_GB = 4.0
 #: The perception threshold of src/ai/perception.ts: above it a body counts as seen.
 LOS_VIS = 0.25
+TARGET_HEIGHT = 1.36
 TEAM_NAMES = {0: "coalition", 1: "insurgent", 2: "neutral"}
 #: contract move value -> (moveX, moveZ); +moveZ forward, +moveX right.
 MOVE = {0: (0, 0), 1: (0, 1), 2: (0, -1), 3: (-1, 0), 4: (1, 0)}
@@ -310,7 +311,15 @@ class IronsightAdapter(Adapter):
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         cdp = self._need()
         mx, mz = MOVE[action.move]
-        a = {"moveX": mx, "moveZ": mz, "dyaw": TURN_DEG[action.turn], "dpitch": PITCH_DEG[action.pitch],
+        if action.look is not None:
+            # Contract 1.1: a continuous look. The hook divides it by the 8 ticks of the step and
+            # feeds each tick's share to the game's own look intent (a per tick rate, never a snap).
+            # Canonical dyaw>0 is left = yaw increases; dpitch>0 is up = pitch increases, so the
+            # values pass through unchanged. The game clamps pitch to +-85 deg itself.
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN_DEG[action.turn], PITCH_DEG[action.pitch]
+        a = {"moveX": mx, "moveZ": mz, "dyaw": dyaw, "dpitch": dpitch,
              "fire": action.fire, "crouch": action.crouch, "jump": action.jump,
              "reload": action.reload, "use": action.use}
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.step({json.dumps(a)}))"))
@@ -354,7 +363,9 @@ class IronsightAdapter(Adapter):
                  "events.pickup": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=1.6, aspect=self._aspect,
+            eye_height=1.6, aspect=self._aspect, look=True,
+            # torso hit box centre: 0.755 of the 1.8 m stand capsule (src/ai/hitbox.ts ZONES)
+            target_height=TARGET_HEIGHT,
             notes=("Conquest on Harbour Reach with bots on both teams. No weapon switch exists "
                    "for the player in the shipped game. Episode ends on match end or max_steps; "
                    "the player respawns 5 s after death. Runs headless in Edge."))
@@ -381,10 +392,14 @@ class IronsightAdapter(Adapter):
                            "pos": [float(ax), float(-az), float(ay)], "hp": float(max(0.0, a["hp"])),
                            "alive": bool(a["alive"]), "hostile": bool(a["hostile"]),
                            "los": None if vis is None else vis > LOS_VIS,
-                           "name": a["name"], "behaviour": a["behaviour"], "squad": a["squad"],
+                           "name": a["name"], "stance": a.get("stance"), "behaviour": a["behaviour"], "squad": a["squad"],
                            "target": a["target"], "entity": a["entity"], "downed": a["downed"], "visibility": vis,
                            "yaw_deg": wrap_deg(math.degrees(math.atan2(-fz, fx)))})
-        events = [make_event(e["type"], int(e["tick"]), e.get("source"), e.get("target"),
+            if a.get("aim_height") is not None:
+                actors[-1]["aim_height"] = float(a["aim_height"])
+        # Contract: the agent is the string "self" in source and target (the hook says "player").
+        agent = lambda v: "self" if v == "player" else v
+        events = [make_event(e["type"], int(e["tick"]), agent(e.get("source")), agent(e.get("target")),
                              None if e.get("amount") is None else float(e["amount"]), e.get("detail"))
                   for e in raw["events"] if e["type"] in EVENT_TYPES]
         done = bool(raw["ended"]) or raw["match"]["phase"] == "Ended"

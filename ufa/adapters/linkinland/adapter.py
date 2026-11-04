@@ -38,6 +38,7 @@ BOTTOM_H = 100                 # MainFrame.BOTTOM_BORDER (the LIFE and AMMO pane
 SCREEN_DISTANCE = 300.0        # Renderer3D.SCREEN_DISTANCE
 FOV_V_DEG = 2.0 * math.degrees(math.atan((SCREEN_H / 2.0) / SCREEN_DISTANCE))
 EYE_HEIGHT = 310.0             # Game: MOVZ = YFOCUS + currentZ, YFOCUS = HEIGHT / 2
+TARGET_HEIGHT = 343.0           # half the mesh height of 9 of the 12 arena monsters (687 tall); 3 are 438 tall (219)
 LEVELS = {"easy": 0, "normal": 1, "hard": 2}
 ITEM_NAMES = {18: "ammo", 19: "first_aid_kit"}   # DrawObject.AMMO_INDEX, FIRST_AID_KIT_INDEX
 
@@ -101,8 +102,14 @@ class LinkinLandAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         render = 1 if self.config.get("render") else 0
-        raw = self._cmd(f"step {action.move} {action.turn} {action.pitch} {action.fire} {action.jump} "
-                        f"{action.crouch} {action.reload} {action.next_weapon} {render}")
+        line = (f"step {action.move} {action.turn} {action.pitch} {action.fire} {action.jump} "
+                f"{action.crouch} {action.reload} {action.next_weapon} {render}")
+        if action.look is not None:
+            # contract 1.1: canonical (+left, +up) degrees; the hook spreads them over the
+            # step's 2 or 3 engine frames and clamps pitch to +/- 80 deg, as for turns
+            dy, dp = action.look
+            line += f" {float(dy):.6f} {float(dp):.6f}"
+        raw = self._cmd(line)
         self._steps += 1
         self._last = self._to_canonical(raw)
         return self._last, self._last["events"]
@@ -135,6 +142,7 @@ class LinkinLandAdapter(Adapter):
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=SCREEN_W / SCREEN_H,
+            look=True, target_height=TARGET_HEIGHT,
             notes=("Single player against monsters (enemy_ai). Units are game units: blocks are "
                    "200 wide, the eye is 310 above the floor and walking is 800 units/s, so about "
                    "180 units per metre, an estimate only. No armour and no `use` exist. fov_deg "
@@ -165,7 +173,7 @@ class LinkinLandAdapter(Adapter):
         life = float(raw["life"])
         dead = bool(raw["dead"])
         actors = []
-        for mid, x, y, z, hp, vis, los, _idx in raw["m"]:
+        for mid, x, y, z, hp, vis, los, _idx, *_h in raw["m"]:
             actors.append({"id": int(mid), "kind": "enemy_ai", "team": "monsters",
                            "pos": [round(x, 3), round(y, 3), round(z, 3)], "hp": float(hp),
                            "alive": bool(vis), "hostile": True, "los": bool(los)})
@@ -197,6 +205,7 @@ class LinkinLandAdapter(Adapter):
             "extra": {"map": raw["map"], "difficulty": self.config.get("difficulty"),
                       "eye_height_now": round(float(raw["eye"]) - pos[2], 3),
                       "weapon_slot": int(raw["slot"]),
+                      "fire_needs_release": not bool(raw.get("auto", 0)),
                       "kills": int(raw["kills"]), "objects_destroyed": int(raw["destroyed"]),
                       "shots": int(raw["shots"]), "props_visible": int(raw["props"]),
                       "items": items},

@@ -81,11 +81,11 @@ def run(map_name: str, seeds: int, steps: int, shot: bool, laser: bool = False) 
                     act = Action(turn=3, move=1 if spin % 6 == 0 else 0)
                 obs, ev = ad.step(act)
                 for e in ev:
-                    if e["type"] == "hit" and e["source"] == "player":
+                    if e["type"] == "hit" and e["source"] == "self":
                         hits += 1
-                    elif e["type"] == "damage_dealt" and e["source"] == "player":
+                    elif e["type"] == "damage_dealt" and e["source"] == "self":
                         damage += e["amount"]
-                    elif e["type"] == "kill" and e["source"] == "player":
+                    elif e["type"] == "kill" and e["source"] == "self":
                         kills += 1
                     elif e["type"] == "weapon_fired":
                         fired += 1

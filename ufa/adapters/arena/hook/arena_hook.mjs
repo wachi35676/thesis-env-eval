@@ -75,7 +75,7 @@ function ev(type, extra = {}) {
   events.push({ type, tick, source: extra.source ?? null, target: extra.target ?? null,
     amount: extra.amount ?? null, detail: extra.detail ?? null });
 }
-const actorId = (p) => (p ? (p.id === AGENT_ID ? AGENT_ID : p.name) : null);
+const actorId = (p) => (p ? (p.id === AGENT_ID ? 'self' : p.name) : null);
 
 function instrument(r) {
   const proto = Room.prototype;
@@ -85,20 +85,20 @@ function instrument(r) {
     if (before === null) return;
     const dealt = Math.min(before, amount);
     if (attacker && attacker.id === AGENT_ID && victim.id !== AGENT_ID) {
-      ev('hit', { source: AGENT_ID, target: actorId(victim), amount, detail: { weapon: weaponId, headshot } });
-      ev('damage_dealt', { source: AGENT_ID, target: actorId(victim), amount: dealt, detail: { weapon: weaponId, headshot } });
+      ev('hit', { source: 'self', target: actorId(victim), amount, detail: { weapon: weaponId, headshot } });
+      ev('damage_dealt', { source: 'self', target: actorId(victim), amount: dealt, detail: { weapon: weaponId, headshot } });
     }
     if (victim.id === AGENT_ID) {
-      ev('damage_taken', { source: actorId(attacker), target: AGENT_ID, amount: dealt,
+      ev('damage_taken', { source: actorId(attacker), target: 'self', amount: dealt,
         detail: { weapon: weaponId, headshot, self: attacker === victim, hazard: !attacker } });
     }
   };
   r.killPlayer = function (victim, attacker, weaponId, headshot = false) {
     if (attacker && attacker.id === AGENT_ID && victim.id !== AGENT_ID) {
-      ev('kill', { source: AGENT_ID, target: actorId(victim), detail: { weapon: weaponId, headshot } });
+      ev('kill', { source: 'self', target: actorId(victim), detail: { weapon: weaponId, headshot } });
     }
     if (victim.id === AGENT_ID) {
-      ev('death', { source: actorId(attacker), target: AGENT_ID,
+      ev('death', { source: actorId(attacker), target: 'self',
         detail: { weapon: weaponId, headshot, self: attacker === victim, hazard: !attacker } });
     }
     proto.killPlayer.call(this, victim, attacker, weaponId, headshot);
@@ -112,7 +112,7 @@ function instrument(r) {
       lp.parachuting = !!player.parachuting;
       lp.health = player.health;
       lastSlot = 0;
-      if (!wasAlive) ev('respawn', { target: AGENT_ID, detail: { pos: canonPos(player.pos) } });
+      if (!wasAlive) ev('respawn', { target: 'self', detail: { pos: canonPos(player.pos) } });
       wasAlive = true;
     }
   };
@@ -123,7 +123,7 @@ function instrument(r) {
   };
   r.broadcast = function (type, payload, except = null) {
     if (type === P.S2C.PICKUP && payload?.taken && payload.by === AGENT_ID) {
-      ev('pickup', { target: AGENT_ID, amount: C.HEALTH_PACK_HEAL, detail: { kind: 'health_pack', index: payload.index } });
+      ev('pickup', { target: 'self', amount: C.HEALTH_PACK_HEAL, detail: { kind: 'health_pack', index: payload.index } });
     }
     return proto.broadcast.call(this, type, payload, except);
   };
@@ -136,6 +136,7 @@ function canonPos(p) { return [p[0], -p[2], p[1]]; }
 function wrapDeg(a) { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; }
 
 function reset(msg) {
+  prevFire = false;
   cfg = { mode: 'ffa', bots: 5, difficulty: 'normal', map: null, primary: 'rifle', ...(msg.config ?? {}) };
   rngState = (Number(msg.seed) | 0) ^ 0x5bd1e995;
   clockMs = EPOCH;
@@ -164,8 +165,18 @@ function reset(msg) {
 function setControls(a, sub) {
   ctl.ax = a.move === 3 ? -1 : a.move === 4 ? 1 : 0;
   ctl.az = a.move === 1 ? 1 : a.move === 2 ? -1 : 0;
-  ctl.lookDx = -(TURN_DEG[a.turn] * DEG) / SUBSTEPS;   // localPlayer: yaw -= dx
-  ctl.lookDy = -(PITCH_DEG[a.pitch] * DEG) / SUBSTEPS; // pitch -= dy
+  if (Array.isArray(a.look) && a.look.length === 2) {
+    // Contract 1.1 look: a RATE, dyaw/dpitch spread evenly over the 8 physics substeps
+    // (never a one-tick assignment, ruling R10). +dyaw turns left and +dpitch looks up,
+    // both of which match the shipped convention (yaw increases left, pitch up); the
+    // shipped localPlayer clampPitch applies the engine's own pitch limits.
+    // turn and pitch are 0 while look is set.
+    ctl.lookDx = -(Number(a.look[0]) * DEG) / SUBSTEPS;   // localPlayer: yaw -= dx
+    ctl.lookDy = -(Number(a.look[1]) * DEG) / SUBSTEPS;   // pitch -= dy
+  } else {
+    ctl.lookDx = -(TURN_DEG[a.turn] * DEG) / SUBSTEPS;
+    ctl.lookDy = -(PITCH_DEG[a.pitch] * DEG) / SUBSTEPS;
+  }
   ctl.crouch = !!a.crouch;
   ctl.firing = !!a.fire;
   ctl.jump = !!a.jump;
@@ -181,7 +192,7 @@ function fire(firePressed) {
   const shot = LP.tryFire(lp, now, firePressed);
   if (!shot) return;
   const weapon = shot.weapon;
-  ev('weapon_fired', { source: AGENT_ID, detail: { weapon: weapon.id, pellets: shot.dirs.length } });
+  ev('weapon_fired', { source: 'self', detail: { weapon: weapon.id, pellets: shot.dirs.length } });
   // Hitboxes exactly as client/src/remotePlayers.js hitboxesFrom builds them, but
   // from the Room's current authoritative state (no 100 ms interpolation delay).
   const hitboxes = [];
@@ -213,8 +224,15 @@ function flags() {
   return f;
 }
 
+let prevFire = false;   // fire state of the previous step, to find the 0 to 1 press edge
+
 function step(a) {
   events = [];
+  // Shipped input: a semi-automatic weapon fires on the mouse-down EDGE only (tryFire's
+  // firePressedThisFrame), an automatic one while the button is held (firingHeld).
+  // The press is therefore given only when fire goes 0 to 1, on the step's first substep.
+  const firePress = !!a.fire && !prevFire;
+  prevFire = !!a.fire;
   for (let sub = 0; sub < SUBSTEPS; sub++) {
     if (roundOver) break;
     setControls(a, sub);
@@ -227,7 +245,7 @@ function step(a) {
       room.handleSwitch(agent, { w: lp.inventory[lp.slotIndex] });
     }
     const live = room.phase === P.PHASE.LIVE;
-    if (live && agent.alive) fire(sub === 0 && !!a.fire);
+    if (live && agent.alive) fire(sub === 0 && firePress);
     const res = LP.updateLocalPlayer(lp, PHYS_DT, solids, {
       frozen: !live, lethalFallY: room.map.lethalFallY ?? null,
     });
@@ -301,8 +319,10 @@ function observe() {
       recoil_deg: [lp.recoilYaw / DEG, lp.recoilPitch / DEG],
       eye_height_m: eye[1] - lp.pos[1],
       eye_height_now: eye[1] - lp.pos[1],
+      fire_needs_release: !weapon.auto,
       server_pos_canon: canonPos(s.pos),
       room_tick: room.tickCount,
+      room_clock_s: room.tickCount * ROOM_TICK_MS / 1000,
     },
   };
 }

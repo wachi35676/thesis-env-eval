@@ -8,12 +8,18 @@
 
   1. launches the adapter (``--config`` JSON is passed to ``launch``);
   2. runs a uniform random agent for ``--episodes`` x ``--steps``, validating
-     every observation against the canonical schema;
+     every observation against the canonical schema (its actions,
+     ``aim`` included, are resolved by ``ufa.aim.ActionResolver`` exactly as
+     ``UfaEnv`` resolves them, so an adapter never receives ``aim`` or an
+     undeclared ``look``);
   3. measures steps per wall second and the real-time factor (game s / wall s);
   4. determinism: two runs of ``--det-steps`` (200) steps with the same seed and
      the same actions, compared step by step;
   5. responsiveness probes: move -> pos, turn -> yaw, pitch -> pitch,
-     fire -> weapon_fired or ammo change, jump -> z;
+     fire -> weapon_fired or ammo change, jump -> z; look (only when the adapter
+     declares ``capabilities()["look"]``) -> a +5 deg look changes yaw by 5 deg
+     within LOOK_TOL_DEG on each of 3 steps; aim -> ``Action(aim=1)`` resolves
+     through the aim macro and steps without error (it does not require a hit);
   6. event-type coverage over everything above;
   7. a screenshot through the adapter's optional ``screenshot(path)``;
   8. writes a JSON report whose ``verdict`` block summarises it all.
@@ -38,12 +44,15 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import CONTRACT_VERSION
+from .aim import ActionResolver
 from .base import Adapter, validate_capabilities
 from .contract import (EVENT_TYPES, MOVE_BACK, MOVE_FORWARD, MOVE_LEFT, MOVE_RIGHT, PITCH_DOWN,
                        PITCH_UP, TURN_LEFT_SLOW, TURN_RIGHT_FAST, Action, validate_obs, wrap_deg)
 
 CORE_PROBES = ("move", "turn", "fire")        # must pass for a PASS verdict
-ALL_PROBES = ("move", "turn", "pitch", "fire", "jump")
+ALL_PROBES = ("move", "turn", "pitch", "fire", "jump", "look", "aim")
+LOOK_PROBE_DEG = 5.0
+LOOK_TOL_DEG = 0.5
 
 
 # ======================================================================= helpers
@@ -126,12 +135,15 @@ def _horiz(a: list[float], b: list[float]) -> float:
 
 # ======================================================================= phases
 
-def _episodes(ad: Adapter, rec: _Recorder, n_ep: int, n_steps: int, seed: int) -> dict[str, Any]:
+def _episodes(ad: Adapter, rec: _Recorder, n_ep: int, n_steps: int, seed: int,
+              res: ActionResolver | None = None) -> dict[str, Any]:
     rng = random.Random(seed)
+    res = res or ActionResolver(ad)
     eps = []
     wall_total = game_total = 0.0
     steps_total = 0
     for ep in range(n_ep):
+        res.reset(seed + ep)
         obs = rec.see(ad.reset(seed + ep))
         g0 = obs.get("game_time_s", 0.0) or 0.0
         wall = 0.0
@@ -139,7 +151,7 @@ def _episodes(ad: Adapter, rec: _Recorder, n_ep: int, n_steps: int, seed: int) -
         done_reason = None
         n = 0
         for n in range(1, n_steps + 1):
-            a = Action.random(rng)
+            a = res(Action.random(rng), obs)
             t0 = time.perf_counter()
             obs, _ev = ad.step(a)
             wall += time.perf_counter() - t0
@@ -164,17 +176,21 @@ def _episodes(ad: Adapter, rec: _Recorder, n_ep: int, n_steps: int, seed: int) -
 
 
 def _determinism(ad: Adapter, rec: _Recorder, seed: int, n: int,
-                 relaunch: Callable[[], None] | None) -> dict[str, Any]:
+                 relaunch: Callable[[], None] | None,
+                 res: ActionResolver | None = None) -> dict[str, Any]:
     runs = []
+    res = res or ActionResolver(ad)
     for k in range(2):
         if k == 1 and relaunch is not None:
             relaunch()
         rng = random.Random(seed * 7919 + 13)
-        sigs = [obs_signature(rec.see(ad.reset(seed)))]
+        res.reset(seed)
+        obs = rec.see(ad.reset(seed))
+        sigs = [obs_signature(obs)]
         t0 = sigs[0]["tick"] or 0          # compare ticks relative to the reset obs
         sigs[0]["tick"] = 0
         for _ in range(n):
-            obs, _ = ad.step(Action.random(rng))
+            obs, _ = ad.step(res(Action.random(rng), obs))
             sg = obs_signature(rec.see(obs))
             sg["tick"] = (sg["tick"] or 0) - t0
             sigs.append(sg)
@@ -192,8 +208,11 @@ def _determinism(ad: Adapter, rec: _Recorder, seed: int, n: int,
                                                     for f in fields[:3]}}
 
 
-def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any]) -> dict[str, Any]:
-    supported = caps.get("actions", {}) if isinstance(caps, dict) else {}
+def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any],
+            res: ActionResolver | None = None) -> dict[str, Any]:
+    supported = dict(caps.get("actions", {})) if isinstance(caps, dict) else {}
+    supported["look"] = bool(caps.get("look")) if isinstance(caps, dict) else False
+    res = res or ActionResolver(ad).configure(caps)
     noop = Action.noop()
 
     def fresh() -> dict[str, Any]:
@@ -304,6 +323,53 @@ def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any]) -> dic
     seq2, _ = run(noop, 40)
     mags = [o["self"].get("ammo_mag") for o in seq + seq2]
     record("reload", m0 is not None and any(m is not None and m > m0 for m in mags), {"mag_before": m0, "mag_max_after": max([m for m in mags if m is not None], default=None)})
+
+    # look: only for adapters that declare it; one that does not is never sent a look
+    if supported["look"]:
+        # A game whose own turn limit is below the probe size (bSerene caps turning at 2.29 deg
+        # per step, declared in humanlike.turn_deg) is probed inside that limit.
+        tdeg = ((caps.get("humanlike") or {}).get("turn_deg") or {}) if isinstance(caps, dict) else {}
+        cap_deg = min([float(v) for v in tdeg.values() if isinstance(v, (int, float)) and v > 0] or [LOOK_PROBE_DEG * 2])
+        probe = LOOK_PROBE_DEG if cap_deg >= LOOK_PROBE_DEG else round(0.8 * cap_deg, 4)
+        tol = LOOK_TOL_DEG * probe / LOOK_PROBE_DEG
+        o0 = fresh()
+        prev, realised = o0, []
+        for _ in range(3):
+            seq, _ = run(Action(look=(probe, 0.0)), 1)
+            realised.append(round(wrap_deg(seq[-1]["self"]["yaw_deg"] - prev["self"]["yaw_deg"]), 4))
+            prev = seq[-1]
+        # A shipped one-frame input lag (Quake family: SV_Frame reads input before the client
+        # sends) moves part of step 1 into step 2. Accept that, but only when the later steps
+        # are exact and no step turns faster than commanded, so a snap or rate leak still fails.
+        steady = all(abs(r - probe) <= tol for r in realised[1:])
+        no_overshoot = all(r <= probe + tol for r in realised)
+        exact = abs(realised[0] - probe) <= tol
+        lagged = 0.5 * probe <= realised[0] < probe - tol
+        ok = steady and no_overshoot and (exact or lagged)
+        record("look", ok, {"commanded_deg": probe, "realised_yaw_deg": realised,
+                            "tolerance_deg": round(tol, 4), "game_turn_limit_deg": None if probe == LOOK_PROBE_DEG else cap_deg,
+                            "first_step_lag_deg": None if exact else round(probe - realised[0], 4)})
+    else:
+        out["look"] = {"status": "unsupported", "declared_supported": False,
+                       "note": "capabilities()['look'] is false, so no look was sent"}
+
+    # aim: resolves through the macro and steps without error (no hit is required)
+    o0 = fresh()
+    res.reset(seed)
+    obs, n_target, n_fire, n_look = o0, 0, 0, 0
+    for _ in range(6):
+        a = res(Action(aim=1), obs)
+        obs, _ = ad.step(a)
+        rec.see(obs)
+        # with the layer, the macro runs inside ad.step: read what it decided afterwards
+        applied = (getattr(ad, "last_applied", None) or a) if res.passthrough else a
+        macro = getattr(ad, "macro", None) if res.passthrough else res.macro
+        n_look += applied.look is not None
+        n_fire += applied.fire
+        n_target += (getattr(macro, "last", None) or {}).get("target") is not None
+    record("aim", True, {"steps": 6, "steps_with_target": n_target,
+                         "looks_sent": n_look, "fire_pressed": n_fire,
+                         "resolved_by": "HumanLikeLayer" if res.passthrough else "ActionResolver"})
     return out
 
 
@@ -346,14 +412,15 @@ def run_smoke(adapter: Adapter | type[Adapter], *, episodes: int = 3, steps: int
         caps = _phase(report, "capabilities", ad.capabilities) or {}
         report["capabilities"] = caps
         report["capability_problems"] = validate_capabilities(caps)
-        report["episodes"] = _phase(report, "episodes", lambda: _episodes(ad, rec, episodes, steps, seed))
+        res = ActionResolver(ad).configure(caps)
+        report["episodes"] = _phase(report, "episodes", lambda: _episodes(ad, rec, episodes, steps, seed, res))
 
         def relaunch() -> None:
             ad.close()
             ad.launch(seed, config or {})
         report["determinism"] = _phase(report, "determinism", lambda: _determinism(
-            ad, rec, seed, det_steps, relaunch if det_relaunch else None))
-        report["probes"] = _phase(report, "probes", lambda: _probes(ad, rec, seed, caps))
+            ad, rec, seed, det_steps, relaunch if det_relaunch else None, res))
+        report["probes"] = _phase(report, "probes", lambda: _probes(ad, rec, seed, caps, res))
         if screenshot is not None:
             def shot() -> dict[str, Any]:
                 ok = bool(ad.screenshot(str(screenshot)))

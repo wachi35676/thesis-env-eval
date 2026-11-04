@@ -27,6 +27,9 @@ PORT_BLOCK = (41200, 41219)
 MEMGUARD = r"D:\fps-slr\adapters\memguard.ps1"
 SHOT_SIZE = (1280, 720)
 EYE_HEIGHT = 1.783        # measured: camera above the feet, standing
+TARGET_HEIGHT = 1.65      # measured: walker body collider centre above its transform (pos), see ADAPTER.md
+# Every actor also carries aim_height, the centre of the collider LaserGun.Shot can hit, read live
+# from the game (walker 1.65, ranged 0.55, turret 0.36), so TARGET_HEIGHT is only the fallback.
 
 
 def _load_apply() -> Any:
@@ -89,7 +92,10 @@ class SystemHazardAdapter(Adapter):
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         a = [action.move, action.turn, action.pitch, action.fire, action.jump, action.crouch,
              action.reload, action.use]
-        raw = self._ch.request({"cmd": "step", "a": a})
+        msg: dict[str, Any] = {"cmd": "step", "a": a}
+        if action.look is not None:
+            msg["look"] = [float(action.look[0]), float(action.look[1])]
+        raw = self._ch.request(msg)
         if "error" in raw:
             raise RuntimeError(raw["error"])
         obs = self._to_canonical(raw)
@@ -134,7 +140,8 @@ class SystemHazardAdapter(Adapter):
         }
         actors = [{"id": a["id"], "kind": "enemy_ai", "team": "enemy", "pos": v(a["pos"]),
                    "hp": a["hp"], "alive": True, "hostile": True, "los": bool(a["los"]),
-                   "name": a["kind"], "centre": v(a["centre"])} for a in raw["actors"]]
+                   "name": a["kind"], "centre": v(a["centre"]),
+                   "aim_height": a["aim_height"]} for a in raw["actors"]]
         events = [make_event(e["type"], e["tick"], e["source"], e["target"], e["amount"], e["detail"])
                   for e in raw["events"]]
         extra = dict(raw["extra"], grounded=bool(raw["grounded"]), map="GamePlay",
@@ -159,6 +166,7 @@ class SystemHazardAdapter(Adapter):
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None,
             fov_deg=True, los=True, eye_height=EYE_HEIGHT, aspect=SHOT_SIZE[0] / SHOT_SIZE[1],
+            look=True, target_height=TARGET_HEIGHT,
             notes=("Windows player in -batchmode, no window. 8 frames of 1/60 s per step. "
                    "One gun, so next_weapon is a no-op."))
 

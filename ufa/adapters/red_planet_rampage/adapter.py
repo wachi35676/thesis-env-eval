@@ -25,6 +25,7 @@ from ufa.contract import Action, make_event, wrap_deg
 PORT_BLOCK = (41040, 41059)
 SHOT_SIZE = (1280, 720)
 EYE_HEIGHT = 1.837        # measured: camera above self.pos standing; extra.eye_height_now is live
+TARGET_HEIGHT = 1.219     # measured: AiAimSpot is 1.2186 above the bot transform (feet), after 6 steps
 MEMGUARD = r"D:\fps-slr\adapters\memguard.ps1"
 MAPS = ("CraterTown", "ThePit", "GrandCanyon", "MagmaVents")
 
@@ -95,7 +96,12 @@ class RedPlanetRampageAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         a = [action.move, action.turn, action.pitch, action.fire, action.jump, action.crouch]
-        raw = self._ch.request({"cmd": "step", "a": a})
+        req: dict[str, Any] = {"cmd": "step", "a": a}
+        if action.look is not None:
+            # contract 1.1: a rate, applied by the hook one eighth per frame; turn and pitch are 0
+            req["a"][1] = req["a"][2] = 0
+            req["ly"], req["lp"] = float(action.look[0]), float(action.look[1])
+        raw = self._ch.request(req)
         if "error" in raw:
             raise RuntimeError(raw["error"])
         obs = self._to_canonical(raw)
@@ -147,7 +153,7 @@ class RedPlanetRampageAdapter(Adapter):
 
     # ---------------------------------------------------------------- capabilities
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions={"move": True, "turn": True, "pitch": True, "fire": True, "jump": True, "crouch": True},
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -158,11 +164,13 @@ class RedPlanetRampageAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="none", headless=True,
             units="game_units", units_per_m=None,
-            fov_deg=True, los=True, eye_height=EYE_HEIGHT, aspect=SHOT_SIZE[0] / SHOT_SIZE[1],
+            fov_deg=True, los=True, eye_height=EYE_HEIGHT, look=True, target_height=TARGET_HEIGHT, aspect=SHOT_SIZE[0] / SHOT_SIZE[1],
             notes=("Windows player in -batchmode, no window. 8 frames of 1/60 s per step. "
                    "Reload is automatic and body specific, one gun, no use target in the arenas. "
                    "In-process resets are not deterministic past about 45 steps; config "
                    "fresh_process true relaunches per reset and repeats a run to 0.1 units."))
+        caps["fire_release"] = True       # semi-automatic: a held trigger fires once (measured)
+        return caps
 
 
 ADAPTER_CLASS = RedPlanetRampageAdapter

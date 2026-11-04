@@ -2,7 +2,11 @@
 
 The only UFA module that needs gymnasium and numpy. Nothing else imports it.
 
-Action space: ``Discrete(N_ACTIONS)`` (4800), decoded with ``Action.decode``.
+Action space: ``Discrete(N_ACTIONS)`` (9600), decoded with ``Action.decode``.
+``aim`` = 1 is resolved by the aim macro (``ufa.aim``) on the observation the
+policy just saw: by the ``HumanLikeLayer`` when the adapter is wrapped in one,
+otherwise by this env. ``info["action"]`` is the policy's action and
+``info["applied_action"]`` what the adapter received.
 Observation: a fixed-size float32 vector built from the canonical obs:
 
   self block (SELF_DIM = 16):
@@ -26,6 +30,7 @@ from typing import Any, Callable, Mapping
 import gymnasium as gym
 import numpy as np
 
+from .aim import ActionResolver
 from .base import Adapter
 from .contract import N_ACTIONS, Action
 
@@ -40,7 +45,7 @@ def default_reward(prev: Mapping[str, Any] | None, obs: Mapping[str, Any]) -> fl
     r = 0.0
     for e in obs.get("events", []):
         t, amt = e.get("type"), e.get("amount") or 0.0
-        if t == "kill" and e.get("source") in ("self", None):
+        if t == "kill" and e.get("source") == "self":
             r += 1.0 if not (isinstance(e.get("detail"), dict) and e["detail"].get("friendly")) else -1.0
         elif t == "death":
             r -= 1.0
@@ -122,6 +127,7 @@ class UfaEnv(gym.Env):
         self._t = 0
         self._prev: dict[str, Any] | None = None
         self._episode_seed = 0
+        self.resolver = ActionResolver(adapter)
 
     def _vec(self, obs: Mapping[str, Any]) -> np.ndarray:
         up = self.use_perceived if self.use_perceived is not None else obs.get("perceived") is not None
@@ -132,23 +138,32 @@ class UfaEnv(gym.Env):
         if not self._launched:
             self.adapter.launch(self.launch_seed if seed is None else seed, self.config)
             self._launched = True
+            self.resolver.configure(self.adapter.capabilities())
         if seed is not None:
             self._episode_seed = int(seed)
         else:
             self._episode_seed += 1
+        self.resolver.reset(self._episode_seed)
         obs = self.adapter.reset(self._episode_seed)
         self._t, self._prev = 0, obs
         return self._vec(obs), {"obs": obs}
 
-    def step(self, action: int):
-        a = Action.decode(int(action))
-        obs, _events = self.adapter.step(a)
+    def step(self, action: int | Action):
+        a = action if isinstance(action, Action) else Action.decode(int(action))
+        applied = self.resolver(a, self._prev)
+        obs, _events = self.adapter.step(applied)
+        if self.resolver.passthrough:
+            applied = getattr(self.adapter, "last_applied", None) or applied
         self._t += 1
         reward = float(self.reward_fn(self._prev, obs))
         self._prev = obs
         terminated = bool((obs.get("episode") or {}).get("done"))
         truncated = bool(self.max_steps and self._t >= self.max_steps and not terminated)
-        return self._vec(obs), reward, terminated, truncated, {"obs": obs, "action": a.to_dict()}
+        info = {"obs": obs, "action": a.to_dict(), "applied_action": applied.to_dict()}
+        if a.aim:
+            macro = getattr(self.adapter, "macro", None) if self.resolver.passthrough else self.resolver.macro
+            info["aim"] = dict(getattr(macro, "last", {}) or {})
+        return self._vec(obs), reward, terminated, truncated, info
 
     def close(self) -> None:
         if self._launched:

@@ -63,7 +63,9 @@ static struct {
 	float dyaw, dpitch;
 } tb_act;
 static float tb_yaw0, tb_pitch0;     /* view at the start of the step */
+static float tb_ylast, tb_plast;     /* view commanded on the previous sub-frame */
 static int   tb_wwant = 0;           /* pending weapon, held until it completes */
+static int   tb_rebases = 0;         /* pass 3: in-step re-bases on a game-set view, cumulative */
 
 /* per step accumulators */
 static int tb_a_shots, tb_a_dmgout, tb_a_dmgin, tb_a_kills, tb_a_deaths, tb_a_pick;
@@ -344,7 +346,7 @@ static void TB_BuildState(void)
 		        "\"d_team\":%i,\"d_corpse\":%i,\"d_other\":%i,\"d_tk\":%i,"
 		        "\"in_enemy\":%i,\"in_team\":%i,\"in_self\":%i,\"in_hazard\":%i,"
 		        "\"acc_hits\":%i,\"acc_shots\":%i,"
-		        "\"killed_by\":%i,\"last_victim\":%i,\"last_mod\":%i,\"rays\":[",
+		        "\"killed_by\":%i,\"last_victim\":%i,\"last_mod\":%i,\"rebases\":%i,\"rays\":[",
 		        tb_agent, (int)cl->sess.sessionTeam,
 		        (ps->stats[STAT_HEALTH] > 0 && ps->pm_type != PM_DEAD) ? 1 : 0,
 		        ps->pm_type,
@@ -362,7 +364,7 @@ static void TB_BuildState(void)
 		        tb_a_dmgteam, tb_a_dmgcorpse, tb_a_dmgother, tb_a_tk,
 		        tb_a_in_enemy, tb_a_in_team, tb_a_in_self, tb_a_in_hazard,
 		        cl->accuracy_hits, cl->accuracy_shots,
-		        tb_killed_by, tb_last_victim, tb_last_mod);
+		        tb_killed_by, tb_last_victim, tb_last_mod, tb_rebases);
 
 		/* clearance probes in the agent's frame (engine traces, game units) */
 		for (i = 0; i < TB_NRAYS; i++) {
@@ -470,9 +472,27 @@ static void TB_PushCmd(int subframe)
 	}
 	if (subframe == 0) {
 		tb_yaw0   = cl->ps.viewangles[YAW];
-		tb_pitch0 = cl->ps.viewangles[PITCH];
+		tb_pitch0 = AngleNormalize180(cl->ps.viewangles[PITCH]);
 		if (tb_act.nextwep && cl->ps.stats[STAT_HEALTH] > 0) {
 			tb_wwant = TB_NextCarried(cl);
+		}
+	} else {
+		/* Pass 3: the game itself moved the view inside this step (ClientSpawn and
+		 * TeleportPlayer call SetClientViewAngle). Re-base on the game's view so the
+		 * remaining delta/N shares apply from there, instead of overwriting the
+		 * spawn or teleport view with the stale step-start view. The margin admits
+		 * the engine's own pitch clamp and short quantisation without re-basing. */
+		float share = (float)subframe / (float)tb_kticks;
+		float tol_y = fabs(tb_act.dyaw) / (float)tb_kticks + 2.f;
+		float tol_p = fabs(tb_act.dpitch) / (float)tb_kticks + 2.f;
+		float vy    = cl->ps.viewangles[YAW];
+		float vp    = AngleNormalize180(cl->ps.viewangles[PITCH]);
+
+		if (cl->ps.stats[STAT_HEALTH] > 0
+		    && (fabs(AngleNormalize180(vy - tb_ylast)) > tol_y || fabs(vp - tb_plast) > tol_p)) {
+			tb_yaw0   = vy - tb_act.dyaw * share;
+			tb_pitch0 = vp - tb_act.dpitch * share;
+			tb_rebases++;
 		}
 	}
 
@@ -499,13 +519,15 @@ static void TB_PushCmd(int subframe)
 	 * and does not jump inside one physics frame. The end of step angle is exact. */
 	f     = (float)(subframe + 1) / (float)tb_kticks;
 	yaw   = AngleMod(tb_yaw0 + tb_act.dyaw * f);
-	pitch = AngleNormalize180(tb_pitch0) + tb_act.dpitch * f;
+	pitch = tb_pitch0 + tb_act.dpitch * f;
 	if (pitch > 89.f) {
 		pitch = 89.f;
 	}
 	if (pitch < -89.f) {
 		pitch = -89.f;
 	}
+	tb_ylast = yaw;
+	tb_plast = pitch;
 	cmd.angles[YAW]   = ANGLE2SHORT(yaw) - cl->ps.delta_angles[YAW];
 	cmd.angles[PITCH] = ANGLE2SHORT(pitch) - cl->ps.delta_angles[PITCH];
 	cmd.angles[ROLL]  = 0;

@@ -41,6 +41,10 @@ HOME = TOP + "/home"
 VHOME = TOP + "/vhome"
 
 BUTTON_ATTACK, BUTTON_USE_HOLDABLE = 1, 4
+SELF = "self"                            # the agent in event source and target (contract)
+# Torso centre above an actor's origin: the hit volume is the bbox, mins z -24, maxs z 32
+# standing (16 crouched, bg_pmove.c PM_CheckDuck), whose centre is +4 standing.
+TARGET_HEIGHT = 4.0
 MAX_CLIENTS = 64
 PMF_DUCKED = 1
 MOVES = {0: (0, 0), 1: (127, 0), 2: (-127, 0), 3: (0, -127), 4: (0, 127)}
@@ -229,7 +233,13 @@ class OpenArenaAdapter(Adapter):
         up = 127 if a.jump else (-127 if a.crouch else 0)
         buttons = (BUTTON_ATTACK if a.fire else 0) | (BUTTON_USE_HOLDABLE if a.use else 0)
         # id Tech: viewangles yaw grows to the left (as the contract), pitch grows DOWN.
-        return (f"{fwd} {rgt} {up} {TURN_DEG[a.turn]:.2f} {-PITCH_DEG[a.pitch]:.2f} "
+        # A look (contract 1.1) uses the same wire fields; the hook spreads either over the
+        # step's kticks frames as a rate (TB_PushCmd), never one snap (Stage 3H R10).
+        if a.look is not None:
+            dyaw, dpitch = float(a.look[0]), -float(a.look[1])
+        else:
+            dyaw, dpitch = float(TURN_DEG[a.turn]), -float(PITCH_DEG[a.pitch])
+        return (f"{fwd} {rgt} {up} {dyaw:.4f} {dpitch:.4f} "
                 f"{buttons} {1 if a.next_weapon else 0}")
 
     # ---------------------------------------------------------------- episode
@@ -269,42 +279,43 @@ class OpenArenaAdapter(Adapter):
         cn = ag.get("cn")
         ev: list[dict[str, Any]] = []
         if ag.get("shots"):
-            ev.append(make_event(EV_WEAPON_FIRED, t, source=cn, amount=float(ag["shots"]),
+            ev.append(make_event(EV_WEAPON_FIRED, t, source=SELF, amount=float(ag["shots"]),
                                  detail=WEAPONS.get(ag.get("weapon"))))
         # hits (LogAccuracyHit) and dmg_out are live enemy clients only. Every other target
         # has its own bucket in the hook, so nothing below credits the agent by mistake.
         if ag.get("hits"):
-            ev.append(make_event(EV_HIT, t, source=cn, amount=float(ag["hits"]),
+            ev.append(make_event(EV_HIT, t, source=SELF, amount=float(ag["hits"]),
                                  detail={"kind": "enemy"}))
         if ag.get("dmg_out"):
-            ev.append(make_event(EV_DAMAGE_DEALT, t, source=cn, amount=float(ag["dmg_out"]),
+            ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag["dmg_out"]),
                                  detail={"kind": "enemy"}))
         for key, kind in (("d_team", "team"), ("d_corpse", "corpse"), ("d_other", "object")):
             if ag.get(key):
-                ev.append(make_event(EV_DAMAGE_DEALT, t, source=cn, amount=float(ag[key]),
+                ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag[key]),
                                      detail={"kind": kind}))
         for key, kind in (("in_enemy", "enemy"), ("in_team", "team"), ("in_self", "self"),
                           ("in_hazard", "hazard")):
             if ag.get(key):
-                ev.append(make_event(EV_DAMAGE_TAKEN, t, target=cn, amount=float(ag[key]),
-                                     source=cn if kind == "self" else None, detail={"kind": kind}))
+                ev.append(make_event(EV_DAMAGE_TAKEN, t, target=SELF, amount=float(ag[key]),
+                                     source=SELF if kind == "self" else None, detail={"kind": kind}))
         if ag.get("d_kills"):          # enemy kills only, a team kill is counted in d_tk
-            ev.append(make_event(EV_KILL, t, source=cn, target=ag.get("last_victim"),
+            ev.append(make_event(EV_KILL, t, source=SELF, target=ag.get("last_victim"),
                                  amount=float(ag["d_kills"]),
                                  detail={"kind": "enemy", "mod": ag.get("last_mod")}))
         if ag.get("d_deaths"):
             by = ag.get("killed_by")
             kind = ("self" if by == cn else "hazard" if not 0 <= (by if by is not None else -1) < MAX_CLIENTS
                     else "team" if self._same_team(st, by) else "enemy")
-            ev.append(make_event(EV_DEATH, t, source=None if kind == "hazard" else by, target=cn,
+            ev.append(make_event(EV_DEATH, t, source=(None if kind == "hazard" else SELF if kind == "self" else by),
+                                 target=SELF,
                                  amount=float(ag["d_deaths"]),
                                  detail={"kind": kind, "mod": ag.get("last_mod")}))
         if ag.get("d_pickups"):
-            ev.append(make_event(EV_PICKUP, t, target=cn, amount=float(ag["d_pickups"])))
+            ev.append(make_event(EV_PICKUP, t, target=SELF, amount=float(ag["d_pickups"])))
         if "pos" in ag:
             alive = bool(ag.get("alive"))
             if alive and self._was_alive is False:
-                ev.append(make_event(EV_RESPAWN, t, target=cn))
+                ev.append(make_event(EV_RESPAWN, t, target=SELF))
             self._was_alive = alive
         inter = bool(st.get("intermission"))
         if inter and not self._inter:
@@ -466,7 +477,7 @@ class OpenArenaAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=ASPECT,
+            eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,
             notes="Lockstep inside qagame; sv_fps 52, 19 ms frames, 7 frames per control step, "
                   "133 ms. Reset relaunches the server process with a seeded rand(). fov_deg is "
                   "the client default cg_fov 90 at 4:3, constant, because the contract has no zoom. "

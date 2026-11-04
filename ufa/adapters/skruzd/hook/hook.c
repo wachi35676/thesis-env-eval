@@ -35,9 +35,11 @@ typedef void *ptr;
 #define A_Q_LINMOVE    0x0049067cu  /* celQueryPropertyClassEntity<iPcLinearMovement> */
 #define A_Q_MESH       0x004906b0u  /* celQueryPropertyClassEntity<iPcMesh> */
 #define A_Q_CAMERA     0x0049074cu  /* celQueryPropertyClassEntity<iPcCamera> */
+#define A_Q_ACTORMOVE  0x004905acu  /* celQueryPropertyClassEntity<iPcActorMove> */
 #define A_TRACEBEAM    0x00417850u  /* csColliderHelper::TraceBeam(cdsys,sector,start,end,bool) */
 
 /* ---- MainApp fields ---- */
+#define F_VC      0x44  /* csRef<iVirtualClock> vc, app.h line 49 */
 #define F_KBD     0x48
 #define F_PL      0x4c
 #define F_LEVEL   0x54
@@ -54,9 +56,12 @@ typedef void *ptr;
 #define V_PROP_INDEX    0x4c  /* iPcProperties::GetPropertyIndex */
 #define V_PROP_LONG     0x7c  /* iPcProperties::GetPropertyLong */
 #define V_LM_LASTFULL   0x74  /* iPcLinearMovement::GetLastFullPosition */
+#define V_LM_SETFULL    0x68  /* iPcLinearMovement::SetFullPosition (bplayer.cpp line 140) */
+#define V_AM_SETROT     0x7c  /* iPcActorMove::SetRotationSpeed (bplayer.cpp line 125) */
 #define V_MESH_GET      0x30  /* iPcMesh::GetMesh */
 #define V_MESH_VISIBLE  0x4c  /* iPcMesh::IsVisible */
 #define V_KBD_DOKEY     0x24  /* iKeyboardDriver::DoKey */
+#define V_VC_CURRENT    0x30  /* iVirtualClock::GetCurrentTicks, vtable index 12 in the stabs */
 
 #define VF(o,off,T) ((T)((*(void***)(o))[(off)/4]))
 #define FIELD(o,off) (*(ptr*)((char*)(o)+(off)))
@@ -296,6 +301,102 @@ static void *inline_hook(uint32_t at,void *to,int n){
     return tr;
 }
 
+/* ---- deterministic heap for the game thread (contract 1.1 pass) ----
+ * Windows places heap blocks at addresses that differ per process, and the game and the engine
+ * keep some sets and hashes keyed on pointers, so their iteration order, and with it the order of
+ * some updates, can differ between two identical runs. msvcrt's malloc, free, realloc, calloc and
+ * _msize are hooked so that blocks the GAME THREAD allocates come from one region reserved at a
+ * fixed address, carved in a fixed order. Other threads, and blocks from before the hook, keep
+ * the shipped heap. Only addresses change, never sizes, contents or the order of calls.
+ * Off unless UFA_HOOK_DETHEAP=1: it installs cleanly but did not remove the step 289 divergence,
+ * so it is kept only as a record of what was tried (ADAPTER.md, Contract 1.1 pass). */
+#define DH_SIZE   0x20000000u          /* 512 MB reserved, committed on demand */
+static const uint32_t dh_bases[4]={0x10000000u,0x50000000u,0x58000000u,0x60000000u};
+#define DH_CHUNK  0x00100000u
+#define DH_HDR    16u
+#define DH_NCLASS 29
+typedef void *(__cdecl *F_malloc)(size_t); typedef void (__cdecl *F_free)(void*);
+typedef void *(__cdecl *F_realloc)(void*,size_t); typedef void *(__cdecl *F_calloc)(size_t,size_t);
+typedef size_t (__cdecl *F_msize)(void*);
+static F_malloc dh_omalloc; static F_free dh_ofree; static F_realloc dh_orealloc; static F_calloc dh_ocalloc; static F_msize dh_omsize;
+static BYTE *dh_base=NULL; static uint32_t dh_top=0, dh_commit=0; static DWORD dh_tid=0;
+static void *dh_free_list[DH_NCLASS]; static volatile LONG dh_lock=0;
+static void dh_enter(void){ while(InterlockedExchange(&dh_lock,1)) SwitchToThread(); }
+static void dh_leave(void){ InterlockedExchange(&dh_lock,0); }
+static int dh_mine(const void *p){ return dh_base&&(const BYTE*)p>=dh_base&&(const BYTE*)p<dh_base+DH_SIZE; }
+static int dh_class(size_t n){ int c=5; while(c<DH_NCLASS-1&&((size_t)1<<c)<n+DH_HDR) c++; return c; }
+static void *dh_alloc(size_t n){
+    int c; uint32_t sz; BYTE *b;
+    c=dh_class(n); sz=1u<<c;
+    if((size_t)sz<n+DH_HDR) return NULL;
+    dh_enter();
+    if(dh_free_list[c]){ b=dh_free_list[c]; dh_free_list[c]=*(void**)(b+DH_HDR); }
+    else{
+        if(dh_top+sz>DH_SIZE){ dh_leave(); return NULL; }
+        while(dh_top+sz>dh_commit){
+            if(!VirtualAlloc(dh_base+dh_commit,DH_CHUNK,MEM_COMMIT,PAGE_READWRITE)){ dh_leave(); return NULL; }
+            dh_commit+=DH_CHUNK;
+        }
+        b=dh_base+dh_top; dh_top+=sz;
+    }
+    ((uint32_t*)b)[0]=(uint32_t)c; ((uint32_t*)b)[1]=(uint32_t)n;
+    dh_leave();
+    return b+DH_HDR;
+}
+static void dh_release(void *p){
+    BYTE *b=(BYTE*)p-DH_HDR; int c=(int)((uint32_t*)b)[0];
+    dh_enter(); *(void**)(b+DH_HDR)=dh_free_list[c]; dh_free_list[c]=b; dh_leave();
+}
+static void *__cdecl dh_malloc(size_t n){
+    if(GetCurrentThreadId()==dh_tid){ void *p=dh_alloc(n?n:1); if(p) return p; }
+    return dh_omalloc(n);
+}
+static void *__cdecl dh_calloc(size_t a,size_t n){
+    if(GetCurrentThreadId()==dh_tid&&(!a||n<=0x08000000u/a)){ size_t t=a*n; void *p=dh_alloc(t?t:1); if(p){ memset(p,0,t); return p; } }
+    return dh_ocalloc(a,n);
+}
+static void __cdecl dh_freef(void *p){ if(!p) return; if(dh_mine(p)) dh_release(p); else dh_ofree(p); }
+static size_t __cdecl dh_msizef(void *p){ if(dh_mine(p)) return ((uint32_t*)((BYTE*)p-DH_HDR))[1]; return dh_omsize(p); }
+static void *__cdecl dh_reallocf(void *p,size_t n){
+    void *q; size_t old; uint32_t *h;
+    if(!p) return dh_malloc(n);
+    if(!dh_mine(p)) return dh_orealloc(p,n);
+    if(!n){ dh_release(p); return NULL; }
+    h=(uint32_t*)((BYTE*)p-DH_HDR); old=h[1];
+    if(dh_class(n)==(int)h[0]&&((size_t)1<<h[0])>=n+DH_HDR){ h[1]=(uint32_t)n; return p; }
+    q=dh_alloc(n); if(!q) q=dh_omalloc(n);
+    if(!q) return NULL;
+    memcpy(q,p,old<n?old:n); dh_release(p); return q;
+}
+static void detheap_install(void){
+    static const BYTE hot[5]={0x8b,0xff,0x55,0x8b,0xec};
+    HMODULE m=GetModuleHandleA("msvcrt.dll"); const char *nm[5]={"malloc","free","realloc","calloc","_msize"};
+    void *fn[5]; void *rep[5]; void *orig[5]; int i, len[5];
+    rep[0]=(void*)dh_malloc; rep[1]=(void*)dh_freef; rep[2]=(void*)dh_reallocf; rep[3]=(void*)dh_calloc; rep[4]=(void*)dh_msizef;
+    if(!m){ logf_("detheap: no msvcrt\n"); return; }
+    for(i=0;i<5;i++){
+        fn[i]=(void*)GetProcAddress(m,nm[i]);
+        len[i]=0;
+        if(fn[i]&&!memcmp(fn[i],hot,5)) len[i]=5;                         /* mov edi,edi; push ebp; mov ebp,esp */
+        else if(fn[i]&&((BYTE*)fn[i])[0]==0x6a&&((BYTE*)fn[i])[2]==0x68) len[i]=7;  /* push imm8; push imm32 (SEH frame) */
+        if(!len[i]){
+            BYTE *b=(BYTE*)fn[i];
+            logf_("detheap: %s prologue %02x %02x %02x %02x %02x differs, heap left as shipped\n",nm[i],b?b[0]:0,b?b[1]:0,b?b[2]:0,b?b[3]:0,b?b[4]:0);
+            return;
+        }
+    }
+    for(i=0;i<4&&!dh_base;i++){
+        dh_base=VirtualAlloc((void*)(uintptr_t)dh_bases[i],DH_SIZE,MEM_RESERVE,PAGE_READWRITE);
+        if(dh_base&&dh_base!=(BYTE*)(uintptr_t)dh_bases[i]){ VirtualFree(dh_base,0,MEM_RELEASE); dh_base=NULL; }
+    }
+    if(!dh_base){ logf_("detheap: every region busy, heap left as shipped\n"); return; }
+    dh_tid=GetCurrentThreadId();
+    for(i=0;i<5;i++) orig[i]=inline_hook((uint32_t)(uintptr_t)fn[i],rep[i],len[i]);
+    dh_omalloc=(F_malloc)orig[0]; dh_ofree=(F_free)orig[1]; dh_orealloc=(F_realloc)orig[2];
+    dh_ocalloc=(F_calloc)orig[3]; dh_omsize=(F_msize)orig[4];
+    logf_("detheap: game thread heap at %08x\n",(unsigned)(uintptr_t)dh_base);
+}
+
 /* ---- socket ---- */
 static SOCKET g_ls=INVALID_SOCKET,g_s=INVALID_SOCKET;
 static void net_listen(void){
@@ -395,6 +496,25 @@ static float fin(float v,const char *what,int id){
     if(g_nonfinite++<8) logf_("non finite %s id=%d at frame %llu\n",what,id,(unsigned long long)g_frame);
     return 0.f;
 }
+static float g_look=0.f; static int g_look_left=0, g_look_n=0; static float g_look_done=0.f;
+/* The rotation speed the game last set on the player's iPcActorMove: 1.75 rad/s from app.cpp line
+   242 (set before the hook can see it), 0.1 while the flame burns (bplayer.cpp line 125) and 1.75
+   again when it ends (bweapon.cpp line 184). Read from a forwarding wrapper on the vtable slot. */
+static float g_rot=1.75f; static ptr g_pl_am=NULL;
+typedef void (*F_SETROT)(ptr,float);
+static F_SETROT o_SetRot=NULL;
+static void hk_SetRot(ptr self,float v){ if(self==g_pl_am) g_rot=v; o_SetRot(self,v); }
+static void hook_setrot(ptr player){
+    ptr am=q1(A_Q_ACTORMOVE,player); void **vt; DWORD old;
+    if(!am) { logf_("no actormove on player\n"); return; }
+    g_pl_am=am;   /* one reference kept for the process, never released */
+    vt=*(void***)am;
+    if(vt[V_AM_SETROT/4]==(void*)hk_SetRot) return;
+    VirtualProtect(&vt[V_AM_SETROT/4],4,PAGE_EXECUTE_READWRITE,&old);
+    o_SetRot=(F_SETROT)vt[V_AM_SETROT/4]; vt[V_AM_SETROT/4]=(void*)hk_SetRot;
+    VirtualProtect(&vt[V_AM_SETROT/4],4,old,&old);
+    logf_("SetRotationSpeed wrapped\n");
+}
 static void reply_state(void){
     int n=0,i,cnt,na=0,ns=0; ptr pl=FIELD(g_app,F_PL),player=FIELD(g_app,F_PLAYER),level=FIELD(g_app,F_LEVEL);
     V3 p={0,0,0},eye; float yr=0; ptr sec=NULL; ptr self_mesh=NULL;
@@ -424,6 +544,12 @@ static void reply_state(void){
         for(a=1;a<na;a++) for(b=a;b>0&&ants[b-1].id>ants[b].id;b--){ __typeof__(ants[0]) x=ants[b]; ants[b]=ants[b-1]; ants[b-1]=x; }
     }
     eye=p; eye.y+=(float)g_eye_q/1000.f;
+    {   float rs=g_rot;
+        {   ptr vc=FIELD(g_app,F_VC); unsigned vt=vc?VF(vc,V_VC_CURRENT,unsigned(*)(ptr))(vc):0u;
+            n+=snprintf(g_out+n,OUTCAP-n,"\"vc\":%u,",vt);
+        }
+        n+=snprintf(g_out+n,OUTCAP-n,"\"rs\":%.4f,\"lk\":%.6f,",rs,g_look_done);
+    }
     n+=snprintf(g_out+n,OUTCAP-n,"\"a\":[");
     {
         ptr ms[MAXA]; for(i=0;i<na;i++) ms[i]=ants[i].mesh;
@@ -449,6 +575,8 @@ static void reply_state(void){
 static unsigned g_held[8]; static int g_nheld=0;
 static unsigned g_pu[8]; static int g_npu=0;
 static unsigned g_turn=0; static int g_turn_left=0;   /* turn key, frames it stays down this step */
+/* contract 1.1 look: the step's yaw change in the engine's sign (radians), spread evenly over the
+   step's frames and never above the game's own rotation speed for that frame */
 static void dokey(unsigned k,int down){
     ptr kb=FIELD(g_app,F_KBD);
     VF(kb,V_KBD_DOKEY,void(*)(ptr,unsigned,unsigned,int,int,int))(kb,k,k,down,0,0);
@@ -483,7 +611,7 @@ static void wait_command(void){
             continue;
         }
         if(g_over) continue;      /* the run is over, the body stays frozen until relaunch */
-        if(!strcmp(s,"shot")){ jstr(b,"path",g_shot,sizeof g_shot); g_frames_left=1; return; }
+        if(!strcmp(s,"shot")){ jstr(b,"path",g_shot,sizeof g_shot); g_frames_left=1; g_look_left=0; return; }
         if(!strcmp(s,"step")){
             unsigned want[8],pr[8]; int nk,np,k;
             parse_list(jfind(b,"held"),want,&nk,8);
@@ -499,6 +627,9 @@ static void wait_command(void){
                 if(tk&&!g_turn) dokey(tk,1);
                 g_turn=tk; g_turn_left=jint(b,"tf",g_frames_left);
             }
+            {   const char *q=jfind(b,"look");
+                g_look=q?(float)atof(q):0.f; g_look_n=g_look_left=(g_look!=0.f)?g_frames_left:0; g_look_done=0.f;
+            }
             return;
         }
     }
@@ -511,6 +642,25 @@ static void srand_game(unsigned s){
     typedef void (__cdecl *F_S)(unsigned);
     F_S f=(F_S)(void*)GetProcAddress(GetModuleHandleA("msvcrt.dll"),"srand");
     if(f) f(s);
+}
+/* One frame of a look: the share of the step's turn for this frame, capped at the rotation speed
+   the game itself allows now (1.75 rad/s, 0.1 while the flame burns), written as the body's new
+   yaw before the frame runs. The rotation is a rate over the step's frames, never one snap. */
+static void look_frame(ptr player,int dt_ms){
+    ptr lm,am; V3 p; float yr=0,d,cap=0.f; ptr sec=NULL;
+    g_look_left--;
+    if(!player) return;
+    d=g_look/(float)g_look_n;
+    (void)am; cap=g_rot*(float)dt_ms/1000.f;
+    if(d>cap) d=cap;
+    if(d<-cap) d=-cap;
+    if(d==0.f) return;
+    lm=q1(A_Q_LINMOVE,player);
+    if(!lm) return;
+    VF(lm,V_LM_LASTFULL,void(*)(ptr,V3*,float*,ptr*))(lm,&p,&yr,&sec);
+    VF(lm,V_LM_SETFULL,void(*)(ptr,const V3*,float,ptr))(lm,&p,yr+d,sec);
+    decref(lm);
+    g_look_done+=d;
 }
 static void hk_PPF(ptr self){
     static int ms_frac=0;
@@ -540,6 +690,7 @@ static void hk_PPF(ptr self){
                 ptr reg=((ptr(*)(void))(uintptr_t)A_OBJREG)();
                 g_cd=q1(A_Q_COLLIDE,reg);
                 g_phase=2;
+                hook_setrot(FIELD(self,F_PLAYER));
                 srand_game((unsigned)g_seed);
                 logf_("level up, frame clock starts, cd=%p\n",g_cd);
             }
@@ -555,6 +706,7 @@ static void hk_PPF(ptr self){
             if(g_turn&&g_frames_left>0&&--g_turn_left<=0){ dokey(g_turn,0); g_turn=0; }
         }
         if(g_frames_left==0||g_over){ g_in_wait=1; wait_command(); g_in_wait=0; }
+        if(g_look_left>0&&g_frames_left>0&&!g_over) look_frame(player,(ms_frac+100)/3);
     }
     /* 33, 33 and 34 ms in turn, so twelve frames are exactly 400 ms */
     ms_frac+=100; g_vt_ms+=ms_frac/3; ms_frac%=3;
@@ -629,6 +781,7 @@ BOOL WINAPI DllMain(HINSTANCE h,DWORD r,LPVOID p){
         g_qpc_base=((uint64_t)(unsigned)g_seed+1)*0x100000000ULL;
         AddVectoredExceptionHandler(1,on_crash);
         SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX|SEM_NOOPENFILEERRORBOX);
+        s=getenv("UFA_HOOK_DETHEAP"); if(s&&atoi(s)) detheap_install();   /* opt in: tried in the 1.1 pass, it did not remove the residual divergence */
         patch_module(GetModuleHandleA(NULL),0);
         if(memcmp((void*)(uintptr_t)A_PREPROCESS,pre,5)||memcmp((void*)(uintptr_t)A_WEAPON,pre,5)){
             logf_("unexpected exe bytes\n"); ExitProcess(6);

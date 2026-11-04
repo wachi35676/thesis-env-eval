@@ -42,6 +42,9 @@ TURN_DEG = {"slow": 10.03, "fast": 13.37}
 FOV_V_DEG = 2.0 * math.degrees(math.atan(0.5))
 ASPECT = 4.0 / 3.0
 EYE_HEIGHT = 1.0
+# An ant's collision box is 0.5 m tall from its position (bspawner.cpp InitCD, 0.25 + 0.25),
+# and the hook's line of sight test already aims 0.25 m above the ant's feet.
+TARGET_HEIGHT = 0.25
 SETTLE_MAX_STEPS = 60
 
 
@@ -118,7 +121,7 @@ class SkruzdAdapter(Adapter):
         self._fresh = None
         self._seed = int(seed)
         raw = self._settle()
-        self._tick, self._t0, self._raw = 0, int(raw["t"]), None
+        self._tick, self._t0, self._raw = 0, int(raw["vc"]), None
         self._last = self._to_canonical(raw, prev=None)
         self._raw = raw
         return self._last
@@ -143,7 +146,14 @@ class SkruzdAdapter(Adapter):
         msg: dict[str, Any] = {"cmd": "step", "held": held,
                                "press": [KEY_JUMP] if action.jump else [],
                                "frames": FRAMES_PER_STEP, "turn": 0, "tf": 0}
-        if action.turn:
+        if action.look is not None:
+            # contract 1.1: a rate spread over the step's 4 frames by the hook, each frame capped
+            # at the game's own rotation speed. Positive dyaw turns left, which lowers the
+            # engine's yrot. No pitch exists, so dpitch is dropped, as are turn and pitch.
+            dyaw = float(action.look[0])
+            if math.isfinite(dyaw) and dyaw != 0.0:
+                msg["look"] = round(-math.radians(dyaw), 7)
+        elif action.turn:
             msg["turn"] = KEY_LEFT if action.turn in (1, 3) else KEY_RIGHT
             msg["tf"] = TURN_FRAMES[action.turn]
         self._ch.send(msg)
@@ -159,18 +169,20 @@ class SkruzdAdapter(Adapter):
 
     def capabilities(self) -> dict[str, Any]:
         src = "authoritative"
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine, actions=["move", "turn", "fire", "jump"],
             obs={"self.pos": src, "self.yaw_deg": src, "self.pitch_deg": src, "self.vel": "derived",
                  "self.hp": src, "self.fov_deg": src, "actors": src, "actors.los": src,
                  "events": "derived"},
             speed="lockstep", determinism="expected", headless=False,
             units="m", units_per_m=1.0, fov_deg=True, los=True, eye_height=EYE_HEIGHT,
-            aspect=ASPECT, turn_deg=TURN_DEG,
+            aspect=ASPECT, turn_deg=TURN_DEG, look=True, target_height=TARGET_HEIGHT,
             notes="Native Win32 OpenGL game in a never shown window: needs a desktop session and a "
                   "GPU, takes no focus. Forward and back only, the game binds no strafe. Yaw only, "
                   "no pitch: the camera is level and the flame is a short range sphere. One shot per "
                   "key press, so a held fire action fires once. Each episode is a new process.")
+        caps["fire_release"] = True     # the flame fires on key down only
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _settle(self) -> dict[str, Any]:
@@ -202,11 +214,12 @@ class SkruzdAdapter(Adapter):
         yaw = _wrap(-90.0 - math.degrees(raw["yr"]))
         vel: list[float] | None = None
         if prev is not None:
-            dt = max(1, int(raw["t"]) - int(prev["t"])) / 1000.0
+            dt = max(1, int(raw["vc"]) - int(prev["vc"])) / 1000.0
             px, py, pz = prev["p"]
             vel = _pos((x - px) / dt, (y - py) / dt, (z - pz) / dt)
         obs["tick"] = tick
-        obs["game_time_s"] = (int(raw["t"]) - self._t0) / 1000.0
+        # the engine's own iVirtualClock::GetCurrentTicks, the clock CEL timers and movement use
+        obs["game_time_s"] = (int(raw["vc"]) - self._t0) / 1000.0
         obs["self"] = {"pos": _pos(x, y, z), "yaw_deg": yaw, "pitch_deg": 0.0, "vel": vel,
                        "hp": float(max(0, lives + 1)), "hp_max": 3.0, "armor": None,
                        "weapon": "flame", "ammo_mag": None, "ammo_reserve": None,
@@ -224,33 +237,34 @@ class SkruzdAdapter(Adapter):
             events.append(make_event("round_start", tick, detail={"seed": self._seed, "map": "world"}))
         else:
             for _ in range(int(raw["shots"]) - int(prev["shots"])):
-                events.append(make_event("weapon_fired", tick, source="agent", detail="flame"))
+                events.append(make_event("weapon_fired", tick, source="self", detail="flame"))
             was = {a[0] for a in prev["a"] if a[4]}
             gone = [a[0] for a in raw["a"] if not a[4] and a[0] in was]
             kills = int(raw["score"]) - int(prev["score"])
             for i in range(kills):
                 # the game counts a kill only in the flame's own branch
                 tgt = gone[i] if i < len(gone) else None
-                events.append(make_event("hit", tick, source="agent", target=tgt, amount=1.0,
+                events.append(make_event("hit", tick, source="self", target=tgt, amount=1.0,
                                          detail="flame"))
-                events.append(make_event("damage_dealt", tick, source="agent", target=tgt, amount=1.0,
+                events.append(make_event("damage_dealt", tick, source="self", target=tgt, amount=1.0,
                                          detail="flame"))
-                events.append(make_event("kill", tick, source="agent", target=tgt, detail="flame"))
+                events.append(make_event("kill", tick, source="self", target=tgt, detail="flame"))
             # a lost life blasts everything within 10 m: the game's own effect, no kill credit
             cleared = gone[kills:]
             lost = int(prev["lives"]) - lives
             for _ in range(max(0, lost)):
                 by = "acid" if raw["hitname"] == "shoot" else "contact"
-                events.append(make_event("damage_taken", tick, source=_who(raw), target="agent",
+                events.append(make_event("damage_taken", tick, source=_who(raw), target="self",
                                          amount=1.0, detail=by))
             if not alive and prev["lives"] >= 0:
-                events.append(make_event("death", tick, source=_who(raw), target="agent",
+                events.append(make_event("death", tick, source=_who(raw), target="self",
                                          detail="out of lives"))
                 events.append(make_event("round_end", tick, detail={"kills": int(raw["score"])}))
         obs["events"] = events
         obs["episode"] = {"done": bool(raw["over"]), "reason": "death" if raw["over"] else None}
         obs["extra"] = {"map": "world", "kills": int(raw["score"]), "lives": lives,
                         "frame": int(raw["frame"]), "eye_height_now": EYE_HEIGHT,
+                        "rotation_speed_rad_s": float(raw["rs"]),
                         "projectiles": sorted(_pos(s[1], s[2], s[3]) for s in raw["s"]),
                         "blast_cleared": cleared}
         return obs

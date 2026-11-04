@@ -139,7 +139,13 @@ class AudioQuakeAdapter(Adapter):
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         fwd, side = MOVE.get(action.move, (0, 0))
         imp = NEXT_WEAPON_IMPULSE if action.next_weapon else 0
-        raw = self._raw(f"S {TURN.get(action.turn, 0.0)} {PITCH.get(action.pitch, 0.0)} {fwd} {side} "
+        if action.look is not None:
+            # contract 1.1 look: the hook spreads dyaw/dpitch evenly over the step's 8 frames
+            # (cmd_step adds dyaw/8 per frame, never one snap); turn and pitch are 0 here.
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN.get(action.turn, 0.0), PITCH.get(action.pitch, 0.0)
+        raw = self._raw(f"S {dyaw:.6f} {dpitch:.6f} {fwd} {side} "
                         f"{int(bool(action.fire))} {int(bool(action.jump))} {int(bool(action.use))} {imp}")
         self._steps += 1
         obs = self._to_canonical(raw)
@@ -174,7 +180,7 @@ class AudioQuakeAdapter(Adapter):
                  "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
-            eye_height=22.0, aspect=VID_W / VID_H,
+            eye_height=22.0, aspect=VID_W / VID_H, look=True, target_height=4.0,
             notes=("ZQuake GL client with an in-engine C hook (UFA_PORT); lockstep 8 x 1/60 s frames "
                    "per step under Xvfb :306 with drawing skipped. Quake has no crouch, no reload "
                    "and no use action (doors open on touch; button1 only respawns), so those are "
@@ -182,7 +188,10 @@ class AudioQuakeAdapter(Adapter):
                    "ammo. units_per_m=32 is approximate (player hull 56 units tall). Events are "
                    "derived per engine frame from authoritative server counters. game_time_s is "
                    "the engine's sv.time since reset. extra.eye_height_now is the edict's view_ofs "
-                   "(22 while alive, the game has no stances)."))
+                   "(22 while alive, the game has no stances). look is applied as a rate, dyaw/8 and "
+                   "dpitch/8 per engine frame, pitch clamped to cl.minpitch/cl.maxpitch. "
+                   "target_height=4 is the centre of the player bounding box (-24..+32), which "
+                   "is the box the server traces shots against. No aim-down-sights in Quake."))
 
     # ------------------------------------------------------------------ optional
     def screenshot(self, path: str | os.PathLike[str]) -> bool:

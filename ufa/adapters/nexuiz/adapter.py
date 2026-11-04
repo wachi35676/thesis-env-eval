@@ -40,6 +40,10 @@ FRAME_S = 1.0 / 60.0
 TURN = {0: 0.0, 1: 9.2, 2: -9.2, 3: 27.5, 4: -27.5}     # left increases yaw
 PITCH = {0: 0.0, 1: 9.2, 2: -9.2}
 MOVE = {0: (0, 0), 1: (1, 0), 2: (-1, 0), 3: (0, -1), 4: (0, 1)}  # (forward, side)
+#: Torso centre above origin: centre of the shipped player box PL_MIN '-16 -16 -24' to PL_MAX
+#: '16 16 45' (qcsrc/server/constants.qh; eye PL_VIEW_OFS 35). See ADAPTER.md, "Contract 1.1 pass".
+TARGET_HEIGHT = 10.5
+
 IMPULSE_NEXT_WEAPON = 10
 IMPULSE_RELOAD = 20
 
@@ -85,6 +89,7 @@ class NexuizAdapter(Adapter):
         self._steps = 0
         self._ended = False
         self.config: dict[str, Any] = {}
+        self._t0: float | None = None
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -141,6 +146,8 @@ class NexuizAdapter(Adapter):
         self._steps = 0
         self._last_self = None
         self._ended = False
+        # game_time_s is the engine's own sv.time since this reset (contract 1.1 pass)
+        self._t0 = float(raw["sv_time"]) if raw.get("sv_time") is not None else None
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, None, "self", None,
                                            {"map": raw.get("map"), "seed": int(seed)}))
@@ -149,7 +156,15 @@ class NexuizAdapter(Adapter):
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         fwd, side = MOVE.get(action.move, (0, 0))
         imp = IMPULSE_NEXT_WEAPON if action.next_weapon else (IMPULSE_RELOAD if action.reload else 0)
-        raw = self._raw(f"S {TURN.get(action.turn, 0.0)} {PITCH.get(action.pitch, 0.0)} {fwd} {side} "
+        if action.look is not None:
+            # Contract 1.1: the hook's apply_step_frame adds dyaw/8 and dpitch/8 to cl.viewangles
+            # on each of the step's 8 engine frames, a rate and never a snap (ruling R10). +dyaw
+            # raises YAW (left), +dpitch is subtracted from Quake's down-positive pitch (up). The
+            # hook bounds pitch by the engine's own in_pitch_min/max (-90, 90). turn and pitch are ignored when look is set.
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN.get(action.turn, 0.0), PITCH.get(action.pitch, 0.0)
+        raw = self._raw(f"S {dyaw:.6f} {dpitch:.6f} {fwd} {side} "
                         f"{int(bool(action.fire))} {int(bool(action.jump))} {int(bool(action.crouch))} "
                         f"{int(bool(action.use))} {imp}")
         self._steps += 1
@@ -184,7 +199,7 @@ class NexuizAdapter(Adapter):
                  "actors.los": A, "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
-            eye_height=35.0, aspect=VID_W / VID_H,
+            eye_height=35.0, aspect=VID_W / VID_H, look=True, target_height=TARGET_HEIGHT,
             notes="See ADAPTER.md.")
 
     # ------------------------------------------------------------------ optional
@@ -217,6 +232,14 @@ class NexuizAdapter(Adapter):
                 return int(ammo[idx])
         return None
 
+    def _game_time(self, raw: dict[str, Any], frame: int) -> float:
+        """sv.time read back from the server, minus its value at reset. Falls back to the frame
+        count only if the hook ever omitted sv_time."""
+        t = raw.get("sv_time")
+        if t is not None and self._t0 is not None:
+            return round(max(0.0, float(t) - self._t0), 6)
+        return round(frame * FRAME_S, 6)
+
     def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
         frame = int(raw.get("frame", 0))
         w, h = raw.get("vid_w") or VID_W, raw.get("vid_h") or VID_H
@@ -230,7 +253,7 @@ class NexuizAdapter(Adapter):
             weapon = WEAPONS.get(wnum, f"weapon_{wnum}" if wnum else None)
             me = {"pos": [float(v) for v in s["pos"]],
                   "yaw_deg": wrap_deg(float(ang[1])),
-                  "pitch_deg": max(-90.0, min(90.0, -float(ang[0]))),
+                  "pitch_deg": max(-90.0, min(90.0, -wrap_deg(float(ang[0])))),
                   "vel": [float(v) for v in s["vel"]],
                   "hp": float(s["health"]), "hp_max": float(s["health_limit"]) or None,
                   "armor": float(s["armor"]), "weapon": weapon,
@@ -256,7 +279,7 @@ class NexuizAdapter(Adapter):
             self._ended = True
             events.append(make_event("round_end", frame, None, None, None, {"reason": "intermission"}))
         return {
-            "tick": frame, "game_time_s": round(frame * FRAME_S, 6),
+            "tick": frame, "game_time_s": self._game_time(raw, frame),
             "self": me, "actors": actors, "events": events,
             "episode": {"done": done, "reason": "intermission" if done else None},
             "extra": {"map": raw.get("map"), "sv_time": raw.get("sv_time"), "rng": raw.get("rng"),

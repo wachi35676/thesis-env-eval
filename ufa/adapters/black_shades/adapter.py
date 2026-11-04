@@ -31,6 +31,10 @@ HOME_WSL = "/root/ufa-R64227-home"       # config and score files of the hooked 
 
 TICKS_PER_STEP = 8                        # 8 / 60 s = 133.3 ms
 WIDTH, HEIGHT = 800, 600                  # the shipped default window
+# Torso point: the abdomen joint, which the game's own shooters aim at (GameDraw.cpp
+# 669). Measured 2026-11-04 over 792 animated actor readings after 60 steps on levels
+# 0 and 3: median 4.75 above pos (range 4.47 to 5.25). See ADAPTER.md, contract 1.1.
+TARGET_HEIGHT = 4.75
 EYE_HEIGHT = 6.5                          # measured at rest: eye z 7.51, pos z 1.0; game units
 
 WEAPONS = {0: "none", 1: "sniper_rifle", 2: "assault_rifle", 3: "magnum", 4: "handgun",
@@ -42,6 +46,13 @@ TEAM = {"assassin": "assassins", "zombie": "zombies", "civilian": "civilians", "
 def _pos(v: list[float]) -> list[float]:
     """Game (x, y up, z) to canonical (x, y, z up)."""
     return [v[0], -v[2], v[1]]
+
+
+def _who(i: int) -> Any:
+    """Hook person index to an event party: 0 is the agent ("self"), -1 is nobody."""
+    if i < 0:
+        return None
+    return "self" if i == 0 else i
 
 
 def _detail(text: str) -> Any:
@@ -124,7 +135,13 @@ class BlackShadesAdapter(Adapter):
         # The hook still maps slot 4 to the dive; nothing here sends it.
         a = [action.move, action.turn, action.pitch, action.fire, 0,
              action.crouch, action.reload, action.use, action.next_weapon]
-        raw = self._call({"cmd": "step", "a": a, "ticks": TICKS_PER_STEP})
+        msg: dict[str, Any] = {"cmd": "step", "a": a, "ticks": TICKS_PER_STEP}
+        if action.look is not None:
+            # contract 1.1: the hook spreads this canonical delta over the 8 ticks
+            # (rate, never a snap) and ignores turn and pitch, which are 0 anyway.
+            msg["look_yaw"] = float(action.look[0])
+            msg["look_pitch"] = float(action.look[1])
+        raw = self._call(msg)
         self._last = self._to_canonical(raw)
         return self._last, self._last["events"]
 
@@ -155,6 +172,7 @@ class BlackShadesAdapter(Adapter):
             speed="lockstep", determinism="expected", headless=False,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=WIDTH / HEIGHT,
+            look=True, target_height=TARGET_HEIGHT,
             notes="Lockstep at 60 Hz through the game's own Tick and Draw. Needs a GL "
                   "window, so it runs under Xvfb. No jump exists, so jump is a no-op; "
                   "the game's dive is not reachable through the contract. next_weapon "
@@ -197,9 +215,7 @@ class BlackShadesAdapter(Adapter):
                            "hp": float(a["health"]),
                            "hostile": t in ("assassin", "zombie"),
                            "los": a["los"] == 1})
-        events = [make_event(e["type"], e["tick"],
-                             None if e["source"] < 0 else e["source"],
-                             None if e["target"] < 0 else e["target"],
+        events = [make_event(e["type"], e["tick"], _who(e["source"]), _who(e["target"]),
                              e["amount"], _detail(e["detail"])) for e in raw["events"]]
         reason = raw.get("reason") or None
         # The game's own clock: Tick() lowers timeremaining by the frame multiplier.
@@ -212,6 +228,14 @@ class BlackShadesAdapter(Adapter):
                           "eye_height_now": float(s["eye"][1]) - float(s["pos"][1]),
                           "aiming": bool(s["aiming"]), "aim_amount": s["aimamount"],
                           "reloading_s": s["reloading"],
+                          # Pass 3: every weapon but the player's assault rifle fires
+                          # once per press (GameTick.cpp 1593-1594); the grenade throws
+                          # on release and melee whacks once per press. The rifle is
+                          # automatic while firing holds, but a held trigger whose press
+                          # was cleared (gun not yet up, reload, jog) never resumes, so
+                          # it also needs a release then.
+                          "fire_needs_release": (WEAPONS.get(s["gun"]) != "assault_rifle"
+                                                 or not bool(s.get("firing", 0))),
                           "view_distance": raw["viewdistance"], "step_s": STEP_S}}
 
 

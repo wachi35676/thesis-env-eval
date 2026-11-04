@@ -83,6 +83,14 @@ local clock = 0.0            -- server game time since load, never reset
 local last_spawn = -10.0     -- game time of the last teleport the game owes the body
 local look_cmd = nil         -- {yaw, pitch, til}: look we set, until the client has echoed it
 local reload_til = nil       -- game time at which the held reload key is released
+local look_rate = nil        -- {dy, dp, ry, rp} rad: continuous look being spread over the step's ticks
+-- engine game clock: core.get_gametime() is the engine's own m_game_time, whole seconds.
+-- The sub-second part mirrors the engine's fraction counter from the same dtime the
+-- engine adds (ServerEnvironment::step) and is re-synced on every whole-second change.
+local gt_prev = nil
+local gt_frac = 0.0
+local function engine_time() return (gt_prev or 0) + gt_frac end
+local ep_t0 = 0.0            -- engine_time() at episode reset
 
 -- Dialogs for the agent's client are not displayed. An open formspec captures the
 -- client's keyboard and mouse and clears its held keys, so the agent's actions would
@@ -111,6 +119,9 @@ end
 
 local function push(ev_type, source, target, amount, detail)
 	if not ep.active then return end
+	-- contract: the agent is always "self" in source and target
+	if source == AGENT then source = "self" end
+	if target == AGENT then target = "self" end
 	table.insert(ep.events, {type = ev_type, tick = ep.tick, source = source or core.null,
 		target = target or core.null, amount = amount or core.null, detail = detail or core.null})
 end
@@ -311,6 +322,7 @@ local function build_state()
 		hp_seen, death_seen, respawn_seen = 0, false, false
 	end
 	local actors = {}
+	local bot_box = nil          -- measured collision box {ymin, ymax} of a live bot (target_height check)
 	if bots and bots.data then
 		local names = {}
 		for name in pairs(bots.data) do table.insert(names, name) end
@@ -325,6 +337,10 @@ local function build_state()
 				hp = o:get_hp()
 				alive = (d.state == "alive") and hp > 0
 				los = los_of(eye, opos)
+				if not bot_box then
+					local cb = o:get_properties().collisionbox
+					if cb then bot_box = {r4(cb[2]), r4(cb[5])} end
+				end
 			end
 			if last_bot[name] then
 				table.insert(actors, {id = name, kind = "bot", team = d.team or core.null,
@@ -353,8 +369,18 @@ local function build_state()
 		local off = p:get_eye_offset()
 		eye_now = r4((p:get_properties().eye_height or 1.47) + (off and off.y or 0) / 10)
 	end
+	local needs_release = core.null
+	if p then
+		-- shipped input: guns with automatic_gun > 0 fire every tick while LMB is held
+		-- (bs_rangedweapons/cooldown_stuff.lua); every other wielded item (semi-automatic
+		-- guns, grenades, knife) acts through on_use, which the client sends once per press
+		local def = p:get_wielded_item():get_definition() or {}
+		local gc = def.RW_gun_capabilities or def.RW_powergun_capabilities
+		needs_release = not (gc and type(gc.automatic_gun) == "number" and gc.automatic_gun > 0)
+	end
 	local extra = {
 		eye_height_now = eye_now,
+		fire_needs_release = needs_release,
 		forms_dropped = forms_dropped,
 		team = team or core.null,
 		spectator = bs and bs.spectator and bs.spectator[AGENT] == true or false,
@@ -367,11 +393,14 @@ local function build_state()
 		connected = p ~= nil,
 		units = "node=1m",
 		server_dtime = r4(last_dtime),
+		engine_gametime_s = gt_prev or core.null,
+		hook_dtime_sum_s = r4(ep.t),
+		bot_box_y = bot_box or core.null,
 	}
 	local evs = ep.events
 	ep.events = {}
 	return {
-		tick = ep.tick, game_time_s = r4(ep.t),
+		tick = ep.tick, game_time_s = r4(engine_time() - ep_t0),
 		self = s, actors = actors, events = evs,
 		episode = {done = (p == nil), reason = (p == nil) and "agent_disconnected" or core.null},
 		extra = extra,
@@ -435,38 +464,55 @@ local TURN = {[0] = 0, [1] = 9.2, [2] = -9.2, [3] = 27.5, [4] = -27.5}
 local PITCH = {[0] = 0, [1] = 9.2, [2] = -9.2}
 local RELOAD_HOLD_S = 0.35
 
+local function apply_look_tick(p, frac)
+	-- spread the commanded look over the step: each tick adds its share of the step's
+	-- rotation (ruling R10: never the whole step in one tick)
+	if not look_rate or not p or not agent_playing() then look_rate = nil return end
+	local dy, dp
+	if frac >= 1 then
+		dy, dp = look_rate.ry, look_rate.rp
+	else
+		dy, dp = look_rate.dy * frac, look_rate.dp * frac
+		if math.abs(dy) > math.abs(look_rate.ry) then dy = look_rate.ry end
+		if math.abs(dp) > math.abs(look_rate.rp) then dp = look_rate.rp end
+	end
+	look_rate.ry, look_rate.rp = look_rate.ry - dy, look_rate.rp - dp
+	local live = look_cmd and clock < look_cmd.til
+	local yaw = (live and look_cmd.yaw or p:get_look_horizontal()) + dy
+	local v = (live and look_cmd.pitch or p:get_look_vertical()) - dp
+	local lim = math.rad(89.5)
+	if v > lim then v = lim elseif v < -lim then v = -lim end
+	p:set_look_horizontal(yaw)
+	p:set_look_vertical(v)
+	look_cmd = {yaw = yaw, pitch = v, til = clock + 0.3}
+	if look_rate.ry == 0 and look_rate.rp == 0 then look_rate = nil end
+end
+
 local function release_all()
 	local lines = {}
 	for k in pairs(held) do table.insert(lines, "keyup " .. k) end
 	if fire_held then table.insert(lines, "mouseup 1") end
 	if reload_til then table.insert(lines, "keyup e") end
 	held, fire_held, reload_til = {}, false, nil
+	look_rate = nil
 	xdo_send(lines)
 end
 
 local function apply_action(a)
 	local p = agent_obj()
-	if p and agent_playing() then
-		local dy = TURN[a.turn or 0] or 0
-		local dp = PITCH[a.pitch or 0] or 0
-		if dy ~= 0 or dp ~= 0 then
-			-- build on the look we last commanded while the client has not echoed it,
-			-- otherwise a stale position packet makes a step lose its increment
-			local live = look_cmd and clock < look_cmd.til
-			local yaw = live and look_cmd.yaw or p:get_look_horizontal()
-			local v = live and look_cmd.pitch or p:get_look_vertical()
-			if dy ~= 0 then
-				yaw = yaw + math.rad(dy)
-				p:set_look_horizontal(yaw)
-			end
-			if dp ~= 0 then
-				v = v - math.rad(dp)
-				local lim = math.rad(89.5)
-				if v > lim then v = lim elseif v < -lim then v = -lim end
-				p:set_look_vertical(v)
-			end
-			look_cmd = {yaw = yaw, pitch = v, til = clock + 0.3}
-		end
+	look_rate = nil
+	local lk = a.look
+	if type(lk) == "table" and tonumber(lk[1]) and tonumber(lk[2]) then
+		-- contract 1.1 continuous look: positive dyaw turns left (look_horizontal grows),
+		-- positive dpitch looks up (look_vertical shrinks). turn and pitch are 0 here.
+		local dy, dp = math.rad(tonumber(lk[1])), math.rad(tonumber(lk[2]))
+		if dy ~= 0 or dp ~= 0 then look_rate = {dy = dy, dp = dp, ry = dy, rp = dp} end
+	else
+		-- discrete turn and pitch verbs go through the same per tick spread as look
+		-- (ruling R10: never the whole step's rotation in one tick)
+		local dy = math.rad(TURN[a.turn or 0] or 0)
+		local dp = math.rad(PITCH[a.pitch or 0] or 0)
+		if dy ~= 0 or dp ~= 0 then look_rate = {dy = dy, dp = dp, ry = dy, rp = dp} end
 	end
 	local want = {}
 	if MOVE_KEYS[a.move or 0] then want[MOVE_KEYS[a.move]] = true end
@@ -477,8 +523,10 @@ local function apply_action(a)
 	for k in pairs(want) do if not held[k] then table.insert(lines, "keydown " .. k) end end
 	held = want
 	if (a.fire or 0) == 1 then
-		if fire_held then table.insert(lines, "mouseup 1") end   -- re-press: semi-auto guns fire once per press
-		table.insert(lines, "mousedown 1")
+		-- press only on the 0 to 1 edge and hold while fire stays 1, as shipped input does.
+		-- Semi-automatic guns fire once per press; extra.fire_needs_release tells the
+		-- policy which weapon that is.
+		if not fire_held then table.insert(lines, "mousedown 1") end
 		fire_held = true
 	elseif fire_held then
 		table.insert(lines, "mouseup 1")
@@ -545,14 +593,16 @@ local function handle(line)
 		release_all()
 		math.randomseed(tonumber(msg.seed) or 0)
 		ep = {tick = 0, t = 0.0, events = {}, active = true}
+		ep_t0 = engine_time()
 		hp_last, alive_last, hp_seen, death_seen, respawn_seen = nil, nil, 0, false, false
 		push("round_start", nil, nil, nil, "episode_reset")
 		pending = nil
 		grid_t = ep.t
 		local p = agent_obj()
 		if p then xdo_send(first_weapon_lines(p)) end
-		-- a new episode starts with full magazines (the shipped reload takes seconds)
-		if rangedweapons and rangedweapons.bullets and rangedweapons.bullets_max then
+		-- opt-in diagnostic only (gameplay change): refill magazines at episode start.
+		-- Default is shipped: the body keeps the ammunition the game gave it.
+		if msg.refill_mags_diagnostic == true and rangedweapons and rangedweapons.bullets and rangedweapons.bullets_max then
 			for typ, tbl in pairs(rangedweapons.bullets) do
 				local max = rangedweapons.bullets_max[typ]
 				if type(tbl) == "table" and type(max) == "table" and type(max[AGENT]) == "number"
@@ -615,6 +665,18 @@ core.register_globalstep(function(dtime)
 	ep.tick = ep.tick + 1
 	ep.t = ep.t + dtime
 	clock = clock + dtime
+	do
+		local gt = core.get_gametime()
+		if gt_prev == nil then
+			gt_prev, gt_frac = gt, 0.0
+		elseif gt ~= gt_prev then
+			gt_frac = gt_frac + dtime - (gt - gt_prev)
+			gt_prev = gt
+		else
+			gt_frac = gt_frac + dtime
+		end
+		if gt_frac < 0 then gt_frac = 0 elseif gt_frac >= 1 then gt_frac = 0.9999 end
+	end
 	housekeeping(dtime)
 	if reload_til and clock >= reload_til then
 		reload_til = nil
@@ -631,7 +693,9 @@ core.register_globalstep(function(dtime)
 	end
 	last_dtime = dtime
 	-- nearest tick to the grid point, so the mean step stays 133.3 ms at any tick length
-	if pending and client and ep.t >= pending.t - dtime / 2 then
+	local due = pending and client and ep.t >= pending.t - dtime / 2
+	if look_rate then apply_look_tick(agent_obj(), due and 1 or dtime / STEP_S) end
+	if due then
 		pending = nil
 		send(build_state())
 	end

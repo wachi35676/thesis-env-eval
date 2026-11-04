@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -50,7 +51,9 @@ def _sha(b: bytes) -> str:
 def build() -> tuple[bytes, bytes, bytes, bytes]:
     js_raw = (PRISTINE / "dist" / "main.js").read_bytes()
     js = js_raw.decode("utf-8")
-    for old, new in PATCHES:
+    # UFA_THEASIS_SHIPPED_SETUP=1 keeps the shipped per-task world setup (diagnostic only, load-order dependent)
+    patches = PATCHES[:2] if os.environ.get("UFA_THEASIS_SHIPPED_SETUP") == "1" else PATCHES
+    for old, new in patches:
         if js.count(old) != 1:
             raise RuntimeError(f"patch anchor {old!r} occurs {js.count(old)} times, expected 1")
         js = js.replace(old, new, 1)

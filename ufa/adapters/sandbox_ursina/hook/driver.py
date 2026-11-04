@@ -128,10 +128,10 @@ def _make_enemy_health():
         self.__dict__["_ufa_health"] = v
         if old is not None and v < old and not STATE.get("silent"):
             tid = _enemy_id(self)
-            ev("hit", "player", tid, old - v, {"weapon": _active_weapon()})
-            ev("damage_dealt", "player", tid, old - v, {"weapon": _active_weapon()})
+            ev("hit", "self", tid, old - v, {"weapon": _active_weapon()})
+            ev("damage_dealt", "self", tid, old - v, {"weapon": _active_weapon()})
             if v <= 0:
-                ev("kill", "player", tid, None, {"weapon": _active_weapon(), "team_hit": False, "friendly_fire": False})
+                ev("kill", "self", tid, None, {"weapon": _active_weapon(), "team_hit": False, "friendly_fire": False})
     return property(g, s)
 
 
@@ -147,11 +147,11 @@ def _make_player_health():
             # fall-off-the-map penalty (self damage)
             f = sys._getframe(1).f_code.co_filename.replace("\\", "/")
             selfdmg = f.endswith("player.py") or f.endswith("maps.py")
-            ev("damage_taken", "world" if selfdmg else "enemy_ai", "player", old - v,
+            ev("damage_taken", "world" if selfdmg else "enemy_ai", "self", old - v,
                {"self_damage": selfdmg, "team_hit": False, "friendly_fire": False,
                 "cause": "fall" if selfdmg else "enemy_bullet"})
             if v <= 0 and old > 0:
-                ev("death", "world" if selfdmg else "enemy_ai", "player", None, {"self_damage": selfdmg})
+                ev("death", "world" if selfdmg else "enemy_ai", "self", None, {"self_damage": selfdmg})
     return property(g, s)
 
 
@@ -176,14 +176,14 @@ _orig_rocket = guns_mod.Rocket.fire
 def _shoot(self):
     if self.equipped and self.gun_type in ("pistol", "shotgun", "rifle", "minigun") and not STATE.get("silent"):
         STATE["shots"] += 1
-        ev("weapon_fired", "player", None, None, {"weapon": self.gun_type})
+        ev("weapon_fired", "self", None, None, {"weapon": self.gun_type})
     return _orig_shoot(self)
 
 
 def _rocket(self):
     if not STATE.get("silent"):
         STATE["shots"] += 1
-        ev("weapon_fired", "player", None, None, {"weapon": "rocket launcher"})
+        ev("weapon_fired", "self", None, None, {"weapon": "rocket launcher"})
     return _orig_rocket(self)
 
 
@@ -313,6 +313,7 @@ def _state(include_events=True):
         "episode": {"done": bool(player.health <= 0), "reason": "death" if player.health <= 0 else None},
         "extra": {"eye_height_now": float(eye[1] - pw[1]), "score": int(player.score), "map": type(player.map).__name__,
                   "shots_total": STATE["shots"], "grounded": bool(player.grounded),
+                  "fire_needs_release": bool(gun is not None and gun.gun_type == "rocket launcher"),
                   "eye_pos": to_canon(eye), "aspect": float(window.aspect_ratio or W / H), "hfov_deg": float(camera.fov)},
     }
     return st
@@ -411,6 +412,9 @@ def do_step(a):
         app.input("wheel_up")
     dyaw = {0: 0.0, 1: 9.2, 2: -9.2, 3: 27.5, 4: -27.5}[turn]  # + = left (counter-clockwise)
     dpit = {0: 0.0, 1: 9.2, 2: -9.2}[pitch]                    # + = up
+    look = a.get("look")
+    if look is not None:   # contract 1.1: continuous look, a RATE spread evenly over the 8 ticks (never a snap)
+        dyaw, dpit = float(look[0]), float(look[1])
     for _ in range(TICKS_PER_STEP):
         if dyaw:
             player.rotation_y -= dyaw / TICKS_PER_STEP
@@ -453,6 +457,19 @@ def serve():
                 _tick()
                 out = {"before": a0, "after": (gc.getFrameTime(), gc.getFrameCount(), gc.getDt(), gc.getMode()),
                        "ursina_dt": utime.dt, "time_scale": application.time_scale}
+            elif c == "bounds":
+                from panda3d.core import Point3
+                res = []
+                for e in player.enemies:
+                    bb = e.getTightBounds(scene) if hasattr(e, "getTightBounds") else None
+                    cb = e.collider.node_path.getTightBounds(scene) if getattr(e, "collider", None) is not None and hasattr(e.collider, "node_path") else None
+                    wp = e.world_position
+                    def rel(b):
+                        if not b: return None
+                        lo, hi = b
+                        return {"lo": [lo[0]-wp[0], lo[1]-wp[1], lo[2]-wp[2]], "hi": [hi[0]-wp[0], hi[1]-wp[1], hi[2]-wp[2]]}
+                    res.append({"type": type(e).__name__, "model": rel(bb), "collider": rel(cb)})
+                out = {"enemies": res}
             elif c == "ping":
                 out = {"ok": True}
             else:

@@ -289,13 +289,14 @@ public class UfaHook : MonoBehaviour
             {
                 if (!episodeLive) { Reply("{\"error\":\"step before reset\"}"); continue; }
                 if (doneFlag) { Reply(ObsJson()); continue; }    // the game stays frozen at its end
-                SetInput(JInts(line, "a"));
+                SetInput(JInts(line, "a"), line.Contains("\"look\"") ? JFloats(line, "look") : null);
                 framesLeft = FramesPerStep;
                 phase = Phase.Stepping;
                 return;
             }
             if (cmd == "screenshot") { Reply(Shot(JStr(line, "path"), (int)JNum(line, "w"), (int)JNum(line, "h"))); continue; }
             if (cmd == "grid") { Reply(Grid(JFloats(line, "b"))); continue; }
+            if (cmd == "audit") { Reply(Audit()); continue; }
             if (cmd == "scan") { Reply(Scan()); continue; }
             if (cmd == "ping") { Reply("{\"ok\":true,\"frame\":" + frameN + ",\"scene\":\"" + SceneManager.GetActiveScene().name + "\",\"gfx\":\"" + SystemInfo.graphicsDeviceType + "\"}"); continue; }
             if (cmd == "close") { Reply("{\"ok\":true}"); dead = true; Application.Quit(); return; }
@@ -310,7 +311,12 @@ public class UfaHook : MonoBehaviour
     }
 
     // a = move, turn, pitch, fire, jump, crouch, reload, use
-    void SetInput(int[] a)
+    // look = optional (dyaw_deg, dpitch_deg), canonical signs: positive yaw turns left, positive pitch
+    // looks up. Applied as a rate: the same per frame axis value for all 8 frames of the step, which
+    // the game's inputManeger multiplies by its sensitivity once per frame, so the camera target
+    // moves look/8 each frame and never the whole step in one frame. While look is set the discrete
+    // turn and pitch are ignored.
+    void SetInput(int[] a, float[] look)
     {
         float yaw = 0f;
         switch (a[1])
@@ -321,6 +327,11 @@ public class UfaHook : MonoBehaviour
             case 4: yaw = 27.5f; break;
         }
         float pitch = a[2] == 1 ? 9.2f : a[2] == 2 ? -9.2f : 0f;
+        if (look != null && look.Length >= 2)
+        {
+            yaw = -look[0];                                   // Unity yaw is clockwise, canonical is counter-clockwise
+            pitch = look[1];
+        }
         // the game multiplies the mouse axes by its own sensitivity once per frame
         UfaShim.mouseX = yaw / FramesPerStep / sensitivity;
         UfaShim.mouseY = pitch / FramesPerStep / sensitivity;
@@ -564,6 +575,7 @@ public class UfaHook : MonoBehaviour
             first = false;
             sb.Append("{\"id\":\"").Append(t.id).Append("\",\"kind\":\"").Append(t.kind);
             sb.Append("\",\"pos\":").Append(V(p)).Append(",\"centre\":").Append(V(centre));
+            sb.Append(",\"aim_height\":").Append(F(centre.y - p.y));
             sb.Append(",\"hp\":").Append(F(hp));
             sb.Append(",\"los\":").Append(Los(eye.position, centre, t) ? "true" : "false").Append('}');
         }
@@ -579,6 +591,75 @@ public class UfaHook : MonoBehaviour
         sb.Append(",\"scene\":").Append(Q(SceneManager.GetActiveScene().name));
         sb.Append("}}");
         return sb.ToString();
+    }
+
+    // Debug only: counts of scene objects whose clock is not scaled game time. Not used in steps.
+    string Audit()
+    {
+        int anim = 0, animUnscaled = 0, ps = 0, psUnscaled = 0;
+        foreach (Animator an in Resources.FindObjectsOfTypeAll<Animator>())
+        {
+            if (!an.gameObject.scene.IsValid()) continue;
+            anim++;
+            if (an.updateMode == AnimatorUpdateMode.UnscaledTime) animUnscaled++;
+        }
+        foreach (ParticleSystem p in Resources.FindObjectsOfTypeAll<ParticleSystem>())
+        {
+            if (!p.gameObject.scene.IsValid()) continue;
+            ps++;
+            if (p.main.useUnscaledTime) psUnscaled++;
+        }
+        var types = new List<string>();
+        foreach (MonoBehaviour m in Resources.FindObjectsOfTypeAll<MonoBehaviour>())
+        {
+            if (m == null || !m.gameObject.scene.IsValid()) continue;
+            string n = m.GetType().Name;
+            if ((n.StartsWith("Cinemachine") || n.StartsWith("PostProcessing") || n == "AutoMoveAndRotate") && !types.Contains(n)) types.Add(n);
+        }
+        var sb = new StringBuilder("{\"animators\":" + anim + ",\"animators_unscaled\":" + animUnscaled);
+        sb.Append(",\"particle_systems\":" + ps + ",\"particle_unscaled\":" + psUnscaled);
+        sb.Append(",\"timeScale\":" + F(Time.timeScale) + ",\"captureFramerate\":" + Time.captureFramerate);
+        sb.Append(",\"deltaTime\":" + F(Time.deltaTime) + ",\"unscaledDeltaTime\":" + F(Time.unscaledDeltaTime));
+        sb.Append(",\"time\":" + F(Time.time) + ",\"unscaledTime\":" + F(Time.unscaledTime));
+        sb.Append(",\"realtimeSinceStartup\":" + F(Time.realtimeSinceStartup) + ",\"types\":[");
+        for (int i = 0; i < types.Count; i++) { if (i > 0) sb.Append(','); sb.Append(Q(types[i])); }
+        sb.Append("],\"bodies\":[");
+        bool f1 = true;
+        foreach (Tr t in enemies)
+        {
+            if (t.c == null || t.body == null) continue;
+            Bounds b = t.body.bounds; float py = t.c.transform.position.y;
+            if (!f1) sb.Append(','); f1 = false;
+            sb.Append("{\"id\":" + Q(t.id) + ",\"kind\":" + Q(t.kind) + ",\"type\":" + Q(t.body.GetType().Name));
+            sb.Append(",\"min_dy\":" + F(b.min.y - py) + ",\"max_dy\":" + F(b.max.y - py) + ",\"centre_dy\":" + F(b.center.y - py) + "}");
+        }
+        sb.Append("],\"colliders\":[");
+        bool f2 = true;
+        foreach (Tr t in enemies)
+        {
+            if (t.c == null) continue;
+            float py = t.c.transform.position.y;
+            foreach (Collider k in t.c.GetComponentsInChildren<Collider>(true))
+            {
+                Bounds b = k.bounds;
+                if (!f2) sb.Append(','); f2 = false;
+                sb.Append("{\"id\":" + Q(t.id) + ",\"kind\":" + Q(t.kind) + ",\"obj\":" + Q(k.gameObject.name));
+                sb.Append(",\"tag\":" + Q(k.gameObject.tag) + ",\"type\":" + Q(k.GetType().Name));
+                sb.Append(",\"trigger\":" + (k.isTrigger ? "true" : "false") + ",\"enabled\":" + (k.enabled ? "true" : "false"));
+                sb.Append(",\"active\":" + (k.gameObject.activeInHierarchy ? "true" : "false") + ",\"layer\":" + k.gameObject.layer);
+                sb.Append(",\"min_dy\":" + F(b.min.y - py) + ",\"max_dy\":" + F(b.max.y - py) + ",\"centre_dy\":" + F(b.center.y - py) + "}");
+            }
+        }
+        sb.Append("],\"guns\":" + CountGuns() + "}");
+        return sb.ToString();
+    }
+
+    static int CountGuns()
+    {
+        int n = 0;
+        foreach (Gun g in Resources.FindObjectsOfTypeAll<Gun>())
+            if (g.gameObject.scene.IsValid() && g.gameObject.activeInHierarchy && g.enabled) n++;
+        return n;
     }
 
     // Every object the level is built from, for the survey and for scripted runs. Not used in steps.

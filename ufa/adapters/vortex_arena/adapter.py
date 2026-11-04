@@ -50,7 +50,9 @@ class VortexArenaAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "stormkeep", "gametype": "dm", "bots": 4, "skill": None,
                        "connect_timeout": 240.0, "max_steps": 0, "log_path": None,
-                       "debug_validate": False, "extra_args": [], "window": False, **(config or {})}
+                       "debug_validate": False, "extra_args": [], "window": False,
+                       # pass 3: opt-in diagnostic only. Default False keeps the shipped respawn view snap.
+                       "zero_view_at_mark": False, **(config or {})}
         if not (hook_apply.GAME / EXE_NAME).exists() or not (hook_apply.BUILD / "VortexArena.csproj").exists():
             hook_apply.apply()
         lo, hi = PORT_BLOCK
@@ -105,7 +107,7 @@ class VortexArenaAdapter(Adapter):
             i += 6
         # settle a few ticks, then rebase
         raw = self._idle(6)
-        raw = self._call({"cmd": "mark"})
+        raw = self._call({"cmd": "mark", "zero_view": bool(self.config.get("zero_view_at_mark"))})
         self._resets += 1
         self._k = 0
         self._steps = 0
@@ -157,7 +159,7 @@ class VortexArenaAdapter(Adapter):
             speed="lockstep", determinism="none", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=self._eye_height if self._eye_height is not None else 35.0,
-            aspect=16 / 9, turn_deg={"slow": 8.55, "fast": 25.66},
+            aspect=16 / 9, look=True, target_height=10.5, turn_deg={"slow": 8.55, "fast": 25.66},
             notes=("Godot 4.6 .NET host rebuilt from the release commit with one added hook file. "
                    "Listen server in the same process with N HavocBot bots, DM on stormkeep by default. "
                    "Lockstep via --fixed-fps 72, 9.6 ticks per control step. Units are Quake units. "
@@ -246,7 +248,11 @@ def _aim_action(o: dict[str, Any]) -> Action:
 
 def _action_msg(action: Action) -> dict[str, Any]:
     a = action.to_dict()
-    return {"move": a["move"], "dyaw": TURN_DEG[a["turn"]], "dpitch": PITCH_DEG[a["pitch"]], "fire": a["fire"],
+    if action.look is not None:      # continuous look: the hook spreads it over the step's ticks (rate, R10)
+        dyaw, dpitch = float(action.look[0]), float(action.look[1])
+    else:
+        dyaw, dpitch = TURN_DEG[a["turn"]], PITCH_DEG[a["pitch"]]
+    return {"move": a["move"], "dyaw": dyaw, "dpitch": dpitch, "fire": a["fire"],
             "jump": a["jump"], "crouch": a["crouch"], "reload": a["reload"], "use": a["use"],
             "next_weapon": a["next_weapon"]}
 

@@ -24,6 +24,8 @@ HOOK = Path(__file__).resolve().parent / "hook"
 EYE_HEIGHT = 50.0       # the player box is +-50 about the camera, so the eye is 50 above the feet
 FOV_DEG = 70.0          # gluPerspective(70.0f, ...) in Init.cpp
 HP_MAX = 100.0
+# Torso centre above a monster's pos (its feet). Measured, see ADAPTER.md "Contract 1.1 pass".
+TARGET_HEIGHT = 30.0
 
 
 def _pt(x: float, y: float, z: float) -> list[float]:
@@ -41,15 +43,26 @@ class MonsterSmashAdapter(Adapter):
         self._ch: JsonLineChannel | None = None
         self._prev_pos: list[float] | None = None
         self._ms0 = 0
+        self._clk0 = 0.0
         self._last: dict[str, Any] | None = None
         self._actions: list[list[int]] = []
         self._step_timeout = 30.0
         self._mirror: str | None = None
+        self._env: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         cfg = dict(config or {})
         self._step_timeout = float(cfg.get("step_timeout", 30.0))
+        # Opt-in diagnostics, both off by default so the shipped behaviour holds (pass 3):
+        # zero_heap makes new zero-filled with slack, so the shipped out-of-bounds enemy[18] is a
+        # defined all-zero object; pitch_clamp (degrees) stops the mouse short of the pole, where
+        # the shipped view has no clamp and flips over it.
+        self._env = {}
+        if cfg.get("zero_heap"):
+            self._env["UFA_ZERO_HEAP"] = "1"
+        if cfg.get("pitch_clamp"):
+            self._env["UFA_PITCH_CLAMP"] = repr(float(cfg["pitch_clamp"]))
         d = win_to_wsl_path(WORK)
         r = run_wsl(f"test -x {d}/build/ms_headless && echo ok", timeout=30)
         if "ok" not in r.stdout:
@@ -65,7 +78,7 @@ class MonsterSmashAdapter(Adapter):
                 timeout=180, check=True)
         self._procs = ProcessGroup("monstersmash")
         pop = self._procs.start([f"{m}/ms_headless"], cwd=f"{m}/data", wsl=True,
-                                env={"UFA_PORT": port},
+                                env={"UFA_PORT": port, **self._env},
                                 log_path=str(WORK / "dev" / "game.log"))
         deadline = time.monotonic() + 30.0
         while time.monotonic() < deadline:
@@ -84,15 +97,22 @@ class MonsterSmashAdapter(Adapter):
         # The game has no random number generator, so the seed cannot change anything.
         st = self._call({"cmd": "reset", "seed": int(seed)}, timeout=120.0)
         self._ms0 = int(st["ms"])
+        self._clk0 = float(st["gclock"])
         self._prev_pos = None
         self._actions = []
         self._last = self._to_canonical(st)
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        a = [int(action.move), int(action.turn), int(action.pitch), int(action.fire), int(action.jump)]
+        a: list[Any] = [int(action.move), int(action.turn), int(action.pitch), int(action.fire),
+                        int(action.jump)]
+        msg: dict[str, Any] = {"cmd": "step", "a": a[:]}
+        if action.look is not None:
+            # turn and pitch are 0 whenever look is set (Action validates this)
+            msg["l"] = [float(action.look[0]), float(action.look[1])]
+            a += msg["l"]
         self._actions.append(a)
-        st = self._call({"cmd": "step", "a": a})
+        st = self._call(msg)
         obs = self._to_canonical(st)
         self._last = obs
         return obs, obs["events"]
@@ -117,7 +137,7 @@ class MonsterSmashAdapter(Adapter):
 
     def capabilities(self) -> dict[str, Any]:
         auth = "authoritative"
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump"],
             obs={"self.pos": auth, "self.yaw_deg": auth, "self.pitch_deg": auth, "self.hp": auth,
@@ -125,10 +145,13 @@ class MonsterSmashAdapter(Adapter):
                  "events": auth},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=4.0 / 3.0,
+            eye_height=EYE_HEIGHT, aspect=4.0 / 3.0, look=True, target_height=TARGET_HEIGHT,
             notes="Native Linux build of the GPL source, logic unchanged, virtual clock at 60 game "
                   "frames per second, 8 frames per step. No crouch, reload, use or second weapon "
-                  "exists. The game has no RNG. Sound (proprietary FMOD) is a no-op.")
+                  "exists. The game has no RNG. Sound (proprietary FMOD) is a no-op. look is a mouse "
+                  "rate over the 8 frames. The rifle fires once per press (WM_LBUTTONDOWN).")
+        caps["fire_release"] = True
+        return caps
 
     def screenshot(self, path: str | Path) -> bool:
         """Replay this episode in the render binary (real GL through OSMesa) and save its view."""
@@ -136,11 +159,12 @@ class MonsterSmashAdapter(Adapter):
         run.mkdir(exist_ok=True)
         rep = run / "replay.txt"
         acts = self._actions or [[0, 0, 0, 0, 0]]
-        rep.write_text("".join(" ".join(map(str, a)) + "\n" for a in acts), encoding="ascii")
+        rep.write_text("".join(" ".join(map(repr, a)) + "\n" for a in acts), encoding="ascii")
         ppm = run / "shot.ppm"
         ppm.unlink(missing_ok=True)
         d = win_to_wsl_path(WORK)
-        r = run_wsl(f"cd {d}/data && UFA_REPLAY={d}/run/replay.txt UFA_SHOT={d}/run/shot.ppm "
+        opt = "".join(f"{k}={v} " for k, v in self._env.items())
+        r = run_wsl(f"cd {d}/data && {opt}UFA_REPLAY={d}/run/replay.txt UFA_SHOT={d}/run/shot.ppm "
                     f"timeout 280 {d}/build/ms_render", timeout=300)
         if r.returncode != 0 or not ppm.exists():
             return False
@@ -179,7 +203,8 @@ class MonsterSmashAdapter(Adapter):
         done = bool(st["dead"] or st["victory"])
         return {
             "tick": tick,
-            "game_time_s": (int(st["ms"]) - self._ms0) / 1000.0,
+            # read back from the game's own clock (CalculateFrameRate's frameTime, seconds)
+            "game_time_s": float(st["gclock"]) - self._clk0,
             "self": {"pos": pos, "yaw_deg": yaw, "pitch_deg": pitch, "vel": vel,
                      "hp": float(st["hp"]), "hp_max": HP_MAX, "armor": None, "weapon": "rifle",
                      "ammo_mag": int(st["ammo"]), "ammo_reserve": None, "alive": alive,
@@ -189,12 +214,14 @@ class MonsterSmashAdapter(Adapter):
             "episode": {"done": done, "reason": "death" if st["dead"] else "victory" if st["victory"] else None},
             "extra": {"map": "SmashArena", "frags": int(st["frags"]), "frags_to_win": 36,
                       "eye_height_now": EYE_HEIGHT, "on_ground": bool(st["ground"]),
-                      "engine_clock_ms": int(st["ms"]), "engine_frames": int(st["frames"]),
+                      "engine_clock_ms": int(st["ms"]), "game_clock_s": float(st["gclock"]), "engine_frames": int(st["frames"]),
                       "frame_interval_s": st["fi"], "vertical_speed_per_frame": st["vy"],
                       "shot_reach_units": st["shot_reach"], "weapon_busy": bool(st["weapon_busy"]),
                       "pickups_taken": dict(zip(("health1", "health2", "health3", "ammo1", "ammo2", "ammo3"),
                                                 map(bool, st["pick"]))),
-                      "monster_deaths": [a[6] for a in st["actors"]]},
+                      "monster_deaths": [a[6] for a in st["actors"]],
+                      # hit box height range above pos, live monsters only (target_height check)
+                      "monster_box_z_rel": [b for b, a in zip(st["bby"], st["actors"]) if a[4]]},
         }
 
 

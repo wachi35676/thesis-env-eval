@@ -31,6 +31,7 @@ namespace WindowsGame20110420
         static int ticks;
         static Keys[] keys = new Keys[0];
         static int mdx, mdy;
+        static float lookXy, lookLz;             // contract 1.1 look, radians per tick in game convention
         static bool lb;
         static bool ended;
         static string reason = "";
@@ -170,10 +171,14 @@ namespace WindowsGame20110420
                     return State();
                 case "step":
                     Step(int.Parse(a[1].Trim(), Inv), int.Parse(a[2].Trim(), Inv),
-                         int.Parse(a[3].Trim(), Inv), int.Parse(a[4].Trim(), Inv));
+                         int.Parse(a[3].Trim(), Inv), int.Parse(a[4].Trim(), Inv),
+                         a.Length > 6 ? double.Parse(a[5].Trim(), Inv) : 0.0,
+                         a.Length > 6 ? double.Parse(a[6].Trim(), Inv) : 0.0);
                     return State();
                 case "shot":
                     return Shot(a[1].Trim(' ', '"'));
+                case "bounds":
+                    return Bounds();
                 case "ping":
                     return "{\"ok\":true}";
             }
@@ -212,8 +217,15 @@ namespace WindowsGame20110420
             Ev("round_start", -1, -1, 0, map);
         }
 
-        static void Step(int move, int turn, int pitch, int fire)
+        // dyaw and dpitch are the canonical look in degrees for the whole step: positive dyaw
+        // turns left, positive dpitch looks up. The game turns right as xy grows (it adds
+        // 0.01 rad per mouse pixel to xy) and looks up as lz grows, so the signs flip for yaw.
+        // The look is spread evenly over the step's ticks, added at the same point of the frame
+        // where the game adds its own mouse delta, and never assigned in one tick (ruling R10).
+        static void Step(int move, int turn, int pitch, int fire, double dyaw, double dpitch)
         {
+            lookXy = (float)(-dyaw * Math.PI / 180.0 / TicksPerStep);
+            lookLz = (float)(dpitch * Math.PI / 180.0 / TicksPerStep);
             switch (move)
             {
                 case 1: keys = new[] { Keys.E }; break;
@@ -227,14 +239,24 @@ namespace WindowsGame20110420
             mdy = pitch == 1 ? -2 : (pitch == 2 ? 2 : 0);
             for (int i = 0; i < TicksPerStep && !ended; i++)
             {
-                lb = fire != 0 && i < TicksPerStep / 2;  // press and release: the gun is semi-automatic
+                // Held for the whole step. The gun is semi-automatic and fires on the press edge, so a
+                // trigger held over consecutive steps fires once; the core clicks (fire_release).
+                lb = fire != 0;
                 total += Dt;
                 ticks++;
                 FrameworkDispatcher.Update();    // as Game.Tick does: services the audio voices
+                if (lookXy != 0f || lookLz != 0f)
+                {
+                    Player one = Program.game.play.playerOne;
+                    one.xy += lookXy;
+                    one.lz += lookLz;
+                    if (one.lz < 0f) one.lz = 0f;                          // the game's own limits,
+                    if (one.lz > (float)Math.PI) one.lz = (float)Math.PI;  // as in Player.update
+                }
                 Program.game.UfaUpdate(new GameTime(total, Dt));
                 DiffGifts();
             }
-            mdx = mdy = 0; lb = false;
+            mdx = mdy = 0; lookXy = lookLz = 0f;   // lb persists so a held trigger stays held
         }
 
         static void DiffGifts()
@@ -252,12 +274,31 @@ namespace WindowsGame20110420
 
         static string F(float v) { return v.ToString("R", Inv); }
 
+        // Development query: the bounding sphere of each live enemy's model in model space.
+        static string Bounds()
+        {
+            var b = new StringBuilder("{\"bounds\":[");
+            ComponentPlay pl = Program.game.play;
+            for (int i = 1; i < pl.players.Count; i++)
+            {
+                Player p = pl.players[i];
+                Model m = p.getModel();
+                BoundingSphere s = m.Meshes[0].BoundingSphere;
+                foreach (ModelMesh mm in m.Meshes) s = BoundingSphere.CreateMerged(s, mm.BoundingSphere);
+                if (i > 1) b.Append(',');
+                b.Append("[\"").Append(p.GetType().Name).Append("\",").Append(F(s.Center.X)).Append(',')
+                 .Append(F(s.Center.Y)).Append(',').Append(F(s.Center.Z)).Append(',').Append(F(s.Radius)).Append(']');
+            }
+            return b.Append("]}").ToString();
+        }
+
         static string State()
         {
             ComponentPlay pl = Program.game.play;
             Player me = pl.playerOne;
             var b = new StringBuilder(1024);
             b.Append("{\"ticks\":").Append(ticks);
+            b.Append(",\"gtime\":").Append(Game1.gameTime == null || ticks == 0 ? "0" : Game1.gameTime.TotalGameTime.TotalSeconds.ToString("R", Inv));
             b.Append(",\"self\":[").Append(F(me.x)).Append(',').Append(F(me.y)).Append(',').Append(F(me.z))
              .Append(',').Append(F(me.xy)).Append(',').Append(F(me.lz)).Append(',').Append(me.life)
              .Append(',').Append(me.score).Append("],\"actors\":[");

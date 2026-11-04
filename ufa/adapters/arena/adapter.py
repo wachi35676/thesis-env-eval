@@ -130,7 +130,7 @@ class ArenaAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=1.65, aspect=16 / 9,
+            eye_height=1.65, aspect=16 / 9, look=True, target_height=0.99,
             notes=("Game's own server Room + client localPlayer.js in one Node process, "
                    "virtual clock and seeded Math.random. `use` is unsupported: it only acts "
                    "in battle royale (loot, vehicles), which this adapter does not run. "

@@ -32,6 +32,10 @@ TICKS_PER_STEP = 16
 TICK_HZ = 120.0
 FOV_V_DEG = 57.29578       # mat4_perspective(1.0 rad, ...) in pg_viewer_init
 EYE_STAND = 0.81           # 0.9 * player half height 0.9 (bork_entity_get_eye)
+# Every body's pos is the CENTRE of its box (the player's box is 0.9 half height, so the
+# eye is 0.81 above pos, never above the feet).  A bullet hits an enemy when it comes
+# within size[0] of the enemy's pos (bullet.c), so the torso centre is pos itself.
+TARGET_HEIGHT = 0.0
 
 
 def memory_guard() -> None:
@@ -63,6 +67,7 @@ class CommunistDogifestoAdapter(Adapter):
         self.config = {"width": 800, "height": 600, "render": False, "max_steps": 0,
                        "port_block": PORT_BLOCK, "display": XVFB_DISPLAY,
                        "connect_timeout": 300.0, "log_path": None, "debug_validate": False,
+                       "start_weapon": False,
                        **(config or {})}
         memory_guard()
         w, h = int(self.config["width"]), int(self.config["height"])
@@ -71,8 +76,13 @@ class CommunistDogifestoAdapter(Adapter):
         self._xvfb.start()
         lo, hi = self.config["port_block"]
         port = find_free_port(lo, hi)
+        # Pass 3: the start is as shipped by default (the steel pipe lies 2 units away
+        # and must be picked up with `use`).  start_weapon=True is a named opt-in
+        # diagnostic that collects it at reset through the game's own pickup_item.
+        start_env = {} if self.config.get("start_weapon") else {"UFA_NO_START_WEAPON": "1"}
         env = {**self._xvfb.env(), "UFA_HOOK_PORT": str(port), "SDL_AUDIODRIVER": "dummy",
-               "LIBGL_ALWAYS_SOFTWARE": "1", **dict(self.config.get("game_env") or {})}
+               "LIBGL_ALWAYS_SOFTWARE": "1", **start_env,
+               **dict(self.config.get("game_env") or {})}
         self._proc = self._procs.start(["./procgame"], wsl=True, cwd=WORK_WSL, env=env,
                                        log_path=self.config.get("log_path"))
         # the Windows relay accepts early and drops: wait for the listener inside WSL
@@ -97,9 +107,14 @@ class CommunistDogifestoAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         render = 1 if self.config.get("render") else 0
-        raw = self._cmd(f"step {action.move} {action.turn} {action.pitch} {action.fire} "
-                        f"{action.jump} {action.crouch} {action.reload} {action.use} "
-                        f"{action.next_weapon} {render}")
+        line = (f"step {action.move} {action.turn} {action.pitch} {action.fire} "
+                f"{action.jump} {action.crouch} {action.reload} {action.use} "
+                f"{action.next_weapon} {render}")
+        if action.look is not None:
+            # contract 1.1: the hook spreads this over the step's 16 ticks as a rate;
+            # turn and pitch are 0 whenever look is set (Action enforces it)
+            line += f" {float(action.look[0]):.6f} {float(action.look[1]):.6f}"
+        raw = self._cmd(line)
         self._steps += 1
         obs = self._to_canonical(raw)
         return obs, obs["events"]
@@ -133,7 +148,7 @@ class CommunistDogifestoAdapter(Adapter):
                  "events": "authoritative", "episode": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=EYE_STAND,
+            eye_height=EYE_STAND, look=True, target_height=TARGET_HEIGHT,
             aspect=float(self.config.get("width", 800)) / float(self.config.get("height", 600)),
             notes=("Single player against robot dogs (enemy_ai). Units: one map tile is 2 game "
                    "units, the player is 1.8 units tall; metric scale unknown. headless means "
@@ -191,7 +206,9 @@ class CommunistDogifestoAdapter(Adapter):
                       "looked_item": raw["looked_item"], "looked_object": raw["looked_obj"],
                       "inventory_size": int(raw["inv"]), "menus_refused": int(raw["refused"]),
                       "flashlight_power": int(raw["flash"]),
-                      "in_combat": bool(raw["combat"])},
+                      "in_combat": bool(raw["combat"]),
+                      # the held item fires once per PRESS (pipe, pistol, shotgun...)
+                      "fire_needs_release": bool(raw.get("fhit", 0))},
         }
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)

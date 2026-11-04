@@ -25,6 +25,7 @@ PORT_BASE = 40800
 DISPLAY = 340
 BUILD = "/root/ufa-R63090"
 EYE = 22.0              # view_ofs, player origin to camera
+TARGET_H = 4.0          # centre of the player box VEC_HULL_MIN/MAX (-24..+32 about origin), KTX client.c
 ASPECT = 4.0 / 3.0
 FOV_H = 110.0           # nQuake's shipped `fov` (qw/nquake_default.cfg line 1600)
 FOV_V = math.degrees(2 * math.atan(math.tan(math.radians(FOV_H) / 2) / ASPECT))
@@ -95,7 +96,9 @@ class NQuakeAdapter(Adapter):
         # k_random_seed is KTX's own fixed seed; 0 would mean "use the wall clock".
         k_seed = (int(seed) % 2000000) + 1
         env = {"UFA_PORT": str(self.port), "UFA_BOTS": str(self.cfg.get("bots", 3)),
-               "UFA_SKILL": str(self.cfg.get("skill", 5))}
+               "UFA_SKILL": str(self.cfg.get("skill", 5)),
+               # Opt-in diagnostic only. Default 0 is the shipped respawn: the policy presses fire or jump.
+               "UFA_AUTO_RESPAWN": "1" if self.cfg.get("auto_respawn") else "0"}
         # COM_InitArgv keeps only 50 arguments, so the fixed settings live in a server.cfg (see CONFIG).
         cfg = CONFIG.format(deathmatch=int(self.cfg.get("deathmatch", 3)), timelimit=int(self.cfg.get("timelimit", 0)),
                             fraglimit=int(self.cfg.get("fraglimit", 0)), skill=int(self.cfg.get("skill", 5)))
@@ -140,7 +143,14 @@ class NQuakeAdapter(Adapter):
             raise RuntimeError("not launched")
         fwd = {MOVE_FORWARD: SPEED, MOVE_BACK: -SPEED}.get(action.move, 0)
         side = {MOVE_RIGHT: SPEED, MOVE_LEFT: -SPEED}.get(action.move, 0)
-        self.ch.send([fwd, side, TURN_DEG[action.turn], PITCH_DEG[action.pitch], action.fire, action.jump,
+        # Contract 1.1: a look (dyaw left+, dpitch up+) goes through the same channel as a turn, and the
+        # hook spreads it over the step's 10 frames (ufa_agent_cmd adds dyaw/10 per frame), never a snap.
+        look = getattr(action, "look", None)
+        if look is not None:
+            dyaw, dpitch = float(look[0]), float(look[1])
+        else:
+            dyaw, dpitch = TURN_DEG[action.turn], PITCH_DEG[action.pitch]
+        self.ch.send([fwd, side, round(dyaw, 5), round(dpitch, 5), action.fire, action.jump,
                       10 if action.next_weapon else 0, pace, 0])
         raw = self.ch.recv(timeout=60)
         obs = self._to_canonical(raw)
@@ -167,7 +177,9 @@ class NQuakeAdapter(Adapter):
                   alive=bool(s["alive"]), crouched=None, fov_deg=FOV_V)
         o["actors"] = [{"id": a["id"], "kind": "bot", "team": None, "pos": list(a["pos"]), "hp": float(a["hp"]),
                         "alive": bool(a["alive"]), "hostile": True, "los": bool(a["los"])} for a in r["actors"]]
-        o["events"] = [make_event(e["type"], int(e["tick"]), e["source"], e["target"] or None,
+        # The hook names the agent "agent"; the contract's id for the agent is "self".
+        sid = lambda x: "self" if x == "agent" else (x or None)
+        o["events"] = [make_event(e["type"], int(e["tick"]), sid(e["source"]), sid(e["target"]),
                                   float(e["amount"]), e["detail"]) for e in r["events"]]
         if r["done"]:
             o["events"].append(make_event("round_end", int(r["tick"]), detail=r["reason"]))
@@ -190,7 +202,7 @@ class NQuakeAdapter(Adapter):
                  "self.fov_deg": "derived", "actors": "authoritative", "actors.los": "authoritative",
                  "events": "authoritative", "game_time_s": "authoritative"},
             speed="lockstep", determinism="expected", headless=True, units="game_units", units_per_m=32.0,
-            fov_deg=True, los=True, eye_height=EYE, aspect=ASPECT,
+            fov_deg=True, los=True, eye_height=EYE, aspect=ASPECT, look=True, target_height=TARGET_H,
             notes="Lockstep inside the server, 10 frames of 1/75 s per step. Reset relaunches the server. "
                   "No crouch, reload or use in Quake. The screenshot needs a built ezQuake client.")
 

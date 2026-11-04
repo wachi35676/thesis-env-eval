@@ -40,6 +40,7 @@ EDGE_CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
 ]
+TARGET_HEIGHT = 1.2                   # enemy torso pivot above its feet (DoodleEnemy rig.torso.position.y 1.2, boss 1.15)
 EYE_HEIGHT = 1.58                     # PlayerController camera offset above body position
 
 
@@ -104,6 +105,7 @@ class BallpointBreachAdapter(Adapter):
         ctl_port = find_free_port(cdp_port + 1, hi)
         profile = WORK.parent / f"R52200-edge-profile-{cdp_port}"
         profile.mkdir(parents=True, exist_ok=True)
+        self._profile = str(profile)
         log = self.config.get("log_path") or str(WORK.parent / "R52200-driver.log")
         self._procs = ProcessGroup(label=self.name)
         edge_proc = self._procs.start(
@@ -121,7 +123,7 @@ class BallpointBreachAdapter(Adapter):
             cwd=HOOK, log_path=log)
         self._ch = JsonLineChannel.connect(
             "127.0.0.1", ctl_port, timeout=float(self.config["connect_timeout"]), io_timeout=60.0,
-            alive=lambda: drv.poll() is None and edge_proc.poll() is None)
+            alive=lambda: drv.poll() is None)  # the Edge launcher stub may exit 0 and hand over to its real browser process; the driver exits when CDP closes
         hello = self._call({"cmd": "hello"})
         self._sens = float(hello.get("sens", 0.00185))
 
@@ -140,8 +142,16 @@ class BallpointBreachAdapter(Adapter):
             obs = dict(self._last)
             obs["events"] = []
             return obs, []
-        turn = math.radians(TURN_DEG[action.turn])
-        pitch = math.radians(PITCH_DEG[action.pitch])
+        if getattr(action, "look", None) is not None:
+            # Contract 1.1: a continuous look (dyaw, dpitch) in degrees for the step. turn and pitch
+            # are 0 then. The hook spreads it evenly over the step's 8 updatePlaying calls as the
+            # game's own lookX/lookY mouse delta, so PlayerController applies it per tick (rate,
+            # never one snap) and clamps pitch to +-0.485 pi itself. Positive dyaw = left = yaw up.
+            turn = math.radians(float(action.look[0]))
+            pitch = math.radians(float(action.look[1]))
+        else:
+            turn = math.radians(TURN_DEG[action.turn])
+            pitch = math.radians(PITCH_DEG[action.pitch])
         raw = self._call({"cmd": "step", "action": action.to_dict(), "turn": turn, "pitch": pitch})
         self._steps += 1
         self._last = self._to_canonical(raw)
@@ -162,6 +172,21 @@ class BallpointBreachAdapter(Adapter):
             except Exception:
                 pass
             self._procs = None
+        self._kill_profile_edge()
+
+    def _kill_profile_edge(self) -> None:
+        """Kill (by PID) any Edge process still using THIS run's profile directory."""
+        prof = getattr(self, "_profile", None)
+        if not prof or sys.platform != "win32":
+            return
+        ps = ("Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object "
+              "{ $_.CommandLine -like '*" + prof.replace("'", "''") + "*' } | ForEach-Object "
+              "{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=60)
+        except Exception:
+            pass
+        self._profile = None
 
     def capabilities(self) -> dict[str, Any]:
         return make_capabilities(
@@ -176,7 +201,7 @@ class BallpointBreachAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=16 / 9,
+            eye_height=EYE_HEIGHT, aspect=16 / 9, look=True, target_height=TARGET_HEIGHT,
             notes=("Browser game under headless Edge, stepped through the game's own updatePlaying(1/60) "
                    "8 times per control step. No crouch exists in the game. `use` fires the grapple (Q). "
                    "`next_weapon` cycles the weapon wheel. Units are three.js world units, which the game "
@@ -219,8 +244,10 @@ class BallpointBreachAdapter(Adapter):
             "hp": float(a["hp"]), "alive": bool(a["alive"]), "hostile": True, "los": a["los"],
             "type": a["kind"], "state": a["state"], "hp_max": float(a["hp_max"]),
         } for a in raw["actors"]]
-        obs["events"] = [make_event(e["type"], int(e["tick"]) - self._t0_tick, e.get("source"),
-                                    e.get("target"),
+        # Contract convention: the agent is "self" (the hook's own label is "player").
+        me = lambda v: "self" if v == "player" else v
+        obs["events"] = [make_event(e["type"], int(e["tick"]) - self._t0_tick, me(e.get("source")),
+                                    me(e.get("target")),
                                     None if e.get("amount") is None else float(e["amount"]),
                                     e.get("detail"))
                          for e in raw["events"]]
@@ -232,6 +259,9 @@ class BallpointBreachAdapter(Adapter):
         elif max_steps and self._steps >= max_steps:
             obs["episode"] = {"done": True, "reason": "max_steps"}
         ex = dict(raw.get("extra") or {})
+        # Rifle is automatic. Shotgun, revolver and sniper (fireMode 'semi') and the katana ('melee')
+        # act on the trigger's rising edge only (WeaponSystem.ts triggerPressed), so a held fire gives one shot.
+        ex["fire_needs_release"] = s["weapon"] != "rifle"
         ex.update({"mode": mode, "grounded": s.get("grounded"), "weapon_phase": s.get("phase"),
                    "camera_yaw_deg": wrap_deg(math.degrees(float(s["cam_yaw"])) + 90.0),
                    "camera_pitch_deg": math.degrees(float(s["cam_pitch"])),

@@ -28,6 +28,7 @@ GODOT = Path(r"D:\fps-slr\tools\godot\3.0.6\Godot_v3.0.6-stable_win64.exe")
 PORT_BLOCK = (40520, 40539)
 TICKS_PER_STEP = 8
 TICK_S = 1.0 / 60.0
+TARGET_HEIGHT = 1.0   # Character.tscn Body collision shape centre is 1.0 m above the actor origin (capsule r 0.4, lying along z, so it spans 0.6 to 1.4 m)
 LOG_DIR = Path(r"D:\fps-slr\adapters\work\R16276\logs")
 
 
@@ -87,8 +88,14 @@ class Fps2UnfaAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         a = action.to_dict()
-        msg = {"move": a["move"], "yaw_deg": TURN_DEG[a["turn"]],
-               "pitch_deg": PITCH_DEG[a["pitch"]], "fire": a["fire"], "jump": a["jump"]}
+        lk = a.get("look")
+        if lk is not None:
+            # continuous look: the hook spreads it as a rate over the step's 8 ticks
+            yaw_d, pit_d = float(lk[0]), float(lk[1])
+        else:
+            yaw_d, pit_d = TURN_DEG[a["turn"]], PITCH_DEG[a["pitch"]]
+        msg = {"move": a["move"], "yaw_deg": yaw_d,
+               "pitch_deg": pit_d, "fire": a["fire"], "jump": a["jump"]}
         raw = self._call({"cmd": "step", "action": msg})
         self._steps += 1
         obs = self._to_canonical(raw)
@@ -117,7 +124,7 @@ class Fps2UnfaAdapter(Adapter):
         self._proc = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -126,6 +133,7 @@ class Fps2UnfaAdapter(Adapter):
                  "self.fov_deg": "authoritative", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
+            look=True, target_height=TARGET_HEIGHT,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=self._eye_height if self._eye_height is not None else 1.5,
             aspect=16 / 9,
@@ -137,6 +145,10 @@ class Fps2UnfaAdapter(Adapter):
                    "no crouch (its crouch code is commented out), no reload, no use, one weapon. "
                    "Enemies are stationary turrets that fire when their front ray hits the "
                    "player. No respawn: death ends the episode."))
+        # the blaster fires once per mouse button press event (Player.gd _input), so the
+        # aim macro must release between shots
+        caps["fire_release"] = True
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _recent_shooter(self, victim: str) -> str | None:
@@ -183,7 +195,7 @@ class Fps2UnfaAdapter(Adapter):
             pp = prev["player"]
             # weapon fired: authoritative ammo counter
             if ammo is not None and pp["ammo"] is not None and ammo < pp["ammo"]:
-                events.append(make_event("weapon_fired", tick, source="Player",
+                events.append(make_event("weapon_fired", tick, source="self",
                                          amount=float(pp["ammo"] - ammo), detail={"weapon": "blaster"}))
             # bolt impacts. The hook records an impact one tick early, so the health
             # drop can land in the next step: attribute by the victim's latest shooter.
@@ -192,7 +204,7 @@ class Fps2UnfaAdapter(Adapter):
                 if victim is not None and user is not None:
                     self._shooter[victim] = (self._steps, user)
                 if user == "Player" and h.get("hurtable") and victim != "Player":
-                    events.append(make_event("hit", int(h.get("tick", tick)), source="Player",
+                    events.append(make_event("hit", int(h.get("tick", tick)), source="self",
                                              target=victim, detail={"point": _c(h["point"])}))
             prev_en = {e["name"]: e for e in prev.get("enemies", [])}
             for e in raw.get("enemies", []):
@@ -201,23 +213,23 @@ class Fps2UnfaAdapter(Adapter):
                     continue
                 drop = float(pe["health"]) - float(e["health"])
                 if drop > 0 and pe["alive"] and self._recent_shooter(e["name"]) == "Player":
-                    events.append(make_event("damage_dealt", tick, source="Player",
+                    events.append(make_event("damage_dealt", tick, source="self",
                                              target=e["name"], amount=drop))
                     if not e["alive"]:
-                        events.append(make_event("kill", tick, source="Player", target=e["name"]))
+                        events.append(make_event("kill", tick, source="self", target=e["name"]))
             php = float(pp["health"])
             if hp < php and pp["alive"]:
                 src = self._recent_shooter("Player") or "environment"
-                events.append(make_event("damage_taken", tick, source=src, target="Player",
+                events.append(make_event("damage_taken", tick, source=("self" if src == "Player" else src), target="self",
                                          amount=php - hp,
                                          detail={"credited_to_agent": False}))
             if pp["alive"] and not alive:
-                events.append(make_event("death", tick, target="Player"))
+                events.append(make_event("death", tick, target="self"))
             prev_pk = {k["name"]: k for k in prev.get("pickups", [])}
             for k in raw.get("pickups", []):
                 pk = prev_pk.get(k["name"])
                 if pk is not None and pk["active"] and not k["active"]:
-                    events.append(make_event("pickup", tick, source="Player", target=k["name"],
+                    events.append(make_event("pickup", tick, source="self", target=k["name"],
                                              detail={"kind": "health"}))
             prev_alive_enemies = sum(1 for e in prev.get("enemies", []) if e["alive"])
             alive_enemies = sum(1 for e in raw.get("enemies", []) if e["alive"])

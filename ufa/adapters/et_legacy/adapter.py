@@ -35,7 +35,7 @@ RT = "/root/ufa-R48712/rt"               # runtime assembled by hook/build_runti
 
 BUTTON_ATTACK, BUTTON_ACTIVATE = 1, 64
 WBUTTON_RELOAD = 8
-F_NEXTWEP, F_CROUCHHOLD = 0x04, 0x08     # hook TB_F_* flag bits
+F_NEXTWEP, F_CROUCHHOLD, F_LOOKRATE = 0x04, 0x08, 0x10   # hook TB_F_* flag bits
 PMF_DUCKED = 1
 GS_INTERMISSION = 3                      # gamestate_t, bg_public.h
 
@@ -48,6 +48,19 @@ EYE_HEIGHT = 40.0                        # DEFAULT_VIEWHEIGHT, above the origin
 ASPECT = 4.0 / 3.0
 # cg_fov 90 is horizontal at 4:3 in the client; the vertical angle follows.
 FOV_V = 2.0 * math.degrees(math.atan(1.0 / ASPECT))
+# Torso centre above an actor's origin (contract 1.1 target_height). The standing
+# body hitbox runs from playerMins z -24 to 36 (DEFAULT_BODYHEIGHT 48 plus
+# DEFAULT_BODYHEIGHT_DELTA -4 ... ClientHitboxMaxZ), with the head a separate box
+# above it; 20 is the upper chest, 16 units under the body box top.
+TARGET_HEIGHT = 20.0
+# Pass 3: per actor aim point (contract key aim_height) for the stances whose body
+# box does not contain TARGET_HEIGHT. ClientHitboxMaxZ (g_client.c:3747-3798) with
+# playerMins z -24 (g_client.c:53): prone body box -24 to PRONE_BODYHEIGHT -8
+# (bg_public.h:81), centre -16; crouched -24 to CROUCH_IDLE_BODYHEIGHT 21 idle or
+# CROUCH_BODYHEIGHT 24 moving (bg_public.h:78-79), centre of the smaller box -1.5.
+EF_CROUCHING, EF_PRONE, EF_PRONE_MOVING = 0x10, 0x80000, 0x100000   # bg_public.h:730,752,754
+AIM_HEIGHT_PRONE = -16.0
+AIM_HEIGHT_CROUCH = -1.5
 
 WEAPONS = {
     0: "none", 1: "knife", 2: "luger", 3: "mp40", 4: "grenade", 5: "panzerfaust",
@@ -113,7 +126,10 @@ class EtLegacyAdapter(Adapter):
         self.cfg = {"map": "oasis", "gametype": 2, "bots": 6, "agent_class": 1, "team": "r",
                     "sv_fps": 30, "kticks": 4, "connect_timeout": 60.0, "io_timeout": 60.0,
                     "max_steps": 0, "spawn_steps": 120, "bot_settle_steps": 60,
-                    "det_shim": True, "wrap": None, "exact_rate": 1}
+                    "det_shim": True, "wrap": None, "exact_rate": 1,
+                    # pass 3: opt-in diagnostic only. Off = shipped input, the policy's own
+                    # jump takes a dead body to limbo; on = the hook presses it every dead step.
+                    "respawn_jump": False}
         self.cfg.update(config or {})
         self._closed = False       # a relaunch must be closable again
         c = self.cfg
@@ -140,6 +156,7 @@ class EtLegacyAdapter(Adapter):
                 "+set", "thesis_port", str(self.ctl_port), "+set", "thesis_agents", "1",
                 "+set", "thesis_class", str(c["agent_class"]), "+set", "thesis_team", str(c["team"]),
                 "+set", "thesis_kticks", str(c["kticks"]),
+                "+set", "thesis_respawn_jump", "1" if c["respawn_jump"] else "0",
                 "+set", "thesis_seed", str(max(1, int(seed))),
                 "+exec", "ufa_env.cfg", "+map", str(c["map"])]
         self._pop = self._procs.start(argv, wsl=True, cwd=RT, log_path=self._log)
@@ -196,8 +213,12 @@ class EtLegacyAdapter(Adapter):
         wb = WBUTTON_RELOAD if a.reload else 0
         flags = (F_NEXTWEP if a.next_weapon else 0) | (F_CROUCHHOLD if a.crouch else 0)
         # id Tech: viewangles yaw grows to the left (as the contract), pitch grows DOWN.
-        return (f"{fwd} {rgt} {up} {TURN_DEG[a.turn]:.2f} {-PITCH_DEG[a.pitch]:.2f} "
-                f"{buttons} {wb} 0 {flags}")
+        if a.look is not None:    # contract 1.1: a RATE over the step's frames (hook TB_F_LOOKRATE)
+            dyaw, dpitch = float(a.look[0]), -float(a.look[1])
+            flags |= F_LOOKRATE
+        else:
+            dyaw, dpitch = TURN_DEG[a.turn], -PITCH_DEG[a.pitch]
+        return f"{fwd} {rgt} {up} {dyaw:.4f} {dpitch:.4f} {buttons} {wb} 0 {flags}"
 
     # ---------------------------------------------------------------- episode
     def reset(self, seed: int) -> dict[str, Any]:
@@ -233,51 +254,51 @@ class EtLegacyAdapter(Adapter):
         cn = ag.get("cn")
         ev: list[dict[str, Any]] = []
         if ag.get("shots"):
-            ev.append(make_event(EV_WEAPON_FIRED, t, source=cn, amount=float(ag["shots"]),
+            ev.append(make_event(EV_WEAPON_FIRED, t, source="self", amount=float(ag["shots"]),
                                  detail=WEAPONS.get(ag.get("weapon"))))
         # hits and dmg_out are live enemy clients only; the hook keeps every other
         # target in its own bucket, so nothing below credits the agent by mistake.
         vic = ag.get("vic") if (ag.get("vic") or 0) >= 0 else None
         if ag.get("hits"):
-            ev.append(make_event(EV_HIT, t, source=cn, target=vic, amount=float(ag["hits"]),
+            ev.append(make_event(EV_HIT, t, source="self", target=vic, amount=float(ag["hits"]),
                                  detail={"kind": "enemy"}))
         if ag.get("dmg_out"):
-            ev.append(make_event(EV_DAMAGE_DEALT, t, source=cn, target=vic,
+            ev.append(make_event(EV_DAMAGE_DEALT, t, source="self", target=vic,
                                  amount=float(ag["dmg_out"]), detail={"kind": "enemy"}))
         if ag.get("h_team"):
-            ev.append(make_event(EV_HIT, t, source=cn, amount=float(ag["h_team"]),
+            ev.append(make_event(EV_HIT, t, source="self", amount=float(ag["h_team"]),
                                  detail={"kind": "team"}))
         for key, kind in (("d_team", "team"), ("d_corpse", "corpse"), ("d_world", "world")):
             if ag.get(key):
-                ev.append(make_event(EV_DAMAGE_DEALT, t, source=cn, amount=float(ag[key]),
+                ev.append(make_event(EV_DAMAGE_DEALT, t, source="self", amount=float(ag[key]),
                                      detail={"kind": kind}))
         for key, kind in (("in_enemy", "enemy"), ("in_team", "team"), ("in_self", "self"),
                           ("in_world", "hazard")):
             if ag.get(key):
-                ev.append(make_event(EV_DAMAGE_TAKEN, t, target=cn, amount=float(ag[key]),
-                                     source=cn if kind == "self" else None, detail={"kind": kind}))
+                ev.append(make_event(EV_DAMAGE_TAKEN, t, target="self", amount=float(ag[key]),
+                                     source="self" if kind == "self" else None, detail={"kind": kind}))
         # A kill or death needs the player_die tap as well as the counter delta. The
         # counters alone jump across a round restart, when ClientSpawn restores them
         # (measured: a false death of amount 2 with no player_die behind it).
         if ag.get("d_kills") and (ag.get("k_vic") or -1) >= 0:   # never team or self
-            ev.append(make_event(EV_KILL, t, source=cn, target=ag["k_vic"],
+            ev.append(make_event(EV_KILL, t, source="self", target=ag["k_vic"],
                                  amount=float(ag["d_kills"]),
                                  detail={"kind": "enemy", "mod": ag.get("k_mod")}))
         if ag.get("dth"):
             kind = DEATH_KIND.get(ag["dth"], "unknown")
-            by = cn if kind == "self" else (ag.get("dth_by") if (ag.get("dth_by") or 0) >= 0 else None)
-            ev.append(make_event(EV_DEATH, t, source=by, target=cn, amount=1.0,
+            by = "self" if kind == "self" else (ag.get("dth_by") if (ag.get("dth_by") or 0) >= 0 else None)
+            ev.append(make_event(EV_DEATH, t, source=by, target="self", amount=1.0,
                                  detail={"kind": kind, "mod": ag.get("dth_mod")}))
         if ag.get("d_pickups"):
-            ev.append(make_event(EV_PICKUP, t, target=cn, amount=float(ag["d_pickups"])))
+            ev.append(make_event(EV_PICKUP, t, target="self", amount=float(ag["d_pickups"])))
         for key, what in (("d_plants", "plant"), ("d_defuse", "defuse"),
                           ("d_constr", "construct"), ("d_revdone", "revive")):
             if ag.get(key):
-                ev.append(make_event(EV_OBJECTIVE, t, source=cn, amount=float(ag[key]), detail=what))
+                ev.append(make_event(EV_OBJECTIVE, t, source="self", amount=float(ag[key]), detail=what))
         if "pos" in ag:
             alive = bool(ag.get("alive"))
             if alive and self._was_alive is False:
-                ev.append(make_event(EV_RESPAWN, t, target=cn))
+                ev.append(make_event(EV_RESPAWN, t, target="self"))
             self._was_alive = alive
         cs = st.get("obj_cs")
         if cs != self._obj_cs:
@@ -316,10 +337,16 @@ class EtLegacyAdapter(Adapter):
         actors = []
         for p in st.get("players") or []:
             t = p.get("team")
-            actors.append({"id": p["cn"], "kind": "bot", "team": TEAMS.get(t, str(t)),
-                           "pos": [float(v) for v in p["pos"]], "hp": float(p["hp"]),
-                           "alive": bool(p["alive"]), "hostile": (t != team) if team else None,
-                           "los": bool(p.get("visible"))})
+            act = {"id": p["cn"], "kind": "bot", "team": TEAMS.get(t, str(t)),
+                   "pos": [float(v) for v in p["pos"]], "hp": float(p["hp"]),
+                   "alive": bool(p["alive"]), "hostile": (t != team) if team else None,
+                   "los": bool(p.get("visible"))}
+            ef = int(p.get("ef") or 0)
+            if ef & (EF_PRONE | EF_PRONE_MOVING):
+                act["aim_height"], act["stance"] = AIM_HEIGHT_PRONE, "prone"
+            elif ef & EF_CROUCHING:
+                act["aim_height"], act["stance"] = AIM_HEIGHT_CROUCH, "crouched"
+            actors.append(act)
         gs = st.get("gamestate")
         done, reason = False, None
         if gs == GS_INTERMISSION:
@@ -408,7 +435,7 @@ class EtLegacyAdapter(Adapter):
             speed="lockstep", determinism="expected" if self.cfg.get("det_shim", True) else "none",
             headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=ASPECT,
+            eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,
             notes="Lockstep inside qagame; server frames 30 Hz, 4 frames per control step, "
                   "133, 133 or 134 ms on level.time. Determinism holds for a replay from a fresh "
                   "launch (same seed, same actions, resets included) under det_shim and ASLR off. "

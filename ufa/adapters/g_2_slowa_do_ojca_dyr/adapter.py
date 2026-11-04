@@ -25,6 +25,7 @@ TICK_S = 166667e-7          # XNA's default fixed step
 FOV_DEG = 45.0              # MathHelper.PiOver4 in ComponentPlay.Update
 HP_MAX = 5.0                # HumanPlayer constructor
 ASPECT = 640.0 / 360.0
+TARGET_HEIGHT = -0.21       # bounding-sphere centre of both enemy models (hunter, thief), measured; ADAPTER.md section 8
 AREAS = {1: "data/level1.xml", 2: "data/levelOpen.xml", 3: "data/levelCross.xml",
          4: "data/levelLab.xml"}   # the game's data.db table `areas`
 
@@ -90,8 +91,10 @@ class TwoSlowaAdapter(Adapter):
         return self._to_canonical(raw)
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        dyaw, dpitch = action.look if action.look is not None else (0.0, 0.0)
         obs = self._to_canonical(self._call(["step", action.move, action.turn, action.pitch,
-                                             1 if action.fire else 0]))
+                                             1 if action.fire else 0,
+                                             float(dyaw), float(dpitch)]))
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -124,7 +127,7 @@ class TwoSlowaAdapter(Adapter):
             pass
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -135,9 +138,13 @@ class TwoSlowaAdapter(Adapter):
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=0.0, aspect=ASPECT, turn_deg={"slow": 9.167, "fast": 27.5},
+            look=True, target_height=TARGET_HEIGHT,
             notes="Rebuilt from GPL source against FNA on Mono, real content files, on Xvfb. "
                   "No jump, crouch, reload, use, weapon switch or ammo exist in the game. "
-                  "The shot test ignores pitch: it is a 2D line test.")
+                  "The shot test ignores pitch: it is a 2D line test. look is applied as a rate, "
+                  "1/8 of the step's delta on each of the 8 ticks, where the game adds its mouse delta.")
+        caps["fire_release"] = True     # the handgun fires once per press, on the press edge
+        return caps
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._ch is None:
@@ -172,7 +179,7 @@ class TwoSlowaAdapter(Adapter):
                              a, d)
                   for t, tk, s, tg, a, d in raw["events"]]
         return {
-            "tick": ticks, "game_time_s": ticks * TICK_S,
+            "tick": ticks, "game_time_s": float(raw["gtime"]),
             "self": {"pos": pos, "yaw_deg": wrap180(90.0 - math.degrees(xy)),
                      "pitch_deg": max(-90.0, min(90.0, math.degrees(lz) - 90.0)),
                      "vel": vel, "hp": float(life), "hp_max": HP_MAX, "armor": None,
@@ -180,7 +187,7 @@ class TwoSlowaAdapter(Adapter):
                      "alive": life > 0, "crouched": None, "fov_deg": FOV_DEG},
             "actors": actors, "events": events,
             "episode": {"done": bool(raw["ended"]), "reason": raw["reason"] or None},
-            "extra": {"score": score, "map": raw["map"],
+            "extra": {"eye_height_now": 0.0, "score": score, "map": raw["map"],
                       "gifts": [{"pos": g[:3], "owner": None if g[3] < 0 else g[3]}
                                 for g in raw["gifts"]]},
         }

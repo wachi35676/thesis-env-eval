@@ -13,7 +13,12 @@ It shows the full pattern every T1 adapter follows:
 The dummy game already speaks the canonical contract, so ``_to_canonical`` is
 nearly the identity here. In a real game it is where all the conversion lives
 (units, axes, yaw convention, event mapping). ``config={"transport": "inproc"}``
-runs the simulation inside this process instead (used by fast unit tests).
+runs the simulation inside this process instead (used by fast unit tests), and
+``config={"target": True}`` adds a stationary hostile in view of the spawn.
+
+Look support (contract 1.1): the dummy declares ``look=True`` and its game applies
+``Action.look`` as a rate over the step's 8 ticks. A real adapter does the same in
+its hook (see "Adding look support" in ufa/README.md).
 """
 from __future__ import annotations
 
@@ -51,11 +56,11 @@ class DummyAdapter(Adapter):
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
-        self.config = {"transport": "tcp", "bots": 3, "max_steps": 0,
+        self.config = {"transport": "tcp", "bots": 3, "max_steps": 0, "target": False,
                        "port_block": PORT_BLOCK, "connect_timeout": 20.0, **(config or {})}
         bots, max_steps = int(self.config["bots"]), int(self.config["max_steps"])
         if self.config["transport"] == "inproc":
-            self._game = DummyGame(n_bots=bots, max_steps=max_steps)
+            self._game = DummyGame(n_bots=bots, max_steps=max_steps, target=bool(self.config["target"]))
             return
         lo, hi = self.config["port_block"]
         port = find_free_port(lo, hi)
@@ -63,7 +68,8 @@ class DummyAdapter(Adapter):
         env = {"PYTHONPATH": str(REPO_ROOT) + os.pathsep + os.environ.get("PYTHONPATH", "")}
         proc = self._procs.start(
             [sys.executable, "-m", "ufa.adapters._dummy.game", "--port", str(port),
-             "--bots", str(bots), "--max-steps", str(max_steps), "--idle-timeout", "60"],
+             "--bots", str(bots), "--max-steps", str(max_steps), "--idle-timeout", "60"]
+            + (["--target"] if self.config["target"] else []),
             cwd=REPO_ROOT, env=env, log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
@@ -103,8 +109,9 @@ class DummyAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=1.6, aspect=16 / 9,
-            notes="Pure-Python fake FPS; `use` is accepted but nothing in the world reacts to it.")
+            eye_height=1.6, aspect=16 / 9, look=True, target_height=1.2,
+            notes="Pure-Python fake FPS; `use` is accepted but nothing in the world reacts to it. "
+                  "look is applied as a rate over the step's 8 ticks.")
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:

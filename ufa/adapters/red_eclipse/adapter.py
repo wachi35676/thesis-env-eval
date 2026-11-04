@@ -38,6 +38,15 @@ A_PLAYER, A_BOT = 0, 1
 
 MOVE_MAP = {0: (0, 0), 1: (1, 0), 2: (-1, 0), 3: (0, 1), 4: (0, -1)}   # (move, strafe), strafe +1 = left
 
+# primary fire is full auto (click and hold) for these weapon indices, from the shipped
+# `fullauto` row in src/game/weapons.h (claw, pistol, sword, shotgun, smg, flamer, plasma,
+# zapper, rifle, grenade, mine, rocket, melee). Every other weapon fires once per press.
+FULLAUTO = (1, 0, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1)
+
+# torso centre above the feet: gameent::torsotag() puts it at the eye minus 0.45 of the body
+# height, and the eye sits at the body height above the feet, so 0.55 x 27 units (game.h).
+TARGET_HEIGHT_M = 0.55 * 27.0 / UNITS_PER_M
+
 
 class RedEclipseAdapter(Adapter):
     name = "red_eclipse"
@@ -52,13 +61,18 @@ class RedEclipseAdapter(Adapter):
         self._raw: dict[str, Any] | None = None
         self.config: dict[str, Any] = {}
         self._ep_steps = 0
+        self._prev_fire = 0          # the agent's own fire input on the previous step
+        self._press_pending = False  # a semi-automatic press that has not yet produced a shot
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "auster", "mode": 2, "mutators": 1, "frames_per_step": 8,
                        "max_steps": 0, "width": 640, "height": 480, "connect_timeout": 300.0,
                        "reset_timeout": 300.0, "render_every_step": False, "resets": 1,
-                       "init": "", "log_path": None, "memory_guard": True, **(config or {})}
+                       "init": "", "log_path": None, "memory_guard": True,
+                       # opt-in diagnostic only (pass 3): a spawn attempt on every dead step
+                       # without a press. Default off, the shipped spawn on a fire or jump press.
+                       "autorespawn": False, **(config or {})}
         if self.config["memory_guard"]:
             r = subprocess.run(["powershell", "-NoProfile", "-File", MEMGUARD], capture_output=True,
                                text=True, timeout=660)
@@ -74,7 +88,8 @@ class RedEclipseAdapter(Adapter):
                 "ui_profile_controls = 0; " + str(self.config["init"]))
         env = {**self._xvfb.env(), "SDL_AUDIODRIVER": "dummy", "UFA_PORT": str(port),
                "UFA_FRAMES": str(int(self.config["frames_per_step"])),
-               "LIBGL_ALWAYS_SOFTWARE": "1"}
+               "LIBGL_ALWAYS_SOFTWARE": "1",
+               "UFA_AUTORESPAWN": "1" if self.config.get("autorespawn") else "0"}
         proc = self._procs.start(
             ["setarch", "x86_64", "-R", BINARY, f"-h{HOME_DIR}", "-df0", f"-dw{w}", f"-dh{h}", f"-x{init}"],
             cwd=GAME_DIR, env=env, wsl=True, log_path=self.config.get("log_path"))
@@ -93,6 +108,8 @@ class RedEclipseAdapter(Adapter):
             self._cmd(line, timeout=float(c["reset_timeout"]))
         raw = self._cmd(line, timeout=float(c["reset_timeout"]))
         self._ep_steps = 0
+        self._prev_fire = 0
+        self._press_pending = False
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, detail={"map": raw.get("map"), "seed": int(seed)}))
         self._last = obs
@@ -100,15 +117,37 @@ class RedEclipseAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         mv, st = MOVE_MAP[action.move]
-        dyaw_cube = -TURN_DEG[action.turn]        # canonical left (+) is Cube yaw decrease
-        dpitch = PITCH_DEG[action.pitch]
+        if action.look is not None:
+            # contract 1.1 continuous look: the hook adds one eighth before each of the step's 8
+            # frames (a rate, never a one-frame snap, ruling R10); turn and pitch are 0 by contract
+            dyaw_cube = -float(action.look[0])    # canonical left (+) is Cube yaw decrease
+            dpitch = float(action.look[1])        # both positive up; fixangles() clamps pitch
+        else:
+            dyaw_cube = -TURN_DEG[action.turn]    # canonical left (+) is Cube yaw decrease
+            dpitch = PITCH_DEG[action.pitch]
+        fire = self._fire_input(int(action.fire))
         render = 2 if self.config.get("render_every_step") else 0
-        raw = self._cmd(f"step {mv} {st} {dyaw_cube:.4f} {dpitch:.4f} {action.fire} {action.jump} "
+        raw = self._cmd(f"step {mv} {st} {dyaw_cube:.4f} {dpitch:.4f} {fire} {action.jump} "
                         f"{action.crouch} {action.reload} {action.use} {action.next_weapon} {render}")
         self._ep_steps += 1
+        if any(e.get("type") == "weapon_fired" for e in raw.get("events", [])):
+            self._press_pending = False
         obs = self._to_canonical(raw)
         self._last = obs
         return obs, obs["events"]
+
+    def _semi(self) -> bool:
+        w = int(((self._raw or {}).get("p") or {}).get("weap", -1))
+        return 0 <= w < len(FULLAUTO) and not FULLAUTO[w]
+
+    def _fire_input(self, fire: int) -> int:
+        """Fire is a held trigger (contract.py). Since the pass 3 follow-up the hook itself
+        presses primary on the 0 to 1 edge, holds it while fire stays 1 and releases it on 1 to 0,
+        as a held shipped key does, so a semi-automatic weapon clears its own press after one
+        shot. The agent's level is passed on unchanged. The pass 2 adapter-side guard, which
+        depended on a weapon_fired event arriving, is retired."""
+        self._prev_fire = fire
+        return 1 if fire else 0
 
     def close(self) -> None:
         if self._ch is not None:
@@ -142,7 +181,7 @@ class RedEclipseAdapter(Adapter):
                  "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=27.0 / UNITS_PER_M, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
+            eye_height=27.0 / UNITS_PER_M, look=True, target_height=TARGET_HEIGHT_M, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
             notes="see ADAPTER.md")
 
     # ------------------------------------------------------------------ io
@@ -207,7 +246,10 @@ class RedEclipseAdapter(Adapter):
             })
         events = []
         for e in raw.get("events", []):
-            events.append(make_event(e["type"], int(e["tick"]), e.get("source"), e.get("target"),
+            # the hook names the agent "player"; the contract's agent id is "self"
+            src = "self" if e.get("source") == "player" else e.get("source")
+            tgt = "self" if e.get("target") == "player" else e.get("target")
+            events.append(make_event(e["type"], int(e["tick"]), src, tgt,
                                      e.get("amount"), e.get("detail")))
         done, reason = False, None
         if raw.get("intermission"):
@@ -228,7 +270,8 @@ class RedEclipseAdapter(Adapter):
                       "timeremaining_s": raw.get("timeremaining_s"), "frags": p.get("frags"),
                       "deaths": p.get("deaths"), "points": p.get("points"), "team": p.get("team"),
                       "zoomed": bool(p.get("zoom")), "eye_height_now": eye, "eye_height_m": eye,
-                      "hfov_deg": raw.get("curfov"), "state": p["state"], "step": raw.get("step")},
+                      "hfov_deg": raw.get("curfov"), "state": p["state"], "step": raw.get("step"),
+                      "fire_needs_release": bool(0 <= int(p["weap"]) < len(FULLAUTO) and not FULLAUTO[int(p["weap"])])},
         }
 
     # ------------------------------------------------------------------ optional

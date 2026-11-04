@@ -77,6 +77,34 @@ EDITS = [
      "\tThesisCtl_NotePickup(other->s.number); // THESIS-UFA telemetry\n\n"
      "\t// play the normal pickup sound\n",
      "pickup tap"),
+    # Pass 3: the agent takes a bot slot (SVF_BOT) because trap_BotUserCommand drives it.
+    # Bot-only rules that change play are restored to the shipped human behaviour for the
+    # controlled slot. Inert while thesis_port is unset (ThesisCtl_IsControlled returns 0).
+    ("code/game/g_active.c",
+     "\t} else if (ent->r.svFlags & SVF_BOT) {\n\t\tpm.tracemask = MASK_PLAYERSOLID | CONTENTS_BOTCLIP;",
+     "\t} else if ((ent->r.svFlags & SVF_BOT) && !ThesisCtl_IsControlled(ent->s.number)) { // THESIS-UFA\n"
+     "\t\tpm.tracemask = MASK_PLAYERSOLID | CONTENTS_BOTCLIP;",
+     "agent is not blocked by botclip (human tracemask)"),
+    ("code/game/g_client.c",
+     "spawn_angles, !!(ent->r.svFlags & SVF_BOT));\n\t} else {\n\t\t// the first spawn should be at a good looking spot",
+     "spawn_angles, !!(ent->r.svFlags & SVF_BOT) && !ThesisCtl_IsControlled(ent->s.number)); // THESIS-UFA\n"
+     "\t} else {\n\t\t// the first spawn should be at a good looking spot",
+     "agent uses human spawn points (team games)"),
+    ("code/game/g_client.c",
+     "SelectInitialSpawnPoint(spawn_origin, spawn_angles, !!(ent->r.svFlags & SVF_BOT));",
+     "SelectInitialSpawnPoint(spawn_origin, spawn_angles,\n"
+     "\t\t\t\t\t\t\t\t\t\t\t\t !!(ent->r.svFlags & SVF_BOT) && !ThesisCtl_IsControlled(ent->s.number)); // THESIS-UFA",
+     "agent uses human spawn points (initial)"),
+    ("code/game/g_client.c",
+     "SelectSpawnPoint(client->ps.origin, spawn_origin, spawn_angles, !!(ent->r.svFlags & SVF_BOT));",
+     "SelectSpawnPoint(client->ps.origin, spawn_origin, spawn_angles,\n"
+     "\t\t\t\t\t\t\t\t\t  !!(ent->r.svFlags & SVF_BOT) && !ThesisCtl_IsControlled(ent->s.number)); // THESIS-UFA",
+     "agent uses human spawn points (respawn)"),
+    ("code/game/g_trigger.c",
+     "\tif (other && other->client && !(other->r.svFlags & SVF_BOT)) {\n\t\tLogExit(",
+     "\tif (other && other->client && (!(other->r.svFlags & SVF_BOT) || ThesisCtl_IsControlled(other->s.number))) { // THESIS-UFA\n"
+     "\t\tLogExit(",
+     "agent can touch trigger_exit like a human"),
     ("code/game/CMakeLists.txt",
      "set(LIB_SRCS g_syscalls.c)\n",
      "set(LIB_SRCS g_syscalls.c thesis_ctl.c)\n",

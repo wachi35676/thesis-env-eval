@@ -97,7 +97,7 @@ class VitrixAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "reload", "use", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative", "self.pitch_deg": "authoritative",
@@ -111,12 +111,14 @@ class VitrixAdapter(Adapter):
                  "events.pickup": "derived", "events.round_start": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=2.0, aspect=16 / 9,
+            eye_height=2.0, aspect=16 / 9, look=True, target_height=1.0,
             notes="Fixed 1/60 s clock, 8 ticks per control step. The game's real-time reload thread "
                   "(time.sleep 3 s) is re-driven on game ticks. Zombies are released by the driver pressing "
                   "the game's own L key (no spawner in singleplayer.py). Actor and self pos are feet; "
                   "actors are 2 tall, so a human-like layer should use target_height 1.0 "
                   "(extra.target_height). Game units, scale not stated. No armour or crouch.")
+        caps["fire_release"] = True     # semi-automatic: the game fires on the press edge only
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:

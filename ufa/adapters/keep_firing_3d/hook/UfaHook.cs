@@ -56,6 +56,8 @@ public static class UfaHook
     // current action
     static int aMove, aTurn, aPitch, aFire, aJump;
     static bool firstFrame;
+    static bool aHasLook;
+    static float aLookYaw, aLookPitch;                // canonical degrees for the whole step
 
     // episode counters
     static long tick;
@@ -223,6 +225,9 @@ public static class UfaHook
                 if (!episodeLive) { Reply("{\"error\":\"step before reset\"}"); continue; }
                 int[] a = JInts(line, "a");
                 aMove = a[0]; aTurn = a[1]; aPitch = a[2]; aFire = a[3]; aJump = a[4];
+                float[] lk = JFloats(line, "lk");
+                aHasLook = lk != null && lk.Length == 2;
+                aLookYaw = aHasLook ? lk[0] : 0f; aLookPitch = aHasLook ? lk[1] : 0f;
                 framesLeft = FramesPerStep - 1;
                 firstFrame = true;
                 pendingStepReply = true;
@@ -231,6 +236,7 @@ public static class UfaHook
                 return;
             }
             if (cmd == "screenshot") { Reply(Shot(JStr(line, "path"), (int)JNum(line, "w"), (int)JNum(line, "h"))); continue; }
+            if (cmd == "bounds") { Reply(BoundsJson()); continue; }
             if (cmd == "ping") { Reply("{\"ok\":true,\"frame\":" + frameN + ",\"scene\":\"" + SceneManager.GetActiveScene().name + "\",\"gfx\":\"" + SystemInfo.graphicsDeviceType + "\"}"); continue; }
             if (cmd == "close") { Reply("{\"ok\":true}"); dead = true; Application.Quit(); return; }
             Reply("{\"error\":\"unknown cmd\"}");
@@ -261,6 +267,13 @@ public static class UfaHook
         float pitchStep = aPitch == 1 ? -9.2f : aPitch == 2 ? 9.2f : 0f;
         look.y += yawStep / FramesPerStep;
         look.x = Mathf.Clamp(look.x + pitchStep / FramesPerStep, -90f, 90f);
+        if (aHasLook)
+        {
+            // canonical +dyaw turns left (view yaw decreases), +dpitch looks up (view pitch decreases);
+            // one eighth of the step per frame, never the whole step in one frame
+            look.y -= aLookYaw / FramesPerStep;
+            look.x = Mathf.Clamp(look.x - aLookPitch / FramesPerStep, -90f, 90f);
+        }
         fFpsLook.SetValue(fps, look);
 
         // the body of UserControl.Update with the key tests replaced by the action
@@ -487,6 +500,31 @@ public static class UfaHook
         return sb.ToString();
     }
 
+    // diagnostics: position and collider bounds of every active enemy, for measuring target_height
+    static string BoundsJson()
+    {
+        var sb = new StringBuilder("{\"enemies\":[");
+        bool first = true;
+        foreach (Enemy e in enemyMgr.Enemies)
+        {
+            if (e == null || !e.gameObject.activeInHierarchy || !eRb.ContainsKey(e)) continue;
+            if (!first) sb.Append(',');
+            first = false;
+            sb.Append("{\"name\":").Append(Q(e.gameObject.name)).Append(",\"pos\":").Append(V(eRb[e].position)).Append(",\"cols\":[");
+            bool f2 = true;
+            foreach (Collider c in e.GetComponentsInChildren<Collider>())
+            {
+                if (!f2) sb.Append(',');
+                f2 = false;
+                sb.Append("{\"hurt\":").Append(HurtboxCache.i.Dictionary.ContainsKey(c.gameObject) ? "true" : "false");
+                sb.Append(",\"trig\":").Append(c.isTrigger ? "true" : "false");
+                sb.Append(",\"c\":").Append(V(c.bounds.center)).Append(",\"x\":").Append(V(c.bounds.extents)).Append('}');
+            }
+            sb.Append("]}");
+        }
+        return sb.Append("]}").ToString();
+    }
+
     static bool Los(Vector3 eye, Vector3 target)
     {
         Vector3 d = target - eye;
@@ -586,6 +624,17 @@ public static class UfaHook
         int j = i;
         while (j < line.Length && (char.IsDigit(line[j]) || line[j] == '-' || line[j] == '.')) j++;
         return double.Parse(line.Substring(i, j - i), CultureInfo.InvariantCulture);
+    }
+
+    static float[] JFloats(string line, string key)
+    {
+        int i = ValueAt(line, key);
+        if (i < 0 || line[i] != '[') return null;
+        int j = line.IndexOf(']', i);
+        string[] p = line.Substring(i + 1, j - i - 1).Split(',');
+        var r = new float[p.Length];
+        for (int k = 0; k < p.Length; k++) r[k] = float.Parse(p[k].Trim(), CultureInfo.InvariantCulture);
+        return r;
     }
 
     static int[] JInts(string line, string key)

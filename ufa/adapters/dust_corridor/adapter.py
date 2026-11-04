@@ -120,6 +120,7 @@ class DustCorridorAdapter(Adapter):
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=float(self._info.get("eyeHeight") or 1.62), aspect=aspect,
+            look=True, target_height=1.30,  # measured: chest joint y - actor pos.y after 30 steps (1.2999)
             notes=("Headless browser, lockstep on the game's own 120 Hz fixed update (16 ticks per "
                    "step). `use` has no equivalent (unsupported); `next_weapon` toggles the "
                    "grenade in hand (the game's only weapon switch, key B). Actors are every AI "

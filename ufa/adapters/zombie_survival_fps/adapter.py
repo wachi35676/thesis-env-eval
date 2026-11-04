@@ -41,6 +41,7 @@ MEMGUARD = Path(r"D:\fps-slr\adapters\memguard.ps1")
 PORT_BLOCK = (41480, 41500)
 TICKS_PER_STEP = 8          # 60 Hz ticks; 8 ticks = 133.3 ms
 SIM_DT = 1.0 / 60.0
+TARGET_HEIGHT = 0.0         # see ADAPTER.md: the game hits a 1.5 sphere around the zombie FEET point
 EYE_HEIGHT = 2.0            # camera y is clamped to >= 2 by the game and never changes
 
 
@@ -222,7 +223,7 @@ class ZombieSurvivalAdapter(Adapter):
             pass
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -233,14 +234,18 @@ class ZombieSurvivalAdapter(Adapter):
                  "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT,
+            eye_height=EYE_HEIGHT, look=True, target_height=TARGET_HEIGHT,
             aspect=self.config.get("width", 1280) / self.config.get("height", 720),
             notes=("Single-player wave survival. Actors are the zombies, all of them, visible or not. "
                    "The game has no occluders in its logic (bullets, zombie AI and damage ignore scenery), "
                    "so los is true for every living zombie and says so honestly. Hit detection is a "
                    "distance test between the bullet and the zombie's FEET point (radius 1.5), so an "
                    "agent must pitch down to land a shot. No jump, crouch, reload or use in this game. "
-                   "Game logic is per-frame, emulated at 60 Hz with the shipped two animate() loops."))
+                   "Game logic is per-frame, emulated at 60 Hz with the shipped two animate() loops. "
+                   "look is applied as a rate over the 8 ticks. The rifle is single shot per press, "
+                   "so fire_release is declared (the hook presses on the 0 to 1 edge and holds)."))
+        caps["fire_release"] = True
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _js(self, expr: str) -> dict[str, Any]:
@@ -278,7 +283,8 @@ class ZombieSurvivalAdapter(Adapter):
         alive_n = sum(1 for a in actors if a["alive"])
         return {
             "tick": tick,
-            "game_time_s": round(tick * SIM_DT, 6),
+            # read back from the game's own last frame timestamp (prevTime), not counted here
+            "game_time_s": round(float(raw["clock_s"]), 6),
             "self": {
                 "pos": [float(p["x"]), float(-p["z"]), 0.0],
                 "yaw_deg": wrap_deg(math.degrees(raw["yaw"]) + 90.0),

@@ -26,7 +26,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 class ContractTests(unittest.TestCase):
     def test_n_actions(self) -> None:
-        self.assertEqual(N_ACTIONS, 5 * 5 * 3 * 2 ** 6)
+        self.assertEqual(N_ACTIONS, 5 * 5 * 3 * 2 ** 7)          # 9600: aim added in contract 1.1
 
     def test_encode_decode_roundtrip_all(self) -> None:
         for i in range(N_ACTIONS):

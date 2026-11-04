@@ -46,6 +46,8 @@ EDGE_CANDIDATES = [
 ]
 FPS = 60.0
 EYE = 1.68
+# Torso mesh centre of the commonest opponent (walker): model y 1.55 times scale 0.92 (index.html 2464, 2511).
+TARGET_HEIGHT = 1.43
 
 
 # =================================================================== CDP over WebSocket
@@ -210,7 +212,7 @@ class AshworthStationAdapter(Adapter):
         edge = next((p for p in EDGE_CANDIDATES if Path(p).exists()), None)
         if edge is None:
             raise RuntimeError("msedge.exe not found")
-        profile = apply_hook.WORK / f"profile-{cdp_port}"
+        profile = apply_hook.WORK / f"profile-{cdp_port}-{os.getpid()}-{int(time.time()*1000) % 10**9}"   # unique per launch: a reused profile makes Edge hand off to the old instance and exit 0
         profile.mkdir(parents=True, exist_ok=True)
         w, h = int(self.config["width"]), int(self.config["height"])
         argv = [edge, "--headless=new", f"--remote-debugging-port={cdp_port}",
@@ -220,12 +222,13 @@ class AshworthStationAdapter(Adapter):
                 "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio",
                 "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
                 "--disable-backgrounding-occluded-windows", f"--window-size={w},{h}", "about:blank"]
+        self._profile = profile
         self._procs = ProcessGroup(label=self.name)
         proc = self._procs.start(argv, log_path=self.config.get("log_path"))
         deadline = time.monotonic() + 30
         page_ws = None
         while time.monotonic() < deadline and page_ws is None:
-            if proc.poll() is not None:
+            if proc.poll() not in (None, 0):      # rc 0 is Edge's launcher stub handing off; the browser keeps running
                 raise RuntimeError(f"edge exited early with {proc.returncode}")
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json/list", timeout=2) as r:
@@ -269,7 +272,11 @@ class AshworthStationAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         cdp = self._need()
-        a = {"move": action.move, "dyaw": TURN_DEG[action.turn], "dpitch": PITCH_DEG[action.pitch],
+        if action.look is not None:         # contract 1.1: continuous look, applied by the hook as a per-tick rate
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN_DEG[action.turn], PITCH_DEG[action.pitch]
+        a = {"move": action.move, "dyaw": dyaw, "dpitch": dpitch,
              "fire": action.fire, "jump": action.jump, "reload": action.reload,
              "next_weapon": action.next_weapon}
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.step({json.dumps(a)}))"))
@@ -293,6 +300,7 @@ class AshworthStationAdapter(Adapter):
             time.sleep(0.5)
             self._procs.close()
             self._procs = None
+        self._kill_profile()
         if self._httpd is not None:
             try:
                 self._httpd.shutdown()
@@ -300,6 +308,21 @@ class AshworthStationAdapter(Adapter):
             except Exception:
                 pass
             self._httpd = None
+
+    def _kill_profile(self) -> None:
+        """Kill only the Edge processes launched with this adapter's own unique profile dir."""
+        prof = getattr(self, "_profile", None)
+        if prof is None:
+            return
+        import subprocess
+        needle = str(prof).replace("'", "''")
+        ps = ("Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
+              f"? {{ $_.CommandLine -like '*{needle}*' }} | % {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}")
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-Command", ps], timeout=60, capture_output=True)
+        except Exception:
+            pass
+        self._profile = None
 
     def capabilities(self) -> dict[str, Any]:
         return make_capabilities(
@@ -313,7 +336,7 @@ class AshworthStationAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=EYE, aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
+            eye_height=EYE, look=True, target_height=TARGET_HEIGHT, aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
             notes=("Browser game in headless Edge, hook in the game's scope. No crouch and no use "
                    "action exist in the game. Single player against zombie waves; the episode ends "
                    "on death (gameOver) or victory after wave 15. Every reset reloads the page."))
@@ -339,6 +362,8 @@ class AshworthStationAdapter(Adapter):
                            "alive": not e["dead"], "hostile": True, "los": e["los"],
                            "type": e["type"], "hp_max": e["max"],
                            "yaw_deg": wrap_deg(90.0 + math.degrees(e["yaw"]))})
+            if e.get("aimh") is not None:      # crawlers lie prone: aim at their torso hit sphere, not the walker torso
+                actors[-1]["aim_height"] = float(e["aimh"])
         events = []
         for ev in raw["events"]:
             if ev["type"] not in EVENT_TYPES:
@@ -366,7 +391,7 @@ class AshworthStationAdapter(Adapter):
                       "on_ground": p["onGround"], "casual": raw["casual"],
                       "pickups": [{"kind": q["kind"], "pos": [q["pos"][0], -q["pos"][2], q["pos"][1]]}
                                   for q in raw["pickups"]],
-                      "eye_height_now": float(p["eye"]), "suspends": raw["suspends"], "waves_cleared": raw["waveCleared"]},
+                      "eye_height_now": float(p["eye"]), "fire_needs_release": bool(raw.get("fireNeedsRelease")), "suspends": raw["suspends"], "waves_cleared": raw["waveCleared"]},
         }
 
     # ------------------------------------------------------------------ optional

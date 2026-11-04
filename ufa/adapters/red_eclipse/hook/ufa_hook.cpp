@@ -97,6 +97,12 @@ static int ufa_render_mask = 0;         // 1: render the last frame of the step,
 static bool ufa_render_now = false;
 static float ufa_dyaw = 0, ufa_dpitch = 0;
 static int ufa_jump = 0, ufa_reload = 0, ufa_use = 0;
+// fire and jump as sent on the previous step, so a dead agent spawns only on a press edge,
+// as a held key in the shipped game gives one press (pass 3)
+static int ufa_prev_fire = 0, ufa_prev_jump = 0;
+// UFA_AUTORESPAWN=1: opt-in diagnostic, the pre pass 3 behaviour of a spawn attempt on every
+// dead step without a press. Off by default: the shipped client spawns on a press.
+static bool ufa_autorespawn = false;
 static char ufa_shotpath[512] = "";
 static bool ufa_shot_pending = false;
 static int ufa_reset_seed = 1, ufa_reset_frames = 0;
@@ -334,6 +340,7 @@ static bool dispatch(const Str &line)
         lastmillis = totalmillis = ufa_vclock = (max(lastmillis, totalmillis)/100000 + 1)*100000;
         p.move = p.strafe = 0;
         loopi(AC_MAX) p.action[i] = false;
+        ufa_prev_fire = ufa_prev_jump = 0;
         defformatstring(c, "mode %d %d; map %s", mode, muts, map);
         execute(c);
         ufa_mode = 2; ufa_reset_frames = 0; ufa_frames_left = 1; ufa_frame_index = 0;
@@ -354,7 +361,12 @@ static bool dispatch(const Str &line)
         if(alive)
         {
             if(nw) execute("weapon -1 1");
-            physics::doaction(AC_PRIMARY, fire != 0);
+            // fire is a held trigger (contract.py: held for the step) and follows a held key
+            // (pass 3 follow-up): press on the 0 to 1 edge, hold while 1 (a semi-automatic shot
+            // then clears the action itself, as with a held shipped key), release on 1 to 0.
+            // jump is one press per jump=1 step (contract.py: edge-style) and lasts one frame.
+            if(fire && !ufa_prev_fire) physics::doaction(AC_PRIMARY, true);
+            else if(!fire && ufa_prev_fire) physics::doaction(AC_PRIMARY, false);
             physics::doaction(AC_CROUCH, crouch != 0);
             if(jump) physics::doaction(AC_JUMP, true);
             if(reload) physics::doaction(AC_RELOAD, true);
@@ -363,8 +375,19 @@ static bool dispatch(const Str &line)
         else
         {
             loopi(AC_MAX) p.action[i] = false;
-            try_spawn();   // the shipped client spawns on a press; the agent never idles in death
+            if(ufa_autorespawn) try_spawn();   // opt-in diagnostic only
+            else if(p.state != CS_ALIVE && ((fire && !ufa_prev_fire) || (jump && !ufa_prev_jump)))
+            {
+                // shipped path: a primary or jump press while the player cannot move calls
+                // game::respawn() with its own death delay guard (physics.cpp doaction). A
+                // spectator (the server's autospectate after 60 s dead) leaves through the
+                // shipped console command `spectate 0`, which a player reaches from a menu.
+                if(p.state == CS_SPECTATOR) execute("spectate 0");
+                else physics::doaction(fire && !ufa_prev_fire ? AC_PRIMARY : AC_JUMP, true);
+                loopi(AC_MAX) p.action[i] = false;
+            }
         }
+        ufa_prev_fire = fire != 0; ufa_prev_jump = jump != 0;
         ufa_jump = jump; ufa_reload = reload; ufa_use = use;
         ufa_render_mask = render;
         ufa_step_total_ms = step_ms(ufa_step_index);
@@ -439,6 +462,8 @@ void ufa_hook_init()
     if(!portstr || !*portstr) return;              // disarmed: shipped behaviour
     const char *fs = getenv("UFA_FRAMES");
     if(fs && atoi(fs) > 0) ufa_frames_per_step = atoi(fs);
+    const char *ar = getenv("UFA_AUTORESPAWN");
+    ufa_autorespawn = ar && atoi(ar) != 0;
     int port = atoi(portstr);
     ufa_listen = socket(AF_INET, SOCK_STREAM, 0);
     int one = 1;
@@ -501,6 +526,7 @@ void ufa_hook_frame()
             int nact = 0;
             loopv(game::players) if(game::players[i] && game::players[i] != &p) nact++;
             bool ready = p.state == CS_ALIVE && gs_playing(game::gamestate) && ufa_reset_frames >= ufa_settle && nact > 0;
+            // reset barrier only, before step 0: the episode starts with a live agent
             if(!ready && ufa_reset_frames % 30 == 0) try_spawn();
             if(ready || ufa_reset_frames > 6000)
             {

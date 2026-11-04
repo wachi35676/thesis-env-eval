@@ -257,6 +257,8 @@ class TurfWarTaipeiAdapter(Adapter):
         self._nav += 1
         # ?bench is the game's own dev mode: solo Elimination, no clickwrap. The Play button is never used.
         qs = f"?bench&capture&ufa&seed={int(seed) & 0xFFFFFFFF}&size={self.config['size']}&n={self._nav}"
+        if self.config.get("diag_clear_alive"):
+            qs += "&diag_clear_alive"  # opt-in diagnostic, not shipped behaviour
         if self.config.get("map"):
             qs += f"&map={self.config['map']}"
         # The page occasionally fails to deploy (about 1 launch in 6 on a loaded machine: the match never
@@ -292,7 +294,11 @@ class TurfWarTaipeiAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         cdp = self._need()
-        a = {"move": action.move, "dyaw": TURN_DEG[action.turn], "dpitch": PITCH_DEG[action.pitch],
+        if action.look is not None:         # continuous look: turn and pitch are 0; hook spreads it over 4 frames
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN_DEG[action.turn], PITCH_DEG[action.pitch]
+        a = {"move": action.move, "dyaw": dyaw, "dpitch": dpitch,
              "fire": action.fire, "jump": action.jump, "crouch": action.crouch,
              "reload": action.reload, "use": action.use, "next_weapon": action.next_weapon}
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.step({json.dumps(a)}))"))
@@ -338,7 +344,7 @@ class TurfWarTaipeiAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=1.62, aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
+            eye_height=1.62, look=True, target_height=1.2, aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
             notes=("Browser game in headless Edge, hook injected at document start, started through the game's "
                    "own ?bench dev mode (no Terms clickwrap, Play never clicked). One episode is one live round of "
                    "solo Elimination against bots on both teams; it ends on the agent's death, the round's end, or "
@@ -380,7 +386,7 @@ class TurfWarTaipeiAdapter(Adapter):
         elif st["phase"] == "ended":
             done, reason = True, "match_end"
         return {
-            "tick": fr, "game_time_s": fr / TICKS_PER_S,
+            "tick": fr, "game_time_s": float(raw["time"]),
             "self": {"pos": [float(x3), float(-z3), float(y3)],
                      "yaw_deg": wrap_deg(90.0 + math.degrees(p["yaw"])),
                      "pitch_deg": math.degrees(p["pitch"]),
@@ -398,7 +404,7 @@ class TurfWarTaipeiAdapter(Adapter):
                       "shots": raw["stats"]["shots"], "hits": raw["stats"]["hits"],
                       "damage_dealt": raw["stats"]["dmg"], "reloading": raw["reloading"],
                       "ads": float(p["ads"]), "on_ground": p["grounded"], "sprint": p["sprint"],
-                      "slot": raw["slot"], "melee": raw["melee"]},
+                      "slot": raw["slot"], "melee": raw["melee"], "fire_needs_release": not raw["auto"]},
         }
 
     # ------------------------------------------------------------------ optional

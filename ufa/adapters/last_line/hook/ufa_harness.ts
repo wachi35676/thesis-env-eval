@@ -173,7 +173,9 @@ function botCommands(e: Episode, commands: Map<EntityId, ActorCommand>): void {
 }
 
 function ev(type: string, tick: number, source: any, target: any, amount: number | null, detail: any): any {
-  return { type, tick, source, target, amount, detail };
+  // the agent's own actor id is the contract string "self" in source and target
+  const me = (x: any) => (x === PLAYER ? "self" : x);
+  return { type, tick, source: me(source), target: me(target), amount, detail };
 }
 
 function translate(e: Episode, g: GameEvent, out: any[]): void {
@@ -220,10 +222,19 @@ function step(a: any): any {
   const dpitch = a.dpitch_deg ?? 0; // canonical: + is up
   // game yaw grows clockwise seen from above, so a canonical left turn decreases it;
   // game pitch is positive looking DOWN
-  e.yaw -= (turn * Math.PI) / 180;
-  e.pitch = Math.max(-1.45, Math.min(1.45, e.pitch - (dpitch * Math.PI) / 180));
+  // Contract 1.1 look: a continuous (dyaw, dpitch) for the step, applied as a RATE, an equal
+  // share on each of the step's 4 sim ticks, never as one snap (Stage 3 ruling R10). When look is
+  // set the discrete turn and pitch are 0. The discrete turn and pitch are spread the same way.
+  const look: number[] | null = Array.isArray(a.look) ? a.look : null;
+  // Discrete turn and pitch are spread like look: delta / ticks on each tick (pass 3, R10).
+  const yawDeg = look ? (look[0] ?? 0) : turn;
+  const pitchDeg = look ? (look[1] ?? 0) : dpitch;
+  const lookYawTick = (yawDeg * Math.PI) / 180 / TICKS_PER_STEP;
+  const lookPitchTick = (pitchDeg * Math.PI) / 180 / TICKS_PER_STEP;
   for (let k = 0; k < TICKS_PER_STEP && state.phase !== "finished"; k++) {
     e.tick++;
+    e.yaw -= lookYawTick;
+    e.pitch = Math.max(-1.45, Math.min(1.45, e.pitch - lookPitchTick));
     const commands = new Map<EntityId, ActorCommand>();
     if (player.alive) {
       const cmd = createIdleCommand();

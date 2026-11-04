@@ -35,6 +35,7 @@ XVFB_DISPLAY = 327
 TICKS_PER_STEP = 8
 TICK_S = 1.0 / 60.0
 LOG_DIR = Path(r"D:\fps-slr\adapters\work\R48774\logs")
+TARGET_HEIGHT = 0.57         # robot origin to the centre of its wide upper collision cylinder (Robot.tscn)
 KILL_CREDIT_TICKS = 300      # a robot that falls within 5 s of a player ball hit is a player kill
 
 
@@ -120,8 +121,15 @@ class GodotSmallFpsAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         a = action.to_dict()
-        msg = {"move": a["move"], "yaw_deg": TURN_DEG[a["turn"]],
-               "pitch_deg": PITCH_DEG[a["pitch"]], "fire": a["fire"], "jump": a["jump"],
+        lk = a.get("look")
+        if lk is not None:
+            # continuous look: the hook spreads it evenly over the step's 8 physics ticks
+            # as mouse motion (a rate, never one snap). turn/pitch are 0 when look is set.
+            yaw_deg, pitch_deg = float(lk[0]), float(lk[1])
+        else:
+            yaw_deg, pitch_deg = TURN_DEG[a["turn"]], PITCH_DEG[a["pitch"]]
+        msg = {"move": a["move"], "yaw_deg": yaw_deg,
+               "pitch_deg": pitch_deg, "fire": a["fire"], "jump": a["jump"],
                "crouch": a["crouch"]}
         raw = self._call({"cmd": "step", "action": msg})
         self._steps += 1
@@ -154,7 +162,7 @@ class GodotSmallFpsAdapter(Adapter):
         self._proc = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -165,7 +173,7 @@ class GodotSmallFpsAdapter(Adapter):
                  "actors": "authoritative", "actors.hp": "derived",
                  "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
-            units="m", units_per_m=1.0, fov_deg=True, los=True,
+            units="m", units_per_m=1.0, fov_deg=True, los=True, look=True, target_height=TARGET_HEIGHT,
             eye_height=self._eye_height if self._eye_height is not None else 1.7,
             aspect=16 / 9,
             notes=("Godot 4.6.3 runtime, game source run unmodified with an external SceneTree "
@@ -174,6 +182,8 @@ class GodotSmallFpsAdapter(Adapter):
                    "with unlimited ammo (no reload); robots have no health and are 'killed' by "
                    "being knocked over (tilt > 40 deg), so actor hp is 1/0. Robots time their "
                    "darts on the engine physics clock (guarded patch, UFA_VCLOCK=1); shipped code uses the wall clock. Deterministic because reset relaunches the process (fresh_reset). No respawn: death ends the episode."))
+        caps["fire_release"] = True   # one ball per press edge (Player.gd is_action_just_pressed)
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
@@ -218,11 +228,11 @@ class GodotSmallFpsAdapter(Adapter):
             pp = prev["player"]
             nf = int(raw.get("fired", 0))
             for _ in range(nf):
-                events.append(make_event("weapon_fired", tick, source="Player",
+                events.append(make_event("weapon_fired", tick, source="self",
                                          amount=1.0, detail={"weapon": "ball_gun"}))
             for h in raw.get("ball_hits", []) or []:
                 self._last_hit_tick[h["victim"]] = int(h["tick"])
-                events.append(make_event("hit", int(h["tick"]), source="Player",
+                events.append(make_event("hit", int(h["tick"]), source="self",
                                          target=h["victim"], detail={"ball": h.get("ball")}))
             prev_rb = {r["name"]: r for r in prev.get("robots", [])}
             for r in raw.get("robots", []):
@@ -231,7 +241,7 @@ class GodotSmallFpsAdapter(Adapter):
                     continue
                 lt = self._last_hit_tick.get(r["name"])
                 by_player = lt is not None and tick - lt <= KILL_CREDIT_TICKS
-                src = "Player" if by_player else None
+                src = "self" if by_player else None
                 events.append(make_event("damage_dealt", tick, source=src, target=r["name"],
                                          amount=1.0, detail={"knocked_over": True}))
                 events.append(make_event("kill", tick, source=src, target=r["name"],
@@ -240,15 +250,15 @@ class GodotSmallFpsAdapter(Adapter):
             php = float(pp["health"])
             if hp < php:
                 src = self._nearest_robot(raw, p["last_attack_pos"]) or "robot"
-                events.append(make_event("damage_taken", tick, source=src, target="Player",
+                events.append(make_event("damage_taken", tick, source=src, target="self",
                                          amount=php - hp))
             prev_hp = {h["name"] for h in prev.get("healthpacks", [])}
             now_hp = {h["name"] for h in raw.get("healthpacks", [])}
             for name in sorted(prev_hp - now_hp):   # HealthPack.gd frees itself when used
-                events.append(make_event("pickup", tick, source="Player", target=name,
+                events.append(make_event("pickup", tick, source="self", target=name,
                                          amount=max(0.0, hp - php), detail={"kind": "health"}))
             if not pp["dead"] and not alive:
-                events.append(make_event("death", tick, target="Player"))
+                events.append(make_event("death", tick, target="self"))
             prev_alive = sum(1 for r in prev.get("robots", []) if not r["defeated"])
             now_alive = sum(1 for r in raw.get("robots", []) if not r["defeated"])
             if prev_alive > 0 and now_alive == 0:

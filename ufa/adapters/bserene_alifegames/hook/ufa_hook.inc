@@ -65,7 +65,7 @@ static void UfaEvent(const char* type, const std::string& source, const std::str
 }
 static std::string UfaName(int number){
     char b[32];
-    if(number == 0) return "player";
+    if(number == 0) return "self";
     if(number > 0){ sprintf(b,"selene"); return b; }
     sprintf(b,"monster%d",-number); return b;
 }
@@ -86,7 +86,7 @@ void UfaPlayerHit(int player, double before, double after, bool direct, int){
     if(player != 0) return;
     std::string src = direct ? UfaName(g_ufaShooter) : "world";
     if(direct && g_ufaShooter == 0) src = "self";
-    UfaEvent("damage_taken", src, "player", before-after, true, direct ? "direct projectile" : "secondary explosion");
+    UfaEvent("damage_taken", src, "self", before-after, true, direct ? "direct projectile" : "secondary explosion");
 }
 void UfaPickup(int player, int crts, int crls, int iT, int h, int e, int doc){
     char d[96]; sprintf(d,"credits=%d crystals=%d invis=%d health=%d energy=%d document=%d",crts,crls,iT,h,e,doc);
@@ -194,7 +194,7 @@ static std::string UfaState(){
     sprintf(b,"{\"tick\":%d,\"game_time_s\":%.4f,\"x\":%.4f,\"z\":%.4f,\"y\":%.4f,\"yaw\":%.3f,\"hp\":%.3f,\"energy\":%.3f,\"reload\":%.3f,\"armor\":%.3f,"
               "\"crystals\":%d,\"credits\":%d,\"invis_s\":%.2f,\"invisible\":%d,\"levitating\":%d,\"falling\":%d,\"score\":%lu,\"dead\":%d,"
               "\"live\":%d,\"deadm\":%d,\"mstart\":%d,\"extent\":%.1f,\"rr\":%.3f,\"arena\":%d,\"difficulty\":%d,\"done\":%d,\"reason\":\"%s\",\"actors\":[",
-            g_ufaTick,g_ufaEpisodeTime,p.ShowLocX(),p.ShowLocZ(),theWorld->ShowCameraY(),ang,p.ShowHealth(),p.ShowEnergy(),p.UfaReload(),p.ShowArmor(),
+            g_ufaTick,(double)g_playTime,p.ShowLocX(),p.ShowLocZ(),theWorld->ShowCameraY(),ang,p.ShowHealth(),p.ShowEnergy(),p.UfaReload(),p.ShowArmor(),
             p.ShowCrystals(),p.ShowCredits(),p.ShowInvisTime(),p.IsInvisible()?1:0,p.IsLevitating()?1:0,p.IsFalling()?1:0,(unsigned long)p.ShowScore(),p.IsDead()?1:0,
             theWorld->ShowLiveMonsters(),theWorld->ShowDeadMonsters(),g_ufaStart,theWorld->ShowAreaExtent(),theWorld->ShowRenderRadius(),g_ufaArena,g_difficultyLevel,g_ufaDone,g_ufaReason);
     s = b;
@@ -253,6 +253,11 @@ static void UfaSetAction(const std::string& s){
     /* contract yaw per control step, as a rate. The shipped keyboard and joystick path clamps it. */
     static const double deg[5]={0,9.2,-9.2,27.5,-27.5};
     double rate=deg[turn>=0&&turn<5?turn:0]*3.14159265358979/180.0*7.5;
+    /* contract 1.1 look: the step's yaw delta as a rate, applied by Player::Turn on each of
+       the eight ticks (angle += rate * dTime), never one snap. Positive is left, as in the
+       game. The view never pitches, so dpitch is ignored. The same shipped cap applies. */
+    double look=UfaNum(s,"look_dyaw",1e30);
+    if(look<1e29) rate=look*3.14159265358979/180.0/(8.0/60.0);
     double cap=TURNRUNSPEED*theWorld->m_Players[0].ShowRunspeed();
     if(rate>cap) rate=cap; if(rate<-cap) rate=-cap;
     g_ufaTurnRate=rate;
@@ -267,8 +272,8 @@ static void UfaCheckEnd(){
     else if(g_ufaMaxSteps>0 && g_ufaSteps>=g_ufaMaxSteps) r="step_limit";
     if(r){
         g_ufaDone=1; strcpy(g_ufaReason,r);
-        if(bPlayerHasWon){ UfaEvent("objective","player","arena",0,false,"win condition, dead > 0.75 * ever born"); UfaEvent("round_end","","",0,false,r); }
-        else { if(strcmp(r,"step_limit")) UfaEvent("death","","player",0,false,r); UfaEvent("round_end","","",0,false,r); }
+        if(bPlayerHasWon){ UfaEvent("objective","self","arena",0,false,"win condition, dead > 0.75 * ever born"); UfaEvent("round_end","","",0,false,r); }
+        else { if(strcmp(r,"step_limit")) UfaEvent("death","","self",0,false,r); UfaEvent("round_end","","",0,false,r); }
     }
 }
 

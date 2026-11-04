@@ -33,6 +33,7 @@ XVFB_DISPLAY = 347
 WORK_WSL = "/mnt/d/fps-slr/adapters/work/R63742"
 VENV_PY = "/root/pk_venv/bin/python"
 SUBTICKS_PER_STEP = 8
+TARGET_HEIGHT = 1.0       # Enemy centre = pos + Enemy.height (1), the point KnifeProj.collide tests
 EYE_HEIGHT = 0.5          # Movable.apply_camera: translate(0, -height/2), height = 1
 MEMGUARD = r"D:\fps-slr\adapters\memguard.ps1"
 
@@ -77,6 +78,11 @@ class PotatoKillerAdapter(Adapter):
         port = find_free_port(lo, hi)
         env = {**self._xvfb.env(), "UFA_HOOK_PORT": str(port), "UFA_W": str(w), "UFA_H": str(h),
                "SDL_AUDIODRIVER": "dummy", "PYTHONHASHSEED": "0"}
+        # opt-in diagnostics, off by default (shipped behaviour): config keys, not defaults
+        if self.config.get("deterministic_tiebreak"):
+            env["UFA_DETERMINISTIC_TIEBREAK"] = "1"
+        if self.config.get("reset_weapon_timer"):
+            env["UFA_RESET_WEAPON_TIMER"] = "1"
         self._proc = self._procs.start([VENV_PY, "ufa_hook.py"], wsl=True, cwd=WORK_WSL + "/src",
                                        env=env, log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
@@ -93,8 +99,13 @@ class PotatoKillerAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         render = 1 if self.config.get("render") else 0
-        raw = self._cmd(f"step {action.move} {action.turn} {action.pitch} {action.fire} "
-                        f"{action.jump} {render}")
+        look = action.look
+        if look is not None:     # contract 1.1: turn and pitch are 0 here, aim is already resolved
+            raw = self._cmd(f"step {action.move} 0 0 {action.fire} {action.jump} {render} "
+                            f"{float(look[0]):.6f} {float(look[1]):.6f}")
+        else:
+            raw = self._cmd(f"step {action.move} {action.turn} {action.pitch} {action.fire} "
+                            f"{action.jump} {render}")
         self._steps += 1
         self._last = self._to_canonical(raw)
         return self._last, self._last["events"]
@@ -120,7 +131,7 @@ class PotatoKillerAdapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -133,7 +144,7 @@ class PotatoKillerAdapter(Adapter):
                  "events": "derived", "episode": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT,
+            eye_height=EYE_HEIGHT, look=True, target_height=TARGET_HEIGHT,
             aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
             notes=("Single player vs potato enemies (enemy_ai) that walk straight at the player. "
                    "The world is a 32 x 32 torus: self.pos is unwrapped (continuous) and actor "
@@ -145,7 +156,10 @@ class PotatoKillerAdapter(Adapter):
                    "24-sample heightfield ray from the eye to the enemy's centre using the "
                    "game's own Map.get_at (cacti are not counted as occluders). No crouch, "
                    "reload, use or weapon switch exist. Events are derived by differencing "
-                   "authoritative counters after each of the 8 ticks."))
+                   "authoritative counters after each of the 8 ticks. look is applied as a rate, 1/8 of "
+                   "the step's dyaw and dpitch per tick."))
+        caps["fire_release"] = True    # the knife throws on button release, 0.2 s reload
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:

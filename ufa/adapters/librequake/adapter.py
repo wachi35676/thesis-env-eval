@@ -147,7 +147,14 @@ class LibreQuakeAdapter(Adapter):
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         fwd, side = MOVE.get(action.move, (0, 0))
         imp = NEXT_WEAPON_IMPULSE if action.next_weapon else 0
-        raw = self._raw(f"S {TURN.get(action.turn, 0.0)} {PITCH.get(action.pitch, 0.0)} {fwd} {side} "
+        if action.look is not None:
+            # contract 1.1 continuous look: the hook adds dyaw/8 and dpitch/8 to cl.viewangles on
+            # each of the step's 8 frames (a rate, never a snap; ruling R10), flips pitch to
+            # Quake's positive-down convention and clamps it to cl_minpitch/cl_maxpitch
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN.get(action.turn, 0.0), PITCH.get(action.pitch, 0.0)
+        raw = self._raw(f"S {dyaw:.6f} {dpitch:.6f} {fwd} {side} "
                         f"{int(bool(action.fire))} {int(bool(action.jump))} {imp}")
         self._steps += 1
         obs = self._to_canonical(raw)
@@ -181,7 +188,10 @@ class LibreQuakeAdapter(Adapter):
                  "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
-            eye_height=22.0, aspect=VID_W / VID_H,
+            eye_height=22.0, aspect=VID_W / VID_H, look=True,
+            # torso centre above an actor's origin: the common monster hull is
+            # setsize '-16 -16 -24' '16 16 40' (qcsrc), centre z +8
+            target_height=8.0,
             notes=("Ironwail built for Linux with an in-engine C hook (UFA_PORT); lockstep 8 x 1/60 s "
                    "frames per step under Xvfb :335 with drawing skipped. Single-player maps with the "
                    "shipped monsters as opponents. Quake has no crouch, no reload and no use action "

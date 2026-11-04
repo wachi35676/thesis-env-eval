@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 import operator
 import random
-from dataclasses import dataclass, fields, asdict
+from dataclasses import dataclass
 from typing import Any, Mapping
 
 # ----------------------------------------------------------------- cadence
@@ -47,9 +47,17 @@ ACTION_FIELDS: dict[str, int] = {
     "reload": 2,
     "use": 2,
     "next_weapon": 2,
+    "aim": 2,
 }
 
-N_ACTIONS: int = math.prod(ACTION_FIELDS.values())     # 4800
+N_ACTIONS: int = math.prod(ACTION_FIELDS.values())     # 9600
+
+#: Fields added after contract 1.0. ``Action.to_dict`` omits them while they are at
+#: their default, so a game hook written against 1.0 never sees an unknown key.
+POST_1_0_FIELDS: tuple[str, ...] = ("aim",)
+
+#: Largest |component| a continuous ``look`` may carry before any cap (sanity bound).
+LOOK_MAX_ABS_DEG: float = 360.0
 
 #: Signed yaw change in degrees per step for each turn value (+ = left).
 TURN_DEG: dict[int, float] = {
@@ -72,6 +80,18 @@ class Action:
     fire              : trigger held for the step.
     crouch            : crouched while 1 (a HELD state; toggle-style games latch it).
     jump, reload, use, next_weapon : pressed during this step (edge-style).
+    aim               : 1 asks the core aim macro (``ufa.aim.AimMacro``) to turn toward
+                        the nearest perceivable target and decide the trigger. It is
+                        RESOLVED by the core (``UfaEnv`` or ``HumanLikeLayer``) and is
+                        always 0 by the time an action reaches an adapter.
+    look              : optional continuous view change for this step, a pair
+                        ``(dyaw_deg, dpitch_deg)`` (+ = left, + = up), default None.
+                        It is OUTSIDE the Discrete encoding. When set, ``turn`` and
+                        ``pitch`` must be 0. An adapter that declares
+                        ``capabilities()["look"]`` applies it as an angular RATE spread
+                        evenly over the step's engine ticks, never as one snap
+                        (Stage 3H ruling R10). An adapter that does not declare it is
+                        never sent a look: the core converts it to discrete turns.
     A field the game cannot express is a no-op and listed as unsupported.
     """
 
@@ -84,35 +104,68 @@ class Action:
     reload: int = 0
     use: int = 0
     next_weapon: int = 0
+    aim: int = 0
+    look: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
-        for f in fields(self):
-            v = getattr(self, f.name)
-            n = ACTION_FIELDS[f.name]
+        for name, n in ACTION_FIELDS.items():
+            v = getattr(self, name)
             try:
                 iv = operator.index(v)          # accepts int, bool and numpy ints
             except TypeError:
-                raise ValueError(f"Action.{f.name}={v!r} is not an integer") from None
+                raise ValueError(f"Action.{name}={v!r} is not an integer") from None
             if not 0 <= iv < n:
-                raise ValueError(f"Action.{f.name}={v!r} outside 0..{n - 1}")
-            object.__setattr__(self, f.name, int(iv))
+                raise ValueError(f"Action.{name}={v!r} outside 0..{n - 1}")
+            object.__setattr__(self, name, int(iv))
+        lk = self.look
+        if lk is not None:
+            try:
+                dy, dp = (float(x) for x in lk)
+            except (TypeError, ValueError):
+                raise ValueError(f"Action.look={lk!r} is not a (dyaw_deg, dpitch_deg) pair") from None
+            if not (math.isfinite(dy) and math.isfinite(dp)):
+                raise ValueError(f"Action.look={lk!r} is not finite")
+            if abs(dy) > LOOK_MAX_ABS_DEG or abs(dp) > LOOK_MAX_ABS_DEG:
+                raise ValueError(f"Action.look={lk!r} exceeds {LOOK_MAX_ABS_DEG} deg per step")
+            if self.turn != 0 or self.pitch != 0:
+                raise ValueError("Action.look is set, so turn and pitch must be 0")
+            object.__setattr__(self, "look", (dy, dp))
 
     # -- dict form
-    def to_dict(self) -> dict[str, int]:
-        """Plain dict, JSON-serialisable."""
-        return {k: int(v) for k, v in asdict(self).items()}
+    def to_dict(self) -> dict[str, Any]:
+        """Plain dict, JSON-serialisable.
+
+        The nine contract 1.0 fields are always present. ``aim`` is present only
+        when 1 and ``look`` only when set (as ``[dyaw_deg, dpitch_deg]``), so a game
+        hook written against contract 1.0 keeps receiving exactly the 1.0 shape.
+        """
+        d: dict[str, Any] = {}
+        for k in ACTION_FIELDS:
+            v = int(getattr(self, k))
+            if k in POST_1_0_FIELDS and v == 0:
+                continue
+            d[k] = v
+        if self.look is not None:
+            d["look"] = [float(self.look[0]), float(self.look[1])]
+        return d
 
     @classmethod
     def from_dict(cls, d: Mapping[str, Any]) -> "Action":
-        """Build from a dict; missing fields are 0, unknown keys raise."""
-        unknown = set(d) - set(ACTION_FIELDS)
+        """Build from a dict; missing fields are 0 (look None), unknown keys raise."""
+        unknown = set(d) - set(ACTION_FIELDS) - {"look"}
         if unknown:
             raise ValueError(f"unknown action fields: {sorted(unknown)}")
-        return cls(**{k: int(v) for k, v in d.items()})
+        kw: dict[str, Any] = {k: int(v) for k, v in d.items() if k != "look"}
+        if d.get("look") is not None:
+            kw["look"] = tuple(d["look"])
+        return cls(**kw)
 
     # -- flat Discrete(N_ACTIONS) form
     def encode(self) -> int:
-        """Mixed-radix index in [0, N_ACTIONS); ``move`` is most significant."""
+        """Mixed-radix index in [0, N_ACTIONS); ``move`` is most significant.
+
+        ``look`` is not part of the encoding (it is continuous) and is dropped.
+        """
         idx = 0
         for name, n in ACTION_FIELDS.items():
             idx = idx * n + int(getattr(self, name))
@@ -120,7 +173,7 @@ class Action:
 
     @classmethod
     def decode(cls, idx: int) -> "Action":
-        """Inverse of :meth:`encode`."""
+        """Inverse of :meth:`encode` (``look`` is None)."""
         idx = int(idx)
         if not 0 <= idx < N_ACTIONS:
             raise ValueError(f"action index {idx} outside 0..{N_ACTIONS - 1}")
@@ -132,7 +185,7 @@ class Action:
     # -- convenience
     @classmethod
     def random(cls, rng: random.Random) -> "Action":
-        """Uniform over every field independently (the random arm)."""
+        """Uniform over every discrete field independently (the random arm); no look."""
         return cls(**{k: rng.randrange(n) for k, n in ACTION_FIELDS.items()})
 
     @classmethod
@@ -140,10 +193,11 @@ class Action:
         return cls()
 
     def is_noop(self) -> bool:
-        return self.encode() == 0
+        return self.encode() == 0 and self.look is None
 
-    def replace(self, **kw: int) -> "Action":
-        d = self.to_dict()
+    def replace(self, **kw: Any) -> "Action":
+        d: dict[str, Any] = {k: getattr(self, k) for k in ACTION_FIELDS}
+        d["look"] = self.look
         d.update(kw)
         return Action(**d)
 

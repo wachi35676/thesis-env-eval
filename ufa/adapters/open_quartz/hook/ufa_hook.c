@@ -50,6 +50,7 @@ int ufa_norender = 0;
 extern kbutton_t in_forward, in_back, in_moveleft, in_moveright, in_attack, in_jump, in_use;
 extern int in_impulse;
 extern cvar_t scr_fov;
+extern cvar_t in_pitch_min, in_pitch_max;
 
 enum { M_IDLE, M_STEP, M_RESET };
 
@@ -392,8 +393,9 @@ static void apply_step_frame (void)
 	cl.viewangles[PITCH] -= cmd_dpitch / UFA_FRAMES;   /* Quake pitch is positive DOWN */
 	cl.viewangles[YAW] = ANGLEMOD(cl.viewangles[YAW]);
 	if (cl.viewangles[PITCH] > 180) cl.viewangles[PITCH] -= 360;
-	if (cl.viewangles[PITCH] > 80) cl.viewangles[PITCH] = 80;
-	if (cl.viewangles[PITCH] < -80) cl.viewangles[PITCH] = -80;
+	/* the engine's own limit, the same bound CL_AdjustAngles applies (cl_input.c 505), so the
+	 * hook never sets a tighter pitch range than a player could (pass 3; was +-80) */
+	cl.viewangles[PITCH] = bound(in_pitch_min.value, cl.viewangles[PITCH], in_pitch_max.value);
 }
 
 static void cmd_step (const char *args)

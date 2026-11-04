@@ -4,6 +4,9 @@
     Protocol (one line each way):
       reset <seed>                             -> state
       step m t p f j c r u n render            -> state (16 ticks at 120 Hz = 133.3 ms)
+      step m t p f j c r u n render dy dp      -> same, with a continuous look (contract 1.1):
+                                                  dy, dp degrees, + = left / up, spread
+                                                  evenly over the 16 ticks as a rate
       draw                                     -> {"ok":1} after one rendered frame
       dump                                     -> every enemy, item and door
       close                                    -> {"ok":1}, process exits
@@ -285,11 +288,12 @@ static void put_state(void)
         }
     }
     put("{\"t\":%d,\"p\":[%.5f,%.5f,%.5f],\"v\":[%.5f,%.5f,%.5f],\"dir\":[%.6f,%.6f],"
-        "\"hp\":%d,\"ground\":%d,\"crouch\":%d,\"eye\":%.4f,\"mag\":%d,\"res\":%d,\"w\":",
+        "\"hp\":%d,\"ground\":%d,\"crouch\":%d,\"eye\":%.4f,\"mag\":%d,\"res\":%d,\"fhit\":%d,\"w\":",
         d->play_ticks, plr->pos[0], plr->pos[1], plr->pos[2],
         plr->vel[0], plr->vel[1], plr->vel[2], plr->dir[0], plr->dir[1], plr->HP,
         (plr->flags & BORK_ENTFLAG_GROUND) ? 1 : 0, (plr->flags & BORK_ENTFLAG_CROUCH) ? 1 : 0,
-        eye[2] - plr->pos[2], mag, res);
+        eye[2] - plr->pos[2], mag, res,
+        held ? (BORK_ENT_PROFILES[held->type].use_ctrl == PG_CONTROL_HIT) : 0);
     if(wname) put("\"%s\"", wname); else put("null");
     put(",\"done\":%d,\"reason\":", episode_done);
     if(done_reason) put("\"%s\"", done_reason); else put("null");
@@ -478,7 +482,8 @@ static void draw_frame(void)
     pg_screen_swap();
 }
 
-static void do_step(int m, int t, int p, int f, int j, int c, int r, int u, int n, int render)
+static void do_step(int m, int t, int p, int f, int j, int c, int r, int u, int n, int render,
+                    int has_look, float look_y, float look_p)
 {
     static const float turn_deg[5] = { 0, 9.2f, -9.2f, 27.5f, -27.5f };
     static const float pitch_deg[3] = { 0, 9.2f, -9.2f };
@@ -494,8 +499,14 @@ static void do_step(int m, int t, int p, int f, int j, int c, int r, int u, int 
     pg_ufa_ctrl(kmap[BORK_CTRL_RELOAD], r);
     pg_ufa_ctrl(kmap[BORK_CTRL_INTERACT], u);
     pg_ufa_ctrl(kmap[BORK_CTRL_NEXT_ITEM], n);
-    float yaw_tick = turn_deg[t] * (float)M_PI / 180.0f / TICKS_PER_STEP;
-    float pitch_tick = pitch_deg[p] * (float)M_PI / 180.0f / TICKS_PER_STEP;
+    /*  Look is a RATE: the step's rotation is spread evenly over its 16 ticks through
+        the game's own mouse_motion path (never assigned in one tick, ruling R10).
+        The game's yaw (dir[0]) grows to the left and its pitch (dir[1]) grows up,
+        as in the canonical contract; the game clamps pitch to +-90 deg itself.  */
+    float dy_deg = has_look ? look_y : turn_deg[t];
+    float dp_deg = has_look ? look_p : pitch_deg[p];
+    float yaw_tick = dy_deg * (float)M_PI / 180.0f / TICKS_PER_STEP;
+    float pitch_tick = dp_deg * (float)M_PI / 180.0f / TICKS_PER_STEP;
     int i;
     for(i = 0; i < TICKS_PER_STEP && !episode_done; ++i) {
         if(i == 1) {            /*  presses last one tick   */
@@ -556,16 +567,21 @@ void ufa_hook_main(struct pg_game_state* state, struct bork_game_core* core)
         *nl = 0;
         unsigned seed = 0;
         int v[10] = { 0 };
+        float lk[2] = { 0, 0 };
+        int nf;
         if(sscanf(buf, "reset %u", &seed) == 1) {
             do_reset(seed);
             put_state();
-        } else if(sscanf(buf, "step %d %d %d %d %d %d %d %d %d %d", &v[0], &v[1], &v[2], &v[3],
-                         &v[4], &v[5], &v[6], &v[7], &v[8], &v[9]) == 10) {
+        } else if((nf = sscanf(buf, "step %d %d %d %d %d %d %d %d %d %d %f %f", &v[0], &v[1],
+                         &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &lk[0],
+                         &lk[1])) == 10 || nf == 12) {
             if(!d) put("{\"error\":\"reset first\"}");
-            else if(v[0] < 0 || v[0] > 4 || v[1] < 0 || v[1] > 4 || v[2] < 0 || v[2] > 2)
+            else if(v[0] < 0 || v[0] > 4 || v[1] < 0 || v[1] > 4 || v[2] < 0 || v[2] > 2
+                 || (nf == 12 && !(isfinite(lk[0]) && isfinite(lk[1]))))
                 put("{\"error\":\"bad action\"}");
             else {
-                do_step(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9]);
+                do_step(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9],
+                        nf == 12, lk[0], lk[1]);
                 put_state();
             }
         } else if(strcmp(buf, "draw") == 0) {

@@ -33,11 +33,23 @@ extern AI *enemy;
 extern bool sndweapplayed;
 
 // ------------------------------------------------------------------ allocation
-// new is zero-filled and new[] carries slack. The shipped loops walk enemy[0..18] over an
-// 18-element array, which reads past the end. With the slack that read is a defined all-zero
-// object (see INJECTION.md, D1), and uninitialised members cannot differ between runs.
-void *operator new(size_t n) throw(std::bad_alloc) { return calloc(1, n + 16); }
-void *operator new[](size_t n) throw(std::bad_alloc) { return calloc(1, n + 512); }
+// Default (pass 3): new is plain malloc, as the C++ runtime's own operator new, so the shipped
+// out-of-bounds enemy[18] read and write (INJECTION.md, D1) land on whatever the heap holds
+// after the 18-element array, as in any build of this source. The pass 1 to 2 behaviour, new
+// zero-filled with slack so enemy[18] is a defined all-zero object, is an opt-in diagnostic:
+// UFA_ZERO_HEAP=1 (adapter config zero_heap). It changes what the game's own code reads.
+static int zero_heap() {
+  static int z = -1;
+  if (z < 0) { const char *e = getenv("UFA_ZERO_HEAP"); z = (e && *e && *e != '0') ? 1 : 0; }
+  return z;
+}
+static void *ufa_alloc(size_t n, size_t slack) {
+  void *p = zero_heap() ? calloc(1, n + slack) : malloc(n ? n : 1);
+  if (!p) throw std::bad_alloc();
+  return p;
+}
+void *operator new(size_t n) throw(std::bad_alloc) { return ufa_alloc(n, 16); }
+void *operator new[](size_t n) throw(std::bad_alloc) { return ufa_alloc(n, 512); }
 void operator delete(void *p) throw() { free(p); }
 void operator delete[](void *p) throw() { free(p); }
 
@@ -157,6 +169,14 @@ static void diff_events() {
 }
 
 // ------------------------------------------------------------------ state reply
+// The game's own clock: CalculateFrameRate() keeps the last timeGetTime() it read, in seconds,
+// in a function-local static (Camera.cpp). It is not linkable, so apply.sh measures its offset
+// from g_FrameInterval in Camera.o, where both live in one .bss, and passes it in.
+#ifndef UFA_FRAMETIME_OFF
+#error "build through apply.sh"
+#endif
+extern double g_FrameInterval;
+static double game_clock() { return *(double *)((char *)&g_FrameInterval + UFA_FRAMETIME_OFF); }
 static char g_out[1 << 17];
 static void reply() {
   CVector3 p = g_Camera.m_vPosition, v = g_Camera.m_vView, d = v - p;
@@ -164,14 +184,19 @@ static void reply() {
   int n = snprintf(g_out, sizeof g_out,
     "{\"tick\":%ld,\"ms\":%u,\"frames\":%ld,\"cam\":[%.5f,%.5f,%.5f],\"dir\":[%.6f,%.6f,%.6f],\"vy\":%.5f,"
     "\"hp\":%d,\"ammo\":%d,\"frags\":%d,\"active\":%d,\"dead\":%d,\"victory\":%d,\"ground\":%d,"
-    "\"fi\":%.6f,\"shot_reach\":%.3f,\"weapon_busy\":%d,\"actors\":[",
+    "\"fi\":%.6f,\"gclock\":%.6f,\"shot_reach\":%.3f,\"weapon_busy\":%d,\"actors\":[",
     g_tick, now_ms(), g_frames, p.x, p.y, p.z, d.x, d.y, d.z, g_vVelocity.y, player_health, player_ammo,
     player_frags, (int)gameactive, (int)deadactive, (int)victoryactive, (int)g_Level.IsOnGround(),
-    g_FrameInterval, len * len, (int)sndweapplayed);
+    g_FrameInterval, game_clock(), len * len, (int)sndweapplayed);
   for (int i = 0; i < 18; i++)
     n += snprintf(g_out + n, sizeof g_out - n, "%s[%.3f,%.3f,%.3f,%d,%d,%d,%d]", i ? "," : "",
                   enemy[i].posX, enemy[i].posY, enemy[i].posZ, enemy[i].health, (int)enemy[i].live,
                   enemy[i].live ? (int)los_to(i) : 0, enemy[i].counter);
+  // each monster's hit box height range relative to its pos, the game's own BB (target_height)
+  n += snprintf(g_out + n, sizeof g_out - n, "],\"bby\":[");
+  for (int i = 0; i < 18; i++)
+    n += snprintf(g_out + n, sizeof g_out - n, "%s[%.3f,%.3f]", i ? "," : "",
+                  enemy[i].BB.getMin().y - enemy[i].posY, enemy[i].BB.getMax().y - enemy[i].posY);
   n += snprintf(g_out + n, sizeof g_out - n, "],\"pick\":[");
   for (int i = 0; i < 6; i++) n += snprintf(g_out + n, sizeof g_out - n, "%s%d", i ? "," : "", (int)pick_ent(i)->pickedup);
   n += snprintf(g_out + n, sizeof g_out - n, "],\"events\":[%s]}\n", g_ev);
@@ -183,25 +208,45 @@ static void reply() {
 // ------------------------------------------------------------------ one control step
 static double g_carry_x, g_carry_y;
 static bool g_click, g_space;
-static void plan_step(int move, int turn, int pitch, int fire, int jump) {
+static bool g_prev_fire;
+static double g_pitch_clamp = 0;   // 0 is off, the shipped default
+// look (contract 1.1): a continuous (dyaw, dpitch) in degrees, positive left and up. It goes
+// through the same mouse path as turn and pitch, as pixels spread evenly over the step's 8
+// frames, so the view turns at a rate and never snaps (ruling R10).
+static void plan_step(int move, int turn, int pitch, int fire, int jump,
+                      bool look = false, double ly = 0, double lp = 0) {
   k_w = move == 1; k_s = move == 2; k_a = move == 3; k_d = move == 4;
   static const double TD[5] = {0, 9.2, -9.2, 27.5, -27.5};   // positive is left
   double px = TD[turn] * M_PI / 180.0 * 500.0;               // game: 500 pixels per radian
   double py = pitch == 1 ? 9.2 * M_PI / 180.0 * 500.0 : pitch == 2 ? -9.2 * M_PI / 180.0 * 500.0 : 0;
-  // A body cannot look past straight up or down: stop the mouse short. The shipped view has no
-  // clamp and flips over the pole, which no player would use (recorded in ADAPTER.md).
+  // Default (pass 3): no pitch stop, as shipped. SetViewByMouse keeps currentRotX but never
+  // clamps (INJECTION.md, D6), so a player's mouse can carry the view over the pole. A stop at
+  // +-g_pitch_clamp degrees is an opt-in diagnostic: UFA_PITCH_CLAMP=<deg> (config pitch_clamp).
   CVector3 d = g_Camera.m_vView - g_Camera.m_vPosition;
   double cur = atan2(d.y, sqrt(d.x * d.x + d.z * d.z)) * 180.0 / M_PI;
-  if (pitch == 1 && cur + 9.2 > 85.0) py = 0;
-  if (pitch == 2 && cur - 9.2 < -85.0) py = 0;
+  if (g_pitch_clamp > 0) {
+    if (pitch == 1 && cur + 9.2 > g_pitch_clamp) py = 0;
+    if (pitch == 2 && cur - 9.2 < -g_pitch_clamp) py = 0;
+  }
+  if (look) {
+    double tgt = cur + lp;
+    if (g_pitch_clamp > 0) {
+      if (tgt > g_pitch_clamp) tgt = g_pitch_clamp;
+      if (tgt < -g_pitch_clamp) tgt = -g_pitch_clamp;
+    }
+    px = ly * M_PI / 180.0 * 500.0;
+    py = (tgt - cur) * M_PI / 180.0 * 500.0;
+  }
   double tx = px + g_carry_x, ty = py + g_carry_y;
   int ix = (int)floor(tx + 0.5), iy = (int)floor(ty + 0.5);
-  g_carry_x = turn ? tx - ix : 0; g_carry_y = pitch ? ty - iy : 0;
+  g_carry_x = (turn || look) ? tx - ix : 0; g_carry_y = (pitch || look) ? ty - iy : 0;
   for (int i = 0; i < FRAMES_PER_STEP; i++) {
     g_dx[i] = ix * (i + 1) / FRAMES_PER_STEP - ix * i / FRAMES_PER_STEP;
     g_dy[i] = iy * (i + 1) / FRAMES_PER_STEP - iy * i / FRAMES_PER_STEP;
   }
-  g_click = fire != 0; g_space = jump != 0;
+  // The game fires on WM_LBUTTONDOWN, which Windows sends once per press. A fire held over
+  // several steps is one press, so only a step where fire goes from 0 to 1 clicks.
+  g_click = fire != 0 && !g_prev_fire; g_prev_fire = fire != 0; g_space = jump != 0;
 }
 
 enum { ST_PARENT, ST_MENU, ST_LOAD, ST_SETTLE, ST_RUN };
@@ -261,9 +306,10 @@ static bool next_command() {
       if (g_trace) fclose(g_trace);
       _exit(0);
     }
-    sscanf(line, "%d %d %d %d %d", &a[0], &a[1], &a[2], &a[3], &a[4]);
+    double ly = 0, lp = 0;
+    int nf = sscanf(line, "%d %d %d %d %d %lf %lf", &a[0], &a[1], &a[2], &a[3], &a[4], &ly, &lp);
     if (g_tick + 2 >= g_replay_steps) ufa_gl_viewport(SCREEN_WIDTH, SCREEN_HEIGHT);
-    plan_step(a[0], a[1], a[2], a[3], a[4]);
+    plan_step(a[0], a[1], a[2], a[3], a[4], nf == 7, ly, lp);
     return true;
   }
   if (!read_line(line, sizeof line)) return false;
@@ -273,11 +319,15 @@ static bool next_command() {
   if (!p) { send_all("{\"error\":\"bad command\"}\n", 23); return false; }
   p = strchr(p, '[');
   sscanf(p, "[%d, %d, %d, %d, %d]", &a[0], &a[1], &a[2], &a[3], &a[4]);
-  plan_step(a[0], a[1], a[2], a[3], a[4]);
+  double ly = 0, lp = 0;
+  const char *q = strstr(line, "\"l\":");
+  bool look = q && sscanf(strchr(q, '['), "[%lf, %lf]", &ly, &lp) == 2;
+  plan_step(a[0], a[1], a[2], a[3], a[4], look, ly, lp);
   return true;
 }
 
 static void fork_server() {
+  if (getenv("UFA_PITCH_CLAMP")) g_pitch_clamp = atof(getenv("UFA_PITCH_CLAMP"));
   const char *rf = getenv("UFA_REPLAY");
   if (rf) {               // render binary: replay an action file, one process, no socket
     g_replay = fopen(rf, "r");

@@ -32,8 +32,9 @@ edit("engine/font.py", rep("size = im.get_width()/16", "size = im.get_width()//1
 edit("engine/model.py", lambda t: re.sub(r"\bfile\(", "open(", t))
 
 
-# Determinism: Enemy-Enemy collision order used id() (a memory address). Replace it by a
-# creation counter so the order is reproducible; the rule (a fixed total order) is unchanged.
+# Opt-in diagnostic (pass 3 defaults): the shipped Enemy-Enemy collision order uses id() (a memory
+# address) and stays the DEFAULT. Setting UFA_DETERMINISTIC_TIEBREAK=1 at launch switches to a
+# creation counter so the order is reproducible. Enemy.uid is bookkeeping only unless opted in.
 def enemy_uid(t):
     old = "self.alive = True\n        self.t = 1"
     assert old in t
@@ -42,4 +43,7 @@ def enemy_uid(t):
 
 
 edit("pkgame/objects.py", enemy_uid)
-edit("pkgame/game.py", rep("id(obj) >= id(obj2)", "obj.uid >= obj2.uid"))
+edit("pkgame/game.py", rep("id(obj) >= id(obj2)",
+     "(obj.uid >= obj2.uid if _UFA_TIEBREAK else id(obj) >= id(obj2))"))
+edit("pkgame/game.py", rep("class Game(State):",
+     "_UFA_TIEBREAK = __import__('os').environ.get('UFA_DETERMINISTIC_TIEBREAK') == '1'\n\n\nclass Game(State):"))

@@ -258,6 +258,8 @@ func _per_tick_look():
 	var dy = -pit / MOUSE_SENS / STEP_TICKS
 	_mouse_motion(dx, dy)
 
+var fire_held = false
+
 func _release_all():
 	for a in ["move_forward", "move_backward", "move_left", "move_right", "move_jump",
 			"move_crouch", "move_sprint", "weapon_fire_primary"]:
@@ -272,6 +274,7 @@ func _handle(line):
 	var cmd = _g(msg, "cmd", "")
 	if cmd == "reset":
 		_release_all()
+		fire_held = false
 		seed(int(_g(msg, "seed", 1)))
 		_clear_root_extras()
 		seen_proj = {}
@@ -287,8 +290,12 @@ func _handle(line):
 		_apply_hold()
 		if int(_g(cur, "jump", 0)) == 1:
 			Input.action_press("move_jump")
-		if int(_g(cur, "fire", 0)) == 1:
-			_mouse_button(true)
+		var fire_now = int(_g(cur, "fire", 0)) == 1
+		if fire_now and not fire_held:
+			_mouse_button(true)      # press edge: the blaster fires once per press event
+		elif (not fire_now) and fire_held:
+			_mouse_button(false)     # release edge
+		fire_held = fire_now
 		_per_tick_look()
 		ticks_left = STEP_TICKS
 		phase = "step"
@@ -371,8 +378,6 @@ func _idle(delta):
 		ticks_left -= 1
 		if ticks_left == STEP_TICKS - 1:
 			Input.action_release("move_jump")
-			if int(_g(cur, "fire", 0)) == 1:
-				_mouse_button(false)
 		if ticks_left <= 0:
 			phase = "wait"
 			_send(_state())

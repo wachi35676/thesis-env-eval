@@ -76,9 +76,18 @@ static MCIERROR WINAPI hk_Mci(LPCSTR cmd,LPSTR r,UINT n,HANDLE cb){
 }
 
 /* ---- joystick: axes in integer units, range set by the fake device caps ---- */
-#define JMID 8
-#define JMAX 15
+/* The axis range is JMIN..JMAX, 15 units wide as in pass 1, so every axis value is
+ * unchanged. JMIN is 100, not 0, so a large negative unit (a fast left turn or a
+ * left look) stays a positive position: at JMIN 0 it wrapped as an unsigned DWORD
+ * and set the view to a garbage angle (found 2026-11-04). */
+#define JMIN 100
+#define JMID (JMIN+8)
+#define JMAX (JMIN+15)
 static int g_jx=0,g_jy=0,g_jz=0,g_jr=0;
+/* Contract 1.1 look: optional per frame yaw (x) and pitch (z) axis values for the
+ * step, so a look is spread over the step's frames as a rate, never one snap. */
+#define JFN 8
+static int g_jxs[JFN],g_jzs[JFN],g_njf=0,g_fstep=0;
 static MMRESULT WINAPI hk_JoyPos(UINT id,LPJOYINFOEX j){
     if(id!=0) return JOYERR_UNPLUGGED;
     j->dwXpos=(DWORD)(g_jx+JMID); j->dwYpos=(DWORD)(g_jy+JMID);
@@ -89,6 +98,7 @@ static MMRESULT WINAPI hk_JoyPos(UINT id,LPJOYINFOEX j){
 static MMRESULT WINAPI hk_JoyCaps(UINT_PTR id,LPJOYCAPSA c,UINT n){
     (void)n; if(id!=0) return JOYERR_UNPLUGGED;
     memset(c,0,sizeof(*c));
+    c->wXmin=c->wYmin=c->wZmin=c->wRmin=JMIN; c->wUmin=c->wVmin=JMIN;
     c->wXmax=c->wYmax=c->wZmax=c->wRmax=JMAX; c->wUmax=c->wVmax=JMAX;
     c->wNumAxes=4; c->wMaxAxes=6; c->wNumButtons=16; c->wMaxButtons=32;
     c->wCaps=JOYCAPS_HASZ|JOYCAPS_HASR;
@@ -253,6 +263,21 @@ static float *scan_floats(const float *v,int n){
     }
     return NULL;
 }
+/* Every match of v, for the candidate nearest a reference address. */
+static float *scan_nearest(const float *v,int n,const BYTE *ref,int *count){
+    BYTE *a=(BYTE*)0x10000; MEMORY_BASIC_INFORMATION m; float *best=NULL; uintptr_t bd=~(uintptr_t)0;
+    *count=0;
+    while((uintptr_t)a<0x70000000&&VirtualQuery(a,&m,sizeof m)){
+        if(m.State==MEM_COMMIT&&m.Type==MEM_PRIVATE&&(m.Protect&(PAGE_READWRITE|PAGE_WRITECOPY))&&!(m.Protect&PAGE_GUARD)){
+            float *p=(float*)m.BaseAddress; size_t c=m.RegionSize/4,k;
+            for(k=0;k+n<c;k++) if(p[k]==v[0]&&!memcmp(p+k,v,n*4)){
+                uintptr_t d=(uintptr_t)(p+k)>(uintptr_t)ref?(uintptr_t)(p+k)-(uintptr_t)ref:(uintptr_t)ref-(uintptr_t)(p+k);
+                (*count)++; if(d<bd){ bd=d; best=p+k; } }
+        }
+        a=(BYTE*)m.BaseAddress+m.RegionSize;
+    }
+    return best;
+}
 static void find_arrays(void){
     static const float vx[3]={29658.03f,28202.03f,30690.03f}, vz[3]={78176.48f,70204.48f,79843.48f};
     float *x=scan_floats(vx,3),*z=scan_floats(vz,3);
@@ -260,7 +285,16 @@ static void find_arrays(void){
     if(!x||!z){ logf_("monster arrays not found x=%p z=%p\n",(void*)x,(void*)z); return; }
     g_arr[0]=x-1; g_arr[2]=z-1;
     g_arr[1]=(float*)((BYTE*)g_arr[2]-0x60);
-    g_arr[5]=(float*)((BYTE*)g_arr[2]+0x180);
+    /* monstervie: found by the save's own values (canonical ini, monsters 1..20), the
+     * match nearest mzz. Pass 1 assumed mzz+0x180, which holds only for one heap layout:
+     * the 2026-11-04 rebuild moved the arrays and that offset read zeros. */
+    {
+        static const float vv[NM]={100,100,100,100,100,400,400,100,100,100,100,100,100,150,150,300,550,800,700,800};
+        int cnt=0; float *v=scan_nearest(vv,NM,(BYTE*)g_arr[2],&cnt);
+        if(!v){ logf_("monstervie not found\n"); return; }
+        g_arr[5]=v-1;
+        logf_("monstervie candidates=%d chosen=%p (mzz%+ld)\n",cnt,(void*)g_arr[5],(long)((BYTE*)g_arr[5]-(BYTE*)g_arr[2]));
+    }
     g_narr=6;
     logf_("mxx=%p mzz=%p myy1=%f vie1=%f vie6=%f vie20=%f\n",(void*)g_arr[0],(void*)g_arr[2],g_arr[1][1],g_arr[5][1],g_arr[5][6],g_arr[5][20]);
 }
@@ -330,6 +364,13 @@ static unsigned g_pu[8]; static int g_npu=0;   /* presses released one frame lat
 #define OUTCAP 16384
 static char g_out[OUTCAP];
 static void send_all(const char *p,int n){ while(n>0){ int r=send(g_s,p,n,0); if(r<=0) ExitProcess(4); p+=r;n-=r; } }
+/* Pass 3 (2026-11-04): the line of sight point is the per monster aim point, the same
+ * table as AIM_HEIGHT in adapter.py, read from each kind's own hit volume (ADAPTER.md,
+ * "Pass 3 audit fixes"). Index = monster number, whose kind is fixed by the game's own
+ * Select Case im. 1-5 zumlin md2 (box -121..+131, crouch top +56), 6-7 ninja (box 0..+240),
+ * 8-13 ant (box 0..+50), 14-20 spider and lion (gun sphere centred +90, radius >= 111). */
+static const float AIMH[NM+1]={0.f, 20.f,20.f,20.f,20.f,20.f, 150.f,150.f,
+    25.f,25.f,25.f,25.f,25.f,25.f, 90.f,90.f,90.f,90.f, 90.f,90.f,90.f};
 static int clos(float *a,float *b){ /* 1 clear, 0 blocked, -1 unknown */
     float o[3]; GET(o_Col,F_Col,"IrrGetCollisionPoint");
     if(!g_comb) return -1;
@@ -346,7 +387,7 @@ static void reply_state(void){
         float eye[3]; eye[0]=g_px;eye[1]=g_py;eye[2]=g_pz;
         for(m=1;m<=NM;m++){
             float mp[3]; float dx,dz; int los;
-            mp[0]=g_arr[0][m]; mp[1]=g_arr[1][m]+60.f; mp[2]=g_arr[2][m];
+            mp[0]=g_arr[0][m]; mp[1]=g_arr[1][m]+AIMH[m]; mp[2]=g_arr[2][m];
             dx=mp[0]-eye[0]; dz=mp[2]-eye[2];
             los=(dx*dx+dz*dz<9e8f)?clos(eye,mp):0;
             n+=snprintf(g_out+n,OUTCAP-n,"%s[%.2f,%.2f,%.2f,%.2f,%d]",m>1?",":"",g_arr[0][m],g_arr[1][m],g_arr[2][m],g_arr[5][m],los);
@@ -375,7 +416,7 @@ static void wait_command(void){
             for(i=0;i<c;i++) n+=snprintf(g_out+n,OUTCAP-n,"%02x",((BYTE*)(uintptr_t)a)[i]);
             n+=snprintf(g_out+n,OUTCAP-n,"\"}\n"); send_all(g_out,n); continue;
         }
-        if(!strcmp(s,"shot")){ jstr(b,"path",g_shot,sizeof g_shot); g_frames_left=1; return; }
+        if(!strcmp(s,"shot")){ jstr(b,"path",g_shot,sizeof g_shot); g_frames_left=1; g_njf=0; return; }
         if(!strcmp(s,"step")){
             int nk=0,k; unsigned want[8]; const char *p=jfind(b,"held");
             if(p&&*p=='['){ p++; while(*p&&*p!=']'&&nk<8){ want[nk++]=(unsigned)atoi(p); while(*p&&*p!=','&&*p!=']')p++; if(*p==',')p++; } }
@@ -386,6 +427,12 @@ static void wait_command(void){
             if(p&&*p=='['){ p++; while(*p&&*p!=']'){ unsigned v=(unsigned)atoi(p); kpush(v,1); if(g_npu<8) g_pu[g_npu++]=v; while(*p&&*p!=','&&*p!=']')p++; if(*p==',')p++; } }
             g_jx=jint(b,"jx",0); g_jy=jint(b,"jy",0); g_jz=jint(b,"jz",0); g_jr=jint(b,"jr",0);
             g_frames_left=jint(b,"frames",3);
+            g_njf=0; p=jfind(b,"jxs");
+            if(p&&*p=='['){ const char *q=jfind(b,"jzs"); p++; if(q&&*q=='[') q++;
+                while(*p&&*p!=']'&&g_njf<JFN){ g_jxs[g_njf]=atoi(p); g_jzs[g_njf]=q?atoi(q):0; g_njf++;
+                    while(*p&&*p!=','&&*p!=']')p++; if(*p==',')p++;
+                    if(q){ while(*q&&*q!=','&&*q!=']')q++; if(*q==',')q++; } } }
+            g_fstep=g_frames_left;
             return;
         }
     }
@@ -401,6 +448,8 @@ __declspec(dllexport) int __cdecl IrrRunning(void){
             }
         }
         if(g_frames_left==0) wait_command();
+        if(g_njf>0&&g_frames_left>0){ int ix=g_fstep-g_frames_left; if(ix<0)ix=0; if(ix>=g_njf)ix=g_njf-1;
+            g_jx=g_jxs[ix]; g_jz=g_jzs[ix]; }
     }
     g_target_since=0;
     g_vt_ms+=50;

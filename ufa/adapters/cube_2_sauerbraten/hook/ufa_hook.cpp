@@ -18,7 +18,10 @@
 //                                               game mode <mode> through the game's own
 //                                               server::forcemap, add <nbots> bots of <skill>
 //                                               through the game's own aiman::addai
-//   step <move> <strafe> <dyaw> <dpitch> <fire> <jump> <weapon> <respawn> <render_every>
+//   step <move> <strafe> <dyaw> <dpitch> <fire> <jump> <weapon> <respawn> <render_every> [<lyaw> <lpitch>]
+//        dyaw/dpitch (discrete turn) and lyaw/lpitch (contract 1.1 look, sauer convention) are
+//        both a RATE (pass 3): lyaw/8 and lpitch/8 are added before each of the
+//        step's 8 engine frames, never assigned in one frame (Stage 3 ruling R10).
 //   shot <path>                                 render one frame and write a binary PPM
 //   quit
 
@@ -246,6 +249,11 @@ static void cb_pickup(int n, fpsent *d)
 }
 
 static int p_state = CS_DEAD, p_lastaction = 0;
+// pass 3 fire rule: the action's previous fire, so the hook presses on a 0 to 1 edge, releases on
+// 1 to 0 and does nothing while held, as the shipped "D" attack bind does (physics.cpp:2021).
+// jump is edge-style in the contract (ufa/contract.py): every jump=1 step is one fresh press, so it
+// keeps no previous state
+static int ufa_prev_fire = 0;
 
 static void diff_events()
 {
@@ -402,31 +410,44 @@ static void do_reset(int seed, int mode, int nbots, int skill, const char *map)
 #endif
     p_state = player1->state;
     p_lastaction = player1->lastaction;
+    ufa_prev_fire = 0;   // every key is up after a reset
 }
 
-static void do_step(int mv, int st, float dyaw, float dpitch, int fire, int jump, int weap, int autorespawn, int render_every)
+static void do_step(int mv, int st, float dyaw, float dpitch, int fire, int jump, int weap, int autorespawn, int render_every, float lyaw = 0, float lpitch = 0)
 {
     ufa_events.clear();
     if(player1->state == CS_ALIVE && !intermission)
     {
         player1->move = mv; player1->strafe = st;
-        player1->yaw += dyaw;
-        while(player1->yaw < 0) player1->yaw += 360;
-        while(player1->yaw >= 360) player1->yaw -= 360;
-        player1->pitch = clamp(player1->pitch + dpitch, -90.0f, 90.0f);
         if(weap) nextweapon(1, false);
     }
     else { player1->move = player1->strafe = 0; }
-    if((bool)fire != player1->attacking) doattack(fire != 0);   // also respawns when dead (attackspawn)
+    // shipped `attack`: doattack(1) once per key down, doattack(0) once per key up. A press while dead
+    // calls respawn() (attackspawn), which clears attacking; a held fire stays released until the next press
+    fire = fire != 0;
+    if(fire != ufa_prev_fire) doattack(fire != 0);
     if(player1->state == CS_DEAD && autorespawn) respawn();
+    // shipped `jump` key down (physics.cpp:2020): each jump=1 step is one fresh press, canjump()
+    // (jumpspawn) then jumping=true; the key is released after the step's frames, below
     if(jump && canjump()) player1->jumping = true;
+    ufa_prev_fire = fire;
+    // pass 3 (R10): the discrete turn and pitch are spread over the step's 8 frames like look,
+    // delta/8 on each frame, never one snap; the adapter never sends both in one step
+    lyaw += dyaw; lpitch += dpitch;
     int total = step_ms(ufa_step_index);
     for(int f = 0; f < 8; f++)
     {
         int ms = total / 8 + (f < total % 8 ? 1 : 0);
+        if((lyaw != 0 || lpitch != 0) && player1->state == CS_ALIVE && !intermission)
+        {
+            player1->yaw += lyaw / 8;
+            while(player1->yaw < 0) player1->yaw += 360;
+            while(player1->yaw >= 360) player1->yaw -= 360;
+            player1->pitch = clamp(player1->pitch + lpitch / 8, -90.0f, 90.0f);
+        }
         ufa_frame(ms, render_every > 0 && f % render_every == 0);
     }
-    if(!jump) player1->jumping = false;
+    player1->jumping = false;   // shipped `jump` key up: the press lasts one step, released between steps
     ufa_step_index++;
     ufa_pump_sdl();
 }
@@ -494,9 +515,9 @@ void ufa_hook_main()
         }
         else if(!strcmp(cmd, "step"))
         {
-            int mv = 0, st = 0, fire = 0, jump = 0, weap = 0, ar = 1, re = 0; float dy = 0, dp = 0;
-            sscanf(line.c_str(), "%*s %d %d %f %f %d %d %d %d %d", &mv, &st, &dy, &dp, &fire, &jump, &weap, &ar, &re);
-            do_step(mv, st, dy, dp, fire, jump, weap, ar, re);
+            int mv = 0, st = 0, fire = 0, jump = 0, weap = 0, ar = 1, re = 0; float dy = 0, dp = 0, ly = 0, lp = 0;
+            sscanf(line.c_str(), "%*s %d %d %f %f %d %d %d %d %d %f %f", &mv, &st, &dy, &dp, &fire, &jump, &weap, &ar, &re, &ly, &lp);
+            do_step(mv, st, dy, dp, fire, jump, weap, ar, re, ly, lp);
             ufa_send(state_json());
         }
         else if(!strcmp(cmd, "shot"))

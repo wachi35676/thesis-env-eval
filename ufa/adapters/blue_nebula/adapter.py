@@ -33,9 +33,17 @@ BINARY = f"{WORK}/bin/blue-nebula_ufa"
 GAME_DIR = f"{WORK}/game"          # copy of the release's share/blue-nebula (config + data)
 HOME_DIR = f"{WORK}/home"
 UNITS_PER_M = 8.0
+# torso hit box centre above the feet: gameent::hitboxes() puts torso at o.z - 0.45*height, and o is
+# the eye, height above the feet, so the centre is 0.55*height = 0.55*14 units = 7.7 units = 0.9625 m
+TARGET_HEIGHT_M = 0.55 * 14.0 / UNITS_PER_M
 
 CS_ALIVE, CS_DEAD, CS_EDITING, CS_SPECTATOR, CS_WAITING = range(5)
 A_PLAYER, A_BOT, A_TURRET = 0, 1, 2
+
+# weapons.h fullauto, primary row (claw, pistol, sword, shotgun, smg, flamer, plasma, zapper, rifle,
+# grenade, mine, rocket, melee): weapons::shoot clears AC_PRIMARY after one shot when this is 0
+# (weapons.cpp:391), so a held key in the shipped game fires these once per press
+FULLAUTO = (1, 0, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1)
 
 MOVE_MAP = {0: (0, 0), 1: (1, 0), 2: (-1, 0), 3: (0, 1), 4: (0, -1)}   # (move, strafe), strafe +1 = left
 
@@ -75,6 +83,8 @@ class BlueNebulaAdapter(Adapter):
         self._raw: dict[str, Any] | None = None
         self.config: dict[str, Any] = {}
         self._ep_steps = 0
+        self._prev_fire = 0          # the agent's own fire input on the previous step
+        self._press_pending = False  # a semi-automatic press that has not yet produced a shot
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -119,6 +129,8 @@ class BlueNebulaAdapter(Adapter):
             self._cmd(line, timeout=float(c["reset_timeout"]))
         raw = self._cmd(line, timeout=float(c["reset_timeout"]))
         self._ep_steps = 0
+        self._prev_fire = 0
+        self._press_pending = False
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, detail={"map": raw.get("map"), "seed": int(seed)}))
         self._last = obs
@@ -126,15 +138,45 @@ class BlueNebulaAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         mv, st = MOVE_MAP[action.move]
-        dyaw_cube = -TURN_DEG[action.turn]        # canonical left (+) is Cube yaw decrease
-        dpitch = PITCH_DEG[action.pitch]
+        if action.look is not None:
+            # contract 1.1 continuous look: the hook spreads it evenly over the step's 8 frames
+            # (a rate, never a one-frame snap, ruling R10); turn and pitch are 0 by contract
+            dyaw_cube = -float(action.look[0])     # canonical left (+) is Cube yaw decrease
+            dpitch = float(action.look[1])         # both positive up; the hook clamps to +/- 89.9
+        else:
+            dyaw_cube = -TURN_DEG[action.turn]     # canonical left (+) is Cube yaw decrease
+            dpitch = PITCH_DEG[action.pitch]
+        fire = self._fire_input(int(action.fire))
         render = 2 if self.config.get("render_every_step") else 0
-        raw = self._cmd(f"step {mv} {st} {dyaw_cube:.4f} {dpitch:.4f} {action.fire} {action.jump} "
+        raw = self._cmd(f"step {mv} {st} {dyaw_cube:.4f} {dpitch:.4f} {fire} {action.jump} "
                         f"{action.crouch} {action.reload} {action.use} {action.next_weapon} {render}")
         self._ep_steps += 1
+        if any(e.get("type") == "weapon_fired" for e in raw.get("events", [])):
+            self._press_pending = False
         obs = self._to_canonical(raw)
         self._last = obs
         return obs, obs["events"]
+
+    def _semi(self) -> bool:
+        w = int(((self._raw or {}).get("p") or {}).get("weap", -1))
+        return 0 <= w < len(FULLAUTO) and not FULLAUTO[w]
+
+    def _fire_input(self, fire: int) -> int:
+        """The hook calls doaction(AC_PRIMARY, fire) on every step (pass 3 audit finding, after
+        Red Eclipse). A held key in the shipped game presses once, and a semi-automatic weapon
+        then clears the press when it shoots, so a held trigger on such a weapon is passed on
+        only until its one shot has gone. Full-auto weapons keep the press while fire is held."""
+        held = fire and self._prev_fire
+        self._prev_fire = fire
+        if not fire:
+            self._press_pending = False
+            return 0
+        if not self._semi():
+            return 1
+        if not held:
+            self._press_pending = True
+            return 1
+        return 1 if self._press_pending else 0
 
     def close(self) -> None:
         if self._ch is not None:
@@ -167,7 +209,7 @@ class BlueNebulaAdapter(Adapter):
                  "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=1.75, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
+            eye_height=1.75, look=True, target_height=TARGET_HEIGHT_M, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
             notes=("Built from source with a guarded C++ hook (UFA_PORT); virtual clock, 8 engine frames "
                    "per 133.3 ms step; runs on Xvfb :311 in WSL with Mesa llvmpipe. Bots come from the map's "
                    "waypoints in the offline game. armor and ammo_reserve are null: Blue Nebula has no armour "
@@ -176,7 +218,8 @@ class BlueNebulaAdapter(Adapter):
                    "extra.eye_height_now (1.75 m standing, 1.225 m crouched). Deterministic for one binary on "
                    "one machine: sound is off and cosmetic draws use a private stream when armed. "
                    "Hit zones are the game's geometric defaults, not animated model tags, because "
-                   "rendering is skipped. See ADAPTER.md sections 4 and 6."))
+                   "rendering is skipped. look (contract 1.1) is applied as a rate over the step's 8 frames. "
+                   "See ADAPTER.md sections 4, 6 and 8."))
 
     # ------------------------------------------------------------------ io
     def _send_text(self, line: str) -> None:
@@ -241,7 +284,10 @@ class BlueNebulaAdapter(Adapter):
         events = []
         for e in raw.get("events", []):
             t = e["type"]
-            events.append(make_event(t, int(e["tick"]), e.get("source"), e.get("target"),
+            # the hook names the agent "player"; the contract's agent id is "self" (02:45 addition)
+            src = "self" if e.get("source") == "player" else e.get("source")
+            tgt = "self" if e.get("target") == "player" else e.get("target")
+            events.append(make_event(t, int(e["tick"]), src, tgt,
                                      e.get("amount"), e.get("detail")))
         done, reason = False, None
         if raw.get("intermission"):
@@ -260,7 +306,9 @@ class BlueNebulaAdapter(Adapter):
                       "mutators": raw.get("mutators"), "gamestate": raw.get("gamestate"),
                       "timeremaining_s": raw.get("timeremaining_s"), "frags": p.get("frags"),
                       "deaths": p.get("deaths"), "points": p.get("points"), "team": p.get("team"),
-                      "zoomed": bool(p.get("zoom")), "eye_height_m": float(p["height"]) / UNITS_PER_M,
+                      "zoomed": bool(p.get("zoom")),
+                      "fire_needs_release": bool(0 <= int(p["weap"]) < len(FULLAUTO)
+                                                 and not FULLAUTO[int(p["weap"])]), "eye_height_m": float(p["height"]) / UNITS_PER_M,
                       "eye_height_now": float(p["height"]) / UNITS_PER_M,
                       "hfov_deg": raw.get("curfov"), "state": p["state"], "step": raw.get("step")},
         }

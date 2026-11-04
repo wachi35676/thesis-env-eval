@@ -33,6 +33,8 @@ RT = TOP + "/rt"                         # copy of the release with only the gam
 PRELOAD = TOP + "/ufa_preload.so"        # hook/ufa_preload.c: no internet, per-thread rand()
 WORK_WIN = r"D:\fps-slr\adapters\work\N0036"
 EYE_HEIGHT = 30.0                        # playerbox_stand_viewheight in gs_pmove.c
+# Centre of playerbox_stand (mins z -24, maxs z 40) above the origin that pos reports.
+TARGET_HEIGHT = 8.0
 CG_FOV = 100.0                           # the shipped "fov" cvar, horizontal at 4:3
 ASPECT = 16.0 / 9.0                      # the 1280x720 viewer
 # CalcFov(100, 640, 480), which AdjustFov keeps as the vertical angle on any wider screen.
@@ -56,11 +58,12 @@ set g_autorecord "0"
 set sv_skilllevel "{skill}"
 set g_gametype "dm"
 set g_numbots "{numbots}"
-set g_timelimit "0"
-set g_scorelimit "0"
-set g_maplist "{map}"
-set g_maprotation "0"
 """
+# Pass 3: g_timelimit, g_scorelimit, g_maplist and g_maprotation were set here (0, 0, map, 0),
+# but the gametype init runs the shipped configs/server/gametypes/dm.cfg with EXEC_NOW after this
+# cfg (g_gametypes.cpp:1987-1988), so they never took effect. The shipped dm.cfg values govern:
+# g_timelimit 15, g_scorelimit 0, g_warmup_timelimit 1. The lines are removed so the cfg states
+# only what is in force.
 
 # The shipped client as a viewer: no update check, no master servers, no login, no sound.
 VIEW_CFG = """set cl_checkForUpdate "0"
@@ -185,8 +188,19 @@ class WarsowAdapter(Adapter):
 
     @staticmethod
     def _encode(a: Action) -> list[int]:
-        return [1, a.move, a.turn, a.pitch, a.fire, a.jump, a.crouch, a.next_weapon,
-                int(round(TURN_DEG[a.turn] * 100)), int(round(PITCH_DEG[a.pitch] * 100))]
+        # The hook spreads (dyaw, dpitch) evenly over the step's 8 game frames (a rate, ruling
+        # R10). A continuous look replaces the discrete turn and pitch, which are then 0.
+        if a.look is not None:
+            dy, dp = float(a.look[0]), float(a.look[1])
+        else:
+            dy, dp = TURN_DEG[a.turn], PITCH_DEG[a.pitch]
+        return [1, a.move, 0, 0, a.fire, a.jump, a.crouch, a.next_weapon,
+                int(round(dy * 100)), int(round(dp * 100))]
+
+    @staticmethod
+    def _who(x: Any) -> Any:
+        # The hook names the agent body "agent"; the contract names it "self".
+        return "self" if x == "agent" else x
 
     # ---------------------------------------------------------------- episode
     def reset(self, seed: int) -> dict[str, Any]:
@@ -203,8 +217,8 @@ class WarsowAdapter(Adapter):
         self._fresh = False
         st = self._req(self._encode(action))
         self._last = st
-        evs = [make_event(e["type"], int(e["tick"]) - self._f0, source=e["source"],
-                          target=e["target"] or None, amount=float(e["amount"]) or None,
+        evs = [make_event(e["type"], int(e["tick"]) - self._f0, source=self._who(e["source"]),
+                          target=self._who(e["target"]) or None, amount=float(e["amount"]) or None,
                           detail=e["detail"] or None) for e in st.get("events") or []]
         obs = self._to_canonical(st, evs)
         return obs, obs["events"]
@@ -347,13 +361,15 @@ class WarsowAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=ASPECT,
+            eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,
             notes="Lockstep inside the game module: 8 game frames per step, 133 or 134 ms in turn, "
                   "133.33 ms on average on level.time. Reset relaunches the server with a seeded "
                   "rand(). fov_deg is the vertical angle derived from the shipped fov 100; the "
                   "contract has no zoom action, so it stays constant. extra.eye_height_now follows "
                   "crouch. reload and use do not exist in this game. Warsow has no magazines: "
-                  "ammo_mag is the weapon's ammo count, null for the gunblade's free attack.")
+                  "ammo_mag is the weapon's ammo count, null for the gunblade's free attack. "
+                  "look is applied as a rate, dyaw/8 and dpitch/8 per game frame. "
+                  "game_time_s is level.time, the game module's own clock.")
 
 
 ADAPTER_CLASS = WarsowAdapter

@@ -33,6 +33,9 @@ XVFB_DISPLAY = 353
 VID_W, VID_H = 640, 480
 FRAMES_PER_STEP = 4
 TICRATE = 1.0 / 30.0
+#: Torso centre above origin: centre of the shipped player box, PL_MIN z -24 and PL_MAX z
+#: g_player_maxsz 45 (qcsrc/server/player.qc, cfg/player.in). See ADAPTER.md, "Contract 1.1 pass".
+TARGET_HEIGHT = 10.5
 
 TURN = {0: 0.0, 1: 9.2, 2: -9.2, 3: 27.5, 4: -27.5}     # left increases yaw
 PITCH = {0: 0.0, 1: 9.2, 2: -9.2}
@@ -155,7 +158,15 @@ class RexuizAdapter(Adapter):
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         fwd, side = MOVE.get(action.move, (0, 0))
         imp = IMPULSE_NEXT_WEAPON if action.next_weapon else (IMPULSE_RELOAD if action.reload else 0)
-        raw = self._raw(f"S {TURN.get(action.turn, 0.0)} {PITCH.get(action.pitch, 0.0)} {fwd} {side} "
+        if action.look is not None:
+            # Contract 1.1: the hook's apply_step_frame adds dyaw/4 and dpitch/4 to cl.viewangles
+            # on each of the step's 4 engine frames, a rate and never a snap (ruling R10). +dyaw
+            # raises YAW (left), +dpitch is subtracted from Quake's down-positive pitch (up). The
+            # hook bounds pitch by the shipped in_pitch_min/max (-90/90). turn and pitch are ignored when look is set.
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN.get(action.turn, 0.0), PITCH.get(action.pitch, 0.0)
+        raw = self._raw(f"S {dyaw:.6f} {dpitch:.6f} {fwd} {side} "
                         f"{int(bool(action.fire))} {int(bool(action.jump))} {int(bool(action.crouch))} "
                         f"{int(bool(action.use))} {imp}")
         self._steps += 1
@@ -191,7 +202,7 @@ class RexuizAdapter(Adapter):
                  "actors.los": A, "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
-            eye_height=35.0, aspect=VID_W / VID_H,
+            eye_height=35.0, aspect=VID_W / VID_H, look=True, target_height=TARGET_HEIGHT,
             notes="See ADAPTER.md.")
 
     # ------------------------------------------------------------------ optional
@@ -237,7 +248,7 @@ class RexuizAdapter(Adapter):
             weapon = WEAPONS.get(wnum, f"weapon_{wnum}" if wnum else None)
             me = {"pos": [float(v) for v in s["pos"]],
                   "yaw_deg": wrap_deg(float(ang[1])),
-                  "pitch_deg": max(-90.0, min(90.0, -float(ang[0]))),
+                  "pitch_deg": max(-90.0, min(90.0, -wrap_deg(float(ang[0])))),
                   "vel": [float(v) for v in s["vel"]],
                   "hp": float(s["health"]), "hp_max": float(s["health_limit"]) or None,
                   "armor": float(s["armor"]), "weapon": weapon,

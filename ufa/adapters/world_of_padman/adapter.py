@@ -45,6 +45,10 @@ PMF_DUCKED = 1
 MOVES = {0: (0, 0), 1: (127, 0), 2: (-127, 0), 3: (0, -127), 4: (0, 127)}
 TEAMS = {0: "free", 1: "red", 2: "blue", 3: "spectator"}
 UNITS_PER_M = 32.0                       # 56 unit tall body read as 1.75 m (approximate)
+SELF = "self"                            # the agent in event source and target (contract)
+# Torso centre above an actor's origin: the hit volume is the bbox, MINS_Z -24, maxs z 32
+# standing (16 crouched, bg_pmove.c PM_CheckDuck), whose centre is +4 standing.
+TARGET_HEIGHT = 4.0
 MAX_CLIENTS = 64
 EYE_HEIGHT = 26.0                        # DEFAULT_VIEWHEIGHT in bg_public.h, above the origin
 ASPECT = 4.0 / 3.0
@@ -74,6 +78,7 @@ set bot_nochat 1
 set bot_enable 1
 set com_hunkmegs 128
 set thesis_kticks {kticks}
+set thesis_autorespawn {autorespawn}
 """
 
 
@@ -133,12 +138,16 @@ class WorldOfPadmanAdapter(Adapter):
                     "kticks": 7, "fixedtime": 57, "pointlimit": 0, "timelimit": 0,
                     "connect_timeout": 60.0, "io_timeout": 60.0, "max_steps": 0,
                     "spawn_steps": 60, "bot_settle_steps": 8,
+                    # Pass 3: shipped respawn (own fire/use press, or g_forcerespawn 20 s) is the
+                    # default; auto_respawn=True is an opt-in diagnostic (hook presses attack while dead).
+                    "auto_respawn": False,
                     "argv_prefix": ["setarch", "x86_64", "-R"]}
         self.cfg.update(config or {})
         self._closed = False
         c = self.cfg
         os.makedirs(os.path.join(WORK_WIN, "logs"), exist_ok=True)
-        cfg = CFG.format(**{k: c[k] for k in ("sv_fps", "fixedtime", "gametype", "pointlimit",
+        cfg = CFG.format(autorespawn=1 if c.get("auto_respawn") else 0,
+                         **{k: c[k] for k in ("sv_fps", "fixedtime", "gametype", "pointlimit",
                                               "timelimit", "kticks")})
         run_wsl(f"mkdir -p {HOME}/wop; cat > {HOME}/wop/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n",
                 timeout=30, check=True)
@@ -223,7 +232,13 @@ class WorldOfPadmanAdapter(Adapter):
         up = 127 if a.jump else (-127 if a.crouch else 0)
         buttons = (BUTTON_ATTACK if a.fire else 0) | (BUTTON_USE_HOLDABLE if a.use else 0)
         # id Tech: viewangles yaw grows to the left (as the contract), pitch grows DOWN.
-        return (f"{fwd} {rgt} {up} {TURN_DEG[a.turn]:.2f} {-PITCH_DEG[a.pitch]:.2f} "
+        # A look (contract 1.1) uses the same wire fields; the hook spreads either over the
+        # step's kticks frames as a rate (TB_PushCmd), never one snap (Stage 3H R10).
+        if a.look is not None:
+            dyaw, dpitch = float(a.look[0]), -float(a.look[1])
+        else:
+            dyaw, dpitch = float(TURN_DEG[a.turn]), -float(PITCH_DEG[a.pitch])
+        return (f"{fwd} {rgt} {up} {dyaw:.4f} {dpitch:.4f} "
                 f"{buttons} {1 if a.next_weapon else 0}")
 
     # ---------------------------------------------------------------- episode
@@ -263,40 +278,40 @@ class WorldOfPadmanAdapter(Adapter):
         cn = ag.get("cn")
         ev: list[dict[str, Any]] = []
         if ag.get("shots"):
-            ev.append(make_event(EV_WEAPON_FIRED, t, source=cn, amount=float(ag["shots"]),
+            ev.append(make_event(EV_WEAPON_FIRED, t, source=SELF, amount=float(ag["shots"]),
                                  detail=WEAPONS.get(ag.get("weapon"))))
         if ag.get("hits"):
-            ev.append(make_event(EV_HIT, t, source=cn, target=ag.get("hit_target"),
+            ev.append(make_event(EV_HIT, t, source=SELF, target=ag.get("hit_target"),
                                  amount=float(ag["hits"]), detail={"mod": ag.get("hit_mod")}))
         if ag.get("dmg_out"):
-            ev.append(make_event(EV_DAMAGE_DEALT, t, source=cn, target=ag.get("hit_target"),
+            ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, target=ag.get("hit_target"),
                                  amount=float(ag["dmg_out"]), detail={"mod": ag.get("hit_mod")}))
         if ag.get("dmg_team"):
-            ev.append(make_event(EV_DAMAGE_DEALT, t, source=cn, amount=float(ag["dmg_team"]),
+            ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag["dmg_team"]),
                                  detail={"friendly_fire": True}))
         if ag.get("dmg_in"):
             frm = int(ag.get("dmg_from", -1))
             sd, actor = frm == cn, 0 <= frm < MAX_CLIENTS
-            ev.append(make_event(EV_DAMAGE_TAKEN, t, source=frm if actor else None, target=cn,
+            ev.append(make_event(EV_DAMAGE_TAKEN, t, source=(SELF if sd else frm if actor else None), target=SELF,
                                  amount=float(ag["dmg_in"]),
                                  detail={"mod": ag.get("dmg_mod"), "self_damage": sd,
                                          "hazard": not actor, "self_amount": ag.get("dmg_self")}))
         if ag.get("d_kills"):
-            ev.append(make_event(EV_KILL, t, source=cn, target=ag.get("last_victim"),
+            ev.append(make_event(EV_KILL, t, source=SELF, target=ag.get("last_victim"),
                                  amount=float(ag["d_kills"]), detail={"mod": ag.get("last_mod")}))
         if ag.get("d_deaths"):
             kb = int(ag.get("killed_by", -1))
             actor = 0 <= kb < MAX_CLIENTS
-            ev.append(make_event(EV_DEATH, t, source=kb if actor else None, target=cn,
+            ev.append(make_event(EV_DEATH, t, source=(SELF if kb == cn else kb if actor else None), target=SELF,
                                  amount=float(ag["d_deaths"]),
                                  detail={"mod": ag.get("last_mod"), "suicide": bool(ag.get("d_suicides")),
                                          "hazard": not actor}))
         if ag.get("d_pickups"):
-            ev.append(make_event(EV_PICKUP, t, target=cn, amount=float(ag["d_pickups"])))
+            ev.append(make_event(EV_PICKUP, t, target=SELF, amount=float(ag["d_pickups"])))
         if "pos" in ag:
             alive = bool(ag.get("alive"))
             if alive and self._was_alive is False:
-                ev.append(make_event(EV_RESPAWN, t, target=cn))
+                ev.append(make_event(EV_RESPAWN, t, target=SELF))
             self._was_alive = alive
         inter = bool(st.get("intermission"))
         if inter and not self._inter:
@@ -450,7 +465,7 @@ class WorldOfPadmanAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=ASPECT,
+            eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,
             notes="Lockstep inside qagame; sv_fps 52, 19 ms frames, 7 frames per control step, "
                   "133 ms. Reset relaunches the server process with a seeded rand(). fov_deg is "
                   "the client default cg_fov 90 at 4:3, constant, because the contract has no zoom key. "

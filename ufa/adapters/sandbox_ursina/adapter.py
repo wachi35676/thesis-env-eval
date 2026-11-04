@@ -109,7 +109,7 @@ class SandboxUrsinaAdapter(Adapter):
                  "events.round_start": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=2.0, aspect=16 / 9,
+            eye_height=2.0, aspect=16 / 9, look=True, target_height=-0.55,
             notes="Fixed 1/60 s clock, 8 ticks per control step, no wall-clock game logic. Game units "
                   "(about metres for the 1x1.3 player cube, scale unconfirmed). No ammo, armour, crouch, "
                   "reload or use in this game. Player bullets are hit-scan-like projectiles aimed by the "

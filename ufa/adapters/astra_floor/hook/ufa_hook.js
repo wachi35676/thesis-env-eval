@@ -130,14 +130,35 @@
       ray.far = far; ray.near = near;
       return !(h.length && h[0].distance < dist - 0.05);
     }
-    var lastPos = null, buyList = [];
+    var lastPos = null, buyList = [], prevFire = false;
+    // Aim point above the enemy's pos (feet), read from the game's own hit meshes: the vertical centre of the
+    // world-space bounding box of every hit part except the head. Tracks kind, scale and the crawler's pitched pose.
+    var _c = new V();
+    function aimHeight(e) {
+      var lo = Infinity, hi = -Infinity;
+      g.scene.updateMatrixWorld(true);
+      for (var i = 0; i < e.parts.length; i++) {
+        var m = e.parts[i];
+        if (m.userData.hitZone === 'head' || !m.geometry) continue;
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        var b = m.geometry.boundingBox;
+        for (var c = 0; c < 8; c++) {
+          _c.set(c & 1 ? b.max.x : b.min.x, c & 2 ? b.max.y : b.min.y, c & 4 ? b.max.z : b.min.z).applyMatrix4(m.matrixWorld);
+          if (_c.y < lo) lo = _c.y; if (_c.y > hi) hi = _c.y;
+        }
+      }
+      if (!(hi > lo)) return null;
+      return (lo + hi) / 2 - e.root.position.y;
+    }
+    // Weapons that keep firing while the trigger is held (game.ts frame loop: weaponIndex 1, or the pistol with g18c).
+    function heldAuto() { return g.weaponIndex === 1 || (g.weaponIndex === 0 && !!g.state.g18c); }
     function state() {
       var c = g.camera.position, st = g.state;
       var acts = [];
       for (var k = 0; k < g.enemies.length; k++) {
         var e = g.enemies[k], p = e.root.position;
         acts.push({ id: idOf(e), kind: e.kind, pos: [p.x, p.y, p.z], hp: e.hp, max: e.maxHp, dead: !!e.dead,
-          los: e.dead ? null : los(e), yaw: e.root.rotation.y });
+          los: e.dead ? null : los(e), yaw: e.root.rotation.y, aim: e.dead ? null : aimHeight(e) });
       }
       // pos is the body at the feet (g.feet is the game's own height above the floor); the eye adds 1.7.
       var pos = [c.x, g.feet, c.z];
@@ -149,11 +170,15 @@
         ammo: g.ammo[g.weaponIndex], reserve: g.reserve[g.weaponIndex], reloading: g.reloadTime > 0,
         grenades: st.grenades, medicalKits: st.medicalKits, owned: st.owned.slice(),
         pos: pos, vel: vel, eye_y: c.y, clock: g.elapsed, yaw: g.yaw, pitch: g.pitch, fov: g.camera.fov, aspect: g.camera.aspect,
-        enemies: acts, events: ev, errors: window.__ufaErrors || 0
+        enemies: acts, fireNeedsRelease: !heldAuto(), events: ev, errors: window.__ufaErrors || 0
       };
     }
-    function runFrames(n) {
+    // look = [dyaw_deg, dpitch_deg] is applied as a RATE: 1/n of it before each of the n frames
+    // (contract 1.1, ruling R10). Positive dyaw turns left, which is +game yaw (three.js y-up, YXZ);
+    // positive dpitch looks up, which is +game pitch. applyAimDelta clamps pitch to LOOK_PITCH_LIMIT.
+    function runFrames(n, look) {
       for (var i = 0; i < n; i++) {
+        if (look) g.applyAimDelta(look[1] * DEG / n, look[0] * DEG / n);
         frameN++;
         runFrame((frameN + 1) * FRAME_MS);   // +1: frame 0 ran at FRAME_MS, so every later frame sees dt = 1/60 s
       }
@@ -174,7 +199,7 @@
       reset: function (opts) {
         opts = opts || {};
         // Frame 0 is the clock origin: the game's first frame sees dt = 0.
-        frameN = 0; ev = []; lastPos = null; buyList = opts.buy || [];
+        frameN = 0; ev = []; lastPos = null; prevFire = false; buyList = opts.buy || [];
         g.start(opts.difficulty === 'hard' ? 'hard' : 'normal', {});
         advanceMenus();
         ev = ev.filter(function (x) { return x.type === 'round_start'; });
@@ -184,12 +209,15 @@
       step: function (a) {
         advanceMenus();
         var st = g.state;
+        // when look is set, turn and pitch are 0 and the discrete dyaw/dpitch are ignored
+        var look = (a.look && (a.look[0] || a.look[1])) ? [Number(a.look[0]) || 0, Number(a.look[1]) || 0] : null;
+        // the discrete turn and pitch verbs are a rate too: spread over the step's frames, never one snap (R10)
+        if (!look && (a.dyaw || a.dpitch)) look = [Number(a.dyaw) || 0, Number(a.dpitch) || 0];
         if (st.mode === 'playing') {
           var keys = g.keys;
           keys.delete('KeyW'); keys.delete('KeyS'); keys.delete('KeyA'); keys.delete('KeyD');
           if (a.move === 1) keys.add('KeyW'); else if (a.move === 2) keys.add('KeyS');
           else if (a.move === 3) keys.add('KeyA'); else if (a.move === 4) keys.add('KeyD');
-          if (a.dyaw || a.dpitch) g.applyAimDelta(a.dpitch * DEG, a.dyaw * DEG);
           if (a.jump) { g.handleKeyDown({ code: 'Space', repeat: false }); keys.delete('Space'); }
           if (a.reload) { g.handleKeyDown({ code: 'KeyR', repeat: false }); keys.delete('KeyR'); }
           if (a.use) { g.handleKeyDown({ code: 'KeyQ', repeat: false }); keys.delete('KeyQ'); }
@@ -197,9 +225,13 @@
             var own = g.state.owned, n = own.length;
             for (var j = 1; j < n; j++) { var ix = (g.weaponIndex + j) % n; if (own[ix]) { g.equipWeapon(ix); break; } }
           }
-          if (a.fire) { g.shooting = true; g.shoot(); } else g.shooting = false;
-        }
-        runFrames(FRAMES_PER_STEP);
+          // As shipped input: a press on the 0 to 1 edge (mousedown), held while fire stays 1 (the game's frame
+          // loop repeats automatic weapons), released on 1 to 0 (mouseup).
+          if (a.fire) { if (!prevFire) { g.shooting = true; g.shoot(); } }
+          else if (prevFire) g.shooting = false;
+          prevFire = !!a.fire;
+        } else prevFire = false;
+        runFrames(FRAMES_PER_STEP, st.mode === 'playing' ? look : null);
         return out();
       },
       render: function () {

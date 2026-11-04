@@ -14,7 +14,7 @@
 // Commands:
 //   reset <seed> <mode> <skill> <map>      load <map> in game mode <mode> through the game's own
 //                                          map-change path, srand(seed), reply with state
-//   step <move> <strafe> <dyaw> <dpitch> <fire> <jump> <weapon> <render_every>
+//   step <move> <strafe> <dyaw> <dpitch> <fire> <jump> <weapon> <render_every> [<look>]
 //                                          one control step; dyaw/dpitch in Cube degrees
 //   shot <path>                            render one frame and write it as binary PPM
 //   quit
@@ -346,13 +346,17 @@ static void do_reset(int seed, int mode, int sk, const char *map)
     snap_all();
 }
 
-static void do_step(int mv, int st, float dyaw, float dpitch, int fire, int jump, int weap, int render_every)
+static void do_step(int mv, int st, float dyaw, float dpitch, int fire, int jump, int weap, int render_every, int look)
 {
     ufa_events.clear();
-    if(player1->state != CS_DEAD && !intermission)
+    bool live = player1->state != CS_DEAD && !intermission;
+    if(live)
     {
         player1->move = mv; player1->strafe = st;
-        player1->yaw += dyaw; player1->pitch += dpitch;
+        // contract 1.1 and pass 3: every view change, look AND the discrete turn and pitch
+        // verbs, is a RATE applied as dyaw/8, dpitch/8 before each of the step's 8 engine
+        // frames (ruling R10); no one-frame snap. The look flag is kept for the record only.
+        (void)look;
         fixplayer1range();
     }
     else { player1->move = player1->strafe = 0; }
@@ -364,6 +368,11 @@ static void do_step(int mv, int st, float dyaw, float dpitch, int fire, int jump
     for(int f = 0; f < 8; f++)
     {
         int ms = total / 8 + (f < total % 8 ? 1 : 0);
+        if(live && player1->state != CS_DEAD && !intermission)
+        {
+            player1->yaw += dyaw / 8.0f; player1->pitch += dpitch / 8.0f;
+            fixplayer1range();   // Cube's own pitch limit, +-90
+        }
         ufa_frame(ms, f % render_every == 0);
         if(f == 0) jumpn(false);   // a press, not a hold
     }
@@ -419,9 +428,9 @@ void ufa_hook_main()
         }
         else if(!strcmp(cmd, "step"))
         {
-            int mv = 0, st = 0, fire = 0, jump = 0, weap = 0, re = 8; float dy = 0, dp = 0;
-            sscanf(line.c_str(), "%*s %d %d %f %f %d %d %d %d", &mv, &st, &dy, &dp, &fire, &jump, &weap, &re);
-            do_step(mv, st, dy, dp, fire, jump, weap, re);
+            int mv = 0, st = 0, fire = 0, jump = 0, weap = 0, re = 8, lk = 0; float dy = 0, dp = 0;
+            sscanf(line.c_str(), "%*s %d %d %f %f %d %d %d %d %d", &mv, &st, &dy, &dp, &fire, &jump, &weap, &re, &lk);
+            do_step(mv, st, dy, dp, fire, jump, weap, re, lk);
             ufa_send(state_json());
         }
         else if(!strcmp(cmd, "shot"))

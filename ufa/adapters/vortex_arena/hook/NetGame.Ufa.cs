@@ -37,6 +37,14 @@ public sealed partial class NetGame
     private int _ufaButtons, _ufaImpulse;
     private NVec3 _ufaAng0, _ufaAng1;     // view angles at the start / end of the step
     private bool _ufaFirstTick;
+    // pass 3: the client view angle the hook last commanded. If shipped code changes _viewAngles between two
+    // samples (the respawn view snap to the spawn spot's facing, a teleporter or warpzone snap), the hook keeps
+    // that change instead of overwriting it, as the shipped input path does.
+    private NVec3 _ufaLastAng;
+    private bool _ufaHaveLast, _ufaSnapped;
+    private int _ufaSnapCount;
+    private NVec3 _ufaPreSnapServer;      // server view angle when the snap was seen
+    private bool _ufaZeroViewDiag;        // opt-in diagnostic (mark with "zero_view": true): old pass 2 behaviour
     private readonly List<Dictionary<string, object?>> _ufaEvents = new();
     private readonly Dictionary<int, float> _ufaPrevHp = new();
     private readonly Dictionary<int, bool> _ufaPrevAlive = new();
@@ -60,7 +68,7 @@ public sealed partial class NetGame
             if (!ReferenceEquals(actor, LocalServerPlayer)) return;
             _ufaShots++;
             Weapon? wp = actor is Player p && p.ActiveWeaponId >= 0 ? Weapons.ById(p.ActiveWeaponId) : null;
-            _ufaEvents.Add(Ev("weapon_fired", "agent", null, 1f, wp?.NetName ?? ""));
+            _ufaEvents.Add(Ev("weapon_fired", "self", null, 1f, wp?.NetName ?? ""));
         };
         UfaProbe.Damage = (attacker, targ, amount, deathType) =>
         {
@@ -72,13 +80,13 @@ public sealed partial class NetGame
             {
                 bool friendly = targ.Team > 0 && targ.Team == me.Team;
                 _ufaHits++; _ufaDmgDealt += amount;
-                _ufaEvents.Add(Ev("hit", "agent", $"actor{targ.Index}", amount, friendly ? "friendly_fire:" + deathType : deathType));
-                _ufaEvents.Add(Ev("damage_dealt", "agent", $"actor{targ.Index}", amount, friendly ? "friendly_fire:" + deathType : deathType));
+                _ufaEvents.Add(Ev("hit", "self", $"actor{targ.Index}", amount, friendly ? "friendly_fire:" + deathType : deathType));
+                _ufaEvents.Add(Ev("damage_dealt", "self", $"actor{targ.Index}", amount, friendly ? "friendly_fire:" + deathType : deathType));
             }
             else if (tMe)
             {
                 string det = aMe ? "self_damage:" + deathType : (attacker is Player ? "enemy:" + deathType : "hazard_or_world:" + deathType);
-                _ufaEvents.Add(Ev("damage_taken", aMe ? "agent" : ActorName(attacker), "agent", amount, det));
+                _ufaEvents.Add(Ev("damage_taken", aMe ? "self" : ActorName(attacker), "self", amount, det));
             }
         };
         UfaProbe.Killed = (victim, attacker, deathType) =>
@@ -90,13 +98,13 @@ public sealed partial class NetGame
             {
                 _ufaDeathsTotal++;
                 string det = aMe ? "suicide:" + deathType : (attacker is Player ? "killed_by_enemy:" + deathType : "hazard_or_world:" + deathType);
-                _ufaEvents.Add(Ev("death", aMe ? "agent" : ActorName(attacker), "agent", 0f, det));
+                _ufaEvents.Add(Ev("death", aMe ? "self" : ActorName(attacker), "self", 0f, det));
             }
             else if (aMe)
             {
                 bool friendly = victim.Team > 0 && victim.Team == me.Team;
-                if (friendly) { _ufaEvents.Add(Ev("kill", "agent", $"actor{victim.Index}", 1f, "friendly_fire_not_credited:" + deathType)); }
-                else { _ufaKillsTotal++; _ufaEvents.Add(Ev("kill", "agent", $"actor{victim.Index}", 1f, deathType)); }
+                if (friendly) { _ufaEvents.Add(Ev("kill", "self", $"actor{victim.Index}", 1f, "friendly_fire_not_credited:" + deathType)); }
+                else { _ufaKillsTotal++; _ufaEvents.Add(Ev("kill", "self", $"actor{victim.Index}", 1f, deathType)); }
             }
             else _ufaOtherKills++;
         };
@@ -190,6 +198,14 @@ public sealed partial class NetGame
             if (cmd == "mark")
             {   // rebase the tick counter and the event/score baselines (adapter calls this once an episode has settled)
                 _ufaTick = 0; _ufaResetTime = now; _ufaEvents.Clear();
+                // pass 3: the shipped respawn view snap (SpawnSystem FixAngle) is now honoured by UfaSample, so the
+                // episode starts facing the spawn spot, as shipped. Zeroing the view is kept only as an opt-in diagnostic.
+                _ufaZeroViewDiag = r.TryGetProperty("zero_view", out var zv) && zv.ValueKind == JsonValueKind.True;
+                if (_ufaZeroViewDiag)
+                {
+                    _viewAngles = NVec3.Zero; LocalServerPlayer.ViewAngles = NVec3.Zero;
+                    _ufaLastAng = NVec3.Zero; _ufaHaveLast = true; _ufaSnapped = false;
+                }
                 UfaSnapshotBaselines();
                 _ufaKillsTotal = 0; _ufaDeathsTotal = 0; _ufaShots = 0; _ufaHits = 0; _ufaDmgDealt = 0;
                 Send(UfaObservation(false));
@@ -212,9 +228,22 @@ public sealed partial class NetGame
                 float dyaw = (float)a.GetProperty("dyaw").GetDouble();     // deg, + = left (ccw)
                 float dpitch = (float)a.GetProperty("dpitch").GetDouble(); // deg, + = up
                 NVec3 va = LocalServerPlayer.ViewAngles;
+                // pass 3: after a shipped view snap the server angle may still trail it by a tick; start from the
+                // snapped client view then, so the snap is not undone. Otherwise unchanged (server angle).
+                // The snap stays pending until the server has applied a command issued after it (while the match
+                // countdown freezes the player the server angle does not move at all).
+                // First step of the session: the shipped client view (already snapped to the spawn facing if the
+                // spawn ran before the hook's first sample) is the start, not the server angle.
+                if (!_ufaHaveLast) va = _viewAngles;
+                else if (_ufaSnapped)
+                {
+                    bool serverStale = MathF.Abs(va.X - _ufaPreSnapServer.X) < 1e-3f && MathF.Abs(va.Y - _ufaPreSnapServer.Y) < 1e-3f;
+                    if (serverStale) va = _viewAngles; else _ufaSnapped = false;
+                }
                 _ufaAng0 = new NVec3(va.X, va.Y, 0f);
-                // Quake angles: x + = down, y + = left (ccw)
-                float px = Math.Clamp(va.X - dpitch, -89f, 89f);
+                // Quake angles: x + = down, y + = left (ccw). Pass 3: clamp to the shipped in_pitch_min/max
+                // (DP +-90) instead of the hook's own +-89.
+                float px = Math.Clamp(va.X - dpitch, _pitchMinCv, _pitchMaxCv);
                 _ufaAng1 = new NVec3(px, va.Y + dyaw, 0f);
                 _ufaT0 = now; _ufaTarget = now + n * VortexArena.Engine.Simulation.SimulationLoop.TicRate;
                 _ufaRunning = true; _ufaFirstTick = true;
@@ -243,10 +272,21 @@ public sealed partial class NetGame
         cmd = default;
         if (!UfaOn || !_ufaRunning || _serverWorld is null) return false;
         const float tic = VortexArena.Engine.Simulation.SimulationLoop.TicRate;
+        if (_ufaHaveLast && (MathF.Abs(_viewAngles.X - _ufaLastAng.X) > 1e-3f || MathF.Abs(_viewAngles.Y - _ufaLastAng.Y) > 1e-3f))
+        {   // shipped code moved the view since the last sample (respawn or teleporter snap): keep it and shift
+            // the rest of this step's even spread by the same offset
+            NVec3 off = new NVec3(_viewAngles.X - _ufaLastAng.X, _viewAngles.Y - _ufaLastAng.Y, 0f);
+            _ufaAng0 += off; _ufaAng1 += off;
+            _ufaAng0.X = Math.Clamp(_ufaAng0.X, _pitchMinCv, _pitchMaxCv);
+            _ufaAng1.X = Math.Clamp(_ufaAng1.X, _pitchMinCv, _pitchMaxCv);
+            if (!_ufaSnapped) _ufaPreSnapServer = LocalServerPlayer!.ViewAngles;
+            _ufaSnapped = true; _ufaSnapCount++;
+        }
         float prog = (_serverWorld.Simulation.Time - _ufaT0 + tic) / Math.Max(1e-6f, _ufaTarget - _ufaT0);
         prog = Math.Clamp(prog, 0f, 1f);
         NVec3 ang = NVec3.Lerp(_ufaAng0, _ufaAng1, prog);
         _viewAngles = ang;
+        _ufaLastAng = ang; _ufaHaveLast = true;
         int impulse = _ufaFirstTick ? _ufaImpulse : 0;
         int buttons = _ufaButtons;
         if (!_ufaFirstTick) buttons &= ~(int)InputButtons.Jump;   // jump is a press
@@ -260,6 +300,17 @@ public sealed partial class NetGame
         return true;
     }
 
+    // pass 3: true when the held weapon's primary fires once per press, read from the game's own state.
+    // Devastator: rl_release latch unless g_balance_devastator_guidestop is set (Devastator.cs WrThink).
+    // Crylink: crylink_waitrelease blocks a new volley while held when joinspread != 0 and shots > 1
+    // (Crylink.cs WrThink and Attack). Every other primary refires while held.
+    private static bool UfaNeedsRelease(Weapon? wep)
+    {
+        if (wep is Devastator) return Api.Cvars.GetFloat("g_balance_devastator_guidestop") == 0f;
+        if (wep is Crylink c) return c.PrimaryJoinSpread != 0f && c.Primary.Shots > 1;
+        return false;
+    }
+
     // ---- observation ----------------------------------------------------------------------------------------
     private Dictionary<string, object?> UfaObservation(bool isStep)
     {
@@ -269,7 +320,7 @@ public sealed partial class NetGame
         bool alive = !me.IsDead && me.Health > 0f;
         var evs = new List<Dictionary<string, object?>>(_ufaEvents);
         _ufaEvents.Clear();
-        if (isStep && !_ufaPrevMyAlive && alive) evs.Add(Ev("respawn", "agent", "agent", 0f, ""));
+        if (isStep && !_ufaPrevMyAlive && alive) evs.Add(Ev("respawn", "self", "self", 0f, ""));
         var actors = new List<object>();
         NVec3 eye = me.Origin + me.ViewOfs;
         foreach (var p in w.Clients.PlayersSnapshot)
@@ -315,8 +366,11 @@ public sealed partial class NetGame
             ["weapon"] = wep?.NetName, ["ammo_mag"] = null, ["ammo_reserve"] = hasAmmo ? (object)ammo : null,
             ["alive"] = alive, ["crouched"] = me.IsDucked, ["fov_deg"] = vfov,
         };
+        float? chestProbe = null;
+        foreach (var p0 in w.Clients.PlayersSnapshot) { if (!ReferenceEquals(p0, me)) { chestProbe = 0.5f * (p0.Mins.Z + p0.Maxs.Z); break; } }
         var extra = new Dictionary<string, object?>
         {
+            ["target_chest_above_pos"] = chestProbe, ["eye_ofs_z"] = me.ViewOfs.Z, ["mins_z"] = me.Mins.Z, ["maxs_z"] = me.Maxs.Z,
             ["map"] = w.MapName ?? "", ["eye_height_now"] = me.ViewOfs.Z, ["sim_time"] = simNow, ["on_ground"] = me.OnGround,
             ["frags"] = me.Frags, ["kills_total"] = _ufaKillsTotal, ["other_kills_total"] = _ufaOtherKills, ["deaths_total"] = _ufaDeathsTotal,
             ["shots"] = _ufaShots, ["hits"] = _ufaHits, ["damage_dealt_total"] = _ufaDmgDealt,
@@ -326,6 +380,8 @@ public sealed partial class NetGame
             ["match_warmup"] = (_client is not null && _client.MatchWarmup),
             ["server_frozen"] = (_client is not null && _client.HasMatchState && !_client.MatchWarmup && _client.LatestServerTime < _client.MatchStartTime),
             ["players"] = w.Clients.PlayersSnapshot.Length,
+            ["fire_needs_release"] = UfaNeedsRelease(wep),
+            ["view_snaps_kept"] = _ufaSnapCount, ["zero_view_diag"] = _ufaZeroViewDiag,
         };
         return new Dictionary<string, object?>
         {

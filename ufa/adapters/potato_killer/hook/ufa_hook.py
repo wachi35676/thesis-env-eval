@@ -10,7 +10,7 @@ Device (pygame OpenGL window on the Xvfb display) and Game state, and then drive
 simulation has no wall clock in it. The hook serves newline-delimited JSON on
 127.0.0.1:<port>.
 
-Commands (one per line):  reset <seed> | step <move> <turn> <pitch> <fire> <jump> <render>
+Commands (one per line):  reset <seed> | step <move> <turn> <pitch> <fire> <jump> <render> [<dyaw_deg> <dpitch_up_deg>]
                           | draw | close
 """
 import json
@@ -122,6 +122,13 @@ class Hook:
         g.enemies = []
         g.blood = []
         p.setmove(0, 0)
+        # Player.reset() leaves the weapon reload timer alone (shipped behaviour, the default), so
+        # after an episode a throw can be possible at step 1 but not on a fresh launch.
+        # Opt-in diagnostic UFA_RESET_WEAPON_TIMER=1 restores the launch state.
+        if os.environ.get("UFA_RESET_WEAPON_TIMER") == "1":
+            for wp in p.weapons:
+                wp.t, wp.a, wp.hold = 0, 0, False
+        self.fire_prev = 0
         self.eid, self.next_eid = {}, 1
         self.tick, self.t_game = 0, 0.0
         # one zero-length tick so the player is snapped onto the terrain
@@ -132,7 +139,7 @@ class Hook:
         self.alive_prev = {}
         return self._raw([["round_start", 0, "", -1, 0]])
 
-    def step(self, move, turn, pitch, fire, jump, render):
+    def step(self, move, turn, pitch, fire, jump, render, dyaw=0.0, dpitch_up=0.0):
         g, p = self.game, self.p
         events = []
         before = (p.pos.x, p.pos.y, p.pos.z)
@@ -144,19 +151,31 @@ class Hook:
         else:
             p.setmove(0, 0)
         yaw = {1: SLOW_DEG, 2: -SLOW_DEG, 3: FAST_DEG, 4: -FAST_DEG}.get(turn, 0.0)
-        p.ax += math.radians(yaw)                       # left turn increases ax (= canonical yaw)
-        dpitch = {1: -PITCH_DEG, 2: PITCH_DEG}.get(pitch, 0.0)   # native ay > 0 looks down
-        p.ay = clamp(p.ay + math.radians(dpitch), -math.pi / 2, math.pi / 2)
+        # discrete turn / pitch verbs are spread over the step's ticks like look (ruling R10):
+        # left turn increases ax (= canonical yaw); native ay > 0 looks down.
+        dpitch = {1: -PITCH_DEG, 2: PITCH_DEG}.get(pitch, 0.0)
+        # continuous look (contract 1.1): a RATE, an equal share per engine tick (never one snap).
+        # +dyaw = left = native ax grows; +dpitch = up = native ay falls (ay > 0 looks down).
+        look_ax = math.radians(dyaw + yaw) / SUBTICKS
+        look_ay = (math.radians(dpitch) - math.radians(dpitch_up)) / SUBTICKS
         n_knives = sum(1 for c in g.children if isinstance(c, KnifeProj))
         if jump:
             g.press("space")
-        if fire:
-            g.press("mouse 1")       # Knife.start (hold)
-            g.release("mouse 1")     # Knife.end: throws if the reload time (0.2 s) has passed
+        # Shipped input: button down = Knife.start (hold, wind up), button up = Knife.end, which
+        # throws if the 0.2 s reload has passed. Press on 0->1, hold while 1, release on 1->0.
+        fire = 1 if fire else 0
+        if fire and not self.fire_prev:
+            g.press("mouse 1")
+        elif self.fire_prev and not fire:
+            g.release("mouse 1")
             nk = sum(1 for c in g.children if isinstance(c, KnifeProj))
             if nk > n_knives:
                 events.append(["weapon_fired", 1, "knife", -1, self.tick + 1])
+        self.fire_prev = fire
         for _k in range(SUBTICKS):
+            if look_ax or look_ay:
+                p.ax += look_ax
+                p.ay = clamp(p.ay + look_ay, -math.pi / 2, math.pi / 2)
             g.update(DT)
             self.tick += 1
             self.t_game += DT
@@ -225,7 +244,8 @@ def main():
                 out = hook.reset(int(w[1]))
             elif w[0] == "step":
                 a = [int(x) for x in w[1:7]]
-                out = hook.step(*a)
+                lk = [float(x) for x in w[7:9]]
+                out = hook.step(*a, *lk)
             elif w[0] == "draw":
                 hook.draw()
                 out = {"ok": 1}

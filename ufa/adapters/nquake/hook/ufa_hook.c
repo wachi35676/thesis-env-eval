@@ -45,7 +45,7 @@ typedef struct
 
 static struct
 {
-	int armed, fd, listener, bots, skill, frames, tick, fi, ready, pace, first_obs;
+	int armed, fd, listener, bots, skill, frames, tick, fi, ready, pace, first_obs, auto_respawn;
 	float t0, yaw, pitch;
 	float a_dyaw, a_dpitch;
 	int a_fwd, a_side, a_fire, a_jump, a_imp;
@@ -74,6 +74,8 @@ void ufa_init(void)
 	U.armed = 1;
 	U.bots = getenv("UFA_BOTS") ? atoi(getenv("UFA_BOTS")) : 3;
 	U.skill = getenv("UFA_SKILL") ? atoi(getenv("UFA_SKILL")) : 5;
+	/* Opt-in diagnostic only: the hook presses jump for the dead agent. Off by default (shipped respawn). */
+	U.auto_respawn = getenv("UFA_AUTO_RESPAWN") ? atoi(getenv("UFA_AUTO_RESPAWN")) : 0;
 	U.listener = socket(AF_INET, SOCK_STREAM, 0);
 	setsockopt(U.listener, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
 	memset(&a, 0, sizeof(a));
@@ -468,10 +470,16 @@ void ufa_agent_cmd(gedict_t *p)
 			U.yaw += 360;
 		}
 	}
-	if (ISDEAD(p))
+	if (ISDEAD(p) && U.auto_respawn)
 	{
-		/* The game respawns on a fresh button press once the body may respawn. */
+		/* Opt-in diagnostic: press jump on alternate frames once the body may respawn. */
 		buttons = (p->s.v.deadflag == DEAD_RESPAWNABLE && (framecount & 1)) ? 2 : 0;
+	}
+	else if (ISDEAD(p))
+	{
+		/* Shipped respawn: the policy's own fire and jump buttons reach PlayerDeathThink, which waits
+		   for every button released and then a fresh press, or respawns by itself after 5 s. */
+		buttons = U.ready ? ((U.a_fire ? 1 : 0) | (U.a_jump ? 2 : 0)) : 0;
 	}
 	else if (U.ready)
 	{

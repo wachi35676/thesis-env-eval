@@ -29,6 +29,11 @@ WORK_WSL = "/mnt/d/fps-slr/adapters/work/R29142"
 FOV_V_DEG = 70.0          # m4_perspective_to_clip(view, 70, ...) in gfx_end, vertical
 EYE_HEIGHT = 0.5          # m4_translate_y(&mtx_head, 0.5f) in player_update
 HP_MAX = 10.0             # player_new
+# Torso centre above a monster's pos (its feet): the game aims its own shots and the hook's
+# los at pos + size.y / 2 (monster.h 108, 165). size.y is sprite height / 32 and varies per
+# monster; 0.375 is the median (and the maximum) of size.y / 2 over 538 live monsters of seeds 1 to 3 after 5 steps (ADAPTER.md, pass 2).
+# It is only the fallback: every actor now carries its own aim_height (pass 3).
+TARGET_HEIGHT = 0.375
 WIDTH, HEIGHT = 800, 600  # SDL_CreateWindow in gfx_init
 MEMGUARD = r"D:\fps-slr\adapters\memguard.ps1"
 
@@ -97,8 +102,15 @@ class QuestForNothingAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         # Radians times 1000 is the unit of the game's mouse path; left and up are positive here
-        yaw = math.radians(TURN_DEG[action.turn]) * 1000.0
-        pitch = math.radians(PITCH_DEG[action.pitch]) * 1000.0
+        # The hook spreads the value evenly over the step's 16 ticks (yaw/16 per game_update),
+        # so a look is a rate, never one-tick assignment (ruling R10). The game clamps pitch
+        # to +-90 deg itself (player_update, f_clamp of look.x).
+        if action.look is not None:
+            yaw = math.radians(float(action.look[0])) * 1000.0
+            pitch = math.radians(float(action.look[1])) * 1000.0
+        else:
+            yaw = math.radians(TURN_DEG[action.turn]) * 1000.0
+            pitch = math.radians(PITCH_DEG[action.pitch]) * 1000.0
         render = 1 if self.config.get("render") else 0
         raw = self._cmd(f"step {action.move} {yaw:.5f} {pitch:.5f} {action.fire} "
                         f"{action.jump} {render}")
@@ -134,7 +146,8 @@ class QuestForNothingAdapter(Adapter):
                  "events": "derived", "episode": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=WIDTH / HEIGHT,
+            eye_height=EYE_HEIGHT, aspect=WIDTH / HEIGHT, look=True,
+            target_height=TARGET_HEIGHT,
             notes=("Single player against monsters (enemy_ai). pos is the feet. Units are the "
                    "game's own: a maze cell is 2 units and the walk speed is 2 units/s; the "
                    "metric scale is unknown. There is one gun with no ammunition and no reload. "
@@ -176,9 +189,17 @@ class QuestForNothingAdapter(Adapter):
         for i, (mx, my, mz, health, live, los, state, height) in enumerate(raw["a"]):
             name = MONSTER_STATES.get(int(state), str(state))
             counts[name] = counts.get(name, 0) + 1
+            # aim_height (pass 3): the centre of this monster's own hit quad, size.y / 2 above
+            # its feet, the point the game itself aims at (monster.h 108, 165). The quad spans 0
+            # to size.y (mtx_sprite, monster.h 264-266), size.y = body_height / 32 with
+            # body_height in [12, 32] px (monster_sprite.h 83), so size.y / 2 runs 0.1875 to 0.5
+            # and the shared TARGET_HEIGHT 0.375 sits on the top edge of the smallest monster.
+            # The centre column is opaque on every row (radius >= 1, monster_sprite.h 125-140),
+            # so the hit test's alpha >= 0.9 (player.h 212) passes at this point.
             actors.append({"id": i, "kind": "enemy_ai", "team": "monsters",
                            "pos": native_to_canonical(mx, my, mz), "hp": float(health),
-                           "alive": bool(live), "hostile": True, "los": bool(los)})
+                           "alive": bool(live), "hostile": True, "los": bool(los),
+                           "aim_height": round(float(height) / 2.0, 5)})
 
         events = []
         for etype, amount, target, ev_tick in raw["ev"]:

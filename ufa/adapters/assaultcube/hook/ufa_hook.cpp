@@ -51,6 +51,7 @@ static int ufa_listen = -1, ufa_conn = -1;
 static std::string ufa_inbuf;
 static long long ufa_step_index = 0, ufa_tick = 0;
 static int ufa_reset_millis = 0;
+static int ufa_prev_fire = 0;   // pass 3: last step's fire, for press/release edges
 static bool ufa_mapstarted = false;
 static std::string ufa_events;
 static float ufa_fps = 60.0f;
@@ -269,7 +270,8 @@ static void ent_json(std::string &s, playerent *d, bool self)
         bool l = d->state == CS_ALIVE && raycubelos(player1->o, d->o, 0.0f);
         app(s, ",\"los\":%d", l ? 1 : 0);
     }
-    else app(s, ",\"shots\":%d,\"onfloor\":%d", shots_now(), d->onfloor ? 1 : 0);
+    else app(s, ",\"shots\":%d,\"onfloor\":%d,\"needs_release\":%d", shots_now(), d->onfloor ? 1 : 0,
+             (g >= 0 && (!guns[g].isauto || burstshotssettings[g] > 0)) ? 1 : 0);   // one shot per press, or throw on release
     s += "}";
 }
 
@@ -365,6 +367,7 @@ static void do_reset(int seed, int mode, int nbots, const char *skill, const cha
     ufa_step_index = 0;
     ufa_tick = 0;
     ufa_reset_millis = lastmillis;
+    ufa_prev_fire = 0; player1->attacking = false;
     ufa_events.clear();
     p_shots = shots_now();
 }
@@ -373,15 +376,21 @@ static void do_step(int mv, int st, float dyaw, float dpitch, int fire, int jump
 {
     ufa_events.clear();
     if(!render) clearheads();
+    bool spread = false;
     if(player1->state == CS_ALIVE && !intermission)
     {
         player1->move = mv; player1->strafe = st;
-        player1->yaw += dyaw; player1->pitch += dpitch;
-        fixcamerarange(player1);
+        // contract 1.1: the view change is applied as a RATE, spread evenly over the step's
+        // 8 engine frames below (ruling R10), never assigned in one frame.
+        spread = true;
         crouch(cr != 0);
         if(rl) tryreload(player1);
         if(weap) { int one = 1; keypressed = keyms.access(-1); shiftweapon(&one); keypressed = NULL; }   // shiftweapon() only acts inside a key press
-        player1->attacking = fire != 0;
+        // pass 3: fire is an EDGE, as the shipped attack(bool) key binding is (physics.cpp attack()):
+        // press on 0->1, leave the game's own value alone while held (a non auto weapon clears it
+        // after one shot, weapon.cpp:1405, and stays clear), release on 1->0 (a grenade throws then).
+        if(fire && !ufa_prev_fire) player1->attacking = true;
+        else if(!fire && ufa_prev_fire) player1->attacking = false;
         jumpn(jump != 0);
     }
     else
@@ -390,11 +399,17 @@ static void do_step(int mv, int st, float dyaw, float dpitch, int fire, int jump
         player1->attacking = false;
         if(player1->state == CS_DEAD) tryrespawn();   // the game's own respawn path (respects its delay)
     }
+    ufa_prev_fire = fire != 0;
     int total = step_ms(ufa_step_index);
     ufa_step_index++;
     for(int f = 0; f < 8; f++)
     {
         int ms = total / 8 + (f < total % 8 ? 1 : 0);
+        if(spread && player1->state == CS_ALIVE)
+        {
+            player1->yaw += dyaw / 8.0f; player1->pitch += dpitch / 8.0f;
+            fixcamerarange(player1);   // the game's own pitch clamp (MAXPITCH 90) and yaw wrap
+        }
         ufa_frame(ms, render && f == 7);
         if(f == 0) jumpn(false);   // a press, not a hold
     }

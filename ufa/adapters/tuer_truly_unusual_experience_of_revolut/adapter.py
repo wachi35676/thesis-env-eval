@@ -31,6 +31,7 @@ MIRROR = "/var/tmp/ufa-R61990"
 OVERLAY_WORK = Path(r"D:\fps-slr\adapters\work\R61990\overlay\ufa-overlay.jar")
 DEV = Path(r"D:\fps-slr\adapters\work\R61990\dev")
 EYE = 0.5
+TARGET_HEIGHT = 0.41    # measured soldier world-bound centre above the floor (pos z 0), see ADAPTER.md "Contract 1.1 pass"
 MAIN = "engine.service.Ardor3DGameServiceProvider"
 
 
@@ -62,7 +63,8 @@ class TuerAdapter(Adapter):
         raise RuntimeError(f"launch failed three times: {last}")
 
     def _launch_once(self, config: Mapping[str, Any] | None) -> None:
-        self.config = {"level": "1", "preroll": 1, "draw_every": 1000000, "max_steps": 0,
+        self.config = {"level": "1", "preroll": 0,   # pass 3: shipped start is the default; 1 is an opt-in diagnostic
+                        "draw_every": 1000000, "max_steps": 0,
                        "connect_timeout": 60.0, "boot_timeout": 240.0, **(config or {})}
         r = run_wsl(f"test -f {MIRROR}/ufa-overlay.jar && test -x {MIRROR}/tuer/jre/bin/java && echo ok")
         if "ok" not in r.stdout or not OVERLAY_WORK.exists():
@@ -101,7 +103,10 @@ class TuerAdapter(Adapter):
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         d = action.to_dict()
         a = [d[k] for k in ("move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use", "next_weapon")]
-        obs = self._to_canonical(self._call({"cmd": "step", "a": a}, 60.0))
+        msg: dict[str, Any] = {"cmd": "step", "a": a}
+        if action.look is not None:     # contract 1.1: applied by the hook as a rate over 8 frames
+            msg["look"] = [float(action.look[0]), float(action.look[1])]
+        obs = self._to_canonical(self._call(msg, 60.0))
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -129,8 +134,10 @@ class TuerAdapter(Adapter):
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE, aspect=640 / 360, turn_deg={"slow": 9.167, "fast": 27.5},
+            look=True, target_height=TARGET_HEIGHT,
             notes="Xvfb + llvmpipe, virtual clock, 8 frames per step, drawing skipped between screenshots. No jump, and crouch and use are empty in "
-                  "the shipped game. A scripted preroll collects ammunition and weapons on reset.")
+                  "the shipped game. The episode starts as shipped, unarmed; config preroll=1 is an opt-in diagnostic that scripts "
+                  "the pickup of ammunition and two weapons on reset.")
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._ch is None or self._xvfb is None:
@@ -151,7 +158,8 @@ class TuerAdapter(Adapter):
         x, y, z = raw["loc"]
         dx, dy, dz = raw["dir"]
         tick = int(raw["tick"])
-        t = tick / 60.0
+        # game time from the game's own ApplicativeTimer (GameState.timer), relative to the reset obs
+        t = float(raw["gt"]) if raw.get("gt") is not None else tick / 60.0
         pos = [x, -z, 0.0]
         vel = None
         if self._prev_pos is not None and t > self._prev_t:

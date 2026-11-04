@@ -13,7 +13,8 @@ Config keys (``launch(config=...)`` / ``--config``):
   start_day    the day number to start on (default 1)
   god_mode     the game's own testing switch: survivors take no damage (default false)
   themes       false makes every night plain (default true)
-  start_weapon "pistol" (default: drawn before tick 0) or "knife" (the game's own spawn state)
+  start_weapon "knife" (default, the game's own spawn state) or "pistol" (opt-in diagnostic: the pistol is drawn
+               through the game's slot command before tick 0)
   max_steps    0 = until the survivor dies or the run ends; else an episode cap
 """
 from __future__ import annotations
@@ -122,7 +123,7 @@ class SurviveTheNightAdapter(Adapter):
                  "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=1.62, aspect=16 / 9,
+            eye_height=1.62, aspect=16 / 9, look=True, target_height=1.0,
             notes=("The game's own server Game runs in one Node process, driven through the shipped binary "
                    "protocol on a virtual clock. fov_deg is the client camera's fixed 75 deg vertical. "
                    "actors.los is the game's own zombie clearLine from the survivor's current eye, evaluated "

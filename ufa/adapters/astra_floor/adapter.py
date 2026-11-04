@@ -52,6 +52,7 @@ EDGE_CANDIDATES = [
 NODE_CANDIDATES = [r"C:\Program Files\nodejs\node.exe"]
 FPS = 60.0
 EYE = 1.7
+TARGET_H = 1.2   # torso centre above an enemy pos (feet): torso joint 0.93 m (0.84 at scale 0.9) plus about 0.3 m of torso mesh
 ENEMY_NAMES = ["Clot", "Gorefast", "Scrake", "Freshpound", "Bloat", "Crawler", "Husk",
                "Hans Volter", "Siren"]
 
@@ -330,6 +331,11 @@ class AstraFloorAdapter(Adapter):
         a = {"move": action.move, "dyaw": TURN_DEG[action.turn], "dpitch": PITCH_DEG[action.pitch],
              "fire": action.fire, "jump": action.jump, "reload": action.reload, "use": action.use,
              "next_weapon": action.next_weapon}
+        lk = getattr(action, "look", None)
+        if lk is not None:
+            a["look"] = [float(lk[0]), float(lk[1])]
+            a["dyaw"] = 0.0
+            a["dpitch"] = 0.0
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.step({json.dumps(a)}))"))
         self._steps += 1
         obs = self._to_canonical(raw)
@@ -367,7 +373,8 @@ class AstraFloorAdapter(Adapter):
                  "self.fov_deg": "authoritative", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="m", units_per_m=1.0, fov_deg=True, los=True,
+            units="m", units_per_m=1.0, fov_deg=True, los=True, look=True,
+            target_height=TARGET_H,
             eye_height=EYE, aspect=float(self.config.get("width", 960)) / float(self.config.get("height", 540)),
             notes=("Browser game in headless Edge served by the working copy's vinext dev server; hook in "
                    "the page through CDP. No crouch exists. 'use' is the game's medical kit (Q). "
@@ -395,6 +402,7 @@ class AstraFloorAdapter(Adapter):
             actors.append({"id": e["id"], "kind": "enemy_ai", "team": "zombies",
                            "pos": [float(ex), float(-ez), float(ey)], "hp": float(max(0.0, e["hp"])),
                            "alive": not e["dead"], "hostile": True, "los": e["los"],
+                           "aim_height": (float(e["aim"]) if e.get("aim") is not None else None),
                            "type": ENEMY_NAMES[k] if 0 <= k < len(ENEMY_NAMES) else str(k),
                            "hp_max": float(e["max"]),
                            "yaw_deg": wrap_deg(90.0 + math.degrees(e["yaw"]))})
@@ -402,8 +410,10 @@ class AstraFloorAdapter(Adapter):
         for ev in raw["events"]:
             if ev["type"] not in EVENT_TYPES:
                 continue
-            events.append(make_event(ev["type"], int(ev["frame"]) - self._tick0, ev.get("source"),
-                                     ev.get("target"),
+            # contract convention: the agent is "self" (the hook calls it "player")
+            src = "self" if ev.get("source") == "player" else ev.get("source")
+            tgt = "self" if ev.get("target") == "player" else ev.get("target")
+            events.append(make_event(ev["type"], int(ev["frame"]) - self._tick0, src, tgt,
                                      None if ev.get("amount") is None else float(ev["amount"]),
                                      ev.get("detail")))
         done = mode in ("dead", "won")
@@ -426,6 +436,7 @@ class AstraFloorAdapter(Adapter):
                       "stamina": raw["stamina"], "grenades": raw["grenades"],
                       "medical_kits": raw["medicalKits"], "owned": raw["owned"],
                       "reloading": raw["reloading"], "eye_height_now": float(raw["eye_y"]) - float(y3),
+                      "fire_needs_release": bool(raw.get("fireNeedsRelease")),
                       "page_errors": raw["errors"]},
         }
 

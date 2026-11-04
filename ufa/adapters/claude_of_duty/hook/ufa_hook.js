@@ -158,10 +158,17 @@
     for (const k of edge) press(k);
 
     const cfg = ctx.config;
-    const sens = 1 + (cfg.adsSensScale - 1) * Math.min(1, Math.max(0, player.adsAmount || 0));
-    const dYaw = (TURN_DEG[a.turn] / DEG) / FRAMES_PER_STEP;
-    const dPitch = (PITCH_DEG[a.pitch] / DEG) / FRAMES_PER_STEP;
+    // contract 1.1: a continuous look is a RATE spread evenly over the step's frames
+    // (never one assignment). Positive dyaw = left (yaw +), positive dpitch = up, which is
+    // the same sign the discrete turn/pitch tables use. When look is set turn/pitch are 0.
+    // The game clamps pitch itself (CAMERA.pitchLimit in player/index.js _consumeLook).
+    const lk = Array.isArray(a.look) ? a.look : null;
+    const yawDeg = lk ? Number(lk[0]) || 0 : TURN_DEG[a.turn];
+    const pitchDeg = lk ? Number(lk[1]) || 0 : PITCH_DEG[a.pitch];
+    const dYaw = (yawDeg / DEG) / FRAMES_PER_STEP;
+    const dPitch = (pitchDeg / DEG) / FRAMES_PER_STEP;
     for (let f = 0; f < FRAMES_PER_STEP; f++) {
+      const sens = 1 + (cfg.adsSensScale - 1) * Math.min(1, Math.max(0, player.adsAmount || 0));
       // player: dYaw = -look.x*sens, look.x = raw.x*cfg.sensitivity (core/input.js)
       input._rawLook.x = -dYaw / (cfg.sensitivity * sens);
       input._rawLook.y = -dPitch / (cfg.sensitivity * sens * (cfg.invertY ? -1 : 1));
@@ -203,6 +210,7 @@
       hp: player.health.value, hp_max: player.health.max, dead: !!player.health.dead,
       stance: player.stance ?? m.stance, fov: cam.fov,
       weapon: wp?.current?.id ?? null,
+      fire_mode: wp?.fireMode ?? null,   // shipped fire mode of the held weapon: auto, burst or semi
       mag: ammo ? ammo.mag : null,   // wp.ammo.mag already counts the chambered round (weapons/index.js:209)
       reserve: ammo ? ammo.reserve : null,
       reloading: !!wp?.reloading, reloads, ai_on_ai_hits: aiOnAiHits,

@@ -10,6 +10,14 @@ line of sight, three hostile bots that chase and shoot, one friendly NPC that
 wanders, two pickups and one capture zone. 60 ticks per second, 8 ticks per
 control step (7.5 Hz). All randomness comes from ``random.Random(seed)``, so the
 same seed and actions give the same trajectory. Standard library only.
+
+Continuous look (contract 1.1): ``Action.look = (dyaw, dpitch)`` is applied as an
+angular RATE, ``dyaw / 8`` and ``dpitch / 8`` per physics tick over the step's eight
+ticks, never as one snap (Stage 3H ruling R10). A shot is resolved at the start of
+the step, from the orientation BEFORE that step's sweep, so a step that is still
+travelling onto a target fires off target (R10 item 2). ``target=True`` adds one
+stationary, non-shooting hostile (id 200) in view of the spawn, for aim tests. The
+eye height for the current stance is published as ``extra.eye_height_now`` (R14).
 """
 from __future__ import annotations
 
@@ -34,6 +42,9 @@ WEAPONS = {"blaster": {"mag": 12, "reserve": 48, "dmg": 25.0, "cone": 4.0, "rang
 WEAPON_ORDER = ["blaster", "shotgun"]
 PICKUPS = [{"id": "health", "pos": (5.0, 35.0)}, {"id": "armor", "pos": (35.0, 5.0)}]
 ZONE = (20.0, 20.0, 3.0)
+TARGET_HEIGHT = 1.2          # the shot's elevation test aims at actor z + 1.2 (torso centre)
+CROUCH_EYE = EYE * 0.6
+STATIC_TARGET = {"id": 200, "pos": (16.0, 8.0)}   # 10.2 m from the spawn, 34 deg right of its heading
 
 
 def seg_blocked(a: tuple[float, float], b: tuple[float, float]) -> bool:
@@ -66,8 +77,10 @@ def push_out(x: float, y: float, rad: float = 0.4) -> tuple[float, float]:
 class DummyGame:
     """The whole simulation. ``reset`` and ``step`` return canonical observations."""
 
-    def __init__(self, n_bots: int = 3, max_steps: int = 0, frag_limit: int = 0) -> None:
+    def __init__(self, n_bots: int = 3, max_steps: int = 0, frag_limit: int = 0,
+                 target: bool = False) -> None:
         self.n_bots, self.max_steps, self.frag_limit = n_bots, max_steps, frag_limit
+        self.target = bool(target)
         self.rng = random.Random(0)
         self.tick = 0
         self.steps = 0
@@ -81,10 +94,15 @@ class DummyGame:
                   "hp": 100.0, "armor": 0.0, "alive": True, "crouched": False,
                   "respawn_in": 0, "reload_in": 0, "w": 0, "kills": 0, "deaths": 0,
                   "ammo": {k: [v["mag"], v["reserve"]] for k, v in WEAPONS.items()},
-                  "vx": 0.0, "vy": 0.0, "zone_steps": 0}
+                  "vx": 0.0, "vy": 0.0, "zone_steps": 0, "look_rate": (0.0, 0.0)}
         self.actors: list[dict[str, Any]] = []
         for i in range(self.n_bots):
             self.actors.append(self._spawn_bot(i + 1))
+        if self.target:
+            tx, ty = STATIC_TARGET["pos"]
+            self.actors.append({"id": STATIC_TARGET["id"], "kind": "bot", "team": 2, "x": tx, "y": ty,
+                                "z": 0.0, "hp": 60.0, "alive": True, "hostile": True, "respawn_in": 0,
+                                "goal": (tx, ty), "static": True})
         self.actors.append({"id": 100, "kind": "npc", "team": 1, "x": 20.0, "y": 8.0, "z": 0.0,
                             "hp": 50.0, "alive": True, "hostile": False, "respawn_in": 0,
                             "goal": (20.0, 8.0)})
@@ -104,6 +122,7 @@ class DummyGame:
         self.steps += 1
         p = self.p
         if not p["alive"]:
+            p["look_rate"] = (0.0, 0.0)
             p["respawn_in"] -= 1
             if p["respawn_in"] <= 0:
                 p.update(x=6.0, y=6.0, z=0.0, vz=0.0, hp=100.0, armor=0.0, alive=True, yaw=45.0, pitch=0.0)
@@ -119,8 +138,13 @@ class DummyGame:
     # ---------------------------------------------------------------- player
     def _player_act(self, a: Action) -> None:
         p = self.p
-        p["yaw"] = wrap_deg(p["yaw"] + TURN_DEG[a.turn])
-        p["pitch"] = max(-80.0, min(80.0, p["pitch"] + PITCH_DEG[a.pitch]))
+        if a.look is not None:
+            # continuous look: a rate integrated over the step's ticks (see _physics_tick)
+            p["look_rate"] = (a.look[0] / TICKS_PER_STEP, a.look[1] / TICKS_PER_STEP)
+        else:
+            p["look_rate"] = (0.0, 0.0)
+            p["yaw"] = wrap_deg(p["yaw"] + TURN_DEG[a.turn])
+            p["pitch"] = max(-80.0, min(80.0, p["pitch"] + PITCH_DEG[a.pitch]))
         p["crouched"] = bool(a.crouch)
         speed = 5.0 * (0.5 if p["crouched"] else 1.0)
         yr = math.radians(p["yaw"])
@@ -151,7 +175,7 @@ class DummyGame:
 
     def _resolve_shot(self, wid: str) -> None:
         p, w = self.p, WEAPONS[wid]
-        eye = (p["x"], p["y"], p["z"] + (EYE * 0.6 if p["crouched"] else EYE))
+        eye = (p["x"], p["y"], p["z"] + (CROUCH_EYE if p["crouched"] else EYE))
         best = None
         for ac in self.actors:
             if not ac["alive"]:
@@ -161,7 +185,7 @@ class DummyGame:
             if dist > w["range"] or seg_blocked((eye[0], eye[1]), (ac["x"], ac["y"])):
                 continue
             bearing = math.degrees(math.atan2(dy, dx))
-            elev = math.degrees(math.atan2(ac["z"] + 1.2 - eye[2], max(dist, 1e-6)))
+            elev = math.degrees(math.atan2(ac["z"] + TARGET_HEIGHT - eye[2], max(dist, 1e-6)))
             if abs(wrap_deg(bearing - p["yaw"])) <= w["cone"] and abs(elev - p["pitch"]) <= 12.0:
                 if best is None or dist < best[0]:
                     best = (dist, ac)
@@ -183,6 +207,10 @@ class DummyGame:
         self.tick += 1
         p = self.p
         if p["alive"]:
+            ry, rp = p["look_rate"]
+            if ry or rp:
+                p["yaw"] = wrap_deg(p["yaw"] + ry)
+                p["pitch"] = max(-80.0, min(80.0, p["pitch"] + rp))
             p["x"], p["y"] = push_out(p["x"] + p["vx"] * DT, p["y"] + p["vy"] * DT)
             if p["z"] > 0.0 or p["vz"] > 0.0:
                 p["vz"] -= 15.0 * DT
@@ -197,11 +225,17 @@ class DummyGame:
             if not ac["alive"]:
                 ac["respawn_in"] -= 1
                 if ac["respawn_in"] <= 0:
-                    fresh = self._spawn_bot(ac["id"]) if ac["kind"] == "bot" else \
-                        {**ac, "x": 20.0, "y": 8.0, "hp": 50.0}
+                    if ac.get("static"):
+                        fresh = {**ac, "x": STATIC_TARGET["pos"][0], "y": STATIC_TARGET["pos"][1], "hp": 60.0}
+                    elif ac["kind"] == "bot":
+                        fresh = self._spawn_bot(ac["id"])
+                    else:
+                        fresh = {**ac, "x": 20.0, "y": 8.0, "hp": 50.0}
                     ac.update(fresh, alive=True)
                     self.events.append(make_event("respawn", self.tick, target=ac["id"]))
                 continue
+            if ac.get("static"):
+                continue                     # the aim target neither moves nor shoots
             dist = math.hypot(p["x"] - ac["x"], p["y"] - ac["y"])
             sees = p["alive"] and not seg_blocked((ac["x"], ac["y"]), (p["x"], p["y"]))
             if ac["hostile"] and sees and dist < 18.0:
@@ -276,6 +310,7 @@ class DummyGame:
             "events": list(self.events),
             "episode": {"done": done, "reason": reason},
             "extra": {"map": "dummy_arena", "kills": p["kills"], "deaths": p["deaths"],
+                      "eye_height_now": CROUCH_EYE if p["crouched"] else EYE,
                       "zone": list(ZONE), "pickups": [{"id": k["id"], "pos": list(k["pos"]),
                                                        "available": k["avail"]} for k in self.pickups]},
         }
@@ -310,8 +345,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--bots", type=int, default=3)
     ap.add_argument("--max-steps", type=int, default=0)
     ap.add_argument("--idle-timeout", type=float, default=60.0)
+    ap.add_argument("--target", action="store_true", help="add the stationary aim target (id 200)")
     a = ap.parse_args(argv)
-    serve(a.port, a.idle_timeout, n_bots=a.bots, max_steps=a.max_steps)
+    serve(a.port, a.idle_timeout, n_bots=a.bots, max_steps=a.max_steps, target=a.target)
     return 0
 
 

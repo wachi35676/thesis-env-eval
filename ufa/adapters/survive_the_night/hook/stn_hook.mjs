@@ -81,9 +81,9 @@ function newEpisode(seed, cfg) {
     yaw: p.state.yaw, pitch: p.state.pitch, lastPhase: game.phase, lastSupplies: game.supplies.reduce((a, b) => a + b, 0),
     kills: 0, hits: 0, shots: 0, dmgDealt: 0, dmgTaken: 0, deaths: 0, pickups: 0, ended: false,
   };
-  // The survivor spawns with the knife out. Unless config.start_weapon is "knife", the pistol (slot 1, the starting
-  // sidearm) is drawn through the game's own slot command before episode tick 0, so a firearm is in hand at the start.
-  if (cfg.start_weapon !== 'knife' && p.state.weapons[1]) {
+  // The survivor spawns with the knife out, as shipped, and that is the default. Only the opt-in diagnostic
+  // config.start_weapon === "pistol" draws the pistol (slot 1) through the game's own slot command before episode tick 0.
+  if (cfg.start_weapon === 'pistol' && p.state.weapons[1]) {
     for (let t = 0; t < 3; t++) {
       const cmds = [];
       for (let i = 0; i < CMDS_PER_TICK; i++) {
@@ -96,6 +96,7 @@ function newEpisode(seed, cfg) {
     }
     st.tickBase = game.tick;
   }
+  st.timeBase = game.time;
   S = st;
   wrapGame(st);
   emit(st, 'round_start', 'game', null, null, { seed, phase: game.phase, day: game.day });
@@ -118,21 +119,21 @@ function wrapGame(st) {
       const dealt = Math.max(0, hp0 - Math.max(0, z.hp));
       const hostile = z.kind === ENT.ZOMBIE;
       const detail = { headshot: !!opts.headshot, leg: !!opts.leg, weapon: opts.weapon || 0, hostile, ztype: z.ztype ?? null, melee: !!opts.melee, fire: !!opts.fire };
-      emit(st, 'hit', 'agent', z.id, dealt, detail);
-      emit(st, 'damage_dealt', 'agent', z.id, dealt, detail);
+      emit(st, 'hit', 'self', z.id, dealt, detail);
+      emit(st, 'damage_dealt', 'self', z.id, dealt, detail);
       st.hits++; st.dmgDealt += dealt;
-      if (z.dead) { emit(st, 'kill', 'agent', z.id, null, detail); st.kills++; }
+      if (z.dead) { emit(st, 'kill', 'self', z.id, null, detail); st.kills++; }
     }
     return r;
   };
   const fire = g.combat.fire.bind(g.combat);
   g.combat.fire = (pl, ev) => {
-    if (pl === p) { emit(st, 'weapon_fired', 'agent', null, null, { weapon: ev.weapon, aiming: !!ev.aiming }); st.shots++; }
+    if (pl === p) { emit(st, 'weapon_fired', 'self', null, null, { weapon: ev.weapon, aiming: !!ev.aiming }); st.shots++; }
     return fire(pl, ev);
   };
   const melee = g.combat.melee.bind(g.combat);
   g.combat.melee = (pl, ev) => {
-    if (pl === p) { emit(st, 'weapon_fired', 'agent', null, null, { weapon: ev.weapon ?? null, melee: true }); st.shots++; }
+    if (pl === p) { emit(st, 'weapon_fired', 'self', null, null, { weapon: ev.weapon ?? null, melee: true }); st.shots++; }
     return melee(pl, ev);
   };
   const dmgP = g.damagePlayer.bind(g);
@@ -143,7 +144,7 @@ function wrapGame(st) {
     const lost = Math.max(0, hp0 - p.hp) + (p.downed ? Math.max(0, bleed0 - p.bleed) : 0);
     if (lost > 0 || ar0 > p.armor) {
       const world = !!src && src.kind === KILLER.WORLD;
-      emit(st, 'damage_taken', world ? 'world' : (src && src.kind === KILLER.ZOMBIE ? 'zombie' : 'other'), 'agent', lost,
+      emit(st, 'damage_taken', world ? 'world' : (src && src.kind === KILLER.ZOMBIE ? 'zombie' : 'other'), 'self', lost,
         { ztype: src?.ztype ?? null, hazard: world, fall: !!src?.fall, fire: !!src?.fire, armor_absorbed: Math.max(0, ar0 - p.armor), self_damage: !!src && src.kind === KILLER.PLAYER });
       st.dmgTaken += lost;
     }
@@ -155,7 +156,7 @@ function wrapGame(st) {
     const r = killP(pl, src, silent);
     if (was) {
       const world = !!src && src.kind === KILLER.WORLD;
-      emit(st, 'death', world ? 'world' : (src && src.kind === KILLER.ZOMBIE ? 'zombie' : 'other'), 'agent', null,
+      emit(st, 'death', world ? 'world' : (src && src.kind === KILLER.ZOMBIE ? 'zombie' : 'other'), 'self', null,
         { ztype: src?.ztype ?? null, hazard: world, fall: !!src?.fall, drown: !!src?.drown });
       st.deaths++;
     }
@@ -163,7 +164,7 @@ function wrapGame(st) {
   };
   const pick = g.pickupEvent.bind(g);
   g.pickupEvent = (pl, item, count) => {
-    if (pl === p) { emit(st, 'pickup', 'world', 'agent', count, { item: ITEM_DEFS[item]?.name ?? String(item), item_id: item }); st.pickups++; }
+    if (pl === p) { emit(st, 'pickup', 'world', 'self', count, { item: ITEM_DEFS[item]?.name ?? String(item), item_id: item }); st.pickups++; }
     return pick(pl, item, count);
   };
 }
@@ -251,11 +252,10 @@ function stepOnce(st, a) {
   if (a.use) doUse(st);
   else if (p.hold) sendAct(st, ACT.HOLD_END);
 
-  const dyaw = turnDelta(a.turn | 0) * RAD, dpitch = pitchDelta(a.pitch | 0) * RAD;
-  const held = slot === 255 ? s.slot : slot;
-  const wid = s.weapons[held] || 0;
-  const wd = wid ? WEAPONS[wid] : null;
-  const semiAuto = !!(a.fire && wd && !wd.melee && !wd.nunchaku && !wd.auto);
+  // contract 1.1 look: (dyaw_deg, dpitch_deg), positive = left / up, which is this game's +yaw / +pitch. It is applied
+  // as a RATE: 1/nCmds of it on every one of the step's commands (never assigned in one tick, ruling R10).
+  const lk = Array.isArray(a.look) ? a.look : null;
+  const dyaw = (lk ? +lk[0] || 0 : turnDelta(a.turn | 0)) * RAD, dpitch = (lk ? +lk[1] || 0 : pitchDelta(a.pitch | 0)) * RAD;
   let ci = 0;
   for (let t = 0; t < nTicks; t++) {
     const cmds = [];
@@ -263,10 +263,9 @@ function stepOnce(st, a) {
       st.yaw += dyaw / nCmds;
       st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch + dpitch / nCmds));
       st.seq = (st.seq + 1) & 0xffff;
-      // a semi-automatic gun fires on the press, not the hold: the trigger is let go on the step's last command so
-      // that the next step starts with a fresh press (up to one shot per control step, as a clicking player)
-      let b = btn | (ci === 0 ? once : 0);
-      if (semiAuto && ci === nCmds - 1) b &= ~BTN.ATTACK;
+      // a semi-automatic gun fires on the press, not the hold. The trigger is passed through as commanded: the
+      // adapter declares caps.fire_release and extra.fire_needs_release, so the aim macro clicks.
+      const b = btn | (ci === 0 ? once : 0);
       cmds.push({ seq: st.seq, buttons: b, qyaw: qangle16(st.yaw), qpitch: qpitch(st.pitch), slot: ci === 0 ? slot : 255 });
       ci++;
     }
@@ -298,6 +297,21 @@ function ammoInfo(st) {
   return [mag === null || mag === undefined ? null : mag | 0, res];
 }
 
+// semi-automatic (or melee) weapon in hand: one shot per press
+function fireNeedsRelease(s) {
+  const id = PS.currentWeapon(s);
+  const wd = id ? WEAPONS[id] : null;
+  return !!(wd && !wd.melee && !wd.nunchaku && !wd.auto);
+}
+
+// Aim point above an actor's pos (its feet), read from the game's OWN hit box for its present stance (Combat.hitbox ->
+// shared/hitbox.js): the middle of the body cylinder, or the centre of the flyer's body sphere (pos.y + 0.15). A standing
+// zombie gives about half its body top, a crawler 0.225, a flyer 0.15, a crawler up a tree about -0.03.
+function aimHeight(hb) {
+  const h = hb.flying ? 0.15 : ((hb.bottom || 0) + hb.top) / 2;
+  return Math.round(h * 1000) / 1000;
+}
+
 function observe(st) {
   const g = st.game, p = st.p, s = p.state;
   const ex = s.x, ey = s.y + PS.eyeHeight(s), ez = s.z;
@@ -327,15 +341,16 @@ function observe(st) {
       los = zm.clearLine(ex, ey, ez, z.x, ty, z.z);
     }
     actors.push({ id: z.id, kind: 'enemy_ai', team: 'dead', pos: [z.x, -z.z, z.y], hp: z.hp, alive: true, hostile: true, los,
-      ztype: z.ztype, name: def.name ?? null });
+      aim_height: aimHeight(g.combat.hitbox(z, false)), ztype: z.ztype, name: def.name ?? null });
   }
   for (const e of g.deer || []) {
     if (e.removed || e.dead) continue;
-    actors.push({ id: e.id, kind: 'npc', team: 'wildlife', pos: [e.x, -e.z, e.y], hp: e.hp ?? null, alive: true, hostile: false, los: null, name: 'Deer' });
+    actors.push({ id: e.id, kind: 'npc', team: 'wildlife', pos: [e.x, -e.z, e.y], hp: e.hp ?? null, alive: true, hostile: false, los: null,
+      aim_height: aimHeight(g.combat.hitbox(e, false)), name: 'Deer' });
   }
   if (g.phase !== st.lastPhase) { emit(st, 'objective', 'game', null, null, { phase: g.phase, day: g.day, kind: 'phase' }); st.lastPhase = g.phase; }
   const sup = g.supplies.reduce((a, b) => a + b, 0);
-  if (sup !== st.lastSupplies) { emit(st, 'objective', 'agent', null, sup - st.lastSupplies, { kind: 'car_supply', total: sup }); st.lastSupplies = sup; }
+  if (sup !== st.lastSupplies) { emit(st, 'objective', 'self', null, sup - st.lastSupplies, { kind: 'car_supply', total: sup }); st.lastSupplies = sup; }
 
   let reason = null;
   if (!st.ended) {
@@ -346,7 +361,7 @@ function observe(st) {
   } else reason = alive ? 'ended' : 'death';
   const events = st.events; st.events = [];
   const extra = {
-    eye_height_now: PS.eyeHeight(s), phase: g.phase, day: g.day, time_left_s: Math.round(g.timeLeft * 100) / 100,
+    eye_height_now: PS.eyeHeight(s), fire_needs_release: fireNeedsRelease(s), phase: g.phase, day: g.day, time_left_s: Math.round(g.timeLeft * 100) / 100,
     night_wave: g.wave, supplies: g.supplies.slice(), zombies_alive: zAlive,
     nearest_zombie_m: Number.isFinite(nearest) ? Math.round(nearest * 100) / 100 : null,
     on_ground: !!s.onGround, downed: !!p.downed, sprinting: !!s.sprinting, stamina: s.stamina, reloading: s.reloadT > 0, slot: s.slot,
@@ -356,7 +371,7 @@ function observe(st) {
   };
   return {
     tick: g.tick - st.tickBase,
-    game_time_s: Math.round((g.tick - st.tickBase) * 50) / 1000,
+    game_time_s: Math.round((g.time - st.timeBase) * 1000) / 1000, // the game's own accumulated clock (Game.time)
     self, actors, events, episode: { done: !!reason, reason }, extra,
   };
 }

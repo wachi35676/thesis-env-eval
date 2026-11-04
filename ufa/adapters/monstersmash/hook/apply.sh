@@ -42,10 +42,17 @@ PY
 CXX="g++ -O2 -g -std=gnu++98 -fpermissive -w -DNDEBUG -fno-strict-aliasing -DGL_GLEXT_LEGACY -DGL_ARB_multitexture=1 -I$HOOK/shim -Iinclude -Isrc"
 mkdir -p obj
 pids=""
-for f in src/*.cpp "$HOOK/ufa_hook.cpp"; do
+for f in src/*.cpp; do
   $CXX -c "$f" -o "obj/$(basename "$f" .cpp).o" & pids="$pids $!"
 done
 for p in $pids; do wait $p; done
+# The game's clock (CalculateFrameRate's local static frameTime) sits beside g_FrameInterval in
+# Camera.o's .bss. The hook reads it back at that offset (contract 1.1, game_time_s).
+FT=$(nm obj/Camera.o | awk '/ b _ZZ18CalculateFrameRatevE9frameTime$/ {print $1}')
+FI=$(nm obj/Camera.o | awk '/ B g_FrameInterval$/ {print $1}')
+[ -n "$FT" ] && [ -n "$FI" ] || { echo "clock symbols not found in Camera.o"; exit 1; }
+OFF=$(( 16#$FT - 16#$FI ))
+$CXX -DUFA_FRAMETIME_OFF=$OFF -c "$HOOK/ufa_hook.cpp" -o obj/ufa_hook.o
 $CXX -c "$HOOK/glstub.cpp" -o obj_glstub.o
 $CXX -c "$HOOK/glosmesa.cpp" -o obj_glosmesa.o
 g++ -Wl,--wrap=fopen -Wl,--wrap=_Z13CreateTextureRjPc obj/*.o obj_glstub.o -ljpeg -lm -o ms_headless

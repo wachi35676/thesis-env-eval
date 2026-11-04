@@ -42,6 +42,45 @@ NOOP = "0 0 0 0 0 0 0 0"
 ASPECT = 4.0 / 3.0                       # the client screenshot's 800 x 600
 UNITS_PER_M = 40.0                       # approximate, a 72 unit tall body read as 1.8 m
 EYE_HEIGHT = 24.0                        # human viewheight; extra.eye_height_now follows the stance (7 crouched)
+#: Torso centre above an actor's pos (the entity origin). The agent plays humans, so its
+#: opponents are aliens. The shipped class boxes (configs/classes/*.model.cfg) centre at
+#: 0 above the origin for dretch (level0), basilisk (level1) and granger (builder),
+#: -4 for marauder (level2), +4.5 for dragoon (level3), +24 for tyrant (level4).
+TARGET_HEIGHT = 0.0
+#: Pass 3: per actor aim point (contract key aim_height), the centre of the shipped class
+#: box above the entity origin, read from configs/classes/<class>.model.cfg in
+#: res-players_0.56.dpk (mins z, maxs z, crouchMaxs z). Hits are traced against these boxes.
+#: (standing centre, crouched centre, crouched viewheight); aliens have crouchMaxs = maxs.
+CLASS_BOX_CENTRE = {
+    "level0": (0.0, 0.0, None),          # -15..15
+    "level1": (0.0, 0.0, None),          # -15..15
+    "level2": (-4.0, -4.0, None),        # -22..14
+    "level2upg": (-4.0, -4.0, None),     # -24..16
+    "level3": (4.5, 4.5, None),          # -23..32
+    "level3upg": (4.0, 4.0, None),       # -29..37
+    "level4": (24.0, 24.0, None),        # -22..70
+    "builder": (0.0, 0.0, None),         # -20..20
+    "builderupg": (0.0, 0.0, None),      # -20..20
+    "human_naked": (4.0, -4.0, 7),       # -24..32, crouched -24..16, crouchViewheight 7
+    "human_light": (4.0, -4.0, 7),
+    "human_medium": (4.0, -4.0, 7),
+    "human_bsuit": (-4.5, -9.5, 12),     # -38..29, crouched -38..19, crouchViewheight 12
+}
+#: Every armed buildable box is symmetric about its origin (configs/buildables/*.model.cfg in
+#: res-buildables_0.56.dpk: mgturret, rocketpod -20..20, acid_tube -15..15, spiker and hive
+#: -12..12, trapper -15..15), so their aim point is the origin.
+BUILDABLE_AIM_HEIGHT = 0.0
+
+
+def class_aim_height(cls: Any, vh: Any) -> tuple[Any, Any]:
+    """Aim point above the origin and the stance, from the shipped class box."""
+    box = CLASS_BOX_CENTRE.get(str(cls))
+    if box is None:
+        return None, None
+    stand, crouch, cvh = box
+    if cvh is not None and isinstance(vh, (int, float)) and int(vh) == cvh:
+        return crouch, "crouched"
+    return stand, "standing"
 
 #: Armed buildables are combatants, so they are actors (kind npc). The rest of the base
 #: (reactor, overmind, telenodes, eggs) stays in extra.buildables.
@@ -179,7 +218,13 @@ class UnvanquishedAdapter(Adapter):
         up = -127 if a.crouch else (127 if a.jump else 0)
         buttons = (BTN_ATTACK if a.fire else 0) | (BTN_ACTIVATE if a.use else 0)
         # id Tech: viewangles yaw grows to the left (as the contract), pitch grows DOWN.
-        return (f"{fwd} {rgt} {up} {TURN_DEG[a.turn]:.2f} {-PITCH_DEG[a.pitch]:.2f} "
+        # A continuous look (contract 1.1) rides the same seam as turn and pitch: the hook
+        # spreads it evenly over the step's 7 frames, so it is a rate, never one snap (R10).
+        if a.look is not None:
+            dyaw, dpitch = float(a.look[0]), float(a.look[1])
+        else:
+            dyaw, dpitch = TURN_DEG[a.turn], PITCH_DEG[a.pitch]
+        return (f"{fwd} {rgt} {up} {dyaw:.3f} {-dpitch:.3f} "
                 f"{buttons} {a.next_weapon} {a.reload}")
 
     # ---------------------------------------------------------------- episode
@@ -212,7 +257,7 @@ class UnvanquishedAdapter(Adapter):
     def _events(self, st: dict[str, Any]) -> list[dict[str, Any]]:
         t = self._tick
         ag = st.get("agent") or {}
-        cn = ag.get("cn", self._ag_last.get("cn"))
+        cn = "self"                     # contract 1.1: the agent is "self" in source and target
         ev: list[dict[str, Any]] = []
         if ag.get("shots"):
             ev.append(make_event(EV_WEAPON_FIRED, t, source=cn, amount=float(ag["shots"]),
@@ -240,7 +285,8 @@ class UnvanquishedAdapter(Adapter):
             elif kind == "died":
                 info["hazard"] = e.get("kind") == "world"
                 info["self_kill"] = e.get("rel") == "self"
-                ev.append(make_event(EV_DEATH, t, source=e.get("src"), target=cn, detail=info))
+                ev.append(make_event(EV_DEATH, t, source=cn if info["self_kill"] else e.get("src"),
+                                     target=cn, detail=info))
             elif kind == "killed":
                 info["cls"] = e.get("cls")
                 if e.get("rel") == "enemy" and e.get("kind") == "client":
@@ -289,17 +335,23 @@ class UnvanquishedAdapter(Adapter):
         actors = []
         for p in st.get("players") or []:
             t = p.get("team")
-            actors.append({"id": p["cn"], "kind": "bot" if p.get("bot") else "player",
-                           "team": TEAMS.get(t, str(t)), "pos": [float(v) for v in p["pos"]],
-                           "hp": float(p["hp"]), "alive": bool(p["alive"]),
-                           "hostile": (t != team) if team else None, "los": bool(p.get("los"))})
+            act = {"id": p["cn"], "kind": "bot" if p.get("bot") else "player",
+                   "team": TEAMS.get(t, str(t)), "pos": [float(v) for v in p["pos"]],
+                   "hp": float(p["hp"]), "alive": bool(p["alive"]),
+                   "hostile": (t != team) if team else None, "los": bool(p.get("los")),
+                   "class": p.get("class")}
+            ah, stance = class_aim_height(p.get("class"), p.get("vh"))
+            if ah is not None:
+                act["aim_height"], act["stance"] = ah, stance
+            actors.append(act)
         for b in st.get("buildables") or []:
             if b.get("c") in ARMED:
                 t = b.get("team")
                 actors.append({"id": f"b{b['id']}", "kind": "npc", "team": TEAMS.get(t, str(t)),
                                "pos": [float(v) for v in b["pos"]], "hp": float(b["hp"]),
                                "alive": float(b["hp"]) > 0, "hostile": (t != team) if team else None,
-                               "los": bool(b.get("los"))})
+                               "los": bool(b.get("los")), "class": b.get("c"),
+                               "aim_height": BUILDABLE_AIM_HEIGHT})
         done, reason = False, None
         if st.get("intermission"):
             done, reason = True, "intermission"
@@ -320,6 +372,7 @@ class UnvanquishedAdapter(Adapter):
                       "deaths": src.get("deaths"), "team_kills": self._team_kills,
                       "rays": src.get("rays"), "wstate": src.get("wstate"),
                       "spawned": bool(ag.get("spawned")),
+                      "view_rebases": src.get("rebases"),
                       "buildables": [dict(id=b["id"], c=b["c"], team=TEAMS.get(b["team"]),
                                           pos=b["pos"], hp=b["hp"])
                                      for b in st.get("buildables") or []]},
@@ -426,7 +479,7 @@ class UnvanquishedAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=ASPECT,
+            eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,
             notes="Lockstep inside the native sgame: sv_fps 52 (19 ms frames), 7 frames per "
                   "control step, so a step is 133 ms of game time. Reset relaunches the server. "
                   "fov_deg is the class value that the client derives (class fov 90 times 0.75), "

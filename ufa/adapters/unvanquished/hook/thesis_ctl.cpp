@@ -51,6 +51,12 @@ static Cvar::Cvar<int> thesis_port("thesis_port", "UFA control port, 0 = hook of
 static Cvar::Cvar<int> thesis_seed("thesis_seed", "UFA rng seed, 0 = stock", Cvar::NONE, 0);
 static Cvar::Cvar<int> thesis_kticks("thesis_kticks", "sgame frames per control step", Cvar::NONE, 7);
 static Cvar::Cvar<int> thesis_skill("thesis_skill", "skill of the agent bot slot (unused by the agent)", Cvar::NONE, 5);
+/* pass 3 diagnostic, off by default: a new nonzero value v makes the game set the
+ * agent's view to yaw v, pitch 0 through G_SetClientViewAngle (the call G_TeleportPlayer
+ * makes) on frame 3 of the next step that turns, to test the in step re-base. Never
+ * set in a run. */
+static Cvar::Cvar<int> thesis_diag_setview("thesis_diag_setview", "pass 3 diagnostic only, 0 = off", Cvar::NONE, 0);
+static int tb_diag_last = 0;
 static Cvar::Cvar<std::string> thesis_team("thesis_team", "team of the agent slot", Cvar::NONE, "humans");
 
 #ifdef __native_client__
@@ -99,6 +105,12 @@ static struct {
 } tb_act;
 static float tb_yaw0, tb_pitch0;
 static int   tb_rebase = 0;    /* a body appeared inside a step: restart the turn from its view */
+/* pass 3 (look): the command written on the previous frame and the delta_angles it was
+ * written against. The game sets a live body's view only through delta_angles
+ * (G_SetClientViewAngle from G_TeleportPlayer, ClientSpawn, evolve; the PM_GRABBED pull),
+ * so a change of delta_angles inside a step means the game moved the view. */
+static int   tb_wlast[2], tb_dlast[2], tb_wvalid = 0;
+static int   tb_rebases = 0;   /* in step re-bases on a game set view, cumulative */
 
 /* ---------------------------------------------------------------------- net */
 
@@ -357,7 +369,7 @@ static void TB_BuildState(void)
 		        "\"ang\":[%.3f,%.3f],\"hp\":%i,\"hpmax\":%i,"
 		        "\"class\":\"%s\",\"weapon\":\"%s\",\"ammo\":%i,\"clips\":%i,\"maxammo\":%i,\"wstate\":%i,"
 		        "\"pmf\":%i,\"vh\":%i,\"ground\":%i,\"score\":%i,\"credits\":%i,\"stamina\":%i,"
-		        "\"kills\":%i,\"deaths\":%i,\"shots\":%i,\"fovy\":%.2f,\"infammo\":%i,\"rays\":[",
+		        "\"kills\":%i,\"deaths\":%i,\"shots\":%i,\"fovy\":%.2f,\"infammo\":%i,\"rebases\":%i,\"rays\":[",
 		        tb_agent, spawned, (int)cl->pers.team,
 		        (spawned && Entities::IsAlive(ent)) ? 1 : 0, ps->pm_type,
 		        ps->origin[0], ps->origin[1], ps->origin[2],
@@ -372,7 +384,7 @@ static void TB_BuildState(void)
 		        ps->persistant[PERS_SCORE], ps->persistant[PERS_CREDIT], ps->stats[STAT_STAMINA],
 		        tb_t_kills, tb_t_deaths, tb_shots,
 		        ps->stats[STAT_CLASS] > PCL_NONE ? BG_Class(ps->stats[STAT_CLASS])->fov * 0.75f : 73.74f,
-		        (w > WP_NONE && BG_Weapon(w)->infiniteAmmo) ? 1 : 0);
+		        (w > WP_NONE && BG_Weapon(w)->infiniteAmmo) ? 1 : 0, tb_rebases);
 
 		/* clearance probes in the agent's frame (engine traces, game units) */
 		for (i = 0; i < TB_NRAYS; i++) {
@@ -464,12 +476,54 @@ void ThesisCtl_FillCmd(gentity_t *ent)
 	usercmd_t *cmd = &cl->pers.cmd;
 	float      f, yaw, pitch;
 
+	if (tb_subframe == 3) {
+		int dv = thesis_diag_setview.Get();
+		if (dv != 0 && dv != tb_diag_last && Entities::IsAlive(ent)
+		    && cl->sess.spectatorState == SPECTATOR_NOT
+		    && (tb_act.dyaw != 0.f || tb_act.dpitch != 0.f)) {
+			vec3_t a = { 0.f, (float)dv, 0.f };
+			G_SetClientViewAngle(ent, a);
+			tb_diag_last = dv;
+		}
+	}
 	if (!Entities::IsAlive(ent) || cl->sess.spectatorState != SPECTATOR_NOT) {
 		tb_rebase = 1;
-	} else if (tb_rebase) {
+		tb_wvalid = 0;
+	} else if (tb_subframe > 0) {
+		/* pass 3 (look): re-base on the view the game set inside this step, so the
+		 * remaining frames each still add delta/N from there (ruling R10), instead of
+		 * writing start + k*delta/N over a teleport, spawn or grab view. Base = view -
+		 * delta * (frames already done) / N, so this frame lands at view + delta/N.
+		 * The game's view is read in the command frame, (last command + delta_angles),
+		 * which is exact; the margin of 2 short units only admits quantisation. The
+		 * respawn re-base of pass 1 used base = view, which put (k+1)/N of the turn on
+		 * one frame; it now uses the same delta/N rule. */
+		float share = (float)tb_subframe / (float)tb_kticks;
+		int   moved = tb_rebase;
+		float vy, vp;
+
+		if (tb_wvalid) {
+			int gy = (int)(short)(cl->ps.delta_angles[YAW] - tb_dlast[0]);
+			int gp = (int)(short)(cl->ps.delta_angles[PITCH] - tb_dlast[1]);
+			if (abs(gy) > 2 || abs(gp) > 2) {
+				moved = 1;
+			}
+		}
+		if (moved) {
+			if (tb_wvalid && !tb_rebase) {
+				vy = SHORT2ANGLE((tb_wlast[0] + cl->ps.delta_angles[YAW]) & 65535);
+				vp = AngleNormalize180(SHORT2ANGLE((tb_wlast[1] + cl->ps.delta_angles[PITCH]) & 65535));
+			} else {
+				vy = cl->ps.viewangles[YAW];
+				vp = AngleNormalize180(cl->ps.viewangles[PITCH]);
+			}
+			tb_yaw0   = vy - tb_act.dyaw * share;
+			tb_pitch0 = vp - tb_act.dpitch * share;
+			tb_rebases++;
+		}
 		tb_rebase = 0;
-		tb_yaw0   = cl->ps.viewangles[YAW];
-		tb_pitch0 = AngleNormalize180(cl->ps.viewangles[PITCH]);
+	} else {
+		tb_rebase = 0;
 	}
 	if (tb_subframe == 0) {
 		tb_yaw0   = cl->ps.viewangles[YAW];
@@ -485,7 +539,9 @@ void ThesisCtl_FillCmd(gentity_t *ent)
 			if (tb_act.nextwep) {   /* the toggle of "itemtoggle weapon" for humans */
 				int primary = cl->ps.stats[STAT_WEAPON];
 				int want = (cl->ps.weapon == primary) ? (int)WP_BLASTER : primary;
+				/* pass 3: the shipped Cmd_ToggleItem_f refuses while BG_PlayerCanChangeWeapon is false */
 				if (G_Team(ent) == TEAM_HUMANS && want != cl->ps.weapon
+				    && BG_PlayerCanChangeWeapon(&cl->ps)
 				    && BG_InventoryContainsWeapon(want, cl->ps.stats)) {
 					G_ForceWeaponChange(ent, (weapon_t)want);
 				}
@@ -511,15 +567,22 @@ void ThesisCtl_FillCmd(gentity_t *ent)
 	f     = (float)(tb_subframe + 1) / (float)tb_kticks;
 	yaw   = AngleMod(tb_yaw0 + tb_act.dyaw * f);
 	pitch = tb_pitch0 + tb_act.dpitch * f;
-	if (pitch > 85.f) {
-		pitch = 85.f;
+	/* pass 3: the shipped bound, PM_UpdateViewAngles clamps to +-16000 short units
+	 * (87.890625 deg); the pass 1 clamp of 85 deg was tighter than shipped input. */
+	if (pitch > 87.890625f) {
+		pitch = 87.890625f;
 	}
-	if (pitch < -85.f) {
-		pitch = -85.f;
+	if (pitch < -87.890625f) {
+		pitch = -87.890625f;
 	}
 	cmd->angles[YAW]   = (ANGLE2SHORT(yaw) - cl->ps.delta_angles[YAW]) & 65535;
 	cmd->angles[PITCH] = (ANGLE2SHORT(pitch) - cl->ps.delta_angles[PITCH]) & 65535;
 	cmd->angles[ROLL]  = 0;
+	tb_wlast[0] = cmd->angles[YAW];
+	tb_wlast[1] = cmd->angles[PITCH];
+	tb_dlast[0] = cl->ps.delta_angles[YAW];
+	tb_dlast[1] = cl->ps.delta_angles[PITCH];
+	tb_wvalid   = Entities::IsAlive(ent) && cl->sess.spectatorState == SPECTATOR_NOT;
 }
 
 /* --------------------------------------------------------------- lifecycle */

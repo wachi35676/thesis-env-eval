@@ -40,6 +40,7 @@ SPEED = 400                              # the ACE bots' own forward and side co
 MOVES = {0: (0, 0), 1: (SPEED, 0), 2: (-SPEED, 0), 3: (0, -SPEED), 4: (0, SPEED)}
 UNITS_PER_M = 32.0                       # Quake II convention, about 56 units tall when standing
 EYE_HEIGHT = 22.0                        # stock pmove viewheight above the origin, checked live
+TARGET_HEIGHT = 4.0                      # centre of the player box (mins z -24, maxs z 32, p_client.c)
 ASPECT = 4.0 / 3.0                       # the 800x600 viewer
 BOT_NAMES = ["Cyborg", "Hedorah", "Astral", "Gamara", "Ghidora", "Johnny", "Fafa", "Beavis"]
 
@@ -189,7 +190,13 @@ class AlienArenaAdapter(Adapter):
         fwd, side = MOVES[a.move]
         updown = 1 if a.jump else (-1 if a.crouch else 0)
         # id Tech: yaw grows to the left (as the contract), pitch grows DOWN.
-        return (f"{fwd} {side} {updown} {TURN_DEG[a.turn]:.3f} {-PITCH_DEG[a.pitch]:.3f} "
+        # The hook divides the step's delta over its 13 or 14 ticks (rate, ruling R10)
+        # and clamps pitch to +/-89 deg. A look replaces turn and pitch, which are 0 then.
+        if a.look is not None:
+            dyaw, dpitch = float(a.look[0]), float(a.look[1])
+        else:
+            dyaw, dpitch = TURN_DEG[a.turn], PITCH_DEG[a.pitch]
+        return (f"{fwd} {side} {updown} {dyaw:.4f} {-dpitch:.4f} "
                 f"{int(a.fire)} {int(a.next_weapon)}")
 
     # ---------------------------------------------------------------- episode
@@ -219,41 +226,42 @@ class AlienArenaAdapter(Adapter):
     # ---------------------------------------------------------------- conversion
     def _events(self, st: dict[str, Any]) -> list[dict[str, Any]]:
         t = self._tick
-        cn = st.get("cn")
+        cn = st.get("cn")                 # the agent's client number, kept in detail
+        me = "self"                       # contract convention for the agent (the dummy's)
         ev: list[dict[str, Any]] = []
         mod = st.get("mod")
         if st.get("shots"):
-            ev.append(make_event(EV_WEAPON_FIRED, t, source=cn, amount=float(st["shots"]),
+            ev.append(make_event(EV_WEAPON_FIRED, t, source=me, amount=float(st["shots"]),
                                  detail=st.get("weapon")))
         if st.get("hits"):
-            ev.append(make_event(EV_HIT, t, source=cn, amount=float(st["hits"]), detail={"mod": mod}))
+            ev.append(make_event(EV_HIT, t, source=me, amount=float(st["hits"]), detail={"mod": mod, "cn": cn}))
         if st.get("dmg_out"):
-            ev.append(make_event(EV_DAMAGE_DEALT, t, source=cn, amount=float(st["dmg_out"]),
-                                 detail={"mod": mod}))
+            ev.append(make_event(EV_DAMAGE_DEALT, t, source=me, amount=float(st["dmg_out"]),
+                                 detail={"mod": mod, "cn": cn}))
         if st.get("dmg_in"):
-            ev.append(make_event(EV_DAMAGE_TAKEN, t, source=st.get("attacker"), target=cn,
-                                 amount=float(st["dmg_in"]), detail={"kind": "enemy", "mod": mod}))
+            ev.append(make_event(EV_DAMAGE_TAKEN, t, source=st.get("attacker"), target=me,
+                                 amount=float(st["dmg_in"]), detail={"kind": "enemy", "mod": mod, "cn": cn}))
         if st.get("dmg_self"):
-            ev.append(make_event(EV_DAMAGE_TAKEN, t, source=cn, target=cn,
-                                 amount=float(st["dmg_self"]), detail={"kind": "self", "mod": mod}))
+            ev.append(make_event(EV_DAMAGE_TAKEN, t, source=me, target=me,
+                                 amount=float(st["dmg_self"]), detail={"kind": "self", "mod": mod, "cn": cn}))
         if st.get("dmg_world"):
-            ev.append(make_event(EV_DAMAGE_TAKEN, t, source="world", target=cn,
-                                 amount=float(st["dmg_world"]), detail={"kind": "hazard", "mod": mod}))
+            ev.append(make_event(EV_DAMAGE_TAKEN, t, source="world", target=me,
+                                 amount=float(st["dmg_world"]), detail={"kind": "hazard", "mod": mod, "cn": cn}))
         if st.get("d_kills"):
-            ev.append(make_event(EV_KILL, t, source=cn, target=st.get("victim"),
-                                 amount=float(st["d_kills"]), detail={"mod": mod}))
+            ev.append(make_event(EV_KILL, t, source=me, target=st.get("victim"),
+                                 amount=float(st["d_kills"]), detail={"mod": mod, "cn": cn}))
         if st.get("d_deaths"):
             k = st.get("killer")
             kind = "self" if k == cn else ("hazard" if not k or k > 16 else "enemy")
-            ev.append(make_event(EV_DEATH, t, source=k if kind == "enemy" else None, target=cn,
-                                 amount=float(st["d_deaths"]), detail={"kind": kind, "mod": mod}))
+            ev.append(make_event(EV_DEATH, t, source=k if kind == "enemy" else None, target=me,
+                                 amount=float(st["d_deaths"]), detail={"kind": kind, "mod": mod, "cn": cn}))
         if st.get("d_pick"):
-            ev.append(make_event(EV_PICKUP, t, target=cn, amount=float(st["d_pick"]),
+            ev.append(make_event(EV_PICKUP, t, target=me, amount=float(st["d_pick"]),
                                  detail=st.get("pick")))
         if "alive" in st:
             alive = bool(st["alive"])
             if alive and self._was_alive is False:
-                ev.append(make_event(EV_RESPAWN, t, target=cn))
+                ev.append(make_event(EV_RESPAWN, t, target=me))
             self._was_alive = alive
         inter = bool(st.get("inter"))
         if inter and not self._inter:
@@ -389,11 +397,13 @@ class AlienArenaAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=ASPECT,
+            eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,
             notes="Lockstep inside the game module at the shipped sv_tickrate 100; control steps "
                   "are 13, 13 and 14 ticks in turn, 133.33 ms on average. Reset relaunches the "
                   "server with a seeded rand(). fov_deg is the vertical angle derived from the "
-                  "server's horizontal ps.fov at 4:3. extra.eye_height_now follows crouch.")
+                  "server's horizontal ps.fov at 4:3. extra.eye_height_now follows crouch. look is "
+                  "applied as a rate over the step's 13 or 14 ticks by the hook. game_time_s is "
+                  "level.framenum * FRAMETIME, the game's own level.time.")
 
 
 ADAPTER_CLASS = AlienArenaAdapter

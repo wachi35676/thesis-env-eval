@@ -17,8 +17,17 @@
 (function () {
   var q = new URLSearchParams(location.search);
   if (!q.has('ufa')) return;
+  // Solo reads the player's career round count from localStorage ('lawbreaker.progress') to ease the bots
+  // (rookieEase), so a second episode in one browser process met different bots. Every episode starts as a fresh install.
+  try { localStorage.clear(); sessionStorage.clear(); } catch (e) { /* storage disabled */ }
   var s = (parseInt(q.get('seed') || '1', 10) >>> 0) || 1;
-  Math.random = function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  var draws = 0, drawLog = null;
+  Math.random = function () { draws++; if (drawLog && drawLog.length < 4000) drawLog.push(draws + ' ' + (new Error().stack || '').split('\n').slice(2, 4).join('|').replace(/\s+/g, ' ')); s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  window.__ufaDrawLog = function (on) { drawLog = on ? [] : null; return drawLog; };
+  window.__ufaDraws = function () { return draws; };
+  // Dedicated stream for the body's own draws (player.ts reads window.__ufaPR in the working copy); re-seeded at reset.
+  var ps = s;
+  window.__ufaPR = function () { ps = (Math.imul(ps, 1664525) + 1013904223) >>> 0; return ps / 4294967296; };
   var s0 = s;
   window.__ufaSeed = function (v) { s = (v >>> 0) || 1; };
   // The offline link seeds its simulation RNG from Math.random() at construction, and how many draws
@@ -59,7 +68,7 @@
     G.link.drainEvents = function () { var e = orig(); for (var i = 0; i < e.length; i++) evbuf.push(e[i]); return e; };
   }
   function frame() {
-    if (virt === null) virt = realNow();
+    if (virt === null) virt = 1e7;   // fixed origin: rounding of clock differences must not depend on page age
     virt += MS;
     window.__lb.step(1, false);
     frames++;
@@ -90,7 +99,7 @@
     }
     var slot = p.slot, wd = p.weapon, ws = slot === 2 ? 0 : slot;
     return {
-      frame: frames,
+      frame: frames, time: st.time,
       st: { phase: st.phase, roundPhase: st.roundPhase, round: st.round, scores: st.scores, phaseLeft: st.phaseLeft,
             winner: st.winner, roundWinner: st.roundWinner, mode: st.config.mode, map: st.mapId, tick: st.tick },
       me: { id: me, team: self ? self.team : -1, hp: self ? self.health : 0, alive: self ? !!self.alive : false,
@@ -111,15 +120,15 @@
       var e = evbuf[i];
       switch (e.type) {
         case 'shot':
-          if (e.shooter === me) { stats.shots++; out.push({ type: 'weapon_fired', source: 'agent', target: null, amount: null, detail: { weapon: e.weapon, hit: e.hit } }); }
+          if (e.shooter === me) { stats.shots++; out.push({ type: 'weapon_fired', source: 'self', target: null, amount: null, detail: { weapon: e.weapon, hit: e.hit } }); }
           break;
         case 'damage':
           if (e.attacker === me && e.target !== me) {
             var friendly = team[e.target] === myTeam;
             stats.hits++; stats.dmg += e.amount;
             var d = { zone: e.zone, friendly_fire: friendly };
-            out.push({ type: 'hit', source: friendly ? 'friendly' : 'agent', target: e.target, amount: null, detail: d });
-            out.push({ type: 'damage_dealt', source: friendly ? 'friendly' : 'agent', target: e.target, amount: e.amount, detail: d });
+            out.push({ type: 'hit', source: friendly ? 'friendly' : 'self', target: e.target, amount: null, detail: d });
+            out.push({ type: 'damage_dealt', source: friendly ? 'friendly' : 'self', target: e.target, amount: e.amount, detail: d });
           } else if (e.target === me) {
             var selfd = e.attacker === me, fr = e.attacker >= 0 && team[e.attacker] === myTeam && !selfd;
             stats.taken += e.amount;
@@ -131,7 +140,7 @@
           if (e.killer === me && e.victim !== me) {
             var fk = team[e.victim] === myTeam;
             if (!fk) { stats.kills++; if (e.head) stats.headshots++; }
-            out.push({ type: 'kill', source: fk ? 'friendly' : 'agent', target: e.victim, amount: null, detail: { weapon: e.weapon, head: !!e.head, team_kill: fk } });
+            out.push({ type: 'kill', source: fk ? 'friendly' : 'self', target: e.victim, amount: null, detail: { weapon: e.weapon, head: !!e.head, team_kill: fk } });
           } else if (e.victim === me) {
             out.push({ type: 'death', source: e.killer === me ? 'self' : (e.killer >= 0 ? e.killer : 'hazard'), target: me, amount: null,
                        detail: { weapon: e.weapon, self_damage: e.killer === me, hazard: e.killer < 0 } });
@@ -144,7 +153,7 @@
           if (e.phase === 'over') out.push({ type: 'round_end', source: null, target: null, amount: null, detail: { winner: e.winner, reason: e.reason || null } });
           break;
         case 'bomb':
-          out.push({ type: 'objective', source: e.by === me ? 'agent' : (e.by >= 0 ? e.by : null), target: e.site, amount: null, detail: { action: e.action } });
+          out.push({ type: 'objective', source: e.by === me ? 'self' : (e.by >= 0 ? e.by : null), target: e.site, amount: null, detail: { action: e.action } });
           break;
         case 'phase':
           if (e.phase === 'ended') out.push({ type: 'level_change', source: null, target: null, amount: null, detail: { phase: 'ended', winner: e.winner } });
@@ -164,15 +173,16 @@
         var rr = simRng(s0 ^ 0x5bd1e995);
         G.link.ctx.random = rr;
         // Construction-time randomness (bot skill, the first spawn slots) already depended on page timing.
-        // Re-draw bot skill from the fixed generator and clear 'alive' so round 1's spawn scoring sees an
-        // empty base, which makes the first live round a pure function of the seed.
+        // Re-draw bot skill from the fixed generator. With the opt-in ?diag_clear_alive, also clear 'alive' so round 1's
+        // spawn scoring sees an empty base (determinism diagnostic, off by default).
         var sol = G.link.state().soldiers, bs = G.link.state().config.botSkill;
         for (var k = 0; k < sol.length; k++) {
           if (sol[k].brain) sol[k].brain.skill = Math.max(0.15, Math.min(0.95, bs + (rr() - 0.5) * 0.3));
-          if (G.link.state().phase === 'warmup') sol[k].alive = false;
+          // Opt-in diagnostic only (?diag_clear_alive): the shipped game does not clear 'alive' during warm-up.
+          if (q.has('diag_clear_alive') && G.link.state().phase === 'warmup') sol[k].alive = false;
         }
       }
-      s = s0;
+      s = s0; ps = (s0 ^ 0x9e3779b9) >>> 0 || 1;
       evbuf = []; frames = 0; stats = { shots: 0, hits: 0, kills: 0, headshots: 0, dmg: 0, taken: 0 };
       setHeld(G, {});
       // Advance the game's own warm-up and buy freeze to the first live round (no input).
@@ -190,8 +200,9 @@
       var held = { forward: a.move === 1, back: a.move === 2, left: a.move === 3, right: a.move === 4,
                    jump: !!a.jump, crouch: !!a.crouch, use: !!a.use };
       for (var f = 0; f < FRAMES; f++) {
-        // A semi-automatic weapon needs the trigger released between shots: frame 0 of every step is released.
-        held.fire = !!a.fire && (p.weapon.auto || f > 0);
+        // The trigger is held on every frame while fire stays 1, as the shipped input does: a semi-automatic
+        // weapon fires once per press (player.ts triggerHeld) and the aim macro clicks (extra.fire_needs_release).
+        held.fire = !!a.fire;
         setHeld(G, held);
         if (f === 0) {
           if (a.reload) G.input.touchPress('reload');

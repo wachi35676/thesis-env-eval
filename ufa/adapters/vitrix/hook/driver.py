@@ -161,7 +161,7 @@ def render_now(n: int = 2) -> None:
 
 
 # ---------------------------------------------------------------- event log
-STATE = {"tick": 0, "events": [], "shots": 0, "zid": 0, "silent": False, "kills": 0, "since_spawn": 0}
+STATE = {"t0": 0.0, "tick": 0, "events": [], "shots": 0, "zid": 0, "silent": False, "kills": 0, "since_spawn": 0}
 ZOMBIES: list = []          # live and recently dead Zombie entities, in spawn order
 SCHEDULE: list = []         # (tick_due, callable): the game's real-time sleeps, run on game time
 MELEE = ("hammer", "sword", "battleaxe")
@@ -199,11 +199,11 @@ def _make_zombie_health():
         if old is not None and v < old and not STATE["silent"]:
             tid = _zid(self)
             det = {"weapon": _held(), "team_hit": False, "friendly_fire": False}
-            ev("hit", "player", tid, old - v, det)
-            ev("damage_dealt", "player", tid, old - v, det)
+            ev("hit", "self", tid, old - v, det)
+            ev("damage_dealt", "self", tid, old - v, det)
             if v <= 0 < old:
                 STATE["kills"] += 1
-                ev("kill", "player", tid, None, det)
+                ev("kill", "self", tid, None, det)
     return property(g, s)
 
 
@@ -218,11 +218,11 @@ def _make_player_health():
             f = sys._getframe(1).f_code.co_filename.replace("\\", "/")
             selfdmg = f.endswith("player.py")      # Player.land: fall damage; Zombie.update is enemy.py
             src = "world" if selfdmg else "enemy_ai"
-            ev("damage_taken", src, "player", old - v,
+            ev("damage_taken", src, "self", old - v,
                {"self_damage": selfdmg, "team_hit": False, "friendly_fire": False,
                 "cause": "fall" if selfdmg else "zombie_melee"})
             if v <= 0 < old:
-                ev("death", src, "player", None, {"self_damage": selfdmg})
+                ev("death", src, "self", None, {"self_damage": selfdmg})
     return property(g, s)
 
 
@@ -239,7 +239,7 @@ _orig_bullet_init = bullet_mod.Bullet.__init__
 def _bullet_init(self, *a, **k):
     if not STATE["silent"]:
         STATE["shots"] += 1
-        ev("weapon_fired", "player", None, None, {"weapon": "pistol"})
+        ev("weapon_fired", "self", None, None, {"weapon": "pistol"})
     _orig_bullet_init(self, *a, **k)
 
 
@@ -284,13 +284,13 @@ _orig_rounds = player_mod.Player.restore_rounds
 
 def _heal(self, amount):
     if not STATE["silent"]:
-        ev("pickup", "player", None, amount, {"item": "aid_kit"})
+        ev("pickup", "self", None, amount, {"item": "aid_kit"})
     return _orig_heal(self, amount)
 
 
 def _rounds(self, amount):
     if not STATE["silent"]:
-        ev("pickup", "player", None, amount, {"item": "ammo"})
+        ev("pickup", "self", None, amount, {"item": "ammo"})
     return _orig_rounds(self, amount)
 
 
@@ -394,7 +394,7 @@ def _state(include_events=True):
     nkits, nammo = _held_item_count()
     st = {
         "tick": STATE["tick"],
-        "game_time_s": STATE["tick"] * DT,
+        "game_time_s": float(gc.getFrameTime() - STATE["t0"]),
         "self": {"pos": to_canon(pw), "yaw_deg": _wrap180(90.0 - player.rotation_y),
                  "pitch_deg": -float(player.camera_pivot.rotation_x),
                  "vel": vel, "hp": hp, "hp_max": 150.0, "armor": None,
@@ -405,7 +405,7 @@ def _state(include_events=True):
         "events": list(STATE["events"]) if include_events else [],
         "episode": {"done": bool(hp <= 0), "reason": "death" if hp <= 0 else None},
         "extra": {"eye_height_now": float(eye[1] - pw[1]), "eye_pos": to_canon(eye),
-                  "target_height": 1.0, "kills": STATE["kills"], "shots_total": STATE["shots"],
+                  "target_height": 1.0, "fire_needs_release": True, "kills": STATE["kills"], "shots_total": STATE["shots"],
                   "grounded": bool(player.grounded), "aspect": float(app.camLens.get_aspect_ratio()),
                   "hfov_deg": float(app.camLens.get_hfov()), "speed": float(player.speed),
                   "rounds_left": int(player.rounds_left), "aid_kits": nkits, "ammo_packs": nammo,
@@ -439,6 +439,7 @@ def _spawn_zombie():
 
 def _tick():
     app.taskMgr.step()
+    gc.tick()      # the igLoop task (removed) is what advances Panda's global clock; do its tick here
     STATE["tick"] += 1
     for z in ZOMBIES:
         if _alive_z(z) and z.health <= 0:
@@ -520,6 +521,7 @@ def do_reset(seed):
     for _ in range(max(0, args.zombies)):
         _spawn_zombie()
     STATE["tick"] = 0
+    STATE["t0"] = float(gc.getFrameTime())
     STATE["shots"] = 0
     STATE["kills"] = 0
     STATE["since_spawn"] = 0
@@ -552,11 +554,22 @@ def do_step(a):
         if int(a.get("next_weapon", 0)):
             app.input("f")
             app.input("f up")
-        if fire:       # the game fires on the press edge only, so a held fire is one press per step
+        # the game fires on the press edge only (semi-automatic, 0.25 s cooldown): press on 0 -> 1, hold
+        # while fire stays 1, release on 1 -> 0, as the shipped input does (caps fire_release declared)
+        if fire and not MOUSE_DOWN[0]:
             app.input("mouse1")
+            MOUSE_DOWN[0] = True
+        elif not fire and MOUSE_DOWN[0]:
             app.input("mouse1 up")
+            MOUSE_DOWN[0] = False
+    if not player.health > 0 and MOUSE_DOWN[0]:
+        app.input("mouse1 up")
+        MOUSE_DOWN[0] = False
     dyaw = {0: 0.0, 1: 9.2, 2: -9.2, 3: 27.5, 4: -27.5}[turn]  # + = left (counter-clockwise)
     dpit = {0: 0.0, 1: 9.2, 2: -9.2}[pitch]                    # + = up
+    lk = a.get("look")
+    if lk:      # continuous look: turn and pitch are 0; applied as a rate over the step's ticks
+        dyaw, dpit = float(lk[0]), float(lk[1])
     for _ in range(TICKS_PER_STEP):
         if dyaw and player.health > 0:
             player.rotation_y -= dyaw / TICKS_PER_STEP

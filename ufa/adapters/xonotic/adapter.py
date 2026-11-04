@@ -37,6 +37,9 @@ XVFB_DISPLAY = 373
 VID_W, VID_H = 640, 480
 FRAMES_PER_STEP = 8
 FRAME_S = 1.0 / 60.0
+#: torso centre above the edict origin: the shipped player box sv_player_mins "-16 -16 -24" to
+#: sv_player_maxs "16 16 45" (xonotic-server.cfg in the data pk3). Bots use the same box.
+TARGET_HEIGHT = 10.5
 
 TURN = {0: 0.0, 1: 9.2, 2: -9.2, 3: 27.5, 4: -27.5}     # left increases yaw
 PITCH = {0: 0.0, 1: 9.2, 2: -9.2}
@@ -76,6 +79,7 @@ class XonoticAdapter(Adapter):
         self._last_self: dict[str, Any] | None = None
         self._steps = 0
         self._ended = False
+        self._t0: float | None = None
         self.config: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ lifecycle
@@ -141,6 +145,8 @@ class XonoticAdapter(Adapter):
         self._steps = 0
         self._last_self = None
         self._ended = False
+        # game_time_s is the engine's own sv.time since this reset (contract 1.1 pass)
+        self._t0 = float(raw["sv_time"]) if raw.get("sv_time") is not None else None
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, None, "self", None,
                                            {"map": raw.get("map"), "seed": int(seed)}))
@@ -149,7 +155,15 @@ class XonoticAdapter(Adapter):
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         fwd, side = MOVE.get(action.move, (0, 0))
         imp = IMPULSE_NEXT_WEAPON if action.next_weapon else (IMPULSE_RELOAD if action.reload else 0)
-        return self._send(TURN.get(action.turn, 0.0), PITCH.get(action.pitch, 0.0), fwd, side,
+        if action.look is not None:
+            # Contract 1.1: the hook's apply_step_frame adds dyaw/8 and dpitch/8 to cl.viewangles
+            # on each of the step's 8 engine frames, a rate and never a snap (ruling R10). +dyaw
+            # raises YAW (left), +dpitch is subtracted from Quake's down-positive pitch (up), and
+            # the hook bounds pitch by the engine in_pitch_min/max (-90, 90). turn and pitch are ignored for this step.
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN.get(action.turn, 0.0), PITCH.get(action.pitch, 0.0)
+        return self._send(dyaw, dpitch, fwd, side,
                           action.fire, action.jump, action.crouch, action.use, imp)
 
     def _send(self, dyaw: float, dpitch: float, fwd: int = 0, side: int = 0, fire: int = 0,
@@ -193,7 +207,7 @@ class XonoticAdapter(Adapter):
                  "self.fov_deg": A, "actors": A, "actors.los": A, "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
-            eye_height=35.0, aspect=VID_W / VID_H,
+            eye_height=35.0, aspect=VID_W / VID_H, look=True, target_height=TARGET_HEIGHT,
             notes="See ADAPTER.md.")
 
     # ------------------------------------------------------------------ optional
@@ -216,6 +230,14 @@ class XonoticAdapter(Adapter):
         if reply.get("status") == "error":
             raise RuntimeError(f"hook error: {reply.get('error')}")
         return reply
+
+    def _game_time(self, raw: dict[str, Any], frame: int) -> float:
+        """sv.time read back from the server, minus its value at reset. Falls back to the frame
+        count only if the hook ever omitted sv_time."""
+        t = raw.get("sv_time")
+        if t is not None and self._t0 is not None:
+            return round(max(0.0, float(t) - self._t0), 6)
+        return round(frame * FRAME_S, 6)
 
     def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
         frame = int(raw.get("frame", 0))
@@ -262,7 +284,7 @@ class XonoticAdapter(Adapter):
             events.append(make_event("round_end", frame, None, None, None,
                                      {"reason": "intermission", "frags": None if s is None else s.get("frags")}))
         return {
-            "tick": frame, "game_time_s": round(frame * FRAME_S, 6),
+            "tick": frame, "game_time_s": self._game_time(raw, frame),
             "self": me, "actors": actors, "events": events,
             "episode": {"done": done, "reason": "intermission" if done else None},
             "extra": {"map": raw.get("map"), "sv_time": raw.get("sv_time"), "rng": raw.get("rng"),

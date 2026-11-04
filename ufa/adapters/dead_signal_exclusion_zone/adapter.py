@@ -42,6 +42,7 @@ PORT_BLOCK = (40340, 40360)
 TICKS_PER_STEP = 8          # SIM_DT = 1/60 s; 8 ticks = 133.3 ms
 SIM_DT = 1.0 / 60.0
 EYE_HEIGHT = 1.75 - 0.12    # PLAYER.standHeight - PLAYER.eyeOffset (standing)
+TARGET_HEIGHT = 0.8         # zombie torso centre above its feet (body box spans 0 to ~1.3 m)
 
 
 def _free_gb() -> float:
@@ -262,7 +263,7 @@ class DeadSignalAdapter(Adapter):
                  "events.weapon_fired": "derived", "events.hit": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=self.config.get("width", 1280) / self.config.get("height", 720),
+            eye_height=EYE_HEIGHT, look=True, target_height=TARGET_HEIGHT, aspect=self.config.get("width", 1280) / self.config.get("height", 720),
             notes=("Single-player zombie extraction shooter; actors are the infected (enemy_ai), all of "
                    "them, visible or not. los is the game's own CollisionWorld.segmentBlocked from the "
                    "player eye to the zombie head. Crouch is a toggle in the game; the adapter presses it "
@@ -330,6 +331,9 @@ class DeadSignalAdapter(Adapter):
                 "mission": raw["mission"], "cash": raw["cash"], "grenades": raw["grenades"],
                 "plates": raw["plates"], "stats": raw["stats"], "alive_infected": alive_n,
                 "grounded": raw["grounded"], "sprinting": raw["sprinting"],
+                # Only the rifle is auto (config.ts WEAPONS); pistol and shotgun fire once per
+                # press (WeaponSystem.ts semiBuffer on consumeFire), so the aim macro must click.
+                "fire_needs_release": raw["weapon"] != "rifle",
             },
         }
 

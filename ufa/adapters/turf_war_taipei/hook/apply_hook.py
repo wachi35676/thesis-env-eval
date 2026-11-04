@@ -35,6 +35,11 @@ DIST = WORK_SRC / "dist-ufa"
 MAIN = Path("src") / "main.ts"
 OLD = "  if (import.meta.env.DEV) Object.assign(window, { __lb:"
 NEW = "  if (import.meta.env.DEV || params.has('ufa')) Object.assign(window, { __lb:"
+# Second patch (behaviour-neutral): the body's own random draws (shot spread, recoil) read a dedicated stream when the
+# hook defines window.__ufaPR, so cosmetic Math.random users (tracers, hit markers, names) cannot shift them.
+PLAYER = Path("src") / "game" / "player.ts"
+PR_OLD = "Math.random()"
+PR_NEW = "(((globalThis as any).__ufaPR) || Math.random)()"
 
 
 def _sha(b: bytes) -> str:
@@ -46,7 +51,8 @@ def apply() -> dict:
     hook_sha = _sha((HERE / "ufa_hook.js").read_bytes())
     if (DIST / "index.html").exists() and mp.exists():
         m = json.loads(mp.read_text())
-        if m.get("main_patched_sha256") == _sha((WORK_SRC / MAIN).read_bytes()):
+        if (m.get("main_patched_sha256") == _sha((WORK_SRC / MAIN).read_bytes())
+                and m.get("player_patched_sha256") == _sha((WORK_SRC / PLAYER).read_bytes())):
             m["hook_sha256"] = hook_sha
             return m
     WORK.mkdir(parents=True, exist_ok=True)
@@ -60,6 +66,12 @@ def apply() -> dict:
     if OLD not in raw:
         raise RuntimeError("anchor for the __lb patch not found in src/main.ts")
     main.write_text(raw.replace(OLD, NEW, 1), encoding="utf-8")
+    player = WORK_SRC / PLAYER
+    praw = player.read_text(encoding="utf-8")
+    n_pr = praw.count(PR_OLD)
+    if n_pr == 0:
+        raise RuntimeError("no Math.random() in src/game/player.ts")
+    player.write_text(praw.replace(PR_OLD, PR_NEW), encoding="utf-8")
     vite = WORK_SRC / "node_modules" / ".bin" / "vite.exe"
     r = subprocess.run([str(vite), "build", "--outDir", "dist-ufa", "--emptyOutDir"], cwd=str(WORK_SRC),
                        capture_output=True, text=True)
@@ -69,6 +81,9 @@ def apply() -> dict:
          "pristine_main_sha256": _sha((PRISTINE / MAIN).read_bytes()),
          "main_patched_sha256": _sha(main.read_bytes()),
          "patch": {"file": "src/main.ts", "old": OLD.strip(), "new": NEW.strip()},
+         "pristine_player_sha256": _sha((PRISTINE / PLAYER).read_bytes()),
+         "player_patched_sha256": _sha(player.read_bytes()),
+         "player_patch": {"file": "src/game/player.ts", "old": PR_OLD, "new": PR_NEW, "occurrences": n_pr},
          "hook_sha256": hook_sha}
     mp.write_text(json.dumps(m, indent=1))
     return m

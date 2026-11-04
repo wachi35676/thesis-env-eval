@@ -14,7 +14,7 @@ Frame conversion (the game is Babylon left-handed, y up, yaw 0 faces +z):
   canonical (x, y, z) = (x_game, z_game, y_game)    (swaps y and z: right-handed, z up)
   canonical yaw_deg   = wrap(90 - deg(yaw_game))    (game yaw grows clockwise from above)
   canonical pitch_deg = -deg(pitch_game)            (game pitch is positive looking down)
-The game's actor position is the EYE position (terrain height plus 1.76 m).
+The game's actor position is the EYE position (terrain plus 1.76 m); the canonical pos is the FEET (z = y_game - 1.76) and extra.eye_height_now is 1.76.
 
 Deployment prelude: every match starts with a 60 s aircraft flight and a parachute
 descent. ``reset`` runs that prelude with the game's own bot logic flying the player,
@@ -36,6 +36,7 @@ from ufa.adapters.last_line.hook import apply_hook
 
 PORT_BLOCK = (40680, 40699)
 EYE = 1.76
+TORSO_ABOVE_FEET = 0.9   # capsule segment runs feet+0.42 to feet+1.38 (SimulationCombatWorld), centre feet+0.9
 FPS = 30.0
 HP_MAX = 100.0
 NODE_CANDIDATES = [r"C:\Program Files\nodejs\node.exe"]
@@ -89,6 +90,7 @@ class LastLineAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         a = {"move": action.move, "dyaw_deg": TURN_DEG[action.turn], "dpitch_deg": PITCH_DEG[action.pitch],
+             "look": None if action.look is None else [float(action.look[0]), float(action.look[1])],
              "fire": action.fire, "jump": action.jump, "reload": action.reload,
              "use": action.use, "next_weapon": action.next_weapon}
         raw = self._call({"cmd": "step", "action": a})
@@ -128,7 +130,7 @@ class LastLineAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=EYE, aspect=16.0 / 9.0,
+            eye_height=EYE, aspect=16.0 / 9.0, look=True, target_height=TORSO_ABOVE_FEET,
             notes=("Game simulation run headless in Node. 30 Hz sim tick, 4 ticks per control step. "
                    "Free-for-all battle royale, 49 AI bots from the game's own BotController. "
                    "No crouch (the game has none), no sprint, scope, grenade or healing action in the "
@@ -154,7 +156,7 @@ class LastLineAdapter(Adapter):
         for a in raw["actors"]:
             ax, ay, az = a["p"]
             actors.append({"id": a["id"], "kind": "bot", "team": a["id"],
-                           "pos": [float(ax), float(az), float(ay)], "hp": float(a["hp"]),
+                           "pos": [float(ax), float(az), float(ay) - EYE], "hp": float(a["hp"]),
                            "alive": bool(a["alive"]), "hostile": True, "los": a["los"],
                            "armor": float(a["ar"]), "deployment": a["dep"],
                            "yaw_deg": wrap_deg(90.0 - math.degrees(a["yaw"]))})
@@ -169,7 +171,7 @@ class LastLineAdapter(Adapter):
         sz = ep["safe_zone"]
         return {
             "tick": tick, "game_time_s": round(float(raw["sim_t"]) - getattr(self, "_t0", 0.0), 6),
-            "self": {"pos": [float(px), float(pz), float(py)],
+            "self": {"pos": [float(px), float(pz), float(py) - EYE],
                      "yaw_deg": wrap_deg(90.0 - math.degrees(me["yaw"])),
                      "pitch_deg": max(-90.0, min(90.0, -math.degrees(me["pitch"]))),
                      "vel": [float(vx), float(vz), float(vy)],

@@ -78,7 +78,7 @@ log('hook ready', JSON.stringify(info));
 async function handle(msg) {
   switch (msg.cmd) {
     case 'info': return await page.evaluate(() => window.__ufa.info());
-    case 'reset': return await page.evaluate((s) => window.__ufa.reset(s), msg.seed ?? 1);
+    case 'reset': return await page.evaluate(([s, o]) => window.__ufa.reset(s, o), [msg.seed ?? 1, { force_war: !!msg.force_war }]);
     case 'step': return await page.evaluate((a) => window.__ufa.step(a), msg.action);
     case 'screenshot': {
       await page.locator('#canvas').screenshot({ path: msg.path });

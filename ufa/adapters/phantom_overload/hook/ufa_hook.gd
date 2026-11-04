@@ -36,6 +36,7 @@ var cur = {}
 var world_index = 3
 var cfg_seed = 1
 var fire_pending = false
+var prev_fire = 0               # fire level of the previous step: a press edge is 0 -> 1 only
 var old_scene = null
 
 # per-step trackers
@@ -267,6 +268,7 @@ func _handle(line):
 		seed(cfg_seed)
 		shots_step = []
 		fire_pending = false
+		prev_fire = 0
 		paused = false
 		old_scene = current_scene
 		change_scene_to_file(main_scene)
@@ -278,8 +280,12 @@ func _handle(line):
 		cur = _g(msg, "action", {})
 		shots_step = []
 		_apply_hold()
-		if int(_g(cur, "fire", 0)) == 1:
+		# The shipped handler fires on the press event only (event.is_action_pressed, no echo),
+		# so a held trigger fires once. Press on the 0 -> 1 edge, hold while 1, release on 1 -> 0.
+		var f_now = int(_g(cur, "fire", 0))
+		if f_now == 1 and prev_fire == 0:
 			fire_pending = true
+		prev_fire = f_now
 		ticks_left = STEP_TICKS
 		phase = "step"
 		return true

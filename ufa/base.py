@@ -95,6 +95,8 @@ def make_capabilities(*, tier: str, engine: str,
                       eye_height: float | None = None,
                       aspect: float | None = None,
                       turn_deg: Mapping[str, float] | None = None,
+                      look: bool = False,
+                      target_height: float | None = None,
                       notes: str = "") -> dict[str, Any]:
     """Build the capabilities dict in the one shape the smoke harness and roll-up read.
 
@@ -106,12 +108,24 @@ def make_capabilities(*, tier: str, engine: str,
     aspect       : render width / height, used for the horizontal field of view.
     turn_deg     : the game's REALISED yaw per step, {"slow": deg, "fast": deg}, when
                    it differs from the contract's 9.2 / 27.5 (the layer caps on it).
+    look         : True when ``step`` honours ``Action.look``, the continuous
+                   (dyaw_deg, dpitch_deg) per step, applied as an angular RATE spread
+                   evenly over the step's engine ticks (never one snap, Stage 3H R10).
+                   False (the default): the core never sends a look and converts the
+                   aim macro's output to discrete turns instead.
+    target_height: height above an actor's ``pos`` of the point the human-like layer
+                   tests for visibility and the aim macro aims at (torso centre), same
+                   units. None: the layer falls back to ``eye_height``.
+
+    ``actions["aim"]`` is always True: the aim field is resolved by the core macro
+    (``ufa.aim``) and never reaches the adapter, so no adapter has to support it.
     """
     if isinstance(actions, Mapping):
         act = {k: bool(actions.get(k, False)) for k in ACTION_FIELDS}
     else:
         s = set(actions)
         act = {k: k in s for k in ACTION_FIELDS}
+    act["aim"] = True               # resolved by ufa.aim, never sent to the adapter
     caps = {
         "tier": tier, "engine": engine,
         "actions": act,
@@ -120,10 +134,12 @@ def make_capabilities(*, tier: str, engine: str,
         "determinism": determinism,
         "headless": bool(headless),
         "units": units, "units_per_m": units_per_m,
+        "look": bool(look),
         "humanlike": {"fov_deg": bool(fov_deg), "los": bool(los),
                       "supported": bool(fov_deg and los),
                       "eye_height": eye_height, "aspect": aspect,
-                      "turn_deg": dict(turn_deg) if turn_deg else None},
+                      "turn_deg": dict(turn_deg) if turn_deg else None,
+                      "target_height": target_height},
         "notes": notes,
     }
     probs = validate_capabilities(caps)
@@ -157,6 +173,10 @@ def validate_capabilities(caps: Any) -> list[str]:
     hl = caps.get("humanlike")
     if not isinstance(hl, dict) or not {"fov_deg", "los"} <= set(hl):
         p.append("humanlike must carry fov_deg and los booleans")
+    elif hl.get("target_height") is not None and not isinstance(hl["target_height"], (int, float)):
+        p.append("humanlike.target_height must be a number or null")
+    if "look" in caps and not isinstance(caps["look"], bool):
+        p.append("look must be a bool")
     return p
 
 

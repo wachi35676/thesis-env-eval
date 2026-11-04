@@ -270,7 +270,9 @@ class OperationIronholdAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         cdp = self._need()
+        lk = getattr(action, "look", None)
         a = {"move": action.move, "dyaw": TURN_DEG[action.turn], "dpitch": PITCH_DEG[action.pitch],
+             "look": [float(lk[0]), float(lk[1])] if lk is not None else None,
              "fire": action.fire, "jump": action.jump, "crouch": action.crouch,
              "reload": action.reload, "next_weapon": action.next_weapon}
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.step({json.dumps(a)}))"))
@@ -303,7 +305,7 @@ class OperationIronholdAdapter(Adapter):
             self._httpd = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -315,12 +317,14 @@ class OperationIronholdAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=STAND_EYE, aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
+            eye_height=STAND_EYE, look=True, target_height=1.20, aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
             notes=("Browser game in headless Edge, hook at the game's script scope. No use action "
                    "exists. Single player against ten patrolling AI soldiers; the episode ends on "
                    "death, on clearing all ten, or after 180 s of game time (1350 steps). Every reset "
                    "reloads the page. Eye height is reported live in extra.eye_height_now. All ten "
                    "enemies are listed every step (los marks the visible ones)."))
+        caps["fire_release"] = True   # shotgun, pistol, sniper fire once per press
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:

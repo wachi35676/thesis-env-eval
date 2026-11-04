@@ -37,6 +37,7 @@ WORK = Path(r"D:\fps-slr\adapters\work\R00049")
 PLAYWRIGHT = PRISTINE / "node_modules" / "playwright" / "index.mjs"   # read-only use
 FRAMES_PER_STEP = 8
 FRAME_S = 1.0 / 60.0
+TARGET_HEIGHT = 1.23      # torso centre above a soldier's pos: rig Hips 0.98 .. Neck 1.475 (src/ai/rig.js), torso hit boxes
 EYE_HEIGHT = 1.66          # UNITS.playerHeight 1.78 - eyeOffset 0.12 (src/core/config.js)
 
 
@@ -141,7 +142,7 @@ class ClaudeOfDutyAdapter(Adapter):
                  "episode": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 360)),
+            eye_height=EYE_HEIGHT, look=True, target_height=TARGET_HEIGHT, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 360)),
             notes=("Single life, no respawn in this build: the episode ends on death, on clearing the six "
                    "enemies, or at max_episode_s (600 s, the HUD clock). `use` (KeyF) is bound but nothing "
                    "in the shipped world reacts to it. Each reset reloads the page. Events come from the "
@@ -217,6 +218,10 @@ class ClaudeOfDutyAdapter(Adapter):
             "extra": {"map": "desert_town", "mode": "TDM", "stance": stance,
                       "reloading": bool(st.get("reloading")), "reloads_completed": int(st.get("reloads") or 0),
                       "ai_on_ai_hits": int(st.get("ai_on_ai_hits") or 0),
+                      # pass 3: only the auto mode repeats while held; the pistol is semi only and rifle/smg
+                      # can sit in burst or semi, so the aim macro must release between shots there.
+                      "fire_needs_release": (st.get("fire_mode") != "auto"),
+                      "fire_mode": st.get("fire_mode"),
                       "enemies_alive": n_alive, "engine_frame": int(st["frame"]), "eye_height_now": float(st["eye"]) if st.get("eye") is not None else None,
                       "frames_per_step": FRAMES_PER_STEP, "step_s": STEP_S},
         }

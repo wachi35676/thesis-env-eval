@@ -28,6 +28,7 @@ from ufa.contract import Action, EVENT_TYPES, PITCH_DEG, TURN_DEG, make_event, w
 from ufa.adapters.xo_beta.hook import apply_hook
 
 PORT_BLOCK = (41440, 41459)
+TARGET_HEIGHT = 1.30       # torso centre above feet: body centre 1.015 + 0.3 (chest/abdomen hit boxes, physics.ts)
 FOV_VERTICAL_DEG = 80.0     # src/core/settings.ts default `fov`, a three.js vertical fov
 
 
@@ -47,7 +48,7 @@ class XoBetaAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "neocity", "difficulty": "hard", "max_steps": 0,
-                       "boot_timeout": 120.0, "log_path": None, "skip_drop": True, **(config or {})}
+                       "boot_timeout": 120.0, "log_path": None, "skip_drop": False, "auto_sprint": False, **(config or {})}
         self._manifest = apply_hook.apply()
         node = shutil.which("node")
         if node is None:
@@ -67,6 +68,7 @@ class XoBetaAdapter(Adapter):
         raw = self._call({"cmd": "reset", "seed": int(seed) & 0x7FFFFFFF,
                           "map": self.config["map"], "difficulty": self.config["difficulty"],
                           "skip_drop": bool(self.config["skip_drop"]),
+                          "auto_sprint": bool(self.config["auto_sprint"]),
                           "loadout": list(self.config.get("loadout") or [])},
                          timeout=300.0)
         self._steps = 0
@@ -74,7 +76,12 @@ class XoBetaAdapter(Adapter):
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        a = {"move": action.move, "dyaw": TURN_DEG[action.turn], "dpitch": PITCH_DEG[action.pitch],
+        if action.look is not None:
+            # look wins: turn and pitch are 0 then. The bridge spreads it over the 8 ticks.
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN_DEG[action.turn], PITCH_DEG[action.pitch]
+        a = {"move": action.move, "dyaw": dyaw, "dpitch": dpitch,
              "fire": action.fire, "jump": action.jump, "crouch": action.crouch,
              "reload": action.reload, "use": action.use, "next_weapon": action.next_weapon}
         raw = self._call({"cmd": "step", "action": a}, timeout=300.0)
@@ -103,7 +110,7 @@ class XoBetaAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use",
                      "next_weapon"],
@@ -116,11 +123,15 @@ class XoBetaAdapter(Adapter):
                  "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True, eye_height=1.72,
-            aspect=16 / 9,
+            aspect=16 / 9, look=True, target_height=TARGET_HEIGHT,
             notes=("Game Match simulation in Node, no renderer, no browser. One life per episode. "
                    "hp is health plus shield (max 200). Aim down sights, dash, grapple, ground pound "
-                   "and melee are not in the canonical action set. Sprint is held while moving "
-                   "forward without firing. Starts on a transport and must jump out."))
+                   "and melee are not in the canonical action set. Sprint is not available by default "
+                   "(shipped sprint is a held key with no canonical action; config auto_sprint is an opt-in diagnostic). "
+                   "Starts on a transport and must jump out (config skip_drop is an opt-in diagnostic). "
+                   "Semi automatic weapons fire once per press edge; fire is held while 1."))
+        caps["fire_release"] = True
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any], timeout: float = 60.0) -> dict[str, Any]:

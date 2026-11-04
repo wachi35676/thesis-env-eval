@@ -63,7 +63,7 @@ class ForestChungAdapter(Adapter):
         self._info = self._call({"cmd": "info"})
 
     def reset(self, seed: int) -> dict[str, Any]:
-        return self._check(self._call({"cmd": "reset", "seed": int(seed)}))
+        return self._check(self._call({"cmd": "reset", "seed": int(seed), "force_war": bool(self.config.get("force_war"))}))
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         obs = self._check(self._call({"cmd": "step", "action": action.to_dict()}))
@@ -83,7 +83,7 @@ class ForestChungAdapter(Adapter):
 
     def capabilities(self) -> dict[str, Any]:
         aspect = float(self._info.get("aspect") or 620 / 430)
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -95,10 +95,13 @@ class ForestChungAdapter(Adapter):
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=float(self._info.get("eyeHeight") or 0.27), aspect=aspect,
+            look=True, target_height=0.25,
             notes=("Headless Edge, lockstep: 4 calls of the game tick() per step on a virtual "
                    "clock. Melee only: fire is a sword or axe swing (reach about 0.54 units). Hit "
                    "and kill events are derived from skeletonvie[] changes. los is a terrain ray "
                    "built on the game getterrainheight2; trees and rocks do not block it."))
+        caps["fire_release"] = True   # sword and axe: one keydown is one swing
+        return caps
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         try:

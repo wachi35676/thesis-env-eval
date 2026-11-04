@@ -64,6 +64,7 @@ static char      tb_teamstr[8];
 static int       tb_spawned = 0;
 static int       tb_have_slots = 0;   /* agent slots allocated at least once */
 static int       tb_kticks  = 4;
+static int       tb_respawn_jump = 0; /* pass 3: opt-in diagnostic, cvar thesis_respawn_jump */
 static int       tb_subframe = 0;
 static int       tb_steps    = 0;
 static char      tb_rx[TB_RXBUF];
@@ -79,6 +80,7 @@ static char      tb_tx[TB_TXBUF];
 #define TB_F_AIMFOE  0x02   /* aim at the nearest visible enemy, this step  */
 #define TB_F_NEXTWEP 0x04   /* v3w: cycle to the next CARRIED weapon (edge) */
 #define TB_F_CROUCHHOLD 0x08 /* UFA: crouch HELD for this step (no latch)    */
+#define TB_F_LOOKRATE 0x10  /* UFA 1.1: dyaw/dpitch as a RATE over kticks   */
 
 /* the action currently being held for the duration of one control step */
 typedef struct
@@ -88,6 +90,8 @@ typedef struct
 } tb_act_t;
 static tb_act_t tb_act[TB_MAXAGENTS];
 static int      tb_crouch[TB_MAXAGENTS];   /* sticky crouch state */
+static float    tb_look_base[TB_MAXAGENTS][2]; /* UFA 1.1: view at step start */
+static float    tb_look_last[TB_MAXAGENTS][2]; /* pass 3: last commanded view */
 /*
  * v3w NEXT_WEAPON (PROTOCOL.md Addendum H item 1). The pending selection is
  * held across control steps because ET's weapon change is an animation with a
@@ -930,13 +934,13 @@ static void TB_BuildState(void)
 		{
 			continue;
 		}
-		if (cap < 220)
+		if (cap < 240)
 		{
 			break;
 		}
 		self = tb_spawned ? &g_entities[tb_agent[0]] : NULL;
 		TB_EMIT("%s{\"cn\":%i,\"pos\":[%.0f,%.0f,%.0f],\"hp\":%i,\"team\":%i,"
-		        "\"class\":%i,\"alive\":%i,\"wounded\":%i,\"visible\":%i}",
+		        "\"class\":%i,\"alive\":%i,\"wounded\":%i,\"visible\":%i,\"ef\":%i}",
 		        n ? "," : "", i,
 		        e->client->ps.origin[0], e->client->ps.origin[1], e->client->ps.origin[2],
 		        e->client->ps.stats[STAT_HEALTH],
@@ -947,7 +951,8 @@ static void TB_BuildState(void)
 		         * syringe target (ReviveEntity, g_weapon.c:341) */
 		        (e->health <= 0 && !(e->client->ps.pm_flags & PMF_LIMBO)) ? 1 : 0,
 		        (self && self->inuse && self->client && e->health > 0)
-		        ? TB_CanSee(self, e) : 0);
+		        ? TB_CanSee(self, e) : 0,
+		        e->client->ps.eFlags);
 		n++;
 	}
 
@@ -1167,9 +1172,10 @@ static gentity_t *TB_NearestVisibleEnemy(gentity_t *self)
  * (etbot/g_etbot_interface.cpp:2302-2558) field for field, including the
  * delta_angles correction botlib uses.
  *
- * The turn delta is applied ONCE per control step (on the first sub-frame) so
- * that a Discrete(50) turn index means the same angular displacement whatever
- * kticks is set to; the remaining sub-frames hold the new angle.
+ * Pass 3 (ruling R10): every view change, the discrete turn and pitch verbs as
+ * well as the contract 1.1 look rate, is spread evenly over the step's kticks
+ * sub-frames (delta / kticks on each), so the total per control step is the
+ * same whatever kticks is set to and no sub-frame snaps.
  */
 static void TB_PushCmd(int idx, int first_subframe)
 {
@@ -1202,7 +1208,14 @@ static void TB_PushCmd(int idx, int first_subframe)
 	 */
 	if (cl->ps.stats[STAT_HEALTH] <= 0 && !(cl->ps.pm_flags & PMF_LIMBO))
 	{
-		cmd.upmove = 127;
+		/* Pass 3: the automatic press is an opt-in diagnostic only. By default
+		 * the policy's own jump (upmove from the action) reaches limbo, as a
+		 * human's keypress does, and a body that never presses it stays down
+		 * for a medic, as in the shipped game. */
+		if (tb_respawn_jump)
+		{
+			cmd.upmove = 127;
+		}
 	}
 	else if (tb_crouch[idx] || (a->flags & TB_F_CROUCHHOLD))
 	{
@@ -1249,8 +1262,47 @@ static void TB_PushCmd(int idx, int first_subframe)
 		cmd.buttons &= ~BUTTON_ACTIVATE;
 	}
 
-	yaw   = AngleMod(cl->ps.viewangles[YAW] + (first_subframe ? a->dyaw : 0.f));
-	pitch = cl->ps.viewangles[PITCH] + (first_subframe ? a->dpitch : 0.f);
+	{
+		/*
+		 * UFA contract 1.1 LOOK (ruling R10). The step's view change is spread
+		 * evenly over its kticks sub-frames: sub-frame k (0 based) commands the
+		 * step-start view plus (k + 1) / kticks of the delta, so the view never
+		 * moves more than delta / kticks in one server frame. The base is taken
+		 * once, at the first sub-frame, so a stale ps read cannot drop a share.
+		 */
+		float frac;
+
+		if (first_subframe)
+		{
+			tb_look_base[idx][0] = cl->ps.viewangles[YAW];
+			tb_look_base[idx][1] = AngleNormalize180(cl->ps.viewangles[PITCH]);
+		}
+		else
+		{
+			/*
+			 * Pass 3: the game itself moved the view inside this step (a spawn
+			 * or respawn sets the spawn point's angles, prone clamps the range).
+			 * Re-base on the game's view so the remaining shares apply from
+			 * there instead of overwriting it with the stale step-start view.
+			 * The margin admits a one sub-frame ps lag without re-basing.
+			 */
+			float share = (float)tb_subframe / (float)tb_kticks;
+			float tol_y = fabs(a->dyaw) / (float)tb_kticks + 2.f;
+			float tol_p = fabs(a->dpitch) / (float)tb_kticks + 2.f;
+			float vy    = cl->ps.viewangles[YAW];
+			float vp    = AngleNormalize180(cl->ps.viewangles[PITCH]);
+
+			if (fabs(AngleNormalize180(vy - tb_look_last[idx][0])) > tol_y
+			    || fabs(vp - tb_look_last[idx][1]) > tol_p)
+			{
+				tb_look_base[idx][0] = vy - a->dyaw * share;
+				tb_look_base[idx][1] = vp - a->dpitch * share;
+			}
+		}
+		frac  = (float)(tb_subframe + 1) / (float)tb_kticks;
+		yaw   = AngleMod(tb_look_base[idx][0] + a->dyaw * frac);
+		pitch = tb_look_base[idx][1] + a->dpitch * frac;
+	}
 
 	/*
 	 * v3 AIM MACRO. Sets the view angles at the nearest visible enemy's upper
@@ -1288,6 +1340,8 @@ static void TB_PushCmd(int idx, int first_subframe)
 		pitch = -89.f;
 	}
 
+	tb_look_last[idx][0] = yaw;
+	tb_look_last[idx][1] = pitch;
 	cmd.angles[YAW]   = ANGLE2SHORT(yaw) - cl->ps.delta_angles[YAW];
 	cmd.angles[PITCH] = ANGLE2SHORT(pitch) - cl->ps.delta_angles[PITCH];
 	cmd.angles[ROLL]  = 0;
@@ -1475,6 +1529,7 @@ void ThesisCtl_Init(void)
 	}
 	tb_nagents = n;
 	tb_kticks  = (k > 0) ? k : 4;
+	tb_respawn_jump = trap_Cvar_VariableIntegerValue("thesis_respawn_jump") ? 1 : 0;
 
 	trap_Cvar_VariableStringBuffer("thesis_team", buf, sizeof(buf));
 	Q_strncpyz(tb_teamstr, (buf[0] == 'b' || buf[0] == 'a') ? "b" : "r", sizeof(tb_teamstr));

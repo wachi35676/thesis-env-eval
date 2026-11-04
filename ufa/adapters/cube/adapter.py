@@ -40,6 +40,10 @@ HOOK_DIR = Path(__file__).resolve().parent / "hook"
 
 EYE_HEIGHT = 3.2          # dynent eyeheight for the player (clientgame.cpp newdynent)
 DEAD_EYE_HEIGHT = 0.2     # rendergl.cpp transplayer: camera at eyeheight-0.2 below the eye when dead
+# contract 1.1 aim point: a monster hit box spans feet to feet + 3.9*bscale/10
+# (eyeheight 2.0 + aboveeye 1.9, scaled, monster.cpp basicmonster; weapon.cpp intersect).
+# 1.95 is the centre for bscale 10 (ogre, goblin) and lies inside every type's box (bscale 9 to 24).
+TARGET_HEIGHT = 1.95
 UNITS_PER_M = 2.17       # player height 3.9 units ~ 1.8 m (approximate, no official scale)
 GUNS = ["fist", "shotgun", "chaingun", "rocketlauncher", "rifle",
         "fireball", "iceball", "slimeball", "bite"]
@@ -106,10 +110,15 @@ class CubeAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         mv = {0: (0, 0), 1: (1, 0), 2: (-1, 0), 3: (0, 1), 4: (0, -1)}[action.move]
-        dyaw_cube = -TURN_DEG[action.turn]          # canonical left (+) is cube yaw decreasing
-        dpitch = PITCH_DEG[action.pitch]
+        if action.look is not None:
+            # contract 1.1: continuous look, applied by the hook as a rate over the 8 frames
+            dyaw_cube, dpitch, look = -float(action.look[0]), float(action.look[1]), 1
+        else:
+            dyaw_cube = -TURN_DEG[action.turn]      # canonical left (+) is cube yaw decreasing
+            dpitch, look = PITCH_DEG[action.pitch], 0
         raw = self._call(f"step {mv[0]} {mv[1]} {dyaw_cube:.4f} {dpitch:.4f} {int(action.fire)} "
-                         f"{int(action.jump)} {int(action.next_weapon)} {int(self.config['render_every'])}")
+                         f"{int(action.jump)} {int(action.next_weapon)} {int(self.config['render_every'])} "
+                         f"{look}")
         self._steps += 1
         obs = self._to_canonical(raw)
         ms = int(self.config.get("max_steps") or 0)
@@ -149,13 +158,16 @@ class CubeAdapter(Adapter):
                  "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=w / h,
+            eye_height=EYE_HEIGHT, aspect=w / h, look=True, target_height=TARGET_HEIGHT,
             notes=("Cube 2005_08_29 rebuilt 64-bit in WSL with a lockstep C++ hook (UFA_PORT). "
                    "Opponents are single-player monsters in DMSP mode. No crouch, reload or use "
                    "in the game; next_weapon calls the game's own weapon cycle. Damage events come "
                    "from a record of the attacker and victim in the game's own hit(); other events "
                    "are diffed per engine frame from authoritative state. fov_deg is Cube's own "
-                   "vertical fov = fov*h/w. Eye height is 3.2 while alive, 0.2 when dead; no stances."))
+                   "vertical fov = fov*h/w (no aim down sights, so it never narrows). Eye height is 3.2 while alive, "
+                   "0.2 when dead; no stances. look, and the discrete turn and pitch verbs, are applied "
+                   "as a rate over the step's 8 engine frames (delta/8 per frame, no snap); "
+                   "target_height 1.95 is the hit box centre of a bscale 10 monster above its feet."))
 
     # ------------------------------------------------------------------ internals
     def _call(self, line: str, timeout: float = 60.0) -> dict[str, Any]:
@@ -198,7 +210,10 @@ class CubeAdapter(Adapter):
                            "name": m["name"], "type": m["t"], "ai_state": m["ms"]})
         events = []
         for e in raw.get("events", []):
-            events.append(make_event(e["type"], int(e["tick"]), e.get("source"), e.get("target"),
+            # the hook names the agent "player"; the contract's agent id is "self"
+            src = "self" if e.get("source") == "player" else e.get("source")
+            tgt = "self" if e.get("target") == "player" else e.get("target")
+            events.append(make_event(e["type"], int(e["tick"]), src, tgt,
                                      e.get("amount"), e.get("detail")))
         done = bool(raw.get("intermission"))
         return {

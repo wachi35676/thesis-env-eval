@@ -66,6 +66,7 @@ public static class UfaHook
 
     // current action
     static int aMove, aTurn, aPitch, aFire, aJump, aCrouch;
+    static double aLookYaw, aLookPitch;                   // contract 1.1 look, canonical degrees for the step
     static int lastFire, lastCrouch;
     static bool firstFrame;
 
@@ -262,6 +263,7 @@ public static class UfaHook
                 if (!episodeLive) { Reply("{\"error\":\"step before reset\"}"); continue; }
                 int[] a = JInts(line, "a");
                 aMove = a[0]; aTurn = a[1]; aPitch = a[2]; aFire = a[3]; aJump = a[4]; aCrouch = a[5];
+                aLookYaw = JNum(line, "ly"); aLookPitch = JNum(line, "lp");
                 framesLeft = FramesPerStep - 1;
                 firstFrame = true;
                 pendingStepReply = true;
@@ -401,6 +403,10 @@ public static class UfaHook
             case 4: yawStep = 27.5f; break;
         }
         float pitchStep = aPitch == 1 ? 9.2f : aPitch == 2 ? -9.2f : 0f;
+        // look: a rate. Canonical positive dyaw is a left turn, which lowers the game's clockwise
+        // yaw, so the sign flips. One eighth per frame, never the whole step at once (ruling R10).
+        yawStep -= (float)aLookYaw;
+        pitchStep += (float)aLookPitch;
         if (yawStep != 0f || pitchStep != 0f)
         {
             Vector2 a = (Vector2)fAim.GetValue(mv);

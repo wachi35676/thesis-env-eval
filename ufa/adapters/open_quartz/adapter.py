@@ -40,6 +40,9 @@ TURN = {0: 0.0, 1: 9.2, 2: -9.2, 3: 27.5, 4: -27.5}     # left increases yaw
 PITCH = {0: 0.0, 1: 9.2, 2: -9.2}
 MOVE = {0: (0, 0), 1: (1, 0), 2: (-1, 0), 3: (0, -1), 4: (0, 1)}  # (forward, side)
 IMPULSE_NEXT_WEAPON = 10
+#: Torso centre above origin: centre of the Quake player hull '-16 -16 -24' to '16 16 32'
+#: (eye at view_ofs 22). See ADAPTER.md, "Contract 1.1 pass".
+TARGET_HEIGHT = 4.0
 
 #: defs.qc IT_* weapon bits, named as items.qc names the Open Quartz weapons
 WEAPONS = {4096: "axe", 1: "shotgun", 2: "second_shotgun", 4: "glocks", 8: "mac10",
@@ -81,6 +84,7 @@ class OpenQuartzAdapter(Adapter):
         self._last_self: dict[str, Any] | None = None
         self._steps = 0
         self._ended = False
+        self._t0: float | None = None
         self.config: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ lifecycle
@@ -137,6 +141,8 @@ class OpenQuartzAdapter(Adapter):
         self._steps = 0
         self._last_self = None
         self._ended = False
+        # game_time_s is the engine's own sv.time since this reset (contract 1.1 pass)
+        self._t0 = float(raw["sv_time"]) if raw.get("sv_time") is not None else None
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, None, "self", None,
                                            {"map": raw.get("map"), "seed": int(seed)}))
@@ -145,7 +151,15 @@ class OpenQuartzAdapter(Adapter):
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         fwd, side = MOVE.get(action.move, (0, 0))
         imp = IMPULSE_NEXT_WEAPON if action.next_weapon else 0
-        raw = self._raw(f"S {TURN.get(action.turn, 0.0)} {PITCH.get(action.pitch, 0.0)} {fwd} {side} "
+        if action.look is not None:
+            # Contract 1.1: the hook's per frame step adds dyaw/8 to cl.viewangles[YAW] and
+            # subtracts dpitch/8 from Quake's down-positive pitch on each of the step's 8 frames,
+            # a rate and never a snap (ruling R10). +dyaw is left, +dpitch is up. The hook bounds
+            # pitch by the engine's own in_pitch_min/max (-90..90). turn and pitch are ignored while look is set.
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN.get(action.turn, 0.0), PITCH.get(action.pitch, 0.0)
+        raw = self._raw(f"S {dyaw} {dpitch} {fwd} {side} "
                         f"{int(bool(action.fire))} {int(bool(action.jump))} "
                         f"{int(bool(action.use))} {imp}")
         self._steps += 1
@@ -179,7 +193,7 @@ class OpenQuartzAdapter(Adapter):
                  "self.alive": A, "self.fov_deg": A, "actors": A, "actors.los": A, "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
-            eye_height=22.0, aspect=VID_W / VID_H,
+            eye_height=22.0, aspect=VID_W / VID_H, look=True, target_height=TARGET_HEIGHT,
             notes="See ADAPTER.md.")
 
     # ------------------------------------------------------------------ optional
@@ -202,6 +216,14 @@ class OpenQuartzAdapter(Adapter):
         if reply.get("status") == "error":
             raise RuntimeError(f"hook error: {reply.get('error')}")
         return reply
+
+    def _game_time(self, raw: dict[str, Any], frame: int) -> float:
+        """sv.time read back from the server, minus its value at reset. Falls back to the frame
+        count only if the hook omitted sv_time."""
+        t = raw.get("sv_time")
+        if t is not None and self._t0 is not None:
+            return round(max(0.0, float(t) - self._t0), 6)
+        return round(frame * FRAME_S, 6)
 
     def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
         frame = int(raw.get("frame", 0))
@@ -241,7 +263,7 @@ class OpenQuartzAdapter(Adapter):
             self._ended = True
             events.append(make_event("round_end", frame, None, None, None, {"reason": "intermission"}))
         return {
-            "tick": frame, "game_time_s": round(frame * FRAME_S, 6),
+            "tick": frame, "game_time_s": self._game_time(raw, frame),
             "self": me, "actors": actors, "events": events,
             "episode": {"done": done, "reason": "intermission" if done else None},
             "extra": {"map": raw.get("map"), "sv_time": raw.get("sv_time"), "rng": raw.get("rng"),

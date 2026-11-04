@@ -39,6 +39,7 @@ HOME_WSL = "/mnt/d/fps-slr/adapters/work/N0306-S/home"
 BINARY = "./bin_unix/linux_64_client_ufa"
 
 EYE_HEIGHT = 14.0         # fpsent eyeheight (shared/ents.h physent())
+TARGET_HEIGHT = 7.5       # centre of the collision box feet..eye+aboveeye(1): (14+1)/2 above the feet
 UNITS_PER_M = 8.33        # eye 14 + aboveeye 1 = 15 units ~ 1.8 m (approximate, no official scale)
 MEMGUARD = r"D:\fps-slr\adapters\memguard.ps1"
 CS_ALIVE, CS_DEAD = 0, 1
@@ -67,7 +68,7 @@ class SauerbratenAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "complex", "mode": 0, "bots": 3, "skill": 60,
-                       "autorespawn": 1, "render_every": 0,
+                       "autorespawn": 0, "render_every": 0,
                        "width": 640, "height": 480, "connect_timeout": 90.0,
                        "max_steps": 0, "memory_guard": True, **(config or {})}
         if self.config["memory_guard"]:
@@ -100,12 +101,18 @@ class SauerbratenAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         mv = {0: (0, 0), 1: (1, 0), 2: (-1, 0), 3: (0, 1), 4: (0, -1)}[action.move]
-        dyaw = -TURN_DEG[action.turn]       # canonical left (+) is sauer yaw decreasing
-        dpitch = PITCH_DEG[action.pitch]
+        if action.look is not None:
+            # contract 1.1 look: turn and pitch are 0; the hook spreads it over the 8 frames
+            dyaw = dpitch = 0.0
+            lyaw, lpitch = -float(action.look[0]), float(action.look[1])
+        else:
+            dyaw = -TURN_DEG[action.turn]       # canonical left (+) is sauer yaw decreasing
+            dpitch = PITCH_DEG[action.pitch]
+            lyaw = lpitch = 0.0
         c = self.config
         raw = self._call(f"step {mv[0]} {mv[1]} {dyaw:.4f} {dpitch:.4f} {int(action.fire)} "
                          f"{int(action.jump)} {int(action.next_weapon)} {int(c['autorespawn'])} "
-                         f"{int(c['render_every'])}")
+                         f"{int(c['render_every'])} {lyaw:.6f} {lpitch:.6f}")
         self._steps += 1
         obs = self._to_canonical(raw)
         ms = int(c.get("max_steps") or 0)
@@ -149,7 +156,7 @@ class SauerbratenAdapter(Adapter):
                  "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=w / h,
+            eye_height=EYE_HEIGHT, aspect=w / h, look=True, target_height=TARGET_HEIGHT,
             notes=("Sauerbraten 2020_11_29 rebuilt from its own src/ in WSL with a lockstep C++ "
                    "hook (UFA_PORT). Opponents are the game's own bots in a local FFA. The game "
                    "has no crouch, reload or use; next_weapon calls the game's own nextweapon. "
@@ -162,8 +169,9 @@ class SauerbratenAdapter(Adapter):
                    "decals and lightning draw from a private random stream when armed, which took "
                    "the game from a divergence within about 10 to 100 steps to 2,500 identical "
                    "steps across processes. "
-                   "autorespawn=1 calls the game's own respawn() when dead (the same thing the "
-                   "shipped attack-to-spawn does)."))
+                   "Respawn is shipped: a fresh fire or jump press calls the game's own respawn() "
+                   "(attackspawn, jumpspawn). autorespawn=1 is an opt-in diagnostic only (pass 3) "
+                   "that calls respawn() every dead step without a press."))
 
     # ------------------------------------------------------------------ internals
     def _call(self, line: str, timeout: float = 60.0) -> dict[str, Any]:
@@ -211,7 +219,9 @@ class SauerbratenAdapter(Adapter):
                            "name": d["name"], "skill": d["skill"], "frags": d["frags"],
                            "armor": d["armour"], "state": d["state"],
                            "yaw_deg": wrap_deg(-90.0 - d["yaw"])})
-        events = [make_event(e["type"], int(e["tick"]), e.get("source"), e.get("target"),
+        me = p["cn"]   # the agent is "self" in source and target (contract 1.1 replay counting)
+        sid = lambda v: "self" if v is not None and v == me else v
+        events = [make_event(e["type"], int(e["tick"]), sid(e.get("source")), sid(e.get("target")),
                              e.get("amount"), e.get("detail")) for e in raw.get("events", [])]
         done = bool(raw.get("intermission"))
         return {

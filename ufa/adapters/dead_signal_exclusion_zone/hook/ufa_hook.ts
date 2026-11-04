@@ -27,6 +27,7 @@ function mulberry32(seed: number): () => number {
 interface UfaAction {
   move: number; turn: number; pitch: number; fire: number; jump: number;
   crouch: number; reload: number; use: number; next_weapon: number;
+  look?: [number, number]; // contract 1.1: (dyaw_deg, dpitch_deg) per step, + = left / up
 }
 
 const MOVE_KEYS: Record<number, string[]> = { 0: [], 1: ['KeyW'], 2: ['KeyS'], 3: ['KeyA'], 4: ['KeyD'] };
@@ -170,6 +171,10 @@ export function installUfa(game: any): any {
       simRandom = mulberry32(seed);
       renderRandom = mulberry32((seed ^ 0x9e3779b9) >>> 0);
       enemies.seedCounter = 1;
+      // EnemyManager.time (animation clock) is never reset by the shipped EnemyManager.reset(), so
+      // a second episode in one process started with the first one's clock and zombie head
+      // positions differed by ~1e-4 m (found by ufa.replay, seed 2). A fresh process starts at 0.
+      enemies.time = 0;
       g.resetMission();
       g.state = 'playing';
       g.menus.showScreen('none');
@@ -204,8 +209,12 @@ export function installUfa(game: any): any {
       if (a.reload) { inp.simulateKey('KeyR', true); inp.simulateKey('KeyR', false); }
       if (a.use) { inp.simulateKey('KeyE', true); inp.simulateKey('KeyE', false); }
       if (a.next_weapon) inp.wheel += 1;
-      const dyaw = (TURN_DEG[a.turn] || 0) * DEG / ticks;
-      const dpitch = (PITCH_DEG[a.pitch] || 0) * DEG / ticks;
+      // contract 1.1 look: a rate spread over the step's ticks; turn and pitch are 0 then, and
+      // `aim` and unknown keys are ignored. Yaw grows turning left and pitch grows looking up,
+      // the same signs as the discrete turn/pitch tables, so no conversion is needed.
+      const lk = a.look;
+      const dyaw = (lk ? Number(lk[0]) || 0 : (TURN_DEG[a.turn] || 0)) * DEG / ticks;
+      const dpitch = (lk ? Number(lk[1]) || 0 : (PITCH_DEG[a.pitch] || 0)) * DEG / ticks;
       const lim = Math.PI / 2 - 0.02;
       let worldLoss = 0;
       for (let i = 0; i < ticks; i++) {

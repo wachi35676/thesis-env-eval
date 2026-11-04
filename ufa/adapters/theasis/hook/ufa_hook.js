@@ -10,7 +10,7 @@
   var FRAME_MS = 1000 / 60, FRAMES_PER_STEP = 8;
   var DEG = 180 / Math.PI;
   var F = 0;                      // frames run since page load
-  var F0 = 0;                     // frames at reset
+  var F0 = 0; var E0 = 0;                     // frames at reset
   var prev = null;
   var keysDown = {};              // keyCode -> true while we hold it
   var KEY = { 1: 87, 2: 83, 3: 65, 4: 68 };       // move -> W S A D
@@ -18,6 +18,7 @@
   var GUI_PLANES = { plane: 1, plane2: 1, sdsdsdsd: 1 };
   var lastEye = 2.0;
   var lastPos = null;
+  var fireHeld = false;           // the action's fire was 1 on the previous step
 
   function G() { return window.__ufaG; }
   function canvas() { return document.getElementById('renderCanvas'); }
@@ -31,10 +32,14 @@
     return true;
   }
 
-  function runFrames(n, draw) {
+  function runFrames(n, draw, look) {
     var cam = G().camera, hide = cam.layerMask;
     if (!draw) cam.layerMask = 0;          // no mesh is drawn; game logic, physics and animation still run
     for (var i = 0; i < n; i++) {
+      if (look) {                          // contract 1.1 look: a rate, 1/n of the step's change before every frame
+        cam.rotation.y -= look[0] / DEG / n;
+        cam.rotation.x = Math.max(-1.5, Math.min(1.5, cam.rotation.x - look[1] / DEG / n));
+      }
       F++;
       window.__ufaRunFrame(F * FRAME_MS);
     }
@@ -140,32 +145,32 @@
 
   function deriveEvents(a, b, fired) {
     var out = [], fr = b.frame, cw = a.player.cw;
-    if (fired) out.push(ev('weapon_fired', fr, 'agent', null, null, b.wnames[cw]));
+    if (fired) out.push(ev('weapon_fired', fr, 'self', null, null, b.wnames[cw]));
     for (var i = 0; i < b.enemies.length; i++) {
       var ea = a.enemies[i], eb = b.enemies[i];
       var dmg = Math.min(ea.hp, ea.hp - eb.hp);
       if (!ea.destroyed && dmg > 0) {
-        out.push(ev('hit', fr, 'agent', eb.name, null, b.wnames[cw]));
-        out.push(ev('damage_dealt', fr, 'agent', eb.name, dmg, b.wnames[cw]));
+        out.push(ev('hit', fr, 'self', eb.name, null, b.wnames[cw]));
+        out.push(ev('damage_dealt', fr, 'self', eb.name, dmg, b.wnames[cw]));
       }
-      if (eb.destroyed && !ea.destroyed) out.push(ev('kill', fr, 'agent', eb.name, null, eb.kind));
+      if (eb.destroyed && !ea.destroyed) out.push(ev('kill', fr, 'self', eb.name, null, eb.kind));
     }
     var ne = nearestEnemy(b);
     var dh = a.player.health - b.player.health;
     if (dh > 1e-9) {
       var melee = ne.e && ne.d < 8 && ne.e.kind !== 'Tn';
-      out.push(ev('damage_taken', fr, ne.e ? ne.e.name : 'projectile', 'agent', dh,
+      out.push(ev('damage_taken', fr, ne.e ? ne.e.name : 'projectile', 'self', dh,
         melee ? 'melee (nearest enemy within 8 units)' : 'projectile or contact (attributed to the nearest enemy)'));
     }
     if (a.player.health > 0 && b.player.health <= 0)
-      out.push(ev('death', fr, ne.e ? ne.e.name : null, 'agent', null, 'health reached 0'));
+      out.push(ev('death', fr, ne.e ? ne.e.name : null, 'self', null, 'health reached 0'));
     for (var k = 0; k < b.pick.length; k++)
-      if (b.pick[k] && !a.pick[k]) out.push(ev('pickup', fr, 'agent', b.pickNames[k], null, b.pickNames[k]));
+      if (b.pick[k] && !a.pick[k]) out.push(ev('pickup', fr, 'self', b.pickNames[k], null, b.pickNames[k]));
     if (b.gateOpen && !a.gateOpen)
-      out.push(ev('objective', fr, 'agent', 'villageDoor', null, 'gate opened (all 14 non-skeleton enemies destroyed)'));
+      out.push(ev('objective', fr, 'self', 'villageDoor', null, 'gate opened (all 14 non-skeleton enemies destroyed)'));
     var alive = b.enemies.filter(function (e) { return !e.destroyed; }).length;
     var aliveA = a.enemies.filter(function (e) { return !e.destroyed; }).length;
-    if (alive === 0 && aliveA > 0) out.push(ev('objective', fr, 'agent', 'all_enemies', null, 'all 19 enemies destroyed'));
+    if (alive === 0 && aliveA > 0) out.push(ev('objective', fr, 'self', 'all_enemies', null, 'all 19 enemies destroyed'));
     return out;
   }
 
@@ -184,7 +189,7 @@
     });
     prev = s;
     return {
-      frame: s.frame, player: s.player, ammo: s.ammo, wnames: s.wnames, vel: vel, actors: actors,
+      frame: s.frame, eframe: G().scene.getFrameId() - E0, player: s.player, ammo: s.ammo, wnames: s.wnames, vel: vel, actors: actors,
       eye: lastEye, ground: gy, pick_left: s.pick.filter(function (x) { return !x; }).length,
       gateOpen: s.gateOpen, won: s.won, events: evs || [],
       errors: (window.__ufaErrors || []).slice(-3)
@@ -194,20 +199,22 @@
   window.__ufa = {
     ready: ready,
     frames: function () { return F; },
+    pending: function () { var sc = G().scene; return sc._pendingData.length; },
+    clockStarted: function () { return !!G().scene._animationTimeLast; },
     reset: function () {
-      prev = null; lastPos = null;
+      prev = null; lastPos = null; fireHeld = false;
       releaseAll();
       runFrames(30);                       // settle: load-time races (animation clock start) must not reach tick 0
-      F0 = F;                              // tick 0 = after the first frame
+      E0 = G().scene.getFrameId(); F0 = F;                              // tick 0 = after the first frame
       return observe([ev('round_start', 0, null, null, null, 'page load')]);
     },
     step: function (a) {
       var g = G(), cam = g.camera, p = g.player;
       var a0 = prev || snapshot();
-      if (a.dyaw) cam.rotation.y -= a.dyaw / DEG;               // contract + = left; Babylon rotation.y + = clockwise
-      if (a.dpitch) {                                           // contract + = up; Babylon rotation.x + = down
-        cam.rotation.x = Math.max(-1.5, Math.min(1.5, cam.rotation.x - a.dpitch / DEG));
-      }
+      var lk = a.look && (a.look[0] || a.look[1]) ? a.look : null;
+      // discrete turn and pitch verbs are spread evenly over the step's frames exactly like look (R10):
+      // contract + = left (Babylon rotation.y + = clockwise), + = up (Babylon rotation.x + = down)
+      if (!lk && (a.dyaw || a.dpitch)) lk = [a.dyaw || 0, a.dpitch || 0];
       setMove(a.move);
       if (a.next_weapon) {
         var nx = ((p.currentWeapon + 1) % 5) + 1;
@@ -218,12 +225,17 @@
         g.scene.onKeyboardObservable.notifyObservers(new BABYLON.KeyboardInfo(kt.KEYUP, { key: String(nx) }));
       }
       var cwBefore = p.currentWeapon, ammoBefore = p.gunLoadout[cwBefore].ammo, fireErr = null;
-      if (a.fire) {
+      // the game fires from a pointer-down event only (no auto fire, no release handler): press on the 0 to 1
+      // edge of the action's fire and hold (no new press) while it stays 1
+      var pressed = false;
+      if (a.fire && !fireHeld) {
+        pressed = true;
         try { g.scene.onPointerDown({ button: 0 }); } catch (e) { fireErr = String(e && e.message || e); }
       }
-      runFrames(FRAMES_PER_STEP);
+      fireHeld = !!a.fire;
+      runFrames(FRAMES_PER_STEP, false, lk);
       var b = snapshot();
-      var fired = !!a.fire && p.currentWeapon === cwBefore && p.gunLoadout[cwBefore].ammo < ammoBefore;
+      var fired = pressed && p.currentWeapon === cwBefore && p.gunLoadout[cwBefore].ammo < ammoBefore;
       var evs = deriveEvents(a0, b, fired);
       if (fireErr) evs.push(ev('error', b.frame, 'game', null, null, 'fire handler threw: ' + fireErr));
       return observe(evs);

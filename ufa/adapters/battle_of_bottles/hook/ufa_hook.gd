@@ -45,9 +45,13 @@ var kills = 0
 var deaths = 0
 var shots = 0
 var prev_wave = 0
-var gt = 0.0          # game clock: sum of the engine's own physics delta over stepped ticks
+var gt = 0.0          # legacy, unused: game time is read from the engine physics frame counter
 var prev_fall = 0
 var prev_y = 0.0
+var look_dyaw = 0.0   # per-tick yaw (deg) of the current step's look, applied each stepped tick
+var look_dpitch = 0.0
+var fire_held = false   # last applied fire level (press only on 0->1, release on 1->0)
+var gt_base_frame = 0 # physics frame counter at episode start; game_time = (frames - base) / tick rate
 
 
 func _ready():
@@ -60,9 +64,18 @@ func _ready():
 	enet_port = int(OS.get_environment("UFA_ENET_PORT"))
 	render_default = OS.get_environment("UFA_RENDER") == "1"
 	VisualServer.render_loop_enabled = render_default
+	if OS.get_environment("UFA_NOSHARD") == "1":
+		get_tree().connect("node_added", self, "_on_node_added")
 	server = TCP_Server.new()
 	var err = server.listen(int(p), "127.0.0.1")
 	print("UFA hook listening on ", p, " err=", err)
+
+
+func _on_node_added(n):
+	# OPT-IN DIAGNOSTIC (config shards_collide=False; shipped default keeps collisions): shards of a killed zombie bottle are cosmetic rigid bodies
+	if n is RigidBody and n.get_parent() != null and n.get_parent().get_script() != null 			and str(n.get_parent().get_script().resource_path).ends_with("broken.gd"):
+		n.collision_layer = 0
+		n.collision_mask = 0
 
 
 func _player():
@@ -129,7 +142,7 @@ func _physics_process(_delta):
 		state = "wait"
 	elif state == "stepping":
 		_sample()
-		gt += _delta
+		_apply_look_tick()
 		ticks_done += 1
 		if jump_release:
 			Input.action_release("movement_jump")
@@ -245,6 +258,7 @@ func _start_reset(s):
 
 
 func _release_all():
+	fire_held = false
 	for a in ["movement_forward", "movement_backward", "movement_left", "movement_right",
 			"shoot", "movement_jump", "zoom"]:
 		Input.action_release(a)
@@ -264,6 +278,8 @@ func _apply(a):
 	_set_action("movement_backward", mv == 2)
 	_set_action("movement_left", mv == 3)
 	_set_action("movement_right", mv == 4)
+	look_dyaw = 0.0
+	look_dpitch = 0.0
 	var turn = int(a.get("turn", 0))
 	var yd = 0.0
 	if turn == 1:
@@ -275,20 +291,28 @@ func _apply(a):
 	elif turn == 4:
 		yd = -27.5
 	if yd != 0.0:
-		p.rotate_y(deg2rad(yd))
+		# discrete turn verb: spread evenly over the step's ticks (R10), not one-tick snap
+		look_dyaw = yd / TICKS_PER_STEP
+	var lk = a.get("look", null)
+	if typeof(lk) == TYPE_ARRAY and lk.size() == 2:
+		# continuous look as a RATE: positive dyaw = left, positive dpitch = up, spread
+		# evenly over the step's ticks (applied in _apply_look_tick, never in one tick)
+		look_dyaw += float(lk[0]) / TICKS_PER_STEP
+		look_dpitch += float(lk[1]) / TICKS_PER_STEP
 	var pitch = int(a.get("pitch", 0))
 	if pitch != 0:
-		# The camera is mounted rotated 180 deg inside Rotation_Helper, so a NEGATIVE
-		# rotate_x tilts the view up. Clamp exactly as Player._input does.
-		p.rotation_helper.rotate_x(deg2rad(-9.2 if pitch == 1 else 9.2))
-		var cr = p.rotation_helper.rotation_degrees
-		cr.x = clamp(cr.x, -80, 80)
-		p.rotation_helper.rotation_degrees = cr
-	# fire: re-press each step so is_action_just_pressed fires for semi-automatic guns;
-	# the machinegun keeps firing through its cooldown timer while the action is held.
-	Input.action_release("shoot")
-	if int(a.get("fire", 0)) == 1:
+		# discrete pitch verb: +up as in look, spread over the step's ticks; the per tick
+		# clamp in _apply_look_tick matches Player._input's +-80.
+		look_dpitch += (9.2 if pitch == 1 else -9.2) / TICKS_PER_STEP
+	# fire as shipped input: press on 0->1, hold while 1, release on 1->0. Semi automatic
+	# guns (shotgun, sniper) need a release between shots, signalled via
+	# extra.fire_needs_release; the machinegun fires again from its cooldown timer while held.
+	var want_fire = int(a.get("fire", 0)) == 1
+	if want_fire and not fire_held:
 		Input.action_press("shoot")
+	elif fire_held and not want_fire:
+		Input.action_release("shoot")
+	fire_held = want_fire
 	if int(a.get("jump", 0)) == 1:
 		Input.action_press("movement_jump")
 		jump_release = true
@@ -299,6 +323,20 @@ func _apply(a):
 		p.weapon_index_changed = true
 
 
+func _apply_look_tick():
+	var p = _player()
+	if p == null or (look_dyaw == 0.0 and look_dpitch == 0.0):
+		return
+	if look_dyaw != 0.0:
+		p.rotate_y(deg2rad(look_dyaw))
+	if look_dpitch != 0.0:
+		# camera is mounted rotated 180 deg, so a NEGATIVE rotate_x tilts the view up
+		p.rotation_helper.rotate_x(deg2rad(-look_dpitch))
+		var cr = p.rotation_helper.rotation_degrees
+		cr.x = clamp(cr.x, -80, 80)
+		p.rotation_helper.rotation_degrees = cr
+
+
 func _zombies():
 	var s = get_tree().current_scene
 	if s == null or not s.has_node("Navigation/Zombies"):
@@ -307,6 +345,7 @@ func _zombies():
 
 
 func _rebase(p):
+	gt_base_frame = Engine.get_physics_frames()
 	gt = 0.0
 	prev_fall = p.fall_damage
 	prev_y = p.global_transform.origin.y
@@ -418,6 +457,8 @@ func _obs():
 		"zombies": zs, "wave": s.current_wave if "current_wave" in s else null,
 		"queued": s.zombie_queue.size() if "zombie_queue" in s else null,
 		"events": ev, "kills": kills, "deaths": deaths, "shots": shots,
-		"phys_frame": Engine.get_physics_frames(), "gt": gt,
+		"phys_frame": Engine.get_physics_frames(),
+		"gt": float(Engine.get_physics_frames() - gt_base_frame) / float(Engine.iterations_per_second),
+		"fire_needs_release": not p.guns[p.current_weapon][4],
 		"eye_h": eye.y - p.global_transform.origin.y, "tscale": Engine.time_scale
 	}

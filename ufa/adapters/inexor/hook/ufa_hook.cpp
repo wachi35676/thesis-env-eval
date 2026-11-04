@@ -14,7 +14,10 @@
 //
 // Commands (one JSON reply line each):
 //   reset <seed> <mode> <nbots> <skill> <map>
-//   step <move> <strafe> <dyaw> <dpitch> <fire> <jump> <weapon> <respawn> <render_every>
+//   step <move> <strafe> <dyaw> <dpitch> <fire> <jump> <weapon> <respawn> <render_every> [<lyaw> <lpitch>]
+//        dyaw/dpitch are applied at the start of the step (discrete turn). lyaw/lpitch (contract 1.1
+//        look, game convention) are a RATE: lyaw/8 and lpitch/8 are added before each of the
+//        step's 8 engine frames, never assigned in one frame (ruling R10). Absent means 0.
 //   shot <path>      render one frame, write a binary PPM
 //   state, quit
 #include <arpa/inet.h>
@@ -415,7 +418,7 @@ static const char *do_reset(int seed, int mode, int nbots, int skill, const char
     return nullptr;
 }
 
-static void do_step(int mv, int st, float dyaw, float dpitch, int fire, int jump, int weap, int autorespawn, int render_every)
+static void do_step(int mv, int st, float dyaw, float dpitch, int fire, int jump, int weap, int autorespawn, int render_every, float lyaw = 0, float lpitch = 0)
 {
     ufa_events.clear();
     if(player1->state == CS_ALIVE && !intermission)
@@ -436,6 +439,13 @@ static void do_step(int mv, int st, float dyaw, float dpitch, int fire, int jump
     for(int f = 0; f < 8; f++)
     {
         int ms = total / 8 + (f < total % 8 ? 1 : 0);
+        if((lyaw != 0 || lpitch != 0) && player1->state == CS_ALIVE && !intermission)
+        {
+            player1->yaw += lyaw / 8;
+            while(player1->yaw < 0) player1->yaw += 360;
+            while(player1->yaw >= 360) player1->yaw -= 360;
+            player1->pitch = clamp(player1->pitch + lpitch / 8, -90.0f, 90.0f);
+        }
         ufa_frame(ms, render_every > 0 && f % render_every == 0);
     }
     if(!jump) player1->jumping = false;
@@ -515,9 +525,9 @@ void ufa_hook_main()
         }
         else if(!strcmp(cmd, "step"))
         {
-            int mv = 0, st = 0, fire = 0, jump = 0, weap = 0, ar = 1, re = 0; float dy = 0, dp = 0;
-            sscanf(line.c_str(), "%*s %d %d %f %f %d %d %d %d %d", &mv, &st, &dy, &dp, &fire, &jump, &weap, &ar, &re);
-            do_step(mv, st, dy, dp, fire, jump, weap, ar, re);
+            int mv = 0, st = 0, fire = 0, jump = 0, weap = 0, ar = 1, re = 0; float dy = 0, dp = 0, ly = 0, lp = 0;
+            sscanf(line.c_str(), "%*s %d %d %f %f %d %d %d %d %d %f %f", &mv, &st, &dy, &dp, &fire, &jump, &weap, &ar, &re, &ly, &lp);
+            do_step(mv, st, dy, dp, fire, jump, weap, ar, re, ly, lp);
             ufa_send(state_json());
         }
         else if(!strcmp(cmd, "shot"))

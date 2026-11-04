@@ -46,6 +46,9 @@ FRAMES_PER_STEP = 8          # client frames at 1/60 s
 SERVER_TICKS_PER_STEP = 4    # server ticks at 1/30 s
 SLOW_DEG, FAST_DEG, PITCH_DEG = 9.2, 27.5, 9.2
 EYE_HEIGHT = 3.25            # PLAYER_HEIGHT in gamestate.cpp / netclient.cpp; no stances exist
+# Centre of every enemy's body box above its transform: createBox(half (0.5, 1.0, 0.5),
+# offset (0, 1, 0)) in server/src/tilegeneration.cpp, so the box spans 0 to 2 units.
+TARGET_HEIGHT = 1.0
 
 
 def _free_gb() -> float | None:
@@ -102,6 +105,7 @@ class ExAstrisAdapter(Adapter):
         self._tick = 0
         self._last: dict[str, Any] | None = None
         self._prev_raw: dict[str, Any] | None = None
+        self._srv_sent = 0
         self._clock0 = 0.0                       # client game clock at the reset observation
         self._claimed = {"dmg_player": 0.0, "ai_killed": 0}  # server counters already spent on events
         self._log_dir = Path(os.environ.get("UFA_EX_ASTRIS_LOGS", r"D:\fps-slr\adapters\work\R26857\logs"))
@@ -146,6 +150,7 @@ class ExAstrisAdapter(Adapter):
         self._cli = JsonLineChannel.connect("127.0.0.1", cli_ctrl, timeout=timeout, io_timeout=120.0,
                                             alive=lambda: cli_pop.poll() is None)
         self._srv_pop, self._cli_pop = srv_pop, cli_pop
+        self._srv_sent = 0
 
     def _stop_game(self) -> None:
         for ch in (self._cli, self._srv):
@@ -196,13 +201,24 @@ class ExAstrisAdapter(Adapter):
         elif action.move == MOVE_RIGHT:
             cmd["right"] = True
         # cameraYaw increases to the RIGHT (mouse x); canonical yaw increases to the left.
-        turn = {0: 0.0, 1: -SLOW_DEG, 2: SLOW_DEG, 3: -FAST_DEG, 4: FAST_DEG}[int(action.turn)]
-        if turn:
-            cmd["dyaw"] = math.radians(turn)
         # cameraPitch increases DOWN (mouse y); canonical pitch is positive up.
-        pitch = {0: 0.0, 1: -PITCH_DEG, 2: PITCH_DEG}[int(action.pitch)]
-        if pitch:
-            cmd["dpitch"] = math.radians(pitch)
+        # The hook divides dyaw/dpitch by the step's 8 client frames and adds one share per
+        # frame (CameraSystem), so a turn or a look is a RATE, never a one-tick snap (R10).
+        if action.look is not None:
+            # contract 1.1: turn and pitch are 0 while look is set. The hook clamps pitch
+            # to the game's own +-89.9999 deg.
+            dy, dp = float(action.look[0]), float(action.look[1])
+            if dy:
+                cmd["dyaw"] = math.radians(-dy)
+            if dp:
+                cmd["dpitch"] = math.radians(-dp)
+        else:
+            turn = {0: 0.0, 1: -SLOW_DEG, 2: SLOW_DEG, 3: -FAST_DEG, 4: FAST_DEG}[int(action.turn)]
+            if turn:
+                cmd["dyaw"] = math.radians(turn)
+            pitch = {0: 0.0, 1: -PITCH_DEG, 2: PITCH_DEG}[int(action.pitch)]
+            if pitch:
+                cmd["dpitch"] = math.radians(pitch)
         if action.fire:
             cmd["fire"] = True
         if action.jump:
@@ -241,21 +257,29 @@ class ExAstrisAdapter(Adapter):
                  "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=1280 / 720,
+            eye_height=EYE_HEIGHT, aspect=1280 / 720, look=True, target_height=TARGET_HEIGHT,
             notes=("Client and dedicated server both lockstepped by a guarded env-var patch. "
                    "pos is the feet; the eye is 3.25 units higher and the game has no stance. crouch "
                    "and next_weapon do not exist in the game (one weapon). use = the active perk "
                    "ability key (F), which does nothing: shipped code never grants an ability. "
-                   "game_time_s is the sum of the delta the game consumed. Events come from "
+                   "look is applied as a rate over the 8 client frames of a step. target_height 1.0 is the "
+                   "enemy body box centre. The game has no clock of its own: game_time_s is the sum of "
+                   "the delta the game's own systems consumed, counted in the hook. Events come from "
                    "authoritative counters on the server. Every reset relaunches both processes."))
 
     # ------------------------------------------------------------------ internals
     def _raw_step(self, cmd: dict[str, Any]) -> dict[str, Any]:
         if self._cli is None or self._srv is None:
             raise RuntimeError("adapter not launched")
-        msg = {"cmd": "step", "frames": FRAMES_PER_STEP, "render": bool(self.config.get("render")), **cmd}
+        # Delivery barrier (2026-11-04): each side waits, before it reads the network, until
+        # every byte the other side had sent by its last reply is in its socket. Without it a
+        # world packet could land one step late under host load (replay divergence, seed 1).
+        msg = {"cmd": "step", "frames": FRAMES_PER_STEP, "render": bool(self.config.get("render")),
+               "expect_recv": int(self._srv_sent), **cmd}
         raw = self._cli.request(msg, timeout=120.0)
-        srv = self._srv.request({"cmd": "tick", "n": SERVER_TICKS_PER_STEP}, timeout=120.0)
+        srv = self._srv.request({"cmd": "tick", "n": SERVER_TICKS_PER_STEP,
+                                 "expect_recv": int(raw.get("net_sent") or 0)}, timeout=120.0)
+        self._srv_sent = int(srv.get("net_sent") or 0)
         raw["server"] = srv
         return raw
 
@@ -324,6 +348,8 @@ class ExAstrisAdapter(Adapter):
                       "seed": self._seed, "frozen": p.get("frozen"),
                       "eye_height_now": EYE_HEIGHT,
                       "client_clock_s": raw.get("clock"), "server_clock_s": srv.get("clock"),
+                      "net_barrier": {"client_waits": raw.get("net_waits"), "client_timeouts": raw.get("net_timeouts"),
+                                      "server_waits": srv.get("net_waits"), "server_timeouts": srv.get("net_timeouts")},
                       "server_counters": {k: srv.get(k) for k in (
                           "hits_ai", "dmg_ai", "hits_spawner", "dmg_spawner", "hits_player",
                           "dmg_player", "headshots", "ai_killed")},

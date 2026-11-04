@@ -5,8 +5,10 @@
 // game in lockstep. The client sends one text command per line and gets one JSON line back:
 //
 //   reset <seed> <difficulty 0..2>   seed Random::global, restart the clock, load the arena
-//   step <mv> <tn> <pt> <fire> <jump> <punch> <heal> <grenade> <render>
-//                                    one control step: 8 ticks of 1/60 s (133.33 ms)
+//   step <mv> <tn> <pt> <fire> <jump> <punch> <heal> <grenade> <render> [<look> <dyaw> <dpitch>]
+//                                    one control step: 8 ticks of 1/60 s (133.33 ms); the
+//                                    optional look tail (contract 1.1, degrees, + = left / up)
+//                                    replaces turn and pitch and is spread over the 8 ticks
 //   draw                             render the current view (no simulation)
 //   gfx <0|1>                        spawn particles and volumetrics (visual only)
 //   close                            leave the loop
@@ -318,13 +320,21 @@ void tick(engine::Renderer* r, const std::vector<engine::InputEvent>& input) {
     em->deletePendingVkObjects(true);   // the GPU is idle: draw() waits for it
 }
 
-void do_step(engine::Renderer* r, int mv, int tn, int pt, int fire, int jump, int punch, int heal, int gren) {
+void do_step(engine::Renderer* r, int mv, int tn, int pt, int fire, int jump, int punch, int heal, int gren,
+             int has_look, float look_yaw_deg, float look_pitch_deg) {
     static const float kTurnDeg[5] = {0.0f, 9.2f, -9.2f, 27.5f, -27.5f};
     ++g_steps;
     rind::Player* p = g_player;
     bool alive = !PlayerAccess::dead(p);
     float dyaw = glm::radians((tn >= 0 && tn <= 4) ? kTurnDeg[tn] : 0.0f) / kSubticks;
     float dpitch = glm::radians(pt == 1 ? 9.2f : (pt == 2 ? -9.2f : 0.0f)) / kSubticks;
+    if (has_look) {
+        // Contract 1.1 look: a rate spread evenly over the 8 ticks (ruling R10), never one
+        // snap. Canonical +yaw is left and +pitch up, the same signs as turn and pitch 1.
+        // CharacterEntity::rotate clamps the head pitch to its own limits.
+        dyaw = glm::radians(std::isfinite(look_yaw_deg) ? look_yaw_deg : 0.0f) / kSubticks;
+        dpitch = glm::radians(std::isfinite(look_pitch_deg) ? look_pitch_deg : 0.0f) / kSubticks;
+    }
     std::vector<engine::InputEvent> ev;
     for (int s = 0; s < kSubticks; ++s) {
         ev.clear();
@@ -496,10 +506,14 @@ int serve(rind::GameInstance* game, engine::Renderer* r) {
             } else if (cmd == "step") {
                 int mv = 0, tn = 0, pt = 0, fi = 0, ju = 0, pu = 0, he = 0, gr = 0, re = 0;
                 in >> mv >> tn >> pt >> fi >> ju >> pu >> he >> gr >> re;
+                // Optional contract 1.1 tail: "<has_look> <dyaw_deg> <dpitch_deg>".
+                int hl = 0; float ly = 0.0f, lp = 0.0f;
+                if (in >> hl) { if (!(in >> ly >> lp)) { hl = 0; } }
+                else hl = 0;
                 if (!g_player) {
                     reply = "{\"error\":\"step before reset\"}";
                 } else {
-                    do_step(r, mv, tn, pt, fi, ju, pu, he, gr);
+                    do_step(r, mv, tn, pt, fi, ju, pu, he, gr, hl, ly, lp);
                     if (re) render(r);
                     reply = state_json(r);
                 }

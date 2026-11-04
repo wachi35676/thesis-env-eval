@@ -140,7 +140,12 @@ export function installUfa(engine: IronEngine): void {
         eyeB.y += st.eyeHeight;
         vis = s.physics.visibility(eyeA, eyeB, LAYER_SOLID);
       }
+      // Torso centre of the zone stack: ai/hitbox.ts centres the Torso zone at 0.755 of the
+      // capsule height for the bot's CURRENT stance (stand 1.8, crouch 1.28, prone 0.63).
+      const cfg = s.player.configOf(b.entity as never);
+      const capH = !cfg ? null : st && st.stance === Stance.Prone ? cfg.proneHeight : st && st.stance === Stance.Crouch ? cfg.crouchHeight : cfg.standHeight;
       actors.push({
+        aim_height: capH === null ? null : 0.755 * capH, stance: st ? Stance[st.stance] : null,
         id: idOf(b.entity as number), entity: b.entity as number, name: b.name, team: b.team, pos: vec(b.position as THREE.Vector3),
         hp: b.health, alive, hostile: b.team !== ps.team, vis,
         behaviour: BotBehaviour[b.behaviour], squad: b.squad,

@@ -243,7 +243,7 @@ std::string state_json(Game* g)
 		"\"vel\":[%.4f,%.4f,%.4f],\"health\":%.4f,\"maxhealth\":%.4f,"
 		"\"gun\":%d,\"ammo\":%d,\"reloads\":%d,\"free\":%d,"
 		"\"anim\":%d,\"aiming\":%d,\"aimamount\":%.3f,\"zoom\":%d,"
-		"\"reloading\":%.3f},\"actors\":[",
+		"\"reloading\":%.3f,\"firing\":%d},\"actors\":[",
 		g_tick, (int) g->menu, g->mission, g->score, g->timeremaining,
 		g->numpeople, thirdperson,
 		p.playercoords.x, p.playercoords.y, p.playercoords.z,
@@ -252,7 +252,7 @@ std::string state_json(Game* g)
 		p.velocity.x, p.velocity.y, p.velocity.z, p.health, p.maxhealth,
 		p.whichgun, p.ammo, p.reloads[p.whichgun], (int) p.skeleton.free,
 		p.currentanimation, (int) p.aiming, p.aimamount, (int) g->zoom,
-		p.reloading);
+		p.reloading, (int) p.firing);
 	s += b;
 	for (int i = 1; i < g->numpeople; ++i) {
 		auto& q = g->person[i];
@@ -266,11 +266,13 @@ std::string state_json(Game* g)
 		std::snprintf(b, sizeof b,
 			"%s{\"id\":%d,\"type\":\"%s\",\"pos\":[%.4f,%.4f,%.4f],"
 			"\"health\":%.4f,\"free\":%d,\"existing\":%d,\"gun\":%d,"
-			"\"killtarget\":%d,\"aiming\":%d,\"los\":%d}",
+			"\"killtarget\":%d,\"aiming\":%d,\"los\":%d,\"torso\":%.4f}",
 			i > 1 ? "," : "", i, type_name(q.type),
 			q.playercoords.x, q.playercoords.y, q.playercoords.z,
 			q.health, (int) q.skeleton.free, (int) q.existing,
-			q.whichgun, q.killtarget, (int) q.aiming, los);
+			q.whichgun, q.killtarget, (int) q.aiming, los,
+			q.skeleton.free ? q.skeleton.joints[abdomen].position.y - q.playercoords.y
+			                : q.skeleton.joints[abdomen].position.y);
 		s += b;
 	}
 	s += "],\"events\":[" + g_events + "],";
@@ -545,6 +547,15 @@ extern "C" bool ufaEventLoop(Game* g)
 	double dpitch = 0; // camera.rotation2 grows looking down
 	if (a[2] == 1) dpitch = -pitch_step;
 	if (a[2] == 2) dpitch = pitch_step;
+	// contract 1.1 look: a canonical (dyaw left +, dpitch up +) delta for the
+	// whole step, spread evenly over its ticks below like every other turn
+	double look_yaw = 0, look_pitch = 0;
+	bool has_look = num_field(line, "look_yaw", &look_yaw);
+	has_look = num_field(line, "look_pitch", &look_pitch) || has_look;
+	if (has_look) {
+		dyaw = -look_yaw;     // camera.rotation grows to the right
+		dpitch = -look_pitch; // camera.rotation2 grows looking down
+	}
 
 	// reload (press): same rule as the reload key in handleKey
 	if (a[6])
@@ -593,12 +604,11 @@ extern "C" bool ufaEventLoop(Game* g)
 			break;
 		}
 		apply_view_delta(g, (float) (dyaw / ticks), (float) (dpitch / ticks));
-		// the trigger needs aimamount 1; keep re-pressing while held
-		if (fire && !p.firing && p.aimamount >= 1 && p.whichgun != assaultrifle
-		    && p.whichgun != grenade && p.ammo > 0 && t == 0)
-			click(g, GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS, 0);
-		if (fire && p.whichgun == assaultrifle && !p.firing && p.aimamount >= 1)
-			click(g, GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS, 0);
+		// Pass 3: no re-press while held. The left button is pressed only on the
+		// action's 0 to 1 edge and released on 1 to 0 (above), as shipped input does.
+		// A press made before the gun is up (aimamount < 1) is cleared by Tick()
+		// (GameTick.cpp 1559-1563) exactly as in the shipped game, and a semi gun
+		// fires once per press (GameTick.cpp 1593-1594).
 		multiplier = 1.0f / 60.0f;
 		g->Tick();
 		multiplier = 1.0f / 60.0f;

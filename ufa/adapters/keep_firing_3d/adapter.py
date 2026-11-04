@@ -27,6 +27,7 @@ FRAMES_PER_STEP = 8
 MIN_FREE_GB = 6.0
 HARD_FREE_GB = 4.0
 SHOT_SIZE = (1280, 720)
+TARGET_HEIGHT = 0.1       # torso centre above an enemy's pos (rigidbody position), see ADAPTER.md
 EYE_HEIGHT = 0.5          # measured: camera minus body centre, in game units
 
 
@@ -104,7 +105,11 @@ class KeepFiring3DAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         a = [action.move, action.turn, action.pitch, action.fire, action.jump]
-        raw = self._ch.request({"cmd": "step", "a": a})
+        msg: dict[str, Any] = {"cmd": "step", "a": a}
+        if action.look is not None:
+            # turn and pitch are 0 here (Action enforces it); the hook spreads the look over 8 frames
+            msg["lk"] = [float(action.look[0]), float(action.look[1])]
+        raw = self._ch.request(msg)
         if "error" in raw:
             raise RuntimeError(raw["error"])
         obs = self._to_canonical(raw)
@@ -167,6 +172,7 @@ class KeepFiring3DAdapter(Adapter):
                  "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None,
+            look=True, target_height=TARGET_HEIGHT,
             fov_deg=True, los=True, eye_height=EYE_HEIGHT, aspect=SHOT_SIZE[0] / SHOT_SIZE[1],
             notes=("Windows player in -batchmode, no window. 8 frames of 1/60 s per step. "
                    "The game has no ammo, reload, crouch, use or weapon switch."))

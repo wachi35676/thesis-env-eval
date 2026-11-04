@@ -42,7 +42,7 @@
   }
 
   const charId = (c) => (c == null ? null
-    : (c === game.playerTarget || c === game.player) ? 'player' : (c.id ?? c.name ?? null));
+    : (c === game.playerTarget || c === game.player) ? 'self' : (c.id ?? c.name ?? null));
 
   function wrap(obj, name, fn) {
     const orig = obj[name];
@@ -86,29 +86,29 @@
     for (const o of [pl, pl.controller, game.weapon, game.grenades, ...subs])
       if (o && typeof o === 'object') takeSnap(o);
     // Event taps, chained in front of the game's own callbacks.
-    wrap(game.weapon, 'onFire', () => ev('weapon_fired', 'player', null, null,
+    wrap(game.weapon, 'onFire', () => ev('weapon_fired', 'self', null, null,
       { weapon: game.weapon.spec.name }));
     wrap(game.combat, 'onHitConfirm', (info) => {
-      ev('hit', 'player', null, info?.damage ?? null, { zone: info?.zone ?? null });
-      ev('damage_dealt', 'player', null, info?.damage ?? null,
+      ev('hit', 'self', null, info?.damage ?? null, { zone: info?.zone ?? null });
+      ev('damage_dealt', 'self', null, info?.damage ?? null,
         { zone: info?.zone ?? null, killed: !!info?.killed });
     });
     wrap(game.combat, 'onKill', (owner, victim, zone) => {
       if (owner === game.playerTarget || owner === game.player) {
-        ev('kill', 'player', charId(victim), null, { zone: zone ?? null });
+        ev('kill', 'self', charId(victim), null, { zone: zone ?? null });
       }
     });
     wrap(game.playerTarget, 'onDamaged', (amount, info) => {
       const srcId = charId(info?.source);
-      const selfHit = srcId === 'player';
+      const selfHit = srcId === 'self';
       const src = info?.source;
       const friendly = !selfHit && src && src.team != null && src.team === game.player.team;
-      ev('damage_taken', srcId, 'player', amount ?? null,
+      ev('damage_taken', srcId, 'self', amount ?? null,
         { kind: info?.kind ?? null, self_damage: selfHit, friendly_fire: !!friendly,
           hazard: srcId == null });
     });
-    wrap(game.player, 'onDeath', (source) => ev('death', charId(source), 'player', null,
-      { self_damage: charId(source) === 'player', hazard: charId(source) == null }));
+    wrap(game.player, 'onDeath', (source) => ev('death', charId(source), 'self', null,
+      { self_damage: charId(source) === 'self', hazard: charId(source) == null }));
     wrap(game.match, 'onEnd', (winner, reason) => {
       ended = reason || 'match_end';
       ev('round_end', null, null, null, { winner: winner ?? null, reason: reason ?? null });
@@ -181,8 +181,11 @@
     if (a.jump) inp.inject({ key: 'Space', down: true });
     if (a.reload) inp.inject({ key: 'KeyR', down: true });
     if (a.next_weapon) inp.inject({ key: 'KeyB', down: true });
-    const dyaw = (TURN[a.turn] || 0) * D2R / TICKS_PER_STEP;
-    const dpitch = (PITCH[a.pitch] || 0) * D2R / TICKS_PER_STEP;
+    // look (contract 1.1): [dyaw_deg, dpitch_deg], + yaw = left (game yaw +), + pitch = up.
+    // Applied as a rate over the 16 ticks; turn and pitch are 0 when look is set.
+    const hasLook = Array.isArray(a.look) && a.look.length === 2;
+    const dyaw = (hasLook ? Number(a.look[0]) || 0 : (TURN[a.turn] || 0)) * D2R / TICKS_PER_STEP;
+    const dpitch = (hasLook ? Number(a.look[1]) || 0 : (PITCH[a.pitch] || 0)) * D2R / TICKS_PER_STEP;
     const p = game.player;
     for (let i = 0; i < TICKS_PER_STEP; i++) {
       if (p.alive && game.state === 'playing') {
@@ -202,7 +205,7 @@
           inp.keys.set('Space', false); inp.keys.set('KeyR', false); inp.keys.set('KeyB', false);
         }
       }
-      if (p.alive && !wasAlive) ev('respawn', null, 'player');
+      if (p.alive && !wasAlive) ev('respawn', null, 'self');
       wasAlive = p.alive;
     }
     return obs();
@@ -257,6 +260,8 @@
         state: st, time_left_s: m.timeLeft, scores: { ...m.scores },
         kills: p.kills ?? null, deaths: p.deaths ?? null,
         grenades: gren.hudState?.() ?? null, reloading: !!w.reloading,
+        // the grenade charges on a press and throws on release; the carbine is full auto
+        fire_needs_release: !!gren.blocksWeapon,
         eye: cv(p.eye), eye_height_now: p.eye.y - p.controller.position.y,
         stance_blend: p.stanceBlend, map: 'Suq Al-Rimal (procedural, WORLD_SEED fixed)',
       },
@@ -288,7 +293,17 @@
   }
 
   function info() {
-    return { state: game.state, ready: !!window.__ready, ticksPerStep: TICKS_PER_STEP,
+    let chestH = null;
+    try {
+      const hs = [];
+      for (const c of game.director.characters) {
+        if (c === game.playerTarget || !c.alive) continue;
+        const j = c.rig?.joints?.[2];
+        if (j) hs.push(j.y - c.position.y)  // only valid after the first steps (stale at init);
+      }
+      if (hs.length) chestH = hs.reduce((x, y) => x + y, 0) / hs.length;
+    } catch (e) { /* ignore */ }
+    return { chestHeight: chestH, state: game.state, ready: !!window.__ready, ticksPerStep: TICKS_PER_STEP,
       aspect: game.camera.aspect, fov: game.camera.fov, eyeHeight: game.player.eyeHeight,
       nativeRandomKept: typeof nativeRandom === 'function' };
   }

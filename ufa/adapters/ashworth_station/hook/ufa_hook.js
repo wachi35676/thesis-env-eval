@@ -18,22 +18,22 @@ window.__ufa=(function(){
 
   const _fire=fire;
   fire=function(){ const w=weapons[curWeapon], a0=w.ammo, k=curWeapon; const r=_fire.apply(this,arguments);
-    if(w.ammo<a0) push('weapon_fired','player',null,null,{weapon:k}); return r; };
+    if(w.ammo<a0) push('weapon_fired','self',null,null,{weapon:k}); return r; };
   const _de=damageEnemy;
   damageEnemy=function(e,amount,head,dir){ const live=!e.dead, hp0=e.hp, id=idOf(e);
     const r=_de.apply(this,arguments);
-    if(live){ push('hit','player',id,null,{head:!!head,enemy:e.type});
-      push('damage_dealt','player',id,Math.min(amount,Math.max(0,hp0)),{raw:amount,head:!!head}); }
+    if(live){ push('hit','self',id,null,{head:!!head,enemy:e.type});
+      push('damage_dealt','self',id,Math.min(amount,Math.max(0,hp0)),{raw:amount,head:!!head}); }
     return r; };
   const _ke=killEnemy;
   killEnemy=function(e,head,dir){ const r=_ke.apply(this,arguments);
-    push('kill','player',idOf(e),null,{enemy:e.type,head:!!head}); return r; };
+    push('kill','self',idOf(e),null,{enemy:e.type,head:!!head}); return r; };
   const _dp=damagePlayer;
   damagePlayer=function(amount,from){ const st=gameState, hp0=player.hp;
     let src=null; if(from){ for(const e of enemies){ if(e.pos===from){ src=idOf(e); break; } } }
     const r=_dp.apply(this,arguments);
-    if(st==='playing'){ push('damage_taken',src,'player',hp0-player.hp,{raw:amount});
-      if(gameState==='over') push('death',src,'player',null,{wave:waveNum}); }
+    if(st==='playing'){ push('damage_taken',src,'self',hp0-player.hp,{raw:amount});
+      if(gameState==='over') push('death',src,'self',null,{wave:waveNum}); }
     return r; };
   const _sw=startWave;
   startWave=function(){ const r=_sw.apply(this,arguments);
@@ -41,7 +41,7 @@ window.__ufa=(function(){
   const _pk=SFX.pickup;
   SFX.pickup=function(){ let kind=null;
     for(const p of pickups){ if(Math.hypot(p.m.position.x-player.pos.x,p.m.position.z-player.pos.z)<1.5){ kind=p.med?'med':'ammo'; break; } }
-    push('pickup','player',null,null,{kind}); return _pk.apply(this,arguments); };
+    push('pickup','self',null,null,{kind}); return _pk.apply(this,arguments); };
 
   const key=(type,code,k)=>window.dispatchEvent(new KeyboardEvent(type,{code:code,key:k,bubbles:true,cancelable:true}));
   const hold=(code,k,want)=>{ if(want&&!keys[k]) key('keydown',code,k); else if(!want&&keys[k]) key('keyup',code,k); };
@@ -62,46 +62,52 @@ window.__ufa=(function(){
   function state(){
     const w=weapons[curWeapon];
     const acts=enemies.map(e=>({id:idOf(e),type:e.type,pos:[e.pos.x,e.pos.y,e.pos.z],hp:e.hp,max:e.max,
-      dead:!!e.dead,los:e.dead?null:los(e),yaw:e.yaw,state:e.state}));
+      dead:!!e.dead,los:e.dead?null:los(e),yaw:e.yaw,state:e.state,
+      aimh:e.crawl?HITBOX_CRAWL[1].y*e.scale:null}));   // crawler torso hit sphere centre above pos (index.html HITBOX_CRAWL)
     return {frame:frameN,gameState,
       player:{pos:[player.pos.x,player.pos.y,player.pos.z],y:player.y,vel:[player.vel.x,player.vy,player.vel.z],
         yaw:player.yaw,pitch:player.pitch,hp:player.hp,onGround:player.onGround,fov:camera.fov,aspect:camera.aspect,
         eye:camera.position.y-player.y},
       gameT:elapsedT,
-      weapon:curWeapon,ammo:w.ammo,reserve:w.reserve,reloading:w.reloading>0,
+      weapon:curWeapon,fireNeedsRelease:!w.def.auto,ammo:w.ammo,reserve:w.reserve,reloading:w.reloading>0,
       enemies:acts,events:ev,
       wave:{num:waveNum,state:wave.state,queue:wave.queue,t:wave.t},
       score,kills:stats.kills,shots:stats.shots,hits:stats.hits,train:trainState.mode,
       pickups:pickups.map(p=>({kind:p.med?'med':'ammo',pos:[p.m.position.x,p.m.position.y,p.m.position.z]})),
       casual,suspends,waveCleared};
   }
+  let prevFire=false;
+  let rateYaw=0, ratePitch=0;           // radians per tick, set per step (contract 1.1: a rate, never a snap)
   function runFrames(n){
     for(let i=0;i<n;i++){
       const ws=wave.state;
+      if(rateYaw||ratePitch){ player.yaw+=rateYaw; player.pitch=clamp(player.pitch+ratePitch,-1.35,1.35); }
       frameN++; window.__ufaRunFrame(frameN*FRAME_MS);
       if(ws==='fighting'&&wave.state==='intermission'){ waveCleared++; push('round_end',null,null,null,{wave:waveNum}); }
-      if(gameState==='won') push('objective','player',null,null,{victory:true,wave:waveNum});
+      if(gameState==='won') push('objective','self',null,null,{victory:true,wave:waveNum});
       if(gameState==='suspended'||gameState==='paused'){ suspends++; pointerLocked=true; resume(); }
     }
   }
   return {
     reset(o){ o=o||{};
       if('casual' in o) setDiff(!!o.casual);
-      startGame(); pointerLocked=true;
+      startGame(); pointerLocked=true; prevFire=false;
       ev=[]; push('round_start',null,null,null,{wave:0,reset:true});
       const s=state(); ev=[]; return s; },
     step(a){ ev=[];
       if(gameState==='playing'){
         hold('KeyW','w',a.move===1); hold('KeyS','s',a.move===2);
         hold('KeyA','a',a.move===3); hold('KeyD','d',a.move===4);
-        player.yaw+=(a.dyaw||0)*Math.PI/180; player.pitch+=(a.dpitch||0)*Math.PI/180;
-        player.pitch=clamp(player.pitch,-1.35,1.35);
+        rateYaw=(a.dyaw||0)*Math.PI/180/FRAMES_PER_STEP; ratePitch=(a.dpitch||0)*Math.PI/180/FRAMES_PER_STEP;
         if(a.jump) tap('Space',' ');
         if(a.reload) tap('KeyR','r');
         if(a.next_weapon){ const n=ORDER[(ORDER.indexOf(curWeapon)+1)%ORDER.length]; tap(DIG[n][0],DIG[n][1]); }
-        if(a.fire) mouse('mousedown',0); else if(firing) mouse('mouseup',0);
+        if(a.fire&&!prevFire) mouse('mousedown',0);           // press only on the 0 to 1 edge, as shipped input
+        else if(!a.fire&&prevFire) mouse('mouseup',0);        // release on 1 to 0; hold while fire stays 1
+        prevFire=!!a.fire;
       }
       runFrames(FRAMES_PER_STEP);
+      rateYaw=0; ratePitch=0;
       return state(); },
     render(){ renderOn=true; try{ realRender(scene,camera); } finally { renderOn=false; } return true; },
     state, framesPerStep:FRAMES_PER_STEP, frameMs:FRAME_MS

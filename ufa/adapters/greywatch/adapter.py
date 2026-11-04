@@ -169,7 +169,11 @@ class GreywatchAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         cdp = self._need()
-        a = {"move": action.move, "dyaw": TURN_DEG[action.turn], "dpitch": PITCH_DEG[action.pitch],
+        if action.look is not None:
+            dyaw, dpitch = float(action.look[0]), float(action.look[1])
+        else:
+            dyaw, dpitch = TURN_DEG[action.turn], PITCH_DEG[action.pitch]
+        a = {"move": action.move, "dyaw": dyaw, "dpitch": dpitch,
              "fire": action.fire, "jump": action.jump, "crouch": action.crouch,
              "reload": action.reload, "use": action.use, "next_weapon": action.next_weapon}
         # A step cannot be retried, so a rare stall is waited out, then fails loudly.
@@ -215,6 +219,7 @@ class GreywatchAdapter(Adapter):
                  "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True, eye_height=1.55,
+            look=True, target_height=0.9,
             aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
             notes=("Offline Conquest in headless Edge on a real GPU. WebGPU is mandatory. The agent "
                    "redeploys automatically after death, so an episode ends with the round, not with "
@@ -248,7 +253,7 @@ class GreywatchAdapter(Adapter):
                   for e in raw["events"] if e["type"] in EVENT_TYPES]
         done = raw["winner"] is not None or raw["state"] == "roundover"
         return {
-            "tick": tick, "game_time_s": tick / FPS,
+            "tick": tick, "game_time_s": float(raw["clock"]),
             "self": {"pos": pos, "yaw_deg": wrap_deg(90.0 - math.degrees(raw["yaw"])),
                      "pitch_deg": -math.degrees(raw["pitch"]), "vel": vel,
                      "hp": float(max(0.0, raw["hp"])), "hp_max": float(raw["hpMax"]), "armor": None,
@@ -259,7 +264,7 @@ class GreywatchAdapter(Adapter):
             "episode": {"done": done, "reason": "round_end" if done else None},
             "extra": {"state": raw["state"], "map": raw["map"], "team": raw["team"],
                       "tickets": raw["tickets"], "winner": raw["winner"], "points": raw["points"],
-                      "grounded": raw["grounded"],
+                      "grounded": raw["grounded"], "fire_needs_release": bool(raw.get("fireNeedsRelease")),
                       "eye_height_now": float(raw["eye"][1]) - float(raw["pos"][1]), "reloading": raw["reloading"],
                       "mag_size": raw["mag"], "floor_y": raw["floorY"],
                       "in_vehicle": bool(raw["seat"]), "frames_rendered": raw["rendered"],

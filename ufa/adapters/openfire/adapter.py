@@ -48,6 +48,9 @@ TICK_HZ = 60
 #: replaces it while aiming down sights (ADS is never toggled by this adapter).
 BASE_FOV = 75.0
 ZOOM_FOV = {"rifle": 55.0, "smg": 60.0, "shotgun": 65.0, "sniper": 25.0, "pistol": 60.0}
+#: weapon_db.gd "automatic": false. weapon_manager.gd 302 fires these once per press
+#: (_fired_this_press resets only when the trigger is released, set_trigger(false)).
+SEMI_AUTO = {"shotgun", "sniper", "pistol"}
 VERB = {"pitch_up": 50, "pitch_down": 51, "crouch": 52, "use": 53, "jump": 54, "next_weapon": 56}
 
 
@@ -172,7 +175,7 @@ class OpenFireAdapter(Adapter):
                  "events.damage_dealt": "absent"},
             speed="lockstep", determinism="none", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
-            eye_height=1.6, aspect=1280 / 720,
+            eye_height=1.6, target_height=1.15, look=False, aspect=1280 / 720,
             turn_deg={"slow": math.degrees(0.16), "fast": math.degrees(0.48)},
             notes=("actors = LOS-visible ENEMIES within 120 m only (the bridge's server raycast); "
                    "teammates and hidden enemies are absent, so los is always true. "
@@ -180,6 +183,8 @@ class OpenFireAdapter(Adapter):
                    "(empty-trigger reload). fov derived from settings.gd default and weapon_db zoom_fov. "
                    "Not bit-deterministic: Stage 3 G2 found 4 of 5 relaunches identical and in-process "
                    "resets not identical (bridges/openfire/runs/g2_determinism.json). "
+                   "look=False: the frozen bridge takes one Discrete(58) id per step, no continuous view input. "
+                   "target_height 1.15 = of_bridge.gd TORSO_Y. "
                    "No screenshot: the host runs --headless (dummy renderer)."))
 
     # ------------------------------------------------------------------ mapping
@@ -250,7 +255,8 @@ class OpenFireAdapter(Adapter):
             "actors": actors,
             "events": events,
             "episode": {"done": done, "reason": reason},
-            "extra": {"eye_height_now": 1.6 + (1.05 - 1.6) * min(1.0, max(0.0, float(s.get("crouch", 0.0)))),
+            "extra": {"fire_needs_release": (weapon or "") in SEMI_AUTO,
+                      "eye_height_now": 1.6 + (1.05 - 1.6) * min(1.0, max(0.0, float(s.get("crouch", 0.0)))),
                       "engine_tick": raw.get("tick"), "mode": raw.get("mode"), "step": raw.get("step"), "episode": raw.get("episode"),
                       "team": s.get("team"), "kills": s.get("kills"), "deaths": s.get("deaths"),
                       "shots_fired": s.get("shots_fired"), "shots_hit": s.get("shots_hit"),

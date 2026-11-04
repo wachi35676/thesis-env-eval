@@ -39,7 +39,9 @@ class AgentController implements ActorController {
   pitch = 0;
   act: AgentAction | null = null;
   tickInStep = 0;
+  autoSprint = false;
   private lastCrouch = false;
+  private lastFire = false;
   private slotWanted: number | null = null;
   qa: Partial<InputCommand> | null = null;
 
@@ -59,13 +61,15 @@ class AgentController implements ActorController {
       else if (a.move === 2) cmd.moveZ = -1;
       else if (a.move === 3) cmd.moveX = -1;
       else if (a.move === 4) cmd.moveX = 1;
-      cmd.sprint = a.move === 1 && !a.fire;
+      cmd.sprint = this.autoSprint && a.move === 1 && !a.fire; // opt-in diagnostic only; shipped sprint is a held key the contract has no action for
       const crouch = a.crouch === 1;
       cmd.crouchHeld = crouch;
       cmd.crouchPressed = crouch && !this.lastCrouch && first;
       if (first) this.lastCrouch = crouch;
       cmd.fireHeld = a.fire === 1;
-      cmd.firePressed = a.fire === 1 && first;
+      // Press edge only on a 0 to 1 transition, held while fire stays 1, like the shipped input.
+      cmd.firePressed = a.fire === 1 && first && !this.lastFire;
+      if (first) this.lastFire = a.fire === 1;
       cmd.jumpPressed = a.jump === 1 && first;
       cmd.jumpHeld = a.jump === 1;
       cmd.reloadPressed = a.reload === 1 && first;
@@ -116,7 +120,7 @@ class Session {
   kills = 0;
   private offs: Array<() => void> = [];
 
-  async reset(seed: number, map: MapId, difficulty: Difficulty, skipDrop = true, loadout: string[] = []): Promise<void> {
+  async reset(seed: number, map: MapId, difficulty: Difficulty, skipDrop = false, loadout: string[] = [], autoSprint = false): Promise<void> {
     this.dispose();
     await ensureWorldReady();
     this.mapId = map;
@@ -126,6 +130,7 @@ class Session {
     const match = new Match({ mapDef: loaded.def, seed, difficulty, mode: 'solo', roster });
     match.populateInitialLoot();
     this.ctrl = new AgentController();
+    this.ctrl.autoSprint = autoSprint;
     for (const actor of match.actors) {
       if (match.isLocalActor(actor)) {
         const fdx = match.transportTo[0] - match.transportFrom[0];
@@ -197,7 +202,7 @@ class Session {
       this.offs.push(m.events.on(k, fn as never) as unknown as () => void);
     };
     on('shotFired', (e) => {
-      if (e.actorId === me && !e.dry) { this.shotsFired++; this.push('weapon_fired', 'agent', null, null, { weapon: e.weaponId }); }
+      if (e.actorId === me && !e.dry) { this.shotsFired++; this.push('weapon_fired', 'self', null, null, { weapon: e.weaponId }); }
     });
     on('actorHit', (e) => {
       const att = e.attackerId;
@@ -206,33 +211,33 @@ class Session {
         this.shotsHit++;
         this.damageDealt += e.damage;
         const detail = { region: e.region, headshot: e.headshot, weapon: e.weaponId, shield: e.shieldDamage, hostile, friendly_fire: !hostile };
-        this.push('hit', 'agent', e.targetId, e.damage, detail);
-        this.push('damage_dealt', 'agent', e.targetId, e.damage, detail);
+        this.push('hit', 'self', e.targetId, e.damage, detail);
+        this.push('damage_dealt', 'self', e.targetId, e.damage, detail);
       } else if (e.targetId === me) {
         this.explained += e.damage;
-        this.push('damage_taken', att > 0 ? att : null, 'agent', e.damage,
+        this.push('damage_taken', att > 0 ? att : null, 'self', e.damage,
           { region: e.region, weapon: e.weaponId, self_damage: att === me, hostile });
       }
     });
     on('meleeSwing', (e) => {
-      if (e.actorId === me) this.push('weapon_fired', 'agent', null, null, { weapon: 'fists', melee: true });
+      if (e.actorId === me) this.push('weapon_fired', 'self', null, null, { weapon: 'fists', melee: true });
     });
     on('eliminated', (e) => {
       if (e.victimId === me) {
-        this.push('death', e.killerId > 0 ? e.killerId : null, 'agent', null,
+        this.push('death', e.killerId > 0 ? e.killerId : null, 'self', null,
           { storm: e.storm, headshot: e.headshot, weapon: e.weaponId, hazard: e.storm || e.killerId <= 0, placement: e.placement });
       } else if (e.killerId === me) {
         this.kills++;
-        this.push('kill', 'agent', e.victimId, null, { weapon: e.weaponId, headshot: e.headshot, hostile: m.areHostile(me, e.victimId) });
+        this.push('kill', 'self', e.victimId, null, { weapon: e.weaponId, headshot: e.headshot, hostile: m.areHostile(me, e.victimId) });
       }
     });
     on('itemPickedUp', (e) => {
-      if (e.actorId === me) this.push('pickup', 'agent', e.itemId, null, { kind: e.kind ?? 'item', rare: e.rare ?? false });
+      if (e.actorId === me) this.push('pickup', 'self', e.itemId, null, { kind: e.kind ?? 'item', rare: e.rare ?? false });
     });
     on('chestOpened', (e) => {
-      if (e.actorId === me) this.push('objective', 'agent', e.chestId, null, { kind: 'chest_opened', tier: e.kind });
+      if (e.actorId === me) this.push('objective', 'self', e.chestId, null, { kind: 'chest_opened', tier: e.kind });
     });
-    on('transportJumped', (e) => { if (e.actorId === me) this.push('objective', 'agent', null, null, { kind: 'left_transport' }); });
+    on('transportJumped', (e) => { if (e.actorId === me) this.push('objective', 'self', null, null, { kind: 'left_transport' }); });
     on('stormShrinking', (e) => this.push('objective', null, null, null, { kind: 'storm_shrinking', index: e.index }));
   }
 
@@ -249,7 +254,7 @@ class Session {
     // Damage the hit events did not explain (storm, fall) is a hazard, never an agent kill.
     const lost = effBefore - this.agent.effectiveHealth();
     const resid = lost - this.explained;
-    if (resid > 0.5) this.push('damage_taken', null, 'agent', resid, { hazard: true, self_damage: false });
+    if (resid > 0.5) this.push('damage_taken', null, 'self', resid, { hazard: true, self_damage: false });
     if (m.phase !== this.prevPhase) {
       this.push('objective', null, null, null, { kind: 'phase', phase: m.phase });
       this.prevPhase = m.phase;
@@ -379,7 +384,7 @@ async function main(): Promise<void> {
             const msg = JSON.parse(line) as Record<string, unknown>;
             switch (msg.cmd) {
               case 'reset':
-                await sess.reset(Number(msg.seed) | 0, String(msg.map ?? 'neocity') as MapId, String(msg.difficulty ?? 'hard') as Difficulty, msg.skip_drop !== false, Array.isArray(msg.loadout) ? (msg.loadout as string[]) : []);
+                await sess.reset(Number(msg.seed) | 0, String(msg.map ?? 'neocity') as MapId, String(msg.difficulty ?? 'hard') as Difficulty, msg.skip_drop === true, Array.isArray(msg.loadout) ? (msg.loadout as string[]) : [], msg.auto_sprint === true);
                 reply = sess.state();
                 break;
               case 'step':

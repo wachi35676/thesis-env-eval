@@ -38,7 +38,31 @@ SND = ["shoot", "slash", "click", "impact2", "impact", "ouch", "aah", "boom", "p
 #: Fake device units: the hook reports a 0..16 axis, so 8 units are an axis value of 1.
 JOY_FULL = 8
 JOY_FAST = 24
-JOY_FAST_LEFT = 21      # measured: the axis is not symmetric about the centre
+#: Pass 1 used 21 here and called the axis asymmetric. It was not: a negative position
+#: wrapped as an unsigned DWORD and set a garbage view angle. The hook now offsets the
+#: axis range (JMIN 100), and the axis is symmetric: change per frame = round(LOOK_C * u).
+JOY_FAST_LEFT = 24
+#: Measured 2026-11-04 (dev/look_cal.json): one frame at axis unit u turns yaw by
+#: -round(LOOK_C * u) deg and pitch by +round(LOOK_C * u) deg, exactly, for |u| <= 70.
+#: LOOK_C = 3 * kfps / 8, kfps = 22 / 19.9996 at the hook's 50 ms frame. The game rounds
+#: its yaw and pitch (o1, o2) to whole degrees every frame (the Mod at line 2167).
+LOOK_C = 3.0 * (22.0 / (1000.0 / 50.001)) / 8.0
+PITCH_LIMIT = 89.0        # lines 2169 to 2170
+#: Torso centre above an actor's pos (myy, terrain height plus monsterh). The hook's own
+#: line of sight test uses the same +60 point, and pass 1's scripted aimer hit with it.
+TARGET_HEIGHT = 60.0
+#: Pass 3 (2026-11-04): the aim point per monster, above its pos (myy), published as
+#: actors[].aim_height and used by the hook's line of sight test (hook.c AIMH, same table).
+#: Read from each kind's own hit volume, irr_chung.bas lines 1033-1182 and 2359-2367:
+#:   1-5 zumlin.md2 at scale 5: bounding box -121..+131 standing, top +56 in the crouch
+#:       frames the game plays (monsteranim = Int(Rnd*16) includes 12..15); +20 is inside
+#:       every non death frame (dev/pass3/zumlin_xy.py). The old +60 was above the crouch box.
+#:   6-7 ninja.b3d at y scale 25: box 0..+240; +150 is the torso. The old +60 was the shins.
+#:   8-13 fourmi(2).b3d at scale 8: box 0..+50; +25 is the centre. The old +60 was above it.
+#:   14-20 spider and lion: the gun tests a sphere of radius 150*scale (>= 111) centred at
+#:       +90 (lines 2841, 2844); +90 is its centre and inside the 0..315*scale sprite quad.
+AIM_HEIGHT = {**{i: 20.0 for i in range(1, 6)}, 6: 150.0, 7: 150.0,
+              **{i: 25.0 for i in range(8, 14)}, **{i: 90.0 for i in range(14, 21)}}
 #: pos is the eye, so the human-like layer adds nothing. The game has no stances and
 #: its eye offset yh is a constant 145 (irr_chung.bas line 1254, never reassigned).
 EYE_ABOVE_POS = 0.0
@@ -69,6 +93,7 @@ class IrrChungAdapter(Adapter):
         self.config: dict[str, Any] = {}
         self._game: Path | None = None
         self._last: dict[str, Any] | None = None
+        self._carry = [0.0, 0.0]
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -110,6 +135,7 @@ class IrrChungAdapter(Adapter):
         self._alive_vie = raw["vie"]
         self._last_weap = 9
         self._weapon_idx = 0
+        self._carry = [0.0, 0.0]
         self._last = self._canon(raw, [make_event("round_start", tick=0)])
         return self._last
 
@@ -125,7 +151,10 @@ class IrrChungAdapter(Adapter):
             jr = -JOY_FULL
         elif action.move == 4:
             jr = JOY_FULL
-        if action.turn == 1:
+        look = action.look
+        if look is not None:
+            pass                    # turn and pitch are 0 while look is set (contract 1.1)
+        elif action.turn == 1:
             held.append(K_N4)
         elif action.turn == 2:
             held.append(K_N6)
@@ -133,12 +162,14 @@ class IrrChungAdapter(Adapter):
             jx = -JOY_FAST_LEFT
         elif action.turn == 4:
             jx = JOY_FAST
-        if action.pitch == 1:
+        if look is None and action.pitch == 1:
             held.append(K_N8)
-        elif action.pitch == 2:
+        elif look is None and action.pitch == 2:
             held.append(K_N2)
         if action.fire:
-            press.append(K_SPACE)
+            # held, not pressed: the game fires once per key down (line 3649), so a held
+            # trigger fires once. Clicks come from the macro (caps fire_release).
+            held.append(K_SPACE)
         if action.jump:
             press.append(K_J)
         if action.next_weapon:
@@ -146,9 +177,13 @@ class IrrChungAdapter(Adapter):
             self._weapon_idx += 1
         frames = FRAMES[self._phase % len(FRAMES)]
         self._phase += 1
+        cmd = {"cmd": "step", "held": held, "press": press, "jx": jx, "jr": jr, "frames": frames}
+        if look is not None:
+            cmd["jxs"], cmd["jzs"] = self._look_axes(float(look[0]), float(look[1]), frames)
+        else:
+            self._carry = [0.0, 0.0]
         try:
-            self._ch.send({"cmd": "step", "held": held, "press": press, "jx": jx, "jr": jr,
-                           "frames": frames})
+            self._ch.send(cmd)
             raw = self._ch.request({"cmd": "state"}, timeout=60.0)
         except OSError:
             return self._crashed()
@@ -157,6 +192,28 @@ class IrrChungAdapter(Adapter):
         self._last = self._canon(raw, events)
         self._prev = raw
         return self._last, events
+
+    def _look_axes(self, dyaw: float, dpitch: float, frames: int) -> tuple[list[int], list[int]]:
+        """A look as a rate: per frame axis units for yaw and pitch.
+
+        The game keeps whole degrees, so the step's total is rounded, the rounding error is
+        carried to the next look step, and the whole degrees are spread over the frames as
+        evenly as integers allow (cumulative rounding, never front loaded)."""
+        pitch_now = self._last["self"]["pitch_deg"] if self._last else 0.0
+        ty = dyaw + self._carry[0]
+        ny = int(round(ty))
+        want_p = max(-PITCH_LIMIT, min(PITCH_LIMIT, pitch_now + dpitch + self._carry[1]))
+        np_ = int(round(want_p - pitch_now))
+        self._carry = [ty - ny, (want_p - pitch_now) - np_]
+        if abs(want_p) >= PITCH_LIMIT:
+            self._carry[1] = 0.0
+
+        def spread(n: int) -> list[int]:
+            return [int(round(n * (i + 1) / frames)) - int(round(n * i / frames)) for i in range(frames)]
+
+        jxs = [-int(round(k / LOOK_C)) for k in spread(ny)]
+        jzs = [int(round(k / LOOK_C)) for k in spread(np_)]
+        return jxs, jzs
 
     def _crashed(self) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         """The game died inside a step. A crash is a game outcome, so the episode ends with
@@ -175,7 +232,7 @@ class IrrChungAdapter(Adapter):
         self._stop()
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -184,8 +241,12 @@ class IrrChungAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=0.0, aspect=4 / 3, turn_deg={"slow": 7.8, "fast": 27.0},
-            notes="Hidden window, virtual clock. reset relaunches the process. See ADAPTER.md.")
+            eye_height=0.0, aspect=4 / 3, turn_deg={"slow": 7.8, "fast": 26.7},
+            look=True, target_height=TARGET_HEIGHT,
+            notes="Hidden window, virtual clock. reset relaunches the process. look is a "
+                  "per frame joystick rate in whole degrees. See ADAPTER.md.")
+        caps["fire_release"] = True     # one shot per key down
+        return caps
 
     # ------------------------------------------------------------------ conversion
     def _canon(self, r: dict[str, Any], events: list[dict[str, Any]]) -> dict[str, Any]:
@@ -199,7 +260,8 @@ class IrrChungAdapter(Adapter):
         for i, m in enumerate(r["m"], 1):
             actors.append({"id": i, "kind": "enemy_ai", "team": None,
                            "pos": [m[0], m[2], m[1]], "hp": max(0.0, m[3]), "alive": m[3] >= 0.0,
-                           "hostile": True, "los": None if m[4] < 0 else bool(m[4])})
+                           "hostile": True, "los": None if m[4] < 0 else bool(m[4]),
+                           "aim_height": AIM_HEIGHT.get(i, TARGET_HEIGHT)})
         return {
             "tick": self._tick,
             "game_time_s": round((r["et"] - self._et0) / 1000.0, 3),

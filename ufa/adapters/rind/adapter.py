@@ -31,6 +31,7 @@ WORK_WSL = "/mnt/d/fps-slr/adapters/work/R15687"
 MEMGUARD = r"D:\fps-slr\adapters\memguard.ps1"
 SUBTICKS_PER_STEP = 8
 EYE_HEIGHT = 1.2          # camera sits at the Player root, 1.2 above the collider's feet
+TARGET_HEIGHT = 0.7       # collider centre above its feet, measured: walker and flyer 0.7, basher 0.8
 DIFFICULTY = {"easy": 0, "normal": 1, "hard": 2}
 
 KINDS = (("groundEnemySpawner", "walker"), ("airEnemySpawner", "flyer"),
@@ -66,6 +67,7 @@ class RindAdapter(Adapter):
         self._step0 = 0
         self._gt0 = 0.0
         self._steps = 0
+        self._fire_held = False
         self.config: dict[str, Any] = {}
         self.aspect = 800.0 / 600.0
 
@@ -112,6 +114,7 @@ class RindAdapter(Adapter):
         self._t0, self._step0 = int(raw["t"]), int(raw["steps"])
         self._gt0 = float(raw["gt"])
         self._steps = 0
+        self._fire_held = False
         return self._to_canonical(raw)
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -120,8 +123,20 @@ class RindAdapter(Adapter):
         # contract. alt_attacks is an explicit opt-in that sends them to punch and grenade.
         alt = bool(self.config.get("alt_attacks"))
         punch, grenade = (action.reload, action.next_weapon) if alt else (0, 0)
-        raw = self._cmd(f"step {action.move} {action.turn} {action.pitch} {action.fire} {action.jump} "
-                        f"{punch} {action.use} {grenade} {render}")
+        # The laser fires once per mouse press (Player::registerInput, MouseButtonPress), so a
+        # held trigger is one shot: the press is sent only on the step fire goes 0 to 1 and the
+        # aim macro clicks (caps fire_release). Contract 1.1 look goes as a rate tail; turn and
+        # pitch are 0 while it is set.
+        fire = 1 if (action.fire and not self._fire_held) else 0
+        self._fire_held = bool(action.fire)
+        look = getattr(action, "look", None)
+        if look is not None:
+            tail = f" 1 {float(look[0]):.6f} {float(look[1]):.6f}"
+            turn, pitch = 0, 0
+        else:
+            tail, turn, pitch = "", action.turn, action.pitch
+        raw = self._cmd(f"step {action.move} {turn} {pitch} {fire} {action.jump} "
+                        f"{punch} {action.use} {grenade} {render}{tail}")
         self._steps += 1
         obs = self._to_canonical(raw)
         return obs, obs["events"]
@@ -141,7 +156,7 @@ class RindAdapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "use"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -154,18 +169,22 @@ class RindAdapter(Adapter):
                  "events": "authoritative", "episode": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
-            eye_height=EYE_HEIGHT, aspect=self.aspect,
+            eye_height=EYE_HEIGHT, aspect=self.aspect, look=True, target_height=TARGET_HEIGHT,
             notes=("Single player against enemy AI, one arena, endless waves. use is the heal "
                    "(needs a heal zone). reload and next_weapon are unsupported no-ops: the game "
                    "has neither a reload nor a weapon list. Its punch and grenade therefore have "
                    "no contract field; config alt_attacks=True sends reload to punch and "
                    "next_weapon to grenade, off by default and outside the contract. "
                    "No crouch. Dash is reachable through the double jump, which sets the dash flag. "
-                   "fire is one trigger press per step, as the game has no auto fire. "
+                   "fire is a mouse press when the field goes 0 to 1; the game has no auto fire. "
                    "ammo_mag counts laser shots left before the gun overheats. actors.los is "
                    "Collider::raycastFirst, the test Player::shoot uses, from the eye to the body "
                    "centre. Metric scale unknown. Headless means a virtual display: Vulkan still "
-                   "starts, but nothing is drawn in lockstep."))
+                   "starts, but nothing is drawn in lockstep. look is applied as a rate over the "
+                   "8 ticks. fire is one press when it goes 0 to 1, as the shipped mouse gives; "
+                   "fire_release is declared so the aim macro clicks."))
+        caps["fire_release"] = True
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:

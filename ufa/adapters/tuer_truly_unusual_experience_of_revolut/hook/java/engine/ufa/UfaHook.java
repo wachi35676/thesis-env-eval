@@ -107,6 +107,12 @@ public final class UfaHook {
     private static int stepTick = 0;
     private static final int PRESS_LATCH_TICKS = 48;
     private static int reloadLatch = 0, weaponLatch = 0;
+    /** contract 1.1 look: mouse units per tick for this step, and the sub-unit carry */
+    private static boolean lookOn = false;
+    private static double lookDxPerTick = 0.0, lookDyPerTick = 0.0, lookCarryX = 0.0, lookCarryY = 0.0;
+    private static final double MOUSE_RAD_PER_UNIT = 0.005;
+    /** the game's own ApplicativeTimer reading at the reset observation */
+    private static double gameT0 = 0.0;
 
     /** preroll phases: {frames, keys...} */
     private static final List<Object[]> preroll = new ArrayList<>();
@@ -350,6 +356,8 @@ public final class UfaHook {
     private static final Pattern P_CMD = Pattern.compile("\"cmd\"\\s*:\\s*\"(\\w+)\"");
     private static final Pattern P_SEED = Pattern.compile("\"seed\"\\s*:\\s*(\\d+)");
     private static final Pattern P_ACT = Pattern.compile("\"a\"\\s*:\\s*\\[([0-9, ]+)\\]");
+    private static final Pattern P_LOOK = Pattern.compile(
+            "\"look\"\\s*:\\s*\\[\\s*([-+0-9.eE]+)\\s*,\\s*([-+0-9.eE]+)\\s*\\]");
     private static final Pattern P_PRE = Pattern.compile("\"preroll\"\\s*:\\s*(\\d)");
 
     private static void handleCommand() throws IOException {
@@ -401,6 +409,15 @@ public final class UfaHook {
             final String[] parts = ma.group(1).split(",");
             for (int i = 0; i < action.length; i++)
                 action[i] = Integer.parseInt(parts[i].trim());
+            final Matcher ml = P_LOOK.matcher(line);
+            lookOn = ml.find();
+            if (lookOn) {
+                // canonical: +dyaw turns left, +dpitch looks up. The shipped control turns left on a
+                // negative mouse dx and looks up on a positive dy, 0.005 rad per unit. The step's
+                // look is spread evenly over its ticks as a rate (Stage 3H ruling R10).
+                lookDxPerTick = -Math.toRadians(Double.parseDouble(ml.group(1))) / MOUSE_RAD_PER_UNIT / TICKS_PER_STEP;
+                lookDyPerTick = Math.toRadians(Double.parseDouble(ml.group(2))) / MOUSE_RAD_PER_UNIT / TICKS_PER_STEP;
+            }
             stepLeft = TICKS_PER_STEP;
             stepTick = 0;
             mode = Mode.STEP;
@@ -457,6 +474,8 @@ public final class UfaHook {
         ((Random) field(game, GameState.class, "random")).setSeed(seed);
         freshWeaponStateMachine();
         tick = 0;
+        lookCarryX = 0.0;
+        lookCarryY = 0.0;
         reloadLatch = 0;
         weaponLatch = 0;
         enemyShots = 0;
@@ -510,6 +529,7 @@ public final class UfaHook {
         setKeys(EnumSet.noneOf(Key.class));
         tick = 0;
         shots = 0;
+        gameT0 = gameClock();
         final String pre = events.toString();
         events.setLength(0);
         firstEvent = true;
@@ -610,8 +630,33 @@ public final class UfaHook {
             if (Math.abs(next) > PITCH_LIMIT_DEG)
                 dy = 0;
         }
+        if (lookOn) {
+            // whole mouse units only; the fraction is carried, so a step realises its look to within
+            // half a unit (0.14 deg) and the carry never moves more than half a unit in one tick
+            lookCarryX += lookDxPerTick;
+            lookCarryY += lookDyPerTick;
+            dx = (int) Math.round(lookCarryX);
+            dy = (int) Math.round(lookCarryY);
+            lookCarryX -= dx;
+            lookCarryY -= dy;
+            if (dy != 0) {      // clamp to the pitch limit, dropping what would pass it
+                final double pitch = Math.toDegrees(Math.asin(clamp(camera().getDirection().getY())));
+                final double next = pitch + Math.toDegrees(dy * MOUSE_RAD_PER_UNIT);
+                if (next > PITCH_LIMIT_DEG)
+                    dy = (int) Math.floor(Math.toRadians(PITCH_LIMIT_DEG - pitch) / MOUSE_RAD_PER_UNIT);
+                else if (next < -PITCH_LIMIT_DEG)
+                    dy = (int) Math.ceil(Math.toRadians(-PITCH_LIMIT_DEG - pitch) / MOUSE_RAD_PER_UNIT);
+                if (Math.abs(next) > PITCH_LIMIT_DEG)
+                    lookCarryY = 0.0;
+            }
+        }
         mouse(dx, dy);
         stepTick++;
+    }
+
+    /** elapsed seconds of GameState's own ApplicativeTimer, the clock its projectiles and AI read */
+    private static double gameClock() {
+        return ((engine.misc.ApplicativeTimer) field(game, GameState.class, "timer")).getElapsedTimeInSeconds();
     }
 
     private static double clamp(final double v) {
@@ -662,6 +707,7 @@ public final class UfaHook {
         final String status = lastStats == null || lastStats.getMissionStatus() == null ? null : lastStats.getMissionStatus().name();
         final StringBuilder b = new StringBuilder(512);
         b.append("{\"tick\":").append(tick);
+        b.append(",\"gt\":").append(String.format(Locale.ROOT, "%.9f", gameClock() - gameT0));
         b.append(",\"state\":").append(q(cur().getClass().getSimpleName()));
         b.append(",\"loc\":[").append(fmt(loc.getX())).append(',').append(fmt(loc.getY())).append(',').append(fmt(loc.getZ())).append(']');
         b.append(",\"dir\":[").append(fmt(dir.getX())).append(',').append(fmt(dir.getY())).append(',').append(fmt(dir.getZ())).append(']');
@@ -689,6 +735,12 @@ public final class UfaHook {
             if (i > 0)
                 b.append(',');
             b.append("{\"id\":\"soldier_").append(i).append("\",\"x\":").append(fmt(p.getX())).append(",\"z\":").append(fmt(p.getZ()));
+            b.append(",\"y\":").append(fmt(p.getY()));
+            final com.ardor3d.bounding.BoundingVolume wb = list.get(i).getKey().getWorldBound();
+            if (wb instanceof com.ardor3d.bounding.BoundingBox) {
+                final com.ardor3d.bounding.BoundingBox bb = (com.ardor3d.bounding.BoundingBox) wb;
+                b.append(",\"cy\":").append(fmt(bb.getCenter().getY())).append(",\"hy\":").append(fmt(bb.getYExtent()));
+            }
             b.append(",\"hp\":").append(d.getHealth()).append(",\"alive\":").append(d.isAlive());
             b.append(",\"los\":").append(map == null ? "null" : String.valueOf(los(loc.getX(), loc.getZ(), p.getX(), p.getZ(), map)));
             b.append('}');

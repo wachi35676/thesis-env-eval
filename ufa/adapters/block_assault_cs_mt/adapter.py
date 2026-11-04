@@ -104,8 +104,13 @@ class BlockAssaultAdapter(Adapter):
     def reset(self, seed: int) -> dict[str, Any]:
         # Episode start: live body at its team spawn, in a running round. Guns do not
         # fire in the 20 s preparation phase, so wait through it (a map change takes longer).
-        deadline = time.monotonic() + float(self.config.get("reset_timeout", 90.0))
-        st = self._call({"cmd": "revive"})
+        # Shipped behaviour by default: a dead body stays in spectator until the game
+        # puts it back at the next round (up to the shipped 300 s round limit), so the
+        # wait is long. `revive_diagnostic=True` restores the earlier shortcut (the
+        # game's own team allocation called at once), a gameplay change, opt-in only.
+        revive = bool(self.config.get("revive_diagnostic", False))
+        deadline = time.monotonic() + float(self.config.get("reset_timeout", 420.0))
+        st = self._call({"cmd": "revive"}) if revive else self._call({"cmd": "status"})
         last_revive = time.monotonic()
         while time.monotonic() < deadline:
             st = self._call({"cmd": "status"})
@@ -114,13 +119,15 @@ class BlockAssaultAdapter(Adapter):
             if (st.get("playing") and (st.get("hp") or 0) > 0 and st.get("match_started")
                     and st.get("settled")):
                 break
-            if not st.get("playing") and time.monotonic() - last_revive > 3.0:
+            if revive and not st.get("playing") and time.monotonic() - last_revive > 3.0:
                 self._call({"cmd": "revive"})
                 last_revive = time.monotonic()
             time.sleep(0.25)
         else:
             raise TimeoutError(f"no live body in a running round: {st}")
-        raw = self._call({"cmd": "reset", "seed": int(seed)})
+        raw = self._call({"cmd": "reset", "seed": int(seed),
+                          "refill_mags_diagnostic": bool(self.config.get("refill_mags_diagnostic",
+                                                                         False))})
         self._last = self._to_canonical(raw)
         return self._last
 
@@ -172,6 +179,7 @@ class BlockAssaultAdapter(Adapter):
             speed="realtime", determinism="none", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=1.47, aspect=16 / 9,
+            look=True, target_height=1.0,
             notes=("Luanti dedicated server + agent client on WSL Xvfb :310. Look is set "
                    "server side; movement keys and mouse buttons reach the client through "
                    "xdotool. Real time (no engine timescale), so not deterministic: bots, "
@@ -179,8 +187,18 @@ class BlockAssaultAdapter(Adapter):
                    "equivalent and is a no-op; reload holds aux1 (E) across the game's 0.2 s "
                    "poll. The game's scope toggle (right click) is not in the action contract "
                    "and is never pressed. next_weapon presses the number key of the next "
-                   "hotbar slot holding a weapon. headless means no desktop "
-                   "window: a client still renders on Xvfb, because movement is client side."))
+                   "hotbar slot holding a weapon. Contract 1.1: look is applied as a rate, "
+                   "its share of the step's rotation added on every server tick "
+                   "(~4 per step); target_height 1.0 m is the torso of the bots' 1.7 m "
+                   "collision box. game_time_s is the engine's game clock "
+                   "(core.get_gametime, whole seconds) with the sub-second part "
+                   "mirrored from the engine's own dtime. headless means no desktop "
+                   "window: a client still renders on Xvfb, because movement is client side. "
+                   "Pass 3: fire presses only on the 0 to 1 edge and holds; "
+                   "extra.fire_needs_release is set every step (true unless the held gun "
+                   "is automatic). Discrete turn and pitch are spread over the step's "
+                   "ticks like look. Episode start waits for the game's own respawn; "
+                   "revive_diagnostic and refill_mags_diagnostic are opt-in only."))
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:

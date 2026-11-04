@@ -14,8 +14,17 @@
 On the action side it caps turning at ``max_turn_deg_s`` (400 deg/s = 53.33 deg
 per step): a turn whose realised size (``capabilities()["humanlike"]["turn_deg"]``,
 else the contract's 9.2 / 27.5) exceeds the cap is downgraded (fast -> slow ->
-none). It also measures the realised yaw change every step and counts
-violations, since a game can turn by more than it was told to.
+none). A continuous ``Action.look`` is capped on its angular size
+(hypot of yaw and pitch) to the same per-step allowance and counted in
+``looks_capped``. It also measures the realised yaw change (``yaw_violations``) and
+the realised view change, yaw and pitch together (``look_violations``), every step,
+since a game can turn by more than it was told to.
+
+``Action.aim`` is resolved HERE, before the caps, by ``ufa.aim.AimMacro`` on the
+observation the policy last saw: the macro may lock only a member of
+``obs["perceived"]`` (when the layer is active) that also passes the authoritative
+predicate (Stage 3H ruling R12). A look is then sent to the adapter only when it
+declares ``capabilities()["look"]``; otherwise it becomes the nearest discrete turn.
 
 When the adapter does not supply ``fov_deg`` and ``los`` the layer marks itself
 unsupported, passes observations through with ``perceived = None``, and (with
@@ -26,6 +35,7 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping
 
+from .aim import AimMacro, cap_look, deliver, look_angle
 from .base import Adapter
 from .contract import (STEP_S, TURN_FAST_DEG, TURN_LEFT_FAST, TURN_LEFT_SLOW,
                        TURN_NONE, TURN_RIGHT_FAST, TURN_RIGHT_SLOW, TURN_SLOW_DEG,
@@ -65,11 +75,15 @@ def in_frustum(eye: tuple[float, float, float] | list[float], yaw_deg: float, pi
 class HumanLikeLayer(Adapter):
     """Wrap any adapter with the human-like perception and turn limits."""
 
+    #: The layer resolves ``Action.aim`` itself; callers above it must not.
+    resolves_aim = True
+
     def __init__(self, adapter: Adapter, *, aspect: float | None = None,
                  delay_steps: int = DEFAULT_DELAY_STEPS,
                  max_turn_deg_s: float = DEFAULT_MAX_TURN_DEG_S,
                  eye_height: float | None = None, target_height: float | None = None,
-                 strict: bool = False) -> None:
+                 strict: bool = False, aim_seed: int = 0,
+                 aim_kw: Mapping[str, Any] | None = None) -> None:
         self.inner = adapter
         self.name, self.tier, self.engine = adapter.name, adapter.tier, adapter.engine
         self._aspect_arg, self._eye_arg, self._target_arg = aspect, eye_height, target_height
@@ -84,9 +98,15 @@ class HumanLikeLayer(Adapter):
         self._turn_deg = {"slow": TURN_SLOW_DEG, "fast": TURN_FAST_DEG}
         self._seen: dict[Any, int] = {}
         self._prev_yaw: float | None = None
+        self._prev_pitch: float | None = None
         self._prev_alive: bool | None = None
+        self._last_obs: dict[str, Any] | None = None
+        self.last_applied: Action | None = None
+        self.look_supported = False
+        self.macro = AimMacro(aim_seed, max_turn_deg_s=max_turn_deg_s, **dict(aim_kw or {}))
         self.counters = {"steps": 0, "turns_capped": 0, "yaw_violations": 0,
-                         "max_realised_turn_deg": 0.0, "steps_without_fov": 0}
+                         "max_realised_turn_deg": 0.0, "steps_without_fov": 0,
+                         "looks_capped": 0, "look_violations": 0, "max_realised_look_deg": 0.0}
 
     # ------------------------------------------------------------ setup
     def _configure(self, caps: Mapping[str, Any]) -> None:
@@ -96,9 +116,20 @@ class HumanLikeLayer(Adapter):
         self.reason = None if self.supported else f"adapter does not supply {', '.join(missing)}"
         self.aspect = self._aspect_arg or hl.get("aspect") or DEFAULT_ASPECT
         self.eye_height = self._eye_arg if self._eye_arg is not None else (hl.get("eye_height") or 0.0)
-        self.target_height = self._target_arg if self._target_arg is not None else self.eye_height
+        if self._target_arg is not None:
+            self.target_height = self._target_arg
+        elif isinstance(hl.get("target_height"), (int, float)):
+            self.target_height = float(hl["target_height"])
+        else:
+            self.target_height = self.eye_height
         if hl.get("turn_deg"):
             self._turn_deg.update({k: float(v) for k, v in hl["turn_deg"].items()})
+        self.look_supported = bool(caps.get("look"))
+        # the macro sees the same eye, target point, look support and turn sizes as the layer
+        self.macro.eye_height = float(self.eye_height or 0.0)
+        self.macro.target_height = self.target_height
+        self.macro.look_supported = self.look_supported
+        self.macro.turn_deg = dict(self._turn_deg)
 
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self._configure(self.inner.capabilities())
@@ -112,7 +143,11 @@ class HumanLikeLayer(Adapter):
         caps["humanlike_layer"] = {"active": self.supported, "reason": self.reason,
                                    "delay_steps": self.delay_steps,
                                    "max_turn_deg_step": self.max_turn_deg_step,
-                                   "aspect": self.aspect}
+                                   "aspect": self.aspect,
+                                   "target_height": self.target_height,
+                                   "aim_macro": {"sigma_deg": self.macro.sigma_deg,
+                                                 "fire_tol_deg": self.macro.fire_tol_deg,
+                                                 "max_turn_deg_step": self.macro.max_turn_deg_step}}
         return caps
 
     def close(self) -> None:
@@ -125,22 +160,42 @@ class HumanLikeLayer(Adapter):
     def reset(self, seed: int) -> dict[str, Any]:
         self._seen.clear()
         self._prev_yaw = None
+        self._prev_pitch = None
         self._prev_alive = None
+        self.macro.reset(seed)
         obs = self.inner.reset(seed)
         s = obs.get("self") or {}
-        self._prev_yaw, self._prev_alive = s.get("yaw_deg"), s.get("alive")
-        return self._perceive(obs)
+        self._prev_yaw, self._prev_pitch, self._prev_alive = s.get("yaw_deg"), s.get("pitch_deg"), s.get("alive")
+        self._last_obs = self._perceive(obs)
+        return self._last_obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        action = self.cap_action(action)
+        action = self.resolve_action(action)
+        self.last_applied = action
         obs, events = self.inner.step(action)
         self._check_realised_turn(obs, events)
         obs = self._perceive(obs)
+        self._last_obs = obs
         return obs, obs.get("events", events)
+
+    def resolve_action(self, action: Action) -> Action:
+        """Aim macro (on the obs the policy last saw), then the caps, then delivery: the
+        action exactly as the inner adapter receives it (``aim`` 0, look only if declared)."""
+        if action.aim:
+            action = self.macro.resolve(action, self._last_obs)
+        action = self.cap_action(action)
+        return deliver(action, look_supported=self.look_supported, turn_deg=self._turn_deg,
+                       cap_deg=self.max_turn_deg_step)
 
     # ------------------------------------------------------------ action side
     def cap_action(self, action: Action) -> Action:
-        """Downgrade any turn whose realised size exceeds the per-step cap."""
+        """Downgrade any turn whose realised size exceeds the per-step cap, and scale any
+        look whose angular size exceeds it."""
+        if action.look is not None:
+            look, capped = cap_look(action.look, self.max_turn_deg_step)
+            if capped:
+                self.counters["looks_capped"] += 1
+                action = action.replace(look=look)
         t = action.turn
         if t == TURN_NONE:
             return action
@@ -155,7 +210,7 @@ class HumanLikeLayer(Adapter):
 
     def _check_realised_turn(self, obs: Mapping[str, Any], events: list[dict[str, Any]]) -> None:
         s = obs.get("self") or {}
-        yaw, alive = s.get("yaw_deg"), s.get("alive")
+        yaw, pitch, alive = s.get("yaw_deg"), s.get("pitch_deg"), s.get("alive")
         teleport = any(e.get("type") in ("respawn", "death", "level_change", "round_start")
                        for e in events) or alive != self._prev_alive
         if yaw is not None and self._prev_yaw is not None and not teleport:
@@ -163,7 +218,12 @@ class HumanLikeLayer(Adapter):
             self.counters["max_realised_turn_deg"] = max(self.counters["max_realised_turn_deg"], d)
             if d > self.max_turn_deg_step + 0.5:
                 self.counters["yaw_violations"] += 1
-        self._prev_yaw, self._prev_alive = yaw, alive
+            if pitch is not None and self._prev_pitch is not None:
+                dv = look_angle((wrap_deg(yaw - self._prev_yaw), pitch - self._prev_pitch))
+                self.counters["max_realised_look_deg"] = max(self.counters["max_realised_look_deg"], dv)
+                if dv > self.max_turn_deg_step + 0.5:
+                    self.counters["look_violations"] += 1
+        self._prev_yaw, self._prev_pitch, self._prev_alive = yaw, pitch, alive
 
     # ------------------------------------------------------------ perception
     def visible_now(self, obs: Mapping[str, Any]) -> list[dict[str, Any]]:

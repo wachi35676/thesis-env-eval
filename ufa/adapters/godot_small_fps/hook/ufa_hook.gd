@@ -33,7 +33,8 @@ var accept_deadline = 0
 var idle_timeout_ms = 180000
 var main_scene = ""
 var cur = {}
-var fire_release_pending = false
+var fire_release_pending = false   # unused since pass 3
+var fire_held = false
 var jump_pending = false
 var jump_held = false
 var debug_on = false
@@ -45,6 +46,7 @@ var balls = {}                  # instance id -> true
 var fired = 0                   # balls spawned during the current step
 var ball_hits = []              # {"victim", "tick", "ball"} during the current step
 var hit_seen = {}               # "ball:robot" -> true
+var ball_seq = 0                # balls spawned this episode
 
 func _initialize():
 	main_scene = ProjectSettings.get_setting("application/run/main_scene")
@@ -60,7 +62,9 @@ func _initialize():
 	accept_deadline = Time.get_ticks_msec() + 60000
 	seed(1)
 	physics_frame.connect(_on_physics_frame)
-	change_scene_to_file(main_scene)
+	# The main scene is NOT loaded here. It is loaded by the first reset command, so no
+	# physics tick runs on a live world before the first episode (a wall-time dependent
+	# number of ticks, 21 to 174 measured, made combat runs diverge between launches).
 
 # ------------------------------------------------------------------ io
 func _send(obj):
@@ -141,9 +145,16 @@ func _scan_balls():
 		var id = c.get_instance_id()
 		if balls.has(id):
 			continue
+		# Ball.tscn reports max_contacts_reported = 1. A ball touching floor and robot in one
+		# tick then reports whichever contact Jolt's worker threads delivered first, so a hit
+		# event appeared or not between identical runs. Raise it on the instance (game file
+		# unchanged). Only the ball's own sound script listens to the signal besides this hook.
+		c.max_contacts_reported = 8
+		ball_seq += 1
 		balls[id] = true
 		fired += 1
-		c.body_entered.connect(_on_ball_body.bind(id))
+		# a per-episode sequence number, not the engine instance id (which varies per launch)
+		c.body_entered.connect(_on_ball_body.bind(ball_seq))
 
 func _state():
 	var p = _player()
@@ -236,9 +247,11 @@ func _handle(line):
 		_free_balls()
 		balls = {}
 		hit_seen = {}
+		ball_seq = 0
 		fired = 0
 		ball_hits = []
 		fire_release_pending = false
+		fire_held = false
 		jump_pending = false
 		jump_held = false
 		if AudioServer.get_bus_count() > 0 and AudioServer.get_bus_effect_count(0) > 1:
@@ -255,9 +268,15 @@ func _handle(line):
 		_apply_hold()
 		if int(_g(cur, "jump", 0)) == 1:
 			jump_pending = true
-		if int(_g(cur, "fire", 0)) == 1:
+		# Edge triggered like shipped input: press on 0 to 1, hold while 1,
+		# release on 1 to 0. The gun fires on is_action_just_pressed.
+		var want_fire = int(_g(cur, "fire", 0)) == 1
+		if want_fire and not fire_held:
 			Input.action_press("fire")     # read by Player._process later this frame
-			fire_release_pending = true
+			fire_held = true
+		elif not want_fire and fire_held:
+			Input.action_release("fire")
+			fire_held = false
 		ticks_left = STEP_TICKS
 		phase = "step"
 		return true
@@ -342,6 +361,7 @@ func _process(_delta):
 		if settle_left <= 0 and _player() != null:
 			tick = 0
 			balls = {}
+			ball_seq = 0
 			_free_balls()
 			fired = 0
 			ball_hits = []
@@ -352,9 +372,6 @@ func _process(_delta):
 			_wait_command()
 		return false
 	if phase == "step":
-		if fire_release_pending and ticks_left < STEP_TICKS:
-			Input.action_release("fire")
-			fire_release_pending = false
 		if ticks_left <= 0:
 			_scan_balls()
 			phase = "wait"

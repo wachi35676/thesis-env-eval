@@ -195,7 +195,10 @@ void ufa_agent_think( edict_t *self ) {
 	view[PITCH] -= U.dpitch * frac;   // quake pitch is positive down
 	if( view[PITCH] > 180.0f )
 		view[PITCH] -= 360.0f;
-	clamp( view[PITCH], -89.0f, 89.0f );
+	// Pass 3: the shipped limit governs. PM_ApplyMouseAnglesClamp stops pitch at
+	// +-(90 - 1 short unit); the earlier +-89 here was tighter than any player could set.
+	// +-90 only keeps the sum inside short range so the engine's own clamp does the work.
+	clamp( view[PITCH], -90.0f, 90.0f );
 	for( int i = 0; i < 3; i++ )
 		ucmd.angles[i] = ANGLE2SHORT( view[i] );
 	VectorSet( cl->ps.pmove.delta_angles, 0, 0, 0 );
@@ -493,6 +496,11 @@ void ufa_run_frame( unsigned int msec, unsigned int serverTime ) {
 	}
 	if( !U.free_run ) {
 		U.srv0 += 100;           // the two settling frames above
+		// Com_Frame draws one rand() per engine frame "to keep the random time dependent", so
+		// the number of draws between the level's srand and this call follows the wall clock
+		// and the host load. Restart the stream where the hook takes the loop and Com_Frame
+		// stops running.
+		srand( (unsigned int)U.seed );
 		hook_loop();
 	}
 	U.vt += msec;

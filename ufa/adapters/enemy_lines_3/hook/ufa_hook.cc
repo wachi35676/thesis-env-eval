@@ -5,7 +5,10 @@
 // lockstep: the client sends one text command per line and gets one JSON line back.
 //
 //   reset <seed> <difficulty>                 srand(seed); new Game(NULL, difficulty)
-//   step <move> <turn> <pitch> <fire> <jump> <render>
+//   step <move> <turn> <pitch> <fire> <jump> <render> [<look_dyaw> <look_dpitch>]
+//                                             optional continuous look (contract 1.1) in
+//                                             NATIVE degrees for the whole step, applied
+//                                             as a rate: 1/8 on each of the 8 sub ticks
 //                                             one control step = 133/134 ms of game
 //                                             time in 8 fixed sub ticks (no wall clock)
 //   draw                                      render the current view and swap buffers
@@ -63,6 +66,7 @@ static std::map<Entity *, int> g_ids;
 static int g_next_id = 1;
 static unsigned int g_ms = 0;      // game ms since reset, summed from the game's own Game::ticks_
 static unsigned int g_steps = 0;   // control steps since reset
+static int g_fire_held = 0;        // pass 3: last step's fire bit, so a press is an edge
 static Game *g_cur = NULL;         // the live game, for classifying a death
 
 // Which of the three shipped routes into Game::end_game() fired. Defined below UfaAccess.
@@ -233,13 +237,18 @@ static unsigned int cum_ms(unsigned int k) {   // game ms after k control steps
 
 static const float TURN_DEG[5] = {0.0f, 9.2f, -9.2f, 27.5f, -27.5f};
 
-static Game *do_step(Game *g, int mv, int tn, int pt, int fire, int jump, int rend) {
+static Game *do_step(Game *g, int mv, int tn, int pt, int fire, int jump, int rend,
+                     float look_dyaw, float look_dpitch) {
 	unsigned int ms = cum_ms(g_steps + 1) - cum_ms(g_steps);
 	g_steps++;
 	g_cur = g;
 	bool was_alive = g->isactive();
 	size_t ev_before = g_events.size();
-	if (fire) {
+	// Pass 3: the shipped game fires once per SDL_MOUSEBUTTONDOWN (game.cc
+	// handle_game_event). Fire only on the 0 to 1 edge; holding fire is one press.
+	bool press = (fire != 0) && (g_fire_held == 0);
+	g_fire_held = fire ? 1 : 0;
+	if (press) {
 		// The game's own picking reads the depth buffer of a fresh render at the
 		// screen centre, using the frustum of the last draw: draw first.
 		glLoadIdentity();
@@ -249,6 +258,12 @@ static Game *do_step(Game *g, int mv, int tn, int pt, int fire, int jump, int re
 	}
 	float dyaw = (tn >= 0 && tn <= 4) ? TURN_DEG[tn] / 8.0f : 0.0f;
 	float dpitch = (pt == 1) ? -9.2f / 8.0f : ((pt == 2) ? 9.2f / 8.0f : 0.0f);
+	if (look_dyaw != 0.0f || look_dpitch != 0.0f) {
+		// Contract 1.1 look: a rate spread evenly over the 8 sub ticks, never one snap
+		// (Stage 3 ruling R10). The look replaces turn and pitch for this step.
+		dyaw = look_dyaw / 8.0f;
+		dpitch = look_dpitch / 8.0f;
+	}
 	for (int s = 0; s < 8; s++) {
 		unsigned int sub = ms / 8 + ((static_cast<unsigned int>(s) < ms % 8) ? 1 : 0);
 		if (g->get_state() == GS_PLAYING && g->isactive()) {
@@ -369,7 +384,7 @@ int ufa_hook_main(SDL_Surface *screen) {
 			if (game) { delete game; game = NULL; }
 			g_cur = NULL;
 			Shot::clear();
-			g_events.clear(); g_ids.clear(); g_next_id = 1; g_ms = 0; g_steps = 0;
+			g_events.clear(); g_ids.clear(); g_next_id = 1; g_ms = 0; g_steps = 0; g_fire_held = 0;
 			Random::sseed(seed);
 			game = new Game(NULL, static_cast<E_Diffi>(diff));
 			g_cur = game;
@@ -379,9 +394,11 @@ int ufa_hook_main(SDL_Surface *screen) {
 			reply = state_json(game);
 		} else if (cmd == "step") {
 			int mv = 0, tn = 0, pt = 0, fi = 0, ju = 0, re = 1;
+			float ly = 0.0f, lp = 0.0f;
 			in >> mv >> tn >> pt >> fi >> ju >> re;
+			if (!(in >> ly >> lp) || !(ly == ly) || !(lp == lp)) { ly = 0.0f; lp = 0.0f; }
 			if (!game) reply = "{\"error\":\"step before reset\"}";
-			else { game = do_step(game, mv, tn, pt, fi, ju, re); reply = state_json(game); }
+			else { game = do_step(game, mv, tn, pt, fi, ju, re, ly, lp); reply = state_json(game); }
 		} else if (cmd == "draw") {
 			if (game) render(game);
 			reply = "{\"ok\":1}";

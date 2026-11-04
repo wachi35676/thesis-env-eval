@@ -33,6 +33,9 @@ EYE_ABOVE_CENTRE = 0.9      # PLAYER_HEAD_CENTER_OFFSET
 EYE_HEIGHT = PLAYER_HALF_Y + EYE_ABOVE_CENTRE
 HALF_Y = (3.7, 3.0)         # grunt, knight box half height
 HP_MAX = 10.0
+# torso point above an enemy's feet: midway between the knight (3.0) and grunt (3.7) box centres,
+# inside both boxes (knight 6.0 tall, grunt 7.4 tall)
+TARGET_HEIGHT = 3.35
 WEAPONS = ("shotgun", "machinegun", "laserrifle")
 KINDS = ("grunt", "knight")
 TURN = {0: 0.0, 1: 9.2, 2: -9.2, 3: 27.5, 4: -27.5}
@@ -56,6 +59,7 @@ class DungeonOfQuakeAdapter(Adapter):
         self.config: dict[str, Any] = {}
         self._last: dict[str, Any] | None = None
         self._map = "ARENA"
+        self._tp0 = 0.0
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -100,8 +104,14 @@ class DungeonOfQuakeAdapter(Adapter):
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        msg = {"cmd": "step", "move": int(action.move), "yaw": TURN[int(action.turn)],
-               "pitch": PITCH[int(action.pitch)], "fire": int(action.fire),
+        look = getattr(action, "look", None)
+        if look is not None:
+            # contract 1.1: a rate, spread over the step's 8 frames by the hook (apply_frame)
+            yaw, pitch = float(look[0]), float(look[1])
+        else:
+            yaw, pitch = TURN[int(action.turn)], PITCH[int(action.pitch)]
+        msg = {"cmd": "step", "move": int(action.move), "yaw": yaw,
+               "pitch": pitch, "fire": int(action.fire),
                "jump": int(action.jump), "next_weapon": int(action.next_weapon)}
         raw = self._call(msg)
         self._last = self._to_canonical(raw)
@@ -138,6 +148,7 @@ class DungeonOfQuakeAdapter(Adapter):
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=float(self.config.get("width", 640)) /
             float(self.config.get("height", 360)),
+            look=True, target_height=TARGET_HEIGHT,
             notes="Official win64 release under Wine on Xvfb (headless means a virtual display). "
                   "Lockstep: 8 frames of 1/60 s on a virtual clock. No crouch, reload or use in "
                   "the game. Only the player damages enemies. Events are derived frame by frame "
@@ -161,6 +172,8 @@ class DungeonOfQuakeAdapter(Adapter):
 
     def _to_canonical(self, r: dict[str, Any], reset: bool = False) -> dict[str, Any]:
         tick = int(r["tick"])
+        if reset:
+            self._tp0 = float(r["tp"])
         ld = r["l"]
         n = math.sqrt(sum(c * c for c in ld)) or 1.0
         yaw = math.degrees(math.atan2(-ld[2], ld[0]))
@@ -183,7 +196,10 @@ class DungeonOfQuakeAdapter(Adapter):
         if reset:
             events.append(make_event("round_start", 0, "world", None, None, self._map))
         for e in r["ev"]:
-            events.append(make_event(e["t"], e["tick"], e["s"], e["g"] or None, e["a"], e["d"] or None))
+            # contract: the agent is "self" in source and target; the hook names it "player"
+            src = "self" if e["s"] == "player" else e["s"]
+            tgt = "self" if e["g"] == "player" else (e["g"] or None)
+            events.append(make_event(e["t"], e["tick"], src, tgt, e["a"], e["d"] or None))
         fin = bool(r["fin"])
         done, reason = False, None
         if fin:
@@ -191,7 +207,7 @@ class DungeonOfQuakeAdapter(Adapter):
         elif not alive:
             done, reason = True, "death"
         return {
-            "tick": tick, "game_time_s": tick * FRAMES_PER_STEP * FRAME_S,
+            "tick": tick, "game_time_s": float(r["tp"]) - self._tp0,
             "self": {"pos": p, "yaw_deg": yaw, "pitch_deg": pitch, "vel": to_can(r["v"]),
                      "hp": hp, "hp_max": HP_MAX, "armor": None,
                      "weapon": WEAPONS[gun] if 0 <= gun < 3 else None,
@@ -205,7 +221,8 @@ class DungeonOfQuakeAdapter(Adapter):
                       "dead_enemies": int(r["dead"]), "gun_pickups_left": int(r["ngp"]),
                       "health_pickups_left": int(r["nhp"]),
                       "finish_pos": _feet(r["finish"]), "start_pos": _feet(r["start"]),
-                      "engine_frames": int(r["frames"])},
+                      "engine_frames": int(r["frames"]),
+                      "engine_timepassed_s": float(r["tp"])},
         }
 
 

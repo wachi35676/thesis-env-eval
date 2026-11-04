@@ -65,7 +65,7 @@ SHOT_NEW = ("        if ((actor.Flags & EntFlags.Client) != 0) VortexArena.Commo
 
 
 RNG_OLD = "seed == 0 ? new Random() : new Random(seed);"
-RNG_NEW = ("seed == 0 ? (VortexArena.Common.Framework.UfaProbe.Det ? new Random(VortexArena.Common.Framework.UfaProbe.NextSeed()) "
+RNG_NEW = ("seed == 0 ? (VortexArena.Common.Framework.UfaProbe.Det ? VortexArena.Common.Framework.UfaProbe.Make() "
            ": new Random()) : new Random(seed);")
 
 
@@ -74,7 +74,7 @@ def _sub(f: Path, old: str, new: str, marker: str) -> None:
     if marker not in t:
         assert t.count(old) == 1, f"insertion point not unique in {f.name}"
         t = t.replace(old, new)
-        f.write_text(t, encoding="utf-8", newline="\n")
+        f.write_text(t, encoding="utf-8")
 
 
 def patch() -> None:
@@ -87,6 +87,19 @@ def patch() -> None:
     bot = BUILD / "src" / "VortexArena.Server" / "Bot"
     _sub(bot / "BotAim.cs", RNG_OLD, RNG_NEW, "UfaProbe.Det")
     _sub(bot / "BotBrain.cs", RNG_OLD, RNG_NEW, "UfaProbe.Det")
+    for f in (bot / "BotAim.cs", bot / "BotBrain.cs"):   # pass 2: reseedable bot Random (earlier builds used NextSeed)
+        s = f.read_text(encoding="utf-8")
+        old = "new Random(VortexArena.Common.Framework.UfaProbe.NextSeed())"
+        if old in s:
+            f.write_text(s.replace(old, "VortexArena.Common.Framework.UfaProbe.Make()"), encoding="utf-8")
+    # pass 2 (determinism): two more unseeded Randoms that act on the bots' behaviour
+    for f, o, n in ((bot / "BotNavigation.cs", "private readonly Random _kbRng = new();",
+                     "private readonly Random _kbRng = VortexArena.Common.Framework.UfaProbe.Det ? VortexArena.Common.Framework.UfaProbe.Make() : new();"),
+                    (com / "Weapons" / "Minelayer.cs", "Random.Shared.NextDouble()",
+                     "(VortexArena.Common.Framework.UfaProbe.Det ? VortexArena.Common.Framework.UfaProbe.Shared : Random.Shared).NextDouble()")):
+        s = f.read_text(encoding="utf-8")
+        if o in s:
+            f.write_text(s.replace(o, n), encoding="utf-8")
     shutil.copyfile(HOOK_SRC, BUILD / "game" / "net" / "NetGame.Ufa.cs")
     shutil.copyfile(HOOK_SRC.parent / "UfaProbe.cs", BUILD / "src" / "VortexArena.Common" / "UfaProbe.cs")
 

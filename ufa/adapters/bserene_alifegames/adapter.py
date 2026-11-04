@@ -25,6 +25,7 @@ EYE_HEIGHT = 2.0              # the camera sits at y = 2 on flat ground (World::
 FOV_V_DEG = 2.0 * math.degrees(math.atan(0.75))   # field 1.0 at 640 x 480: 90 deg wide, 73.74 high
 SHOT_ENERGY = 7.0             # ENERGYNEEDFORSHOT
 TURN_DEG = 0.15 * 2.0 * math.degrees(STEP_S)      # TURNRUNSPEED * runspeed (MINrs) per step
+TARGET_HEIGHT = 0.62          # the game puts a monster hit at radius / 2 (HasCollidedWithMonster). Radius 0.84 to 1.76, mean 1.245, measured at step 6 of arena 1
 
 
 class BsereneAdapter(Adapter):
@@ -65,7 +66,16 @@ class BsereneAdapter(Adapter):
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         msg: dict[str, Any] = {"cmd": "step"}
-        msg.update(action.to_dict())
+        d = action.to_dict()
+        look = d.pop("look", None)
+        d.pop("aim", None)
+        msg.update(d)
+        if look is not None:
+            # contract 1.1: the hook turns this into a yaw rate over the step's eight ticks.
+            # The view never pitches, so dpitch is dropped. turn and pitch are 0 with a look.
+            msg["turn"] = 0
+            msg["pitch"] = 0
+            msg["look_dyaw"] = float(look[0])
         raw = self._call(msg)
         self._last = self._to_canonical(raw)
         return self._last, self._last["events"]
@@ -96,9 +106,12 @@ class BsereneAdapter(Adapter):
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=640 / 480,
             turn_deg={"slow": round(TURN_DEG, 3), "fast": round(TURN_DEG, 3)},
+            look=True, target_height=TARGET_HEIGHT,
             notes="Rebuilt from source with a null retained-mode layer. The view never pitches. "
                   "jump is F7 levitation. use drops a bomb crystal (F6) when one is carried, otherwise converts energy to health (F4). The weapon reloads by itself in 1 s. "
-                  "Turn is capped at the shipped 0.3 rad/s.")
+                  "Turn is capped at the shipped 0.3 rad/s. look is applied as a yaw rate over the step's "
+                  "eight ticks under the same cap, so a look above 2.292 deg per step is realised as 2.292. "
+                  "dpitch is ignored. game_time_s is the game's own g_playTime.")
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:

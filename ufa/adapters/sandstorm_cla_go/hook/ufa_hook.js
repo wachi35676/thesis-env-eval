@@ -7,7 +7,7 @@
 window.__ufa=(function(){
   const FRAME_MS=1000/60, FRAMES_PER_STEP=8;
   let frameN=0, frameBase=0, renderOn=false, armed=false, cfg={endOnDeath:true};
-  let lastRound=null;
+  let lastRound=null, prevFire=false;
 
   /* GPU submission is skipped during steps (matrices still update on the CPU) */
   const ER=THREE.EffectComposer.prototype.render;
@@ -18,7 +18,7 @@ window.__ufa=(function(){
   let ev=[];
   const push=(type,source,target,amount,detail)=>{ if(armed) ev.push({type,frame:frameN-frameBase,source,target,amount,detail}); };
   const G=()=>Engine.game;
-  const idx=a=>{ const g=G(); if(!g||!a) return null; if(a===g.player) return 'player'; return g.actors.indexOf(a); };
+  const idx=a=>{ const g=G(); if(!g||!a) return null; if(a===g.player) return 'self'; return g.actors.indexOf(a); };
   const isMe=a=>!!(a&&G()&&a===G().player);
 
   /* ---------- events from the game's own methods ---------- */
@@ -30,12 +30,12 @@ window.__ufa=(function(){
     if(alive0 && dealt>0){
       const hazard=group==='fall'?'fall':(def&&def.type==='c4'?'c4':null);
       if(isMe(v)){
-        push('damage_taken',(att&&att!==v)?idx(att):null,'player',dealt,
+        push('damage_taken',(att&&att!==v)?idx(att):null,'self',dealt,
              {raw:dmg,group,hazard,self:att===v,team:att?att.team===v.team:false,armor_absorbed:ar0-v.armor});
       } else if(isMe(att)){
         const tm=att.team===v.team;
-        push('hit','player',idx(v),null,{group,head:group==='head',team_hit:tm,self:false,weapon:def?def.id:null});
-        push('damage_dealt','player',idx(v),dealt,{raw:dmg,group,head:group==='head',team_hit:tm,friendly_fire:tm,wallbang:!!wall,weapon:def?def.id:null});
+        push('hit','self',idx(v),null,{group,head:group==='head',team_hit:tm,self:false,weapon:def?def.id:null});
+        push('damage_dealt','self',idx(v),dealt,{raw:dmg,group,head:group==='head',team_hit:tm,friendly_fire:tm,wallbang:!!wall,weapon:def?def.id:null});
       }
     }
     return r;
@@ -45,29 +45,29 @@ window.__ufa=(function(){
     const r=_k.apply(this,arguments);
     if(isMe(v)){
       const hazard=group==='fall'?'fall':(def&&def.type==='c4'?'c4':null);
-      push('death',(att&&att!==v)?idx(att):null,'player',null,{hazard,self:att===v||!att,team_kill:!!(att&&att!==v&&att.team===v.team),weapon:def?def.id:null});
+      push('death',(att&&att!==v)?idx(att):null,'self',null,{hazard,self:att===v||!att,team_kill:!!(att&&att!==v&&att.team===v.team),weapon:def?def.id:null});
     } else if(isMe(att)){
-      push('kill','player',idx(v),null,{head:!!hs,wallbang:!!wall,team_kill:att.team===v.team,weapon:def?def.id:null});
+      push('kill','self',idx(v),null,{head:!!hs,wallbang:!!wall,team_kill:att.team===v.team,weapon:def?def.id:null});
     }
     return r;
   };
   const _fire=Actor.prototype.fire;
   Actor.prototype.fire=function(now){ const mag0=this.weapon?this.weapon.mag:0; const r=_fire.apply(this,arguments);
-    if(this.isPlayer && this.weapon && this.weapon.mag<mag0) push('weapon_fired','player',null,null,{weapon:this.weapon.id});
+    if(this.isPlayer && this.weapon && this.weapon.mag<mag0) push('weapon_fired','self',null,null,{weapon:this.weapon.id});
     return r; };
   const _ka=Actor.prototype.knifeAttack;
   Actor.prototype.knifeAttack=function(heavy,combo){ const r=_ka.apply(this,arguments);
-    if(this.isPlayer) push('weapon_fired','player',null,null,{weapon:this.weapon.id,melee:true,heavy:!!heavy}); return r; };
+    if(this.isPlayer) push('weapon_fired','self',null,null,{weapon:this.weapon.id,melee:true,heavy:!!heavy}); return r; };
   const _take=Game.prototype.take;
   Game.prototype.take=function(a,d,i){ const id=d.inst&&d.inst.id; const r=_take.apply(this,arguments);
-    if(isMe(a)) push('pickup','player',null,null,{item:id}); return r; };
+    if(isMe(a)) push('pickup','self',null,null,{item:id}); return r; };
   if(typeof ModeComp!=='undefined'){
     const _pb=ModeComp.prototype.plantBomb;
     ModeComp.prototype.plantBomb=function(a,site){ const r=_pb.apply(this,arguments);
-      push('objective',isMe(a)?'player':idx(a),null,null,{action:'plant',site,by_agent:isMe(a)}); return r; };
+      push('objective',isMe(a)?'self':idx(a),null,null,{action:'plant',site,by_agent:isMe(a)}); return r; };
     const _pu=ModeComp.prototype.pickupBomb;
     ModeComp.prototype.pickupBomb=function(a){ const r=_pu.apply(this,arguments);
-      if(isMe(a)) push('pickup','player',null,null,{item:'c4'}); return r; };
+      if(isMe(a)) push('pickup','self',null,null,{item:'c4'}); return r; };
     const _er=ModeComp.prototype.endRound;
     ModeComp.prototype.endRound=function(winner,reason){
       const was=this.phase;
@@ -76,7 +76,7 @@ window.__ufa=(function(){
       if(was==='live'){
         const P=this.g.player, win=winner===P.team;
         lastRound={winner,reason,win};
-        if(reason==='defuse') push('objective',isMe(defuser)?'player':idx(defuser),null,null,{action:'defuse',by_agent:isMe(defuser)});
+        if(reason==='defuse') push('objective',isMe(defuser)?'self':idx(defuser),null,null,{action:'defuse',by_agent:isMe(defuser)});
         if(reason==='bomb') push('objective',null,null,null,{action:'explode',by_agent:false});
         push('round_end',null,null,null,{winner,reason,win,score:{CT:this.score.CT,T:this.score.T}});
       }
@@ -88,7 +88,7 @@ window.__ufa=(function(){
   if(typeof ModeTDM!=='undefined'){
     const _sp=ModeTDM.prototype.spawn;
     ModeTDM.prototype.spawn=function(a){ const r=_sp.apply(this,arguments);
-      if(armed&&isMe(a)) push('respawn','player',null,null,{mode:'tdm'}); return r; };
+      if(armed&&isMe(a)) push('respawn','self',null,null,{mode:'tdm'}); return r; };
     const _fi=ModeTDM.prototype.finish;
     ModeTDM.prototype.finish=function(){ const was=this.phase; const r=_fi.apply(this,arguments);
       if(was==='live'){ const P=this.g.player, sc=this.score; const w=sc.CT===sc.T?null:(sc.CT>sc.T?'CT':'T');
@@ -126,7 +126,7 @@ window.__ufa=(function(){
       player:{pos:[P.pos.x,P.pos.y,P.pos.z],vel:[P.vel.x,P.vel.y,P.vel.z],yaw:P.yaw,pitch:P.pitch,hp:P.hp,armor:P.armor,helmet:!!P.helmet,
         alive:!!P.alive,ducked:!!P.ducked,sliding:!!P.sliding,onGround:!!P.onGround,scoped:P.scoped|0,fov:cam.fov,aspect:cam.aspect,
         eye:P.eyeHeight()+P.stepOffset,team:P.team,money:P.money,planting:!!P.planting,defusing:!!P.defusing,sprinting:!!P.sprinting,
-        slot:P.slot,hasC4:!!P.inv.c4,hasDefuser:!!P.inv.defuser,reloading:!!P.reloading},
+        needsRelease:!(P.def&&P.def.auto),slot:P.slot,hasC4:!!P.inv.c4,hasDefuser:!!P.inv.defuser,reloading:!!P.reloading},
       weapon:w?w.id:null, ammo:gun?w.mag:null, reserve:gun?w.reserve:null,
       actors, events:ev,
       mode:md.id, phase:md.phase||null, round:md.round||null, score:md.score||null,
@@ -153,7 +153,7 @@ window.__ufa=(function(){
     reset(o){
       o=o||{};
       cfg.endOnDeath=o.end_on_death!==false;
-      clearInput(); armed=false; ev=[]; lastRound=null;
+      clearInput(); prevFire=false; armed=false; ev=[]; lastRound=null;
       /* rebase the virtual clock so every episode sees the same float frame times
          (the game's fixed tick accumulator is sensitive to ulp noise in dt) */
       frameN=0; window.__ufaT=0; Engine.last=0;
@@ -173,7 +173,8 @@ window.__ufa=(function(){
         setKey('KeyW',a.move===1); setKey('KeyS',a.move===2); setKey('KeyA',a.move===3); setKey('KeyD',a.move===4);
         setKey('KeyC',!!a.crouch);
         setKey('KeyE',!!a.use); if(a.use) Input.pressed.add('KeyE');
-        if(a.fire){ Input.mouse[0]=true; Input.mPressed[0]=true; } else Input.mouse[0]=false;
+        if(a.fire){ Input.mouse[0]=true; if(!prevFire) Input.mPressed[0]=true; } else Input.mouse[0]=false;
+        prevFire=!!a.fire;
         if(a.reload) Input.pressed.add('KeyR');
         if(a.next_weapon){ const s=nextSlot(P); if(s) Input.pressed.add(DIG[s]); }
         if(a.jump){ Input.pressed.add('Space'); setKey('Space',true); first=()=>setKey('Space',false); }

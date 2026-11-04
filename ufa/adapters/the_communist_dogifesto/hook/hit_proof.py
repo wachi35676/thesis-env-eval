@@ -6,7 +6,8 @@ from ufa.adapters.the_communist_dogifesto.adapter import CommunistDogifestoAdapt
 from ufa.contract import Action, wrap_deg
 OUT = {}
 a = A()
-a.launch(1, {"log_path": r"D:\fps-slr\adapters\work\R60082\dev\game.log", "debug_validate": True})
+a.launch(1, {"log_path": r"D:\fps-slr\adapters\work\R60082\dev\game.log", "debug_validate": True,
+          "start_weapon": True})
 
 
 _log = []
