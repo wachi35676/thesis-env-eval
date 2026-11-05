@@ -91,7 +91,8 @@ from . import CONTRACT_VERSION
 from .aim import ActionResolver
 from .base import Adapter, validate_capabilities
 from .contract import (EVENT_TYPES, MOVE_BACK, MOVE_FORWARD, MOVE_LEFT, MOVE_RIGHT, PITCH_DOWN,
-                       PITCH_UP, TURN_LEFT_SLOW, TURN_RIGHT_FAST, Action, validate_obs, wrap_deg)
+                       PITCH_UP, TURN_LEFT_SLOW, TURN_RIGHT_FAST, Action, declared_extra_keys,
+                       validate_obs, wrap_deg)
 
 CORE_PROBES = ("move", "turn", "fire")        # must pass for a PASS verdict
 ALL_PROBES = ("move", "turn", "pitch", "fire", "jump", "look", "aim")
@@ -142,10 +143,12 @@ class _Recorder:
         self.problems: collections.Counter[str] = collections.Counter()
         self.events: collections.Counter[str] = collections.Counter()
         self.sample_obs: dict[str, Any] | None = None
+        #: contract 1.3 extra keys the adapter claims; checked on every observation
+        self.extra_keys: tuple[str, ...] = ()
 
     def see(self, obs: Any) -> dict[str, Any]:
         self.checked += 1
-        probs = validate_obs(obs)
+        probs = validate_obs(obs, self.extra_keys)
         if probs:
             self.invalid += 1
             for p in probs:
@@ -617,6 +620,8 @@ def run_smoke(adapter: Adapter | type[Adapter], *, episodes: int = 3, steps: int
         caps = _phase(report, "capabilities", ad.capabilities) or {}
         report["capabilities"] = caps
         report["capability_problems"] = validate_capabilities(caps)
+        rec.extra_keys = declared_extra_keys(caps)
+        report["extra_keys_claimed"] = list(rec.extra_keys)
         res = ActionResolver(ad).configure(caps)
         report["episodes"] = _phase(report, "episodes", lambda: _episodes(ad, rec, episodes, steps, seed, res))
 

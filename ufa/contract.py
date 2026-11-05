@@ -266,8 +266,138 @@ def _is_vec3(x: Any) -> bool:
     return isinstance(x, (list, tuple)) and len(x) == 3 and all(_is_num(v) for v in x)
 
 
-def validate_obs(obs: Any) -> list[str]:
-    """Return a list of schema problems; an empty list means the obs is valid."""
+# ----------------------------------------------------------------- extra keys (contract 1.3)
+
+#: The four OPTIONAL ``extra`` keys with fixed names and fixed meaning (contract 1.3,
+#: approved in docs/fps-expansion/PROTOCOL.md A9, INJECTION-PLAN.md section 1.4). Each
+#: is read by the adapter from AUTHORITATIVE game state (the values the game itself uses
+#: to resolve outcomes, never pixels, a HUD string or a Python-side reconstruction). None
+#: of them changes gameplay. An adapter supplies a key only when the game has the fact,
+#: and claims the 1.3 meaning by listing ``"extra.<key>"`` in ``capabilities()["obs"]``
+#: with its source. A claimed key must then be present in EVERY observation. Shapes:
+#:
+#: ``extra.items``  list of dicts, one per collectable item entity the game keeps on the
+#:     map, in a stable order. Each row: ``id`` (int or str, stable for the episode and
+#:     unique in the list), ``kind`` (str, the game's own item class name), ``pos``
+#:     ([x, y, z] in the contract frame and units), ``available`` (bool: True when the
+#:     game would let a body collect it now, False while taken or waiting to respawn;
+#:     null when the game does not say). Optional ``respawn_s`` (number or null, the
+#:     game's own respawn interval for that entity). Other keys are allowed.
+#: ``extra.score``  dict with ``self`` (number or null: the agent's own score counter as
+#:     the game's scoreboard stores it, frags or points), ``kills`` (int or null: the
+#:     agent's own kill counter when the game keeps one apart from the score) and
+#:     ``teams`` (dict team name -> number, or null). All three keys present, null when
+#:     the game has no such counter. Other keys are allowed.
+#: ``extra.reload_active``  bool, True while the game's own reload state for the
+#:     agent's current weapon is in progress, or null when unknown at this step.
+#: ``extra.phase``  dict with ``name`` (str or null: the game's own phase, round or
+#:     wave state name, e.g. "warmup", "live", "intermission") and ``index`` (int or
+#:     null: the wave, round or level number exactly as the game counts it). Both keys
+#:     present. Other keys are allowed.
+EXTRA_KEYS: tuple[str, ...] = ("items", "score", "reload_active", "phase")
+
+
+def declared_extra_keys(caps: Mapping[str, Any] | None) -> tuple[str, ...]:
+    """The contract 1.3 extra keys an adapter claims, from ``capabilities()["obs"]``
+    entries ``"extra.<key>"`` whose source is not ``"absent"``."""
+    obs = (caps or {}).get("obs") or {}
+    if not isinstance(obs, Mapping):
+        return ()
+    return tuple(k for k in EXTRA_KEYS
+                 if obs.get("extra." + k) is not None and obs.get("extra." + k) != "absent")
+
+
+def _is_int(x: Any) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def validate_extra(obs: Any, keys: Any = EXTRA_KEYS, *, require: bool = False) -> list[str]:
+    """Check the contract 1.3 extra keys named in ``keys`` (default all four).
+
+    A key absent from ``obs["extra"]`` is fine unless ``require`` is True (an adapter
+    that claimed the key must send it every step). A present key must have the shape
+    documented at ``EXTRA_KEYS``.
+    """
+    p: list[str] = []
+    if not isinstance(obs, dict) or not isinstance(obs.get("extra"), dict):
+        return ["extra must be a dict"]
+    ex = obs["extra"]
+    for k in keys:
+        if k not in EXTRA_KEYS:
+            p.append(f"extra.{k} is not a contract 1.3 extra key")
+            continue
+        if k not in ex:
+            if require:
+                p.append(f"extra.{k} declared but missing")
+            continue
+        v = ex[k]
+        if k == "items":
+            if not isinstance(v, list):
+                p.append("extra.items must be a list")
+                continue
+            ids: set[Any] = set()
+            for i, r in enumerate(v):
+                if not isinstance(r, dict):
+                    p.append(f"extra.items[{i}] is not a dict")
+                    continue
+                rid = r.get("id")
+                if not (_is_int(rid) or isinstance(rid, str)):
+                    p.append(f"extra.items[{i}].id must be int or str")
+                elif rid in ids:
+                    p.append(f"extra.items[{i}].id {rid!r} is not unique")
+                else:
+                    ids.add(rid)
+                if not isinstance(r.get("kind"), str):
+                    p.append(f"extra.items[{i}].kind must be str")
+                if not _is_vec3(r.get("pos")):
+                    p.append(f"extra.items[{i}].pos must be [x, y, z]")
+                if "available" not in r:
+                    p.append(f"extra.items[{i}].available missing (use null when unknown)")
+                elif r["available"] is not None and not isinstance(r["available"], bool):
+                    p.append(f"extra.items[{i}].available must be bool or null")
+                if r.get("respawn_s") is not None and not _is_num(r["respawn_s"]):
+                    p.append(f"extra.items[{i}].respawn_s must be a number or null")
+        elif k == "score":
+            if not isinstance(v, dict):
+                p.append("extra.score must be a dict with self, kills and teams")
+                continue
+            for sk in ("self", "kills", "teams"):
+                if sk not in v:
+                    p.append(f"extra.score.{sk} missing (use null when the game has none)")
+            if v.get("self") is not None and not _is_num(v["self"]):
+                p.append("extra.score.self must be a number or null")
+            if v.get("kills") is not None and not _is_int(v["kills"]):
+                p.append("extra.score.kills must be int or null")
+            t = v.get("teams")
+            if t is not None and not (isinstance(t, dict) and all(
+                    isinstance(a, str) and _is_num(b) for a, b in t.items())):
+                p.append("extra.score.teams must be a dict str -> number, or null")
+        elif k == "reload_active":
+            if v is not None and not isinstance(v, bool):
+                p.append("extra.reload_active must be bool or null")
+        elif k == "phase":
+            if not isinstance(v, dict):
+                p.append("extra.phase must be a dict with name and index")
+                continue
+            for sk in ("name", "index"):
+                if sk not in v:
+                    p.append(f"extra.phase.{sk} missing (use null when the game has none)")
+            if v.get("name") is not None and not isinstance(v["name"], str):
+                p.append("extra.phase.name must be str or null")
+            if v.get("index") is not None and not _is_int(v["index"]):
+                p.append("extra.phase.index must be int or null")
+    return p
+
+
+def validate_obs(obs: Any, extra_keys: Any = ()) -> list[str]:
+    """Return a list of schema problems; an empty list means the obs is valid.
+
+    ``extra_keys``: the contract 1.3 extra keys to check as well, normally
+    ``declared_extra_keys(capabilities())``. Each named key must then be present and
+    well formed. The default checks none, so an adapter written before 1.3 that uses
+    one of these names for its own purpose keeps validating as before until it claims
+    the key.
+    """
     p: list[str] = []
     if not isinstance(obs, dict):
         return ["obs is not a dict"]
@@ -361,4 +491,6 @@ def validate_obs(obs: Any) -> list[str]:
             p.append("episode.reason missing (null while running)")
     if "extra" in obs and not isinstance(obs["extra"], dict):
         p.append("extra must be a dict")
+    elif extra_keys and isinstance(obs.get("extra"), dict):
+        p.extend(validate_extra(obs, tuple(extra_keys), require=True))
     return p
