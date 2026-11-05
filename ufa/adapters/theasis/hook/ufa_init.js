@@ -29,4 +29,12 @@
   document.exitPointerLock = function(){};
   Object.defineProperty(document, 'pointerLockElement', { get: function(){ return document.getElementById('renderCanvas'); }, configurable: true });
   window.addEventListener('error', function(e){ (window.__ufaErrors = window.__ufaErrors || []).push(String(e.message)); });
+  // observation only (readiness diagnosis, 2026-11-05): keep the last console errors and warnings and any
+  // unhandled promise rejection, so a load that ends with a disabled level root can say what failed
+  var cons = window.__ufaConsole = [];
+  function keep(kind, args){ try { cons.push(kind + ': ' + Array.prototype.map.call(args, function(a){
+      return a && a.stack ? String(a.stack).slice(0, 300) : String(a).slice(0, 300); }).join(' '));
+    if (cons.length > 60) cons.shift(); } catch (x) {} }
+  ['error', 'warn'].forEach(function(k){ var o = console[k]; console[k] = function(){ keep(k, arguments); return o.apply(console, arguments); }; });
+  window.addEventListener('unhandledrejection', function(e){ keep('unhandledrejection', [e.reason]); });
 })();

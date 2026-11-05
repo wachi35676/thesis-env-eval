@@ -47,6 +47,8 @@ EDGE_CANDIDATES = [
 FPS = 60.0
 STAND_EYE = 2.0
 HP_MAX = 20.0
+START_CHECK_GRACE_S = 2.0   # wall clock wait for a late level root before a load counts as bad
+MAX_RELAUNCHES = 3         # Edge relaunches per reset before reset gives up
 
 
 # =================================================================== CDP over WebSocket
@@ -211,6 +213,13 @@ class TheasisAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self.edge_pid: int | None = None
+        self.edge_launches = 0          # Edge processes started by this adapter object
+        self.episodes_in_process = 0    # resets accepted in the current Edge process
+        self.resets = 0
+        self.recoveries: list[dict[str, Any]] = []
+        self.last_reset_check: dict[str, Any] | None = None
+        self._load_log: list[dict[str, Any]] = []   # every page load: start check result (diagnosis)
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -221,6 +230,15 @@ class TheasisAdapter(Adapter):
         self._http_port = find_free_port(lo, hi)
         self._httpd = _Server(("127.0.0.1", self._http_port), _Handler)
         threading.Thread(target=self._httpd.serve_forever, daemon=True).start()
+        try:
+            self._start_edge()
+        except BaseException:
+            self.close()
+            raise
+
+    def _start_edge(self) -> None:
+        """Start one headless Edge with its CDP page session (also used by the relaunch recovery)."""
+        lo, hi = PORT_BLOCK
         cdp_port = find_free_port(self._http_port + 1, hi)
         edge = next((p for p in EDGE_CANDIDATES if Path(p).exists()), None)
         if edge is None:
@@ -236,30 +254,52 @@ class TheasisAdapter(Adapter):
                 "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
                 "--disable-backgrounding-occluded-windows", f"--window-size={w},{h}", "about:blank"]
         self._procs = ProcessGroup(label=self.name)
-        proc = self._procs.start(argv, log_path=self.config.get("log_path"))
-        deadline = time.monotonic() + 30
-        page_ws = None
-        while time.monotonic() < deadline and page_ws is None:
-            if proc.poll() is not None:
-                raise RuntimeError(f"edge exited early with {proc.returncode}")
-            try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json/list", timeout=2) as r:
-                    for t in json.loads(r.read()):
-                        if t.get("type") == "page":
-                            page_ws = t["webSocketDebuggerUrl"]
-                            break
-            except Exception:
-                time.sleep(0.3)
-        if page_ws is None:
-            raise RuntimeError("no CDP page target")
-        self._cdp = _CDP(page_ws)
-        self._cdp.call("Page.enable")
-        self._cdp.call("Runtime.enable")
-        self._cdp.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
-        self._cdp.call("Emulation.setDeviceMetricsOverride",
-                       {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
+        try:
+            proc = self._procs.start(argv, log_path=self.config.get("log_path"))
+            self.edge_pid = proc.pid
+            deadline = time.monotonic() + 30
+            page_ws = None
+            while time.monotonic() < deadline and page_ws is None:
+                if proc.poll() is not None:
+                    raise RuntimeError(f"edge exited early with {proc.returncode}")
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json/list", timeout=2) as r:
+                        for t in json.loads(r.read()):
+                            if t.get("type") == "page":
+                                page_ws = t["webSocketDebuggerUrl"]
+                                break
+                except Exception:
+                    time.sleep(0.3)
+            if page_ws is None:
+                raise RuntimeError("no CDP page target")
+            self._cdp = _CDP(page_ws)
+            self._cdp.call("Page.enable")
+            self._cdp.call("Runtime.enable")
+            self._cdp.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
+            self._cdp.call("Emulation.setDeviceMetricsOverride",
+                           {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
+        except BaseException:
+            self._stop_edge()          # never leave an Edge behind on a failed start
+            raise
+        self.edge_launches += 1
 
-    def reset(self, seed: int) -> dict[str, Any]:
+    def _stop_edge(self) -> None:
+        """Close the Edge started by ``_start_edge`` and kill its whole process tree by PID."""
+        if self._cdp is not None:
+            try:
+                self._cdp.call("Browser.close", timeout=5)
+            except Exception:
+                pass
+            self._cdp.close()
+            self._cdp = None
+        if self._procs is not None:
+            time.sleep(0.5)
+            self._procs.close()        # taskkill /T /F on the recorded PID
+            self._procs = None
+        self.edge_pid = None
+
+    def _load(self, seed: int) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Navigate to a fresh page, wait for readiness and the settling frames; return raw state and start check."""
         cdp = self._need()
         self._nav += 1
         qs = f"?seed={int(seed) & 0xFFFFFFFF}&n={self._nav}"
@@ -286,10 +326,86 @@ class TheasisAdapter(Adapter):
             if time.monotonic() > deadline:
                 raise TimeoutError("pending asset requests did not drain")
             time.sleep(0.15)
+        # Start check before any frame runs: every enemy and all its ancestors enabled and in the scene graph.
+        # A short wall clock grace lets a late loader promise enable the level root; no frame runs meanwhile.
+        grace = time.monotonic() + START_CHECK_GRACE_S
+        pre = json.loads(cdp.eval("JSON.stringify(__ufa.startCheck())"))
+        first = pre
+        polls = 0
+        while not pre["good"] and time.monotonic() < grace:
+            time.sleep(0.25)
+            polls += 1
+            pre = json.loads(cdp.eval("JSON.stringify(__ufa.startCheck())"))
         raw = json.loads(cdp.eval("JSON.stringify(__ufa.reset())"))
-        self.clock_started = bool(cdp.eval("__ufa.clockStarted()"))
+        post = json.loads(cdp.eval("JSON.stringify(__ufa.startCheck())"))
+        chk = {"good": bool(pre["good"] and post["good"]), "pre_settle": pre, "post_settle": post,
+               "first_poll_good": bool(first["good"]), "grace_polls": polls,
+               "first_poll_bad": [b.get("name") for b in first["bad"]],
+               "first_poll_roots": first["gltf_roots"]}
+        self._load_log.append({"nav": self._nav, "good": chk["good"], "first_poll_good": chk["first_poll_good"],
+                               "grace_polls": polls, "first_poll_bad": chk["first_poll_bad"],
+                               "roots_first": first["gltf_roots"], "roots_final": pre["gltf_roots"],
+                               "console_first": first["console"]})
+        return raw, chk
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        """Load a page and accept it only when the start check is good.
+
+        Recovery (readiness fix, 2026-11-05): a bad start (an enemy or one of its ancestors disabled,
+        disposed or outside the scene graph) is reloaded once in the same Edge; if the reload repeats the
+        fault, this Edge is closed and a fresh one launched for the reset. Every recovery is recorded in
+        ``extra.reset_check`` of the reset observation and in ``self.recoveries``.
+        """
+        self._need()
+        attempts: list[dict[str, Any]] = []
+        faults_here = 0                        # faulty loads in the current Edge process for this reset
+        relaunches = 0
+        while True:
+            raw, chk = self._load(seed)
+            if chk["good"]:
+                break
+            bad = chk["pre_settle"]["bad"] or chk["post_settle"]["bad"]
+            entry = {"attempt": len(attempts) + 1, "edge_pid": self.edge_pid,
+                     "episodes_in_process_before": self.episodes_in_process,
+                     "bad_enemies": [b.get("name") for b in bad],
+                     "load_errors": chk["pre_settle"].get("load_errors"),
+                     "first_bad_chain": bad[0].get("chain") if bad else None,
+                     "gltf_roots": chk["pre_settle"]["gltf_roots"],
+                     "console": chk["pre_settle"]["console"], "errors": chk["pre_settle"]["errors"]}
+            faults_here += 1
+            if faults_here == 1:
+                entry["action"] = "reload"
+                attempts.append(entry)
+                continue
+            if relaunches >= MAX_RELAUNCHES:
+                entry["action"] = "give_up"
+                attempts.append(entry)
+                self.recoveries.append({"seed": int(seed), "reset_index": self.resets, "attempts": attempts,
+                                        "edge_relaunches": relaunches})
+                raise RuntimeError(f"bad start (disabled enemies or failed asset load) persisted after {relaunches} Edge relaunches: "
+                                   f"{entry['bad_enemies']}")
+            entry["action"] = "relaunch_edge"
+            attempts.append(entry)
+            self._stop_edge()
+            self._start_edge()
+            relaunches += 1
+            faults_here = 0
+            self.episodes_in_process = 0
+        self.resets += 1
+        info = {"good": True, "recovered": bool(attempts), "faulty_loads": len(attempts),
+                "reloads": sum(1 for a in attempts if a["action"] == "reload"),
+                "edge_relaunches": relaunches, "attempts": attempts,
+                "episodes_in_process_before": self.episodes_in_process, "edge_launches": self.edge_launches,
+                "load": self._load_log[-1] if self._load_log else None}
+        if attempts:
+            self.recoveries.append({"seed": int(seed), "reset_index": self.resets - 1, "attempts": attempts,
+                                    "edge_relaunches": relaunches})
+        self.episodes_in_process += 1
+        self.last_reset_check = info
+        self.clock_started = bool(self._need().eval("__ufa.clockStarted()"))
         self._steps = 0
         obs = self._to_canonical(raw)
+        obs["extra"]["reset_check"] = info
         self._last = obs
         return obs
 
@@ -310,17 +426,7 @@ class TheasisAdapter(Adapter):
         return obs, obs["events"]
 
     def close(self) -> None:
-        if self._cdp is not None:
-            try:
-                self._cdp.call("Browser.close", timeout=5)
-            except Exception:
-                pass
-            self._cdp.close()
-            self._cdp = None
-        if self._procs is not None:
-            time.sleep(0.5)
-            self._procs.close()
-            self._procs = None
+        self._stop_edge()
         if self._httpd is not None:
             try:
                 self._httpd.shutdown()

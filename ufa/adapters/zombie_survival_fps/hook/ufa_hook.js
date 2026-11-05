@@ -183,6 +183,52 @@
     };
   }
 
+  // Launch state of the scene, captured by the FIRST reset of the process (right after the shipped
+  // resetGameState(), before any tick has run). Every later reset returns the scene to it.
+  // Why (reset fix 2026-11-05, DIAG-REPLAY-1.2): an episode that ends in death can leave the shipped
+  // zombie attack cone and claw particles (and hit/death particles) in the scene, still animated by
+  // their own requestAnimationFrame loops; the shipped muzzle flash mesh is removed by a 100 ms
+  // setTimeout that timers.clear() drops, and the red damage overlay div by a 200 ms one. resetGameState()
+  // removes zombies, bullets and packs only. Leftovers shift scene.children indices, and the shipped
+  // decorative loop in animate() sets every sphere's height (bullets included) from its index.
+  // This touches only objects the shipped code itself would have removed, or the hook's own queues.
+  var base = null;
+  function restoreLaunchScene() {
+    var kids = scene.children;
+    if (base === null) {
+      base = {
+        children: kids.slice(),
+        tf: kids.map(function (c) { return [c.position.clone(), c.quaternion.clone(), c.scale.clone()]; }),
+        body: Array.prototype.slice.call(document.body.children),
+        rafLen: rafQ.length
+      };
+      return;
+    }
+    var keep = new Set(base.children);
+    kids.slice().forEach(function (c) { if (!keep.has(c)) scene.remove(c); });
+    var same = scene.children.length === base.children.length &&
+      base.children.every(function (c, i) { return scene.children[i] === c; });
+    if (!same) {
+      scene.children.slice().forEach(function (c) { scene.remove(c); });
+      base.children.forEach(function (c) { scene.add(c); });
+    }
+    // the decorative loop rotates box children and moves sphere children every frame: launch values
+    base.children.forEach(function (c, i) {
+      c.position.copy(base.tf[i][0]); c.quaternion.copy(base.tf[i][1]); c.scale.copy(base.tf[i][2]);
+    });
+    var bodyKeep = new Set(base.body);
+    Array.prototype.slice.call(document.body.children).forEach(function (el) {
+      if (!bodyKeep.has(el) && el.parentNode) el.parentNode.removeChild(el);
+    });
+    // the hook's own queue: keep only the game's two animate() loops, drop effect callbacks
+    rafQ = rafQ.filter(function (cb) { return cb === window.animate; });
+    // the muzzle light fade is a setInterval that timers.clear() drops: put both lights at launch values
+    [gun, machineGun].forEach(function (g) {
+      if (!g) return;
+      g.children.forEach(function (ch) { if (ch.isLight) { ch.intensity = 0; ch.color.setHex(0xffaa00); } });
+    });
+  }
+
   function clearGameKeys() {
     Object.keys(heldKeys).forEach(function (k) { if (heldKeys[k]) { key(k, false); heldKeys[k] = false; } });
   }
@@ -202,6 +248,7 @@
     fireHeld = false;
     zombieSpawnTimer = null; nextWaveTimer = null;
     resetGameState();
+    restoreLaunchScene();
     controls.getObject().position.set(0, 2, 0);
     camera.quaternion.set(0, 0, 0, 1);
     velocity.set(0, 0, 0); direction.set(0, 0, 0);

@@ -85,13 +85,19 @@ class BlueNebulaAdapter(Adapter):
         self._ep_steps = 0
         self._prev_fire = 0          # the agent's own fire input on the previous step
         self._press_pending = False  # a semi-automatic press that has not yet produced a shot
+        self._init = ""
+        self._last_reset_wall_s: float | None = None
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "abuse", "mode": 2, "mutators": 0, "frames_per_step": 8,
                        "max_steps": 0, "width": 640, "height": 480, "connect_timeout": 90.0,
                        "reset_timeout": 240.0, "render_every_step": False,
-                       "log_path": None, **(config or {})}
+                       "log_path": None,
+                       # "reconnect" (default, reset fix 2026-11-05): a reset after a played episode
+                       # leaves the local game and starts a new one, as launch does. "inprocess" is
+                       # the earlier reset (two map changes), kept only as a named diagnostic.
+                       "reset_mode": "reconnect", **(config or {})}
         _memory_guard()
         lo, hi = PORT_BLOCK
         port = find_free_port(lo, hi)
@@ -106,6 +112,7 @@ class BlueNebulaAdapter(Adapter):
         # (server::sendpackets). A 3,000 step trace was byte identical with it on and off.
         init = ('name ufabot; playerloadweap "3 4"; maxfps 0; menufps 0; waitmode 0; specmode 0; '
                 'intermmode 0; servermaster ""; sv_demoautorec 0')
+        self._init = init
         env = {**self._xvfb.env(), "SDL_AUDIODRIVER": "dummy", "UFA_PORT": str(port),
                "UFA_FRAMES": str(int(self.config["frames_per_step"])),
                "LIBGL_ALWAYS_SOFTWARE": "1"}
@@ -124,10 +131,25 @@ class BlueNebulaAdapter(Adapter):
     def reset(self, seed: int) -> dict[str, Any]:
         c = self.config
         line = f"reset {int(seed)} {int(c['mode'])} {int(c['mutators'])} {c['map']}"
+        t0 = time.monotonic()
         if self._ep_steps > 0:
-            # one empty map change after a played episode, as in the Red Eclipse adapter
-            self._cmd(line, timeout=float(c["reset_timeout"]))
+            if c.get("reset_mode", "reconnect") == "reconnect":
+                # Reset fix (2026-11-05). The local server keeps the agent's own client across a map
+                # change, and with it the session totals (totalfrags, totaldeaths, timeplayed) that the
+                # shipped team balance reads (teambalance 6 with teambalancestyle 6, combined K/D), so
+                # bots are teamed and spawned differently after play than after launch. Leaving the
+                # local game with the shipped `disconnect` command drops that client; the next map
+                # starts a new local game with a new client, exactly as launch does. Then the launch
+                # sequence is repeated: the init script and the two discarded map loads.
+                self._cmd("cmd disconnect 1", timeout=60.0)
+                self._cmd("cmd " + self._init, timeout=60.0)
+                self._cmd(line, timeout=float(c["reset_timeout"]))
+                self._cmd(line, timeout=float(c["reset_timeout"]))
+            else:
+                # diagnostic only: one empty map change after a played episode (the earlier reset)
+                self._cmd(line, timeout=float(c["reset_timeout"]))
         raw = self._cmd(line, timeout=float(c["reset_timeout"]))
+        self._last_reset_wall_s = round(time.monotonic() - t0, 3)
         self._ep_steps = 0
         self._prev_fire = 0
         self._press_pending = False

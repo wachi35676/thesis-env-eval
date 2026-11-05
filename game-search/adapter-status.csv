@@ -9,7 +9,7 @@ R52200,ballpoint_breach,BALLPOINT BREACH,PASS,yes,deterministic_in_combat,330,60
 R63380,battle_of_bottles,Battle of Bottles,PASS,yes,not_deterministic,516,62,yes,2,0,0,1,0,0,0,0,8,0
 R64227,black_shades,Black Shades,PASS,yes,deterministic_in_combat,6,3,yes,2,0,0,0,0,0,0,0,7,0
 R64391,block_assault_cs_mt,block_assault (CS:MT),PASS,yes,not_deterministic,14,3,yes,4,2,2,0,2,2,4,6,0,4
-R46012,blue_nebula,Blue Nebula,PASS,yes,not_deterministic,654,5,yes,1,0,0,0,0,0,0,0,5,0
+R46012,blue_nebula,Blue Nebula,PASS,yes,deterministic_in_combat,720,6,yes,1,0,0,0,0,0,1,0,5,0
 R63008,bserene_alifegames,bSerene (alifegames),PASS,yes,deterministic_in_combat,6,0,yes,1,1,2,0,3,4,4,2,0,2
 R61943,chaosesque_anthology,ChaosEsque Anthology,PASS,yes,deterministic_in_combat,84,9,yes,2,0,0,0,4,4,4,1,0,0
 R00049,claude_of_duty,Claude of Duty,PASS,yes,deterministic_in_combat,216,21,yes,1,0,0,0,2,3,1,0,0,0
@@ -54,7 +54,7 @@ R63117,skruzd,skruzd,PASS,yes,not_deterministic,6,3,yes,2,1,1,0,7,3,1,2,0,2
 R26731,survive_the_night,Survive The Night,PASS,yes,deterministic_in_combat,90,12,yes,2,0,0,1,2,2,2,2,0,0
 R00149,system_hazard,System Hazard,PASS,yes,no_combat_reached,0,0,yes,1,1,0,1,4,1,0,3,0,2
 R60082,the_communist_dogifesto,The Communist Dogifesto,PASS,yes,no_combat_reached,0,0,yes,2,1,1,0,5,3,0,3,0,2
-R00162,theasis,Theasis,PASS,yes,not_deterministic,116,13,yes,?,?,?,?,3,2,1,1,0,1
+R00162,theasis,Theasis,PASS,yes,deterministic_in_combat,132,15,yes,?,?,?,?,3,2,1,1,0,1
 R61990,tuer_truly_unusual_experience_of_revolut,TUER (Truly Unusual Experience of Revolution),PASS,yes,no_combat_reached,0,0,yes,1,0,0,1,0,0,0,2,0,1
 R48980,turf_war_taipei,Turf War: Taipei,PASS,yes,not_deterministic,56,5,yes,1,0,0,0,2,0,1,1,0,0
 N0035,unvanquished,Unvanquished,PASS,yes,deterministic_in_combat,126,3,yes,6,0,0,0,7,4,4,1,0,1
@@ -64,4 +64,4 @@ N0036,warsow,Warsow,PASS,yes,deterministic_in_combat,216,27,yes,3,0,1,1,3,3,3,2,
 R61940,world_of_padman,World of Padman,PASS,yes,deterministic_in_combat,204,3,yes,5,1,1,1,4,5,4,2,0,1
 R64399,xo_beta,Xo Beta,PARTIAL,yes,no_combat_reached,0,0,yes,2,0,0,1,1,1,1,3,0,0
 N0317,xonotic,Xonotic,PASS,yes,deterministic_in_combat,138,15,yes,3,0,0,0,4,3,6,0,0,0
-R31169,zombie_survival_fps,Zombie Survival FPS,PASS,yes,not_deterministic,20,10,no,?,?,?,?,0,0,0,0,0,0
+R31169,zombie_survival_fps,Zombie Survival FPS,PASS,yes,deterministic_in_combat,12,6,no,?,?,?,?,0,0,0,0,0,0

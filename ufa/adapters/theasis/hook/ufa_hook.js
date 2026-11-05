@@ -196,8 +196,43 @@
     };
   }
 
+  // Start check (readiness fix, 2026-11-05). A good start has every live enemy enabled together with every
+  // ancestor, not disposed, and reachable from one of the scene's root nodes. In the bad start the five
+  // skulls sit under a disabled glTF __root__, so isEnabled() is false and their own move() never runs.
+  function startCheck() {
+    var g = G(), sc = g.scene, bad = [];
+    var roots = sc.rootNodes || null;
+    g.enemyList.forEach(function (e) {
+      if (e.destroyed) return;
+      var m = e.mesh;
+      if (!m || (m.isDisposed && m.isDisposed()) || m.getScene() !== sc) {
+        bad.push({ name: e.name, why: 'disposed or not in this scene' }); return;
+      }
+      var chain = [], n = m, ok = true, top = m;
+      while (n) {
+        var en = n.isEnabled(false), dz = !!(n.isDisposed && n.isDisposed());
+        chain.push([n.name, en, dz]);
+        if (!en || dz) ok = false;
+        top = n; n = n.parent;
+      }
+      var inGraph = roots ? roots.indexOf(top) >= 0 : true;
+      if (!ok || !inGraph || !m.isEnabled()) bad.push({ name: e.name, chain: chain, in_graph: inGraph });
+    });
+    var rootsInfo = sc.transformNodes.concat(sc.meshes).filter(function (n) { return n.name === '__root__'; })
+      .map(function (n) { return { id: n.uniqueId, enabled: n.isEnabled(false), children: n.getChildren().length }; });
+    // A failed asset load (the loader rejects, so it never enables its model root) also makes a bad start,
+    // even when the model is not an enemy. Good loads log no console error at all.
+    var loadErrors = (window.__ufaConsole || []).filter(function (c) {
+      return c.indexOf('unhandledrejection:') === 0 || c.indexOf('Error while trying to load') >= 0;
+    });
+    return { good: bad.length === 0 && loadErrors.length === 0, bad: bad, load_errors: loadErrors.length,
+             gltf_roots: rootsInfo, pending: sc._pendingData.length,
+             console: (window.__ufaConsole || []).slice(-12), errors: (window.__ufaErrors || []).slice(-6) };
+  }
+
   window.__ufa = {
     ready: ready,
+    startCheck: startCheck,
     frames: function () { return F; },
     pending: function () { var sc = G().scene; return sc._pendingData.length; },
     clockStarted: function () { return !!G().scene._animationTimeLast; },
