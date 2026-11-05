@@ -1,0 +1,46 @@
+{
+  "rules_id": "ufa-coach-acceptance-1",
+  "written": "2026-11-05, before any acceptance number was measured",
+  "source": "docs/stage3/PROTOCOL.md section 4 (common to all genres) as amended by Addendum F items 1 and 2 and Addendum G items 1 and 2. No threshold differs from Stage 3. A failing row is disclosed beside the game, never fixed by moving a bar (TRAINING-PLAN.md section 2).",
+  "design": {
+    "arms": ["coach", "random"],
+    "coach": "ufa.coach.GenericCoach (fingerprint = sha256 of ufa/coach/coach.py, recorded per run)",
+    "random": "ufa.coach.RandomBody = Action.random, uniform over every discrete field including aim",
+    "layer": "both arms act through ufa.humanlike.HumanLikeLayer with its defaults (frustum, los, 2 step delay, 400 deg/s cap) and the aim macro of ufa/aim.py",
+    "game_build": "pristine adapter, no cause armed, config {} (the adapter's shipped defaults)",
+    "seed_groups": [9101, 9102, 9103, 9104, 9105, 9106],
+    "episodes_per_group": 3,
+    "episode_seed": "group * 10 + episode index (0, 1, 2)",
+    "launch_seed": 9100,
+    "launches": "one adapter launch per game and arm; every episode is a reset in that process",
+    "max_steps": 1000,
+    "max_steps_source": "TRAINING-PLAN.md section 3, evaluation cap of 1,000 steps per episode"
+  },
+  "definitions": {
+    "contact_step": "a step whose observation (the one the arm acted on) has the agent alive and at least one actor with alive true, los true and hostile not false, read from the authoritative actors list (the protocol's server line of sight)",
+    "perceived_contact_step": "a step whose observation has the agent alive and a non empty perceived list that passes the same predicate (descriptive only, disclosed beside the registered row as Stage 3H did)",
+    "fire": "the fire field of the action the adapter actually received (HumanLikeLayer.last_applied), after the aim macro",
+    "fire_given_los": "per seed group, fire on contact steps divided by contact steps, pooled over the group's episodes",
+    "discrimination_D": "per seed group, fire_given_los minus fire rate on alive steps without contact (Addendum G item 1)",
+    "aim_within_20": "per seed group, share of contact steps on which the angle between the view and the nearest contact actor's aim point (eye and target heights from capabilities, as the aim macro computes them) is at most 20 deg",
+    "kills": "kill events with source self and detail.friendly not true",
+    "deaths": "transitions of self.alive from true to false",
+    "kills_per_episode": "per seed group, mean over its episodes",
+    "kd": "per seed group, kills divided by deaths over its episodes; with zero deaths it passes when kills >= 1 and is undefined (fails) when kills = 0",
+    "kd_test_statistic": "kills / max(deaths, 1) per seed group",
+    "coverage": "distinct 4 m cells (x, y; metres from capabilities units_per_m, 1 when unstated) the agent occupied while alive, per episode, mean per seed group",
+    "row_value": "the mean over seed groups of the per group values; a group with no contact step has no value for the contact rows and is left out of that mean",
+    "undetermined": "a contact row with no contact step in any group is UNDETERMINED, reported, and does not count as a pass"
+  },
+  "thresholds": {
+    "fire_given_los": {"op": ">=", "value": 0.20},
+    "discrimination_D": {"op": ">=", "value": 0.20},
+    "aim_within_20": {"op": ">=", "value": 0.50},
+    "kills_per_episode": {"op": ">=", "value": 0.5, "and_groups_with_a_kill_at_least": 4},
+    "kd_ge_1_groups": {"op": ">=", "value": 4},
+    "coverage_ratio_vs_random": {"op": ">=", "value": 2.0, "ceiling_alternative": "Addendum F item 1 (60 percent of the navigable grid) is not applicable because the contract reports no navigable grid; recorded as N/A, the 2x ratio governs"},
+    "coach_gt_random": {"test": "one sided exact sign test over the six seed groups, ties dropped, p < 0.05, no correction (a prerequisite, not a result)", "on": ["discrimination_D", "aim_within_20", "kills_per_episode", "coverage", "kd_test_statistic"]}
+  },
+  "absent_mechanics": "Addendum F item 2: a row whose mechanic the game does not have is N/A with the reason. Every common row presumes only enemies, a weapon and movement, which every working set game has (A8 Q2).",
+  "verdict": "ACCEPTED when every row passes; otherwise the failing rows are listed and disclosed beside the game's results (Addendum Q, Addendum S, TRAINING-PLAN.md section 2)"
+}
