@@ -97,6 +97,7 @@ def make_capabilities(*, tier: str, engine: str,
                       turn_deg: Mapping[str, float] | None = None,
                       look: bool = False,
                       target_height: float | None = None,
+                      ready_after_steps: int | None = None,
                       notes: str = "") -> dict[str, Any]:
     """Build the capabilities dict in the one shape the smoke harness and roll-up read.
 
@@ -116,6 +117,12 @@ def make_capabilities(*, tier: str, engine: str,
     target_height: height above an actor's ``pos`` of the point the human-like layer
                    tests for visibility and the aim macro aims at (torso centre), same
                    units. None: the layer falls back to ``eye_height``.
+    ready_after_steps: optional. The number of control steps after ``reset`` before the
+                   shipped game lets the player act (a buy freeze, a level-start weapon
+                   raise, a spawn transport). The smoke harness waits that many no-op
+                   steps before its action probes. None (the default): the key is left
+                   out and the harness falls back to ``extra.can_act`` or its generic
+                   movement test (see ufa/smoke.py, "Probe readiness").
 
     ``actions["aim"]`` is always True: the aim field is resolved by the core macro
     (``ufa.aim``) and never reaches the adapter, so no adapter has to support it.
@@ -142,6 +149,8 @@ def make_capabilities(*, tier: str, engine: str,
                       "target_height": target_height},
         "notes": notes,
     }
+    if ready_after_steps is not None:
+        caps["ready_after_steps"] = ready_after_steps
     probs = validate_capabilities(caps)
     if probs:
         raise ValueError("bad capabilities: " + "; ".join(probs))
@@ -177,6 +186,10 @@ def validate_capabilities(caps: Any) -> list[str]:
         p.append("humanlike.target_height must be a number or null")
     if "look" in caps and not isinstance(caps["look"], bool):
         p.append("look must be a bool")
+    if "ready_after_steps" in caps:
+        r = caps["ready_after_steps"]
+        if not (isinstance(r, int) and not isinstance(r, bool) and r >= 0):
+            p.append("ready_after_steps must be a non-negative int")
     return p
 
 

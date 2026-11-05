@@ -1,0 +1,67 @@
+uid,slug,title,smoke,look_supported,replay,replay_hits,replay_kills,pass3_present,p3_fixed,p3_not_defect,p3_necessary,p3_other,cs_observation,cs_timing,cs_configuration,cs_gameplay,cs_unclassified,gameplay_necessary
+R16166,alien_arena,Alien Arena,PASS,yes,deterministic_in_combat,288,15,yes,4,0,0,0,2,2,5,1,0,1
+R38791,arena,Arena,PASS,yes,deterministic_in_combat,810,105,yes,1,0,0,1,2,2,1,1,0,1
+R41865,ashworth_station,Ashworth Station,PASS,yes,deterministic_in_combat,186,21,yes,?,?,?,?,0,0,0,0,8,0
+N0041,assaultcube,AssaultCube,PASS,yes,deterministic_in_combat,396,33,yes,1,0,0,0,0,0,0,0,7,0
+R15350,astra_floor,Astra Floor,PASS,yes,deterministic_in_combat,204,30,yes,3,0,1,0,3,1,2,2,0,2
+R00305,audioquake,AudioQuake,PASS,yes,deterministic_in_combat,390,24,no,?,?,?,?,0,0,0,0,5,0
+R52200,ballpoint_breach,BALLPOINT BREACH,PASS,yes,deterministic_in_combat,330,60,yes,1,0,0,0,0,0,0,0,5,0
+R63380,battle_of_bottles,Battle of Bottles,PASS,yes,not_deterministic,516,62,yes,2,0,0,1,0,0,0,0,8,0
+R64227,black_shades,Black Shades,PASS,yes,deterministic_in_combat,6,3,yes,2,0,0,0,0,0,0,0,7,0
+R64391,block_assault_cs_mt,block_assault (CS:MT),PASS,yes,not_deterministic,14,3,yes,4,2,2,0,2,2,4,6,0,4
+R46012,blue_nebula,Blue Nebula,PASS,yes,not_deterministic,654,5,yes,1,0,0,0,0,0,0,0,5,0
+R63008,bserene_alifegames,bSerene (alifegames),PASS,yes,deterministic_in_combat,6,0,yes,1,1,2,0,3,4,4,2,0,2
+R61943,chaosesque_anthology,ChaosEsque Anthology,PASS,yes,deterministic_in_combat,84,9,yes,2,0,0,0,4,4,4,1,0,0
+R00049,claude_of_duty,Claude of Duty,PASS,yes,deterministic_in_combat,216,21,yes,1,0,0,0,2,3,1,0,0,0
+R61859,cube,Cube,PASS,yes,deterministic_in_combat,210,75,yes,1,0,0,0,0,0,0,0,5,0
+N0306-S,cube_2_sauerbraten,Cube 2: Sauerbraten,PASS,yes,deterministic_in_combat,240,9,yes,4,0,0,0,3,2,2,1,0,0
+R26875,dead_signal_exclusion_zone,Dead Signal: Exclusion Zone,PASS,yes,deterministic_in_combat,600,54,yes,1,0,0,1,1,3,0,1,0,1
+R00105,dungeon_of_quake,Dungeon of Quake,PASS,yes,deterministic_in_combat,78,0,yes,1,1,0,1,5,1,3,0,0,0
+R26664,dust_corridor,Dust Corridor,PASS,yes,deterministic_in_combat,498,51,yes,1,0,0,0,0,0,0,0,5,0
+N0000,enemy_lines_3,Enemy Lines 3,PASS,yes,deterministic_in_combat,126,63,yes,1,0,0,0,0,0,0,0,8,0
+R48712,et_legacy,ET: Legacy,PASS,yes,not_deterministic,108,8,yes,3,0,0,0,4,4,7,2,0,1
+R26857,ex_astris,Ex Astris,PASS,yes,deterministic_in_combat,180,9,no,?,?,?,?,0,0,0,0,8,0
+R62059,forest_chung,forest chung,PASS,yes,deterministic_in_combat,1098,6,yes,3,1,0,0,1,3,1,0,0,0
+R16276,fps2_unfa,FPS2 (unfa),PASS,yes,deterministic_in_combat,150,24,yes,1,0,0,0,0,0,0,0,5,0
+R62073,g_2_slowa_do_ojca_dyr,2 slowa do ojca dyr,PASS,yes,deterministic_in_combat,372,93,yes,2,0,3,1,5,1,3,4,0,3
+R48774,godot_small_fps,Godot Small FPS,PASS,yes,deterministic_in_combat,186,60,yes,1,0,0,0,0,0,0,0,4,0
+R40000,greywatch,Greywatch,PASS,yes,no_combat_reached,0,0,yes,2,0,0,0,4,1,3,1,0,1
+R01045,inexor,Inexor,PASS,yes,deterministic_in_combat,300,39,yes,5,0,0,0,3,2,3,0,0,0
+R00918,ironsight,IRONSIGHT,PASS,yes,deterministic_in_combat,132,3,yes,1,0,0,0,0,0,0,0,4,0
+R61954,irr_chung,irr chung,PASS,yes,deterministic_in_combat,972,93,yes,1,2,0,0,0,0,0,0,6,0
+R33297,keep_firing_3d,Keep Firing 3D,PASS,yes,deterministic_in_combat,90,27,no,?,?,?,?,0,0,0,0,6,0
+R49685,last_line,Last Line,PASS,yes,deterministic_in_combat,18,3,yes,1,0,0,0,0,0,0,0,4,0
+R00045,librequake,LibreQuake,PASS,yes,deterministic_in_combat,264,39,no,?,?,?,?,0,0,0,0,6,0
+R62496,linkinland,LinkinLand,PASS,yes,deterministic_in_combat,246,123,no,?,?,?,?,0,0,0,0,9,0
+R62549,monstersmash,MonsterSmash,PASS,yes,deterministic_in_combat,60,12,yes,3,0,0,0,3,1,0,2,0,0
+N0305,nazi_zombies_portable,Nazi Zombies: Portable,PASS,yes,deterministic_in_combat,186,3,yes,1,1,0,0,6,5,2,0,0,0
+N0409,nexuiz,Nexuiz,PASS,yes,deterministic_in_combat,234,15,yes,3,0,0,0,3,3,6,0,0,0
+R63090,nquake,nQuake,PASS,yes,deterministic_in_combat,108,0,yes,1,4,2,0,2,1,7,3,0,2
+R61888,open_quartz,Open Quartz,PASS,yes,deterministic_in_combat,150,12,yes,2,0,2,0,5,3,4,2,0,2
+N0026,openarena,OpenArena,PASS,yes,deterministic_in_combat,417,6,yes,1,0,0,1,0,0,0,0,8,0
+R12912,openfire,OpenFire,PASS,no,not_deterministic,43,13,yes,1,1,1,2,2,1,2,1,0,1
+R00119,operation_ironhold,Operation Ironhold,PASS,yes,deterministic_in_combat,390,54,yes,?,?,?,?,0,0,0,0,6,0
+R55855,phantom_overload,Phantom Overload,PASS,yes,deterministic_in_combat,6,3,yes,1,0,0,0,0,0,0,0,3,0
+R63742,potato_killer,Potato Killer,PASS,yes,not_deterministic,360,180,yes,4,0,1,1,0,0,1,5,0,3
+R29142,quest_for_nothing,Quest For Nothing,PASS,yes,deterministic_in_combat,408,51,yes,1,1,0,0,0,0,0,0,5,0
+N0306,red_eclipse,Red Eclipse,PASS,yes,deterministic_in_combat,348,9,yes,4,0,1,0,4,4,7,3,0,2
+R46026,red_planet_rampage,Red Planet Rampage,PASS,yes,not_deterministic,62,5,yes,1,0,0,0,3,1,2,2,0,2
+R64445,rexuiz_nexuiz_classic,Rexuiz (Nexuiz Classic),PASS,yes,deterministic_in_combat,102,15,yes,2,0,0,0,5,5,3,1,0,0
+R15687,rind,Rind,PASS,yes,no_combat_reached,0,0,no,?,?,?,?,0,0,0,0,9,0
+R26578,sandbox_ursina,Sandbox (Ursina),PASS,yes,deterministic_in_combat,48,3,yes,1,0,0,0,0,0,0,0,6,0
+R49872,sandstorm_cla_go,Sandstorm (Cla-Go),PASS,yes,no_combat_reached,0,0,yes,1,0,1,0,1,1,2,2,0,1
+R63117,skruzd,skruzd,PASS,yes,not_deterministic,6,3,yes,2,1,1,0,7,3,1,2,0,2
+R26731,survive_the_night,Survive The Night,PASS,yes,deterministic_in_combat,90,12,yes,2,0,0,1,2,2,2,2,0,0
+R00149,system_hazard,System Hazard,PASS,yes,no_combat_reached,0,0,yes,1,1,0,1,4,1,0,3,0,2
+R60082,the_communist_dogifesto,The Communist Dogifesto,PASS,yes,no_combat_reached,0,0,yes,2,1,1,0,5,3,0,3,0,2
+R00162,theasis,Theasis,PASS,yes,not_deterministic,116,13,yes,?,?,?,?,3,2,1,1,0,1
+R61990,tuer_truly_unusual_experience_of_revolut,TUER (Truly Unusual Experience of Revolution),PASS,yes,no_combat_reached,0,0,yes,1,0,0,1,0,0,0,2,0,1
+R48980,turf_war_taipei,Turf War: Taipei,PASS,yes,not_deterministic,56,5,yes,1,0,0,0,2,0,1,1,0,0
+N0035,unvanquished,Unvanquished,PASS,yes,deterministic_in_combat,126,3,yes,6,0,0,0,7,4,4,1,0,1
+R26588,vitrix,Vitrix,PASS,yes,deterministic_in_combat,36,6,yes,1,0,0,0,1,2,0,2,0,2
+R15601,vortex_arena,Vortex Arena,PASS,yes,not_deterministic,82,3,yes,4,2,0,1,6,1,3,1,0,0
+N0036,warsow,Warsow,PASS,yes,deterministic_in_combat,216,27,yes,3,0,1,1,3,3,3,2,0,2
+R61940,world_of_padman,World of Padman,PASS,yes,deterministic_in_combat,204,3,yes,5,1,1,1,4,5,4,2,0,1
+R64399,xo_beta,Xo Beta,PARTIAL,yes,no_combat_reached,0,0,yes,2,0,0,1,1,1,1,3,0,0
+N0317,xonotic,Xonotic,PASS,yes,deterministic_in_combat,138,15,yes,3,0,0,0,4,3,6,0,0,0
+R31169,zombie_survival_fps,Zombie Survival FPS,PASS,yes,not_deterministic,20,10,no,?,?,?,?,0,0,0,0,0,0

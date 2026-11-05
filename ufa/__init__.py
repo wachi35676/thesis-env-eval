@@ -12,4 +12,6 @@ Modules (standard library only unless noted):
   registry   discover ufa/adapters/*/adapter.py
   env        UfaEnv (gymnasium + numpy, imported only by this module)
 """
-CONTRACT_VERSION = "1.1"   # 1.1: aim field (Discrete 9600) and continuous look
+CONTRACT_VERSION = "1.2"
+# 1.1: aim field (Discrete 9600) and continuous look
+# 1.2 (2026-11-05): the aim macro decides fire on the start-of-step view, not the post-turn view

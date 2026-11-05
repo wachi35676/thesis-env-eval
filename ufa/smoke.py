@@ -15,10 +15,11 @@
   3. measures steps per wall second and the real-time factor (game s / wall s);
   4. determinism: two runs of ``--det-steps`` (200) steps with the same seed and
      the same actions, compared step by step;
-  5. responsiveness probes: move -> pos, turn -> yaw, pitch -> pitch,
-     fire -> weapon_fired or ammo change, jump -> z; look (only when the adapter
-     declares ``capabilities()["look"]``) -> a +5 deg look changes yaw by 5 deg
-     within LOOK_TOL_DEG on each of 3 steps; aim -> ``Action(aim=1)`` resolves
+  5. responsiveness probes, each after the readiness wait (see "Probe rules"):
+     move -> pos, turn -> yaw, pitch -> pitch, fire -> weapon_fired or ammo change,
+     jump -> z, reload -> magazine or reserve change, next_weapon -> weapon;
+     look (only when the adapter declares ``capabilities()["look"]``) -> a +5 deg
+     look changes yaw by 5 deg within LOOK_TOL_DEG on each of 3 steps; aim -> ``Action(aim=1)`` resolves
      through the aim macro and steps without error (it does not require a hit);
   6. event-type coverage over everything above;
   7. a screenshot through the adapter's optional ``screenshot(path)``;
@@ -26,6 +27,49 @@
 
 It never hangs: the whole run has a global ``--timeout`` and ``close()`` is
 always called (itself bounded). Exit code 0 = PASS, 1 = PARTIAL, 2 = FAIL.
+
+Probe rules (phase 5)
+---------------------
+Readiness. Many shipped games do not let the player act at once: a buy freeze, a
+level-start weapon raise, a spawn transport. Before the action probes the harness
+therefore waits until the agent can act. It only waits: it issues no-op actions and
+never skips, shortens or scripts any shipped behaviour. Every probe starts from
+``reset``, a preamble of 3 no-ops plus up to 40 more until the body is alive, and then
+the wait. The basis is chosen once, in this order, and written to ``smoke.json`` under
+``readiness`` (``basis``, ``steps_waited``, ``preamble_steps``, ``per_probe``):
+
+  1. ``obs_extra_can_act``: the observation carries ``extra.can_act`` (bool). Each probe
+     waits until it is true, at most MAX_READY_STEPS (150) steps.
+  2. ``declared_ready_after_steps``: ``capabilities()["ready_after_steps"]`` (int,
+     control steps counted from ``reset``). Each probe waits that many steps less the
+     preamble.
+  3. ``generic_movement``: otherwise, the harness tests movement in cycles of 6 steps
+     (2 no-op, 2 forward, 2 back) for at most 150 steps. The body counts as able to act
+     when a move window's displacement differs from the no-op window's by more than
+     max(1 mm, 3 x the change in no-op drift since the last cycle), so being carried
+     by a transport or a fall is not taken for control. Ready in the first cycle means
+     no wait; ready in cycle k means a wait of 6 x (k + 1) steps. If movement never
+     responds (``generic_movement_not_seen``), or move is declared unsupported, the
+     probes run with no wait, exactly as before this rule.
+
+Weapon-dependent probes (fire, reload, next_weapon). When such a probe fails and the
+state at probe time shows the agent is unarmed, the status is ``not_applicable`` with a
+``reason`` and the observed state in ``state_at_probe``. Unarmed means
+``extra.armed`` is false, or ``self.weapon`` is null while ``capabilities()["obs"]``
+declares that the adapter reads ``self.weapon`` (an undeclared null only means
+"unknown", and the probe still fails). For fire and reload, no ammunition (every
+reported ammunition count is 0) also counts. ``not_applicable`` does not make the
+verdict PARTIAL; for the core fire probe it adds a warning, because fire was not
+demonstrated. A probe that passes is never rewritten. The harness never picks up
+items for the agent.
+
+Reload. The probe fires ONCE (press for one step, release for one step), records the
+magazine and reserve just before the reload press, presses reload, and watches 40
+no-op steps. It passes when the magazine rises above, or the reserve falls below, that
+pre-reload state. It is ``not_applicable`` when the agent is unarmed (above), when the
+reserve is 0, or when the magazine was not below its level at probe start just before
+the reload ("magazine full": the shot did not lower it, or the game refilled it on its
+own).
 """
 from __future__ import annotations
 
@@ -53,6 +97,18 @@ CORE_PROBES = ("move", "turn", "fire")        # must pass for a PASS verdict
 ALL_PROBES = ("move", "turn", "pitch", "fire", "jump", "look", "aim")
 LOOK_PROBE_DEG = 5.0
 LOOK_TOL_DEG = 0.5
+
+# Probe readiness and weapon probes (see "Probe rules" in the module docstring).
+MAX_READY_STEPS = 150          # longest generic or can_act wait, in control steps (20 s of game time)
+DECLARED_READY_MAX = 1500      # sanity cap on a declared ready_after_steps
+READY_CYCLE_STEPS = 6          # generic test cycle: 2 no-op, 2 forward, 2 back
+RELOAD_WAIT_STEPS = 40         # no-op steps watched after the reload press
+NOT_APPLICABLE = "not_applicable"
+NA_NO_WEAPON = "no weapon held at probe time"
+NA_NO_AMMO = "no ammunition at probe time"
+NA_NO_RESERVE = "no reserve ammunition to reload from"
+NA_MAG_FULL = "magazine full"
+READ_SOURCES = ("authoritative", "derived", "pixel")
 
 
 # ======================================================================= helpers
@@ -208,24 +264,48 @@ def _determinism(ad: Adapter, rec: _Recorder, seed: int, n: int,
                                                     for f in fields[:3]}}
 
 
+def _horiz_vec(a: list[float], b: list[float]) -> tuple[float, float]:
+    return (b[0] - a[0], b[1] - a[1])
+
+
+def _weapon_state(obs: dict[str, Any], caps: dict[str, Any]) -> dict[str, Any]:
+    """What the observation says about the held weapon at probe time (recorded as is)."""
+    s = obs.get("self") or {}
+    extra = obs.get("extra") or {}
+    src = ((caps.get("obs") or {}) if isinstance(caps, dict) else {}).get("self.weapon")
+    st = {"weapon": s.get("weapon"), "ammo_mag": s.get("ammo_mag"),
+          "ammo_reserve": s.get("ammo_reserve"), "weapon_declared_read": src in READ_SOURCES}
+    if isinstance(extra.get("armed"), bool):
+        st["extra.armed"] = extra["armed"]
+    return st
+
+
+def _no_weapon_reason(st: dict[str, Any], *, ammo_matters: bool = True) -> str | None:
+    """The not-applicable reason for a weapon probe, or None when the agent is armed.
+
+    No weapon: ``extra.armed`` is False, or ``self.weapon`` is null while the adapter
+    declares that it reads ``self.weapon`` (otherwise null only means "unknown").
+    No ammunition: every ammunition count the adapter reports is 0.
+    """
+    if st.get("extra.armed") is False:
+        return NA_NO_WEAPON
+    if st.get("weapon") in (None, "") and st.get("weapon_declared_read"):
+        return NA_NO_WEAPON
+    if ammo_matters:
+        known = [v for v in (st.get("ammo_mag"), st.get("ammo_reserve")) if v is not None]
+        if known and all(v == 0 for v in known):
+            return NA_NO_AMMO
+    return None
+
+
 def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any],
-            res: ActionResolver | None = None) -> dict[str, Any]:
+            res: ActionResolver | None = None,
+            readiness: dict[str, Any] | None = None) -> dict[str, Any]:
     supported = dict(caps.get("actions", {})) if isinstance(caps, dict) else {}
     supported["look"] = bool(caps.get("look")) if isinstance(caps, dict) else False
     res = res or ActionResolver(ad).configure(caps)
     noop = Action.noop()
-
-    def fresh() -> dict[str, Any]:
-        obs = rec.see(ad.reset(seed))
-        for _ in range(3):
-            obs, _ = ad.step(noop)
-            rec.see(obs)
-        for _ in range(40):                     # wait for a live body
-            if (obs.get("self") or {}).get("alive"):
-                break
-            obs, _ = ad.step(noop)
-            rec.see(obs)
-        return obs
+    ready: dict[str, Any] = readiness if readiness is not None else {}
 
     def run(a: Action, k: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         seq, evs = [], []
@@ -236,17 +316,115 @@ def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any],
             evs.extend(obs.get("events", []) or [])
         return seq, evs
 
+    def preamble() -> tuple[dict[str, Any], int]:
+        """Reset, three no-ops, then wait (up to 40 no-ops) for a live body."""
+        obs = rec.see(ad.reset(seed))
+        n = 0
+        for _ in range(3):
+            obs, _ = ad.step(noop)
+            rec.see(obs)
+            n += 1
+        for _ in range(40):                     # wait for a live body
+            if (obs.get("self") or {}).get("alive"):
+                break
+            obs, _ = ad.step(noop)
+            rec.see(obs)
+            n += 1
+        return obs, n
+
+    def can_act(obs: dict[str, Any]) -> bool | None:
+        v = (obs.get("extra") or {}).get("can_act")
+        return v if isinstance(v, bool) else None
+
+    def pos(obs: dict[str, Any]) -> list[float]:
+        return (obs.get("self") or {}).get("pos") or [0.0, 0.0, 0.0]
+
+    # -- readiness: decided ONCE, before the first probe. Every probe then starts from
+    #    reset + preamble + that wait, and the wait issues no-op actions only.
+    def detect() -> None:
+        obs, pre = preamble()
+        declared = caps.get("ready_after_steps") if isinstance(caps, dict) else None
+        ready.update(preamble_steps=pre, max_wait_steps=MAX_READY_STEPS)
+        if can_act(obs) is not None:
+            ready.update(basis="obs_extra_can_act", steps_waited=None,
+                         note="each probe waits (no-ops) until extra.can_act is true")
+            return
+        if isinstance(declared, int) and not isinstance(declared, bool) and declared >= 0:
+            w = min(max(0, declared - pre), DECLARED_READY_MAX)
+            ready.update(basis="declared_ready_after_steps", declared=declared, steps_waited=w)
+            return
+        if not supported.get("move"):
+            ready.update(basis="no_wait_move_unsupported", steps_waited=0,
+                         note="move is declared unsupported, so the generic movement test cannot run")
+            return
+        cycles: list[dict[str, Any]] = []
+        prev_drift: tuple[float, float] | None = None
+        k = 0
+        while (k + 1) * READY_CYCLE_STEPS <= MAX_READY_STEPS:
+            p0 = pos(obs)
+            seq, _ = run(noop, 2)
+            p1 = pos(seq[-1])
+            seq, _ = run(Action(move=MOVE_FORWARD), 2)
+            p2 = pos(seq[-1])
+            seq, _ = run(Action(move=MOVE_BACK), 2)
+            p3 = pos(seq[-1])
+            obs = seq[-1]
+            drift = _horiz_vec(p0, p1)
+            fwd, back = _horiz_vec(p1, p2), _horiz_vec(p2, p3)
+            change = 0.0 if prev_drift is None else math.hypot(drift[0] - prev_drift[0],
+                                                               drift[1] - prev_drift[1])
+            thr = max(1e-3, 3 * change)
+            resp = max(math.hypot(fwd[0] - drift[0], fwd[1] - drift[1]),
+                       math.hypot(back[0] - drift[0], back[1] - drift[1]))
+            cycles.append({"cycle": k, "response": round(resp, 4), "threshold": round(thr, 4)})
+            if resp > thr:
+                w = 0 if k == 0 else (k + 1) * READY_CYCLE_STEPS
+                ready.update(basis="generic_movement", steps_waited=w, detected_in_cycle=k,
+                             cycles_tried=k + 1, last_cycles=cycles[-3:])
+                return
+            prev_drift = drift
+            k += 1
+        ready.update(basis="generic_movement_not_seen", steps_waited=0, cycles_tried=k,
+                     last_cycles=cycles[-3:],
+                     note=f"no movement response within {MAX_READY_STEPS} steps, "
+                          "so the probes ran without a wait, as before")
+
+    per_probe: dict[str, Any] = {}
+    ready["per_probe"] = per_probe
+
+    def fresh(name: str) -> dict[str, Any]:
+        if "basis" not in ready:
+            detect()
+        obs, _pre = preamble()
+        waited = 0
+        if ready["basis"] == "obs_extra_can_act":
+            while can_act(obs) is False and waited < MAX_READY_STEPS:
+                obs, _ = ad.step(noop)
+                rec.see(obs)
+                waited += 1
+            per_probe[name] = {"waited": waited, "can_act": can_act(obs)}
+            return obs
+        for _ in range(int(ready.get("steps_waited") or 0)):
+            obs, _ = ad.step(noop)
+            rec.see(obs)
+            waited += 1
+        per_probe[name] = {"waited": waited}
+        return obs
+
     out: dict[str, Any] = {}
 
-    def record(name: str, passed: bool, measure: dict[str, Any]) -> None:
+    def record(name: str, passed: bool, measure: dict[str, Any], na_reason: str | None = None) -> None:
         sup = bool(supported.get(name, False))
         status = "pass" if passed else ("fail" if sup else "unsupported")
         if passed and not sup:
             measure["note"] = "declared unsupported but the game responded"
+        if status == "fail" and na_reason:
+            status = NOT_APPLICABLE
+            measure["reason"] = f"not applicable: {na_reason}"
         out[name] = {"status": status, "declared_supported": sup, **measure}
 
     # move: baseline drift with noops, then each direction until one moves the body
-    o0 = fresh()
+    o0 = fresh("move")
     seq, _ = run(noop, 4)
     base = _horiz(o0["self"]["pos"], seq[-1]["self"]["pos"])
     moved: dict[str, float] = {}
@@ -259,7 +437,7 @@ def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any],
            {"displacement": moved, "noop_drift": round(base, 4), "threshold": round(thr, 4)})
 
     # turn: realised yaw per step, fast right and slow left
-    o0 = fresh()
+    o0 = fresh("turn")
     seq, _ = run(Action(turn=TURN_RIGHT_FAST), 3)
     fast = [abs(wrap_deg(seq[i]["self"]["yaw_deg"] - (o0 if i == 0 else seq[i - 1])["self"]["yaw_deg"]))
             for i in range(3)]
@@ -272,7 +450,7 @@ def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any],
             "realised_slow_deg_per_step": round(sum(slow) / 3, 3)})
 
     # pitch
-    o0 = fresh()
+    o0 = fresh("pitch")
     up, _ = run(Action(pitch=PITCH_UP), 3)
     dn, _ = run(Action(pitch=PITCH_DOWN), 3)
     d_up = up[-1]["self"]["pitch_deg"] - o0["self"]["pitch_deg"]
@@ -280,8 +458,10 @@ def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any],
     record("pitch", abs(d_up) > 0.5 or abs(d_dn) > 0.5,
            {"delta_up_deg": round(d_up, 3), "delta_down_deg": round(d_dn, 3)})
 
-    # fire: alternate press/release so semi-automatic weapons fire too
-    o0 = fresh()
+    # fire: alternate press/release so semi-automatic weapons fire too. A failure while
+    # the agent holds no weapon or no ammunition is "not_applicable", not "fail".
+    o0 = fresh("fire")
+    st_fire = _weapon_state(o0, caps)
     fired = 0
     ammo_changed = False
     last_mag = o0["self"].get("ammo_mag")
@@ -291,10 +471,12 @@ def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any],
         mag = seq[-1]["self"].get("ammo_mag")
         ammo_changed |= mag is not None and last_mag is not None and mag != last_mag
         last_mag = mag
-    record("fire", fired > 0 or ammo_changed, {"weapon_fired_events": fired, "ammo_changed": ammo_changed})
+    record("fire", fired > 0 or ammo_changed,
+           {"weapon_fired_events": fired, "ammo_changed": ammo_changed, "state_at_probe": st_fire},
+           _no_weapon_reason(st_fire))
 
     # jump
-    o0 = fresh()
+    o0 = fresh("jump")
     z0 = o0["self"]["pos"][2]
     seq, _ = run(Action(jump=1), 1)
     seq2, _ = run(noop, 6)
@@ -302,27 +484,50 @@ def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any],
     record("jump", zmax - z0 > 0.05, {"max_rise": round(zmax - z0, 4)})
 
     # stance and inventory verbs: a failure is a warning, never a status change
-    o0 = fresh()
+    o0 = fresh("crouch")
     seq, _ = run(Action(crouch=1), 4)
     crouched = any(o["self"].get("crouched") for o in seq)
     eyes = [(o.get("extra") or {}).get("eye_height_now") for o in [o0] + seq]
     eye_moved = len({e for e in eyes if isinstance(e, (int, float))}) > 1
     record("crouch", bool(crouched or eye_moved), {"crouched_seen": bool(crouched), "eye_height_moved": eye_moved})
 
-    o0 = fresh()
+    o0 = fresh("next_weapon")
+    st_nw = _weapon_state(o0, caps)
     w0 = o0["self"].get("weapon")
     seq, _ = run(Action(next_weapon=1), 1)
     seq2, _ = run(noop, 6)
     weapons = {o["self"].get("weapon") for o in seq + seq2} - {None}
-    record("next_weapon", any(w != w0 for w in weapons), {"weapon_before": w0, "weapons_after": sorted(map(str, weapons))})
+    record("next_weapon", any(w != w0 for w in weapons),
+           {"weapon_before": w0, "weapons_after": sorted(map(str, weapons)), "state_at_probe": st_nw},
+           _no_weapon_reason(st_nw, ammo_matters=False))
 
-    o0 = fresh()
-    seq, _ = run(Action(fire=1), 6)
-    m0 = seq[-1]["self"].get("ammo_mag")
+    # reload: fire ONCE (press, then release), then reload, and compare the magazine and
+    # the reserve with their values just before the reload press.
+    o0 = fresh("reload")
+    st_rl = _weapon_state(o0, caps)
+    m_start = o0["self"].get("ammo_mag")
+    seq, evs = run(Action(fire=1), 1)
+    seq1, evs1 = run(noop, 1)
+    shots = sum(1 for e in evs + evs1 if e.get("type") == "weapon_fired")
+    pre = seq1[-1]["self"]
+    m_pre, r_pre = pre.get("ammo_mag"), pre.get("ammo_reserve")
     seq, _ = run(Action(reload=1), 1)
-    seq2, _ = run(noop, 40)
+    seq2, _ = run(noop, RELOAD_WAIT_STEPS)
     mags = [o["self"].get("ammo_mag") for o in seq + seq2]
-    record("reload", m0 is not None and any(m is not None and m > m0 for m in mags), {"mag_before": m0, "mag_max_after": max([m for m in mags if m is not None], default=None)})
+    resv = [o["self"].get("ammo_reserve") for o in seq + seq2]
+    mag_up = m_pre is not None and any(m is not None and m > m_pre for m in mags)
+    resv_down = r_pre is not None and any(r is not None and r < r_pre for r in resv)
+    na = _no_weapon_reason(st_rl)
+    if na is None and r_pre == 0:
+        na = NA_NO_RESERVE
+    if na is None and m_pre is not None and m_start is not None and m_pre >= m_start:
+        na = NA_MAG_FULL
+    record("reload", mag_up or resv_down,
+           {"sequence": f"fire 1 step, release 1 step, reload 1 step, wait {RELOAD_WAIT_STEPS} no-op steps",
+            "shots_fired": shots, "mag_at_probe": m_start, "mag_before": m_pre, "reserve_before": r_pre,
+            "mag_max_after": max([m for m in mags if m is not None], default=None),
+            "reserve_min_after": min([r for r in resv if r is not None], default=None),
+            "state_at_probe": st_rl}, na)
 
     # look: only for adapters that declare it; one that does not is never sent a look
     if supported["look"]:
@@ -332,7 +537,7 @@ def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any],
         cap_deg = min([float(v) for v in tdeg.values() if isinstance(v, (int, float)) and v > 0] or [LOOK_PROBE_DEG * 2])
         probe = LOOK_PROBE_DEG if cap_deg >= LOOK_PROBE_DEG else round(0.8 * cap_deg, 4)
         tol = LOOK_TOL_DEG * probe / LOOK_PROBE_DEG
-        o0 = fresh()
+        o0 = fresh("look")
         prev, realised = o0, []
         for _ in range(3):
             seq, _ = run(Action(look=(probe, 0.0)), 1)
@@ -354,7 +559,7 @@ def _probes(ad: Adapter, rec: _Recorder, seed: int, caps: dict[str, Any],
                        "note": "capabilities()['look'] is false, so no look was sent"}
 
     # aim: resolves through the macro and steps without error (no hit is required)
-    o0 = fresh()
+    o0 = fresh("aim")
     res.reset(seed)
     obs, n_target, n_fire, n_look = o0, 0, 0, 0
     for _ in range(6):
@@ -420,7 +625,9 @@ def run_smoke(adapter: Adapter | type[Adapter], *, episodes: int = 3, steps: int
             ad.launch(seed, config or {})
         report["determinism"] = _phase(report, "determinism", lambda: _determinism(
             ad, rec, seed, det_steps, relaunch if det_relaunch else None, res))
-        report["probes"] = _phase(report, "probes", lambda: _probes(ad, rec, seed, caps, res))
+        readiness: dict[str, Any] = {}
+        report["readiness"] = readiness
+        report["probes"] = _phase(report, "probes", lambda: _probes(ad, rec, seed, caps, res, readiness))
         if screenshot is not None:
             def shot() -> dict[str, Any]:
                 ok = bool(ad.screenshot(str(screenshot)))
@@ -494,7 +701,7 @@ def verdict(r: dict[str, Any]) -> dict[str, Any]:
     partial = False
     for name in CORE_PROBES:
         st = probes.get(name, {}).get("status")
-        if st != "pass":
+        if st not in ("pass", NOT_APPLICABLE):
             partial = True
             reasons.append(f"probe {name}: {st or 'not run'}")
     for name in ("determinism", "probes", "screenshot"):
@@ -517,6 +724,10 @@ def verdict(r: dict[str, Any]) -> dict[str, Any]:
     for name, pr in probes.items():
         if name not in CORE_PROBES and pr.get("status") == "fail":
             warnings.append(f"probe {name}: declared supported but failed")
+        if name in CORE_PROBES and pr.get("status") == NOT_APPLICABLE:
+            warnings.append(f"probe {name}: {pr.get('reason')}, so it was not demonstrated; "
+                            "confirm it once the agent is armed")
+    rd = r.get("readiness") or {}
     seen = r.get("events_seen") or {}
     landed = int(seen.get("hit", 0) or 0) + int(seen.get("damage_dealt", 0) or 0)
     if int(seen.get("kill", 0) or 0) > landed:
@@ -533,6 +744,9 @@ def verdict(r: dict[str, Any]) -> dict[str, Any]:
         "steps_per_s": eps.get("steps_per_s"), "real_time_factor": eps.get("real_time_factor"),
         "deterministic": det.get("deterministic"),
         "probes": {k: probes.get(k, {}).get("status") for k in ALL_PROBES},
+        "not_applicable": {k: pr.get("reason") for k, pr in probes.items()
+                           if isinstance(pr, dict) and pr.get("status") == NOT_APPLICABLE},
+        "readiness": {"basis": rd.get("basis"), "steps_waited": rd.get("steps_waited")},
         "events_seen": sorted(k for k in r.get("events_seen", {}) if k in EVENT_TYPES),
         "events_missing": [k for k in EVENT_TYPES if k not in r.get("events_seen", {})],
         "humanlike_supported": (caps.get("humanlike") or {}).get("supported"),

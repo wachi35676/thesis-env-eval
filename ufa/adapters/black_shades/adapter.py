@@ -35,6 +35,9 @@ WIDTH, HEIGHT = 800, 600                  # the shipped default window
 # 669). Measured 2026-11-04 over 792 animated actor readings after 60 steps on levels
 # 0 and 3: median 4.75 above pos (range 4.47 to 5.25). See ADAPTER.md, contract 1.1.
 TARGET_HEIGHT = 4.75
+# Steps before the shipped game lets the gun fire: the level start reload (1.483 s = 89
+# ticks) plus the 15 tick gun raise, at 8 ticks per step. See ADAPTER.md, Fire timing.
+READY_AFTER_STEPS = -(-(89 + 15) // TICKS_PER_STEP)   # 13
 EYE_HEIGHT = 6.5                          # measured at rest: eye z 7.51, pos z 1.0; game units
 
 WEAPONS = {0: "none", 1: "sniper_rifle", 2: "assault_rifle", 3: "magnum", 4: "handgun",
@@ -173,6 +176,7 @@ class BlackShadesAdapter(Adapter):
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=WIDTH / HEIGHT,
             look=True, target_height=TARGET_HEIGHT,
+            ready_after_steps=READY_AFTER_STEPS,
             notes="Lockstep at 60 Hz through the game's own Tick and Draw. Needs a GL "
                   "window, so it runs under Xvfb. No jump exists, so jump is a no-op; "
                   "the game's dive is not reachable through the contract. next_weapon "

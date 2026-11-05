@@ -264,7 +264,7 @@ function stepOnce(st, a) {
       st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch + dpitch / nCmds));
       st.seq = (st.seq + 1) & 0xffff;
       // a semi-automatic gun fires on the press, not the hold. The trigger is passed through as commanded: the
-      // adapter declares caps.fire_release and extra.fire_needs_release, so the aim macro clicks.
+      // adapter does NOT declare caps.fire_release: the trigger is held as ATTACK on every command of the step and the game decides when to shoot. extra.fire_needs_release is published each step.
       const b = btn | (ci === 0 ? once : 0);
       cmds.push({ seq: st.seq, buttons: b, qyaw: qangle16(st.yaw), qpitch: qpitch(st.pitch), slot: ci === 0 ? slot : 255 });
       ci++;

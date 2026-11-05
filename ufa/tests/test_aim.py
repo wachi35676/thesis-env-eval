@@ -1,5 +1,6 @@
-"""Tests for contract 1.1: continuous look, the aim field, the aim macro, the layer's
-look cap, target_height, the smoke look and aim probes, and the replay check.
+"""Tests for contract 1.1 and 1.2: continuous look, the aim field, the aim macro, the layer's
+look cap, target_height, the start-of-step trigger rule (1.2), the smoke look and aim
+probes, and the replay check.
 
 Run: python -m unittest discover -s ufa/tests -t .   (standard library only, except
 the UfaEnv test, which is skipped without gymnasium)
@@ -103,13 +104,62 @@ class AimMacroTests(unittest.TestCase):
 
     def test_on_target_fires_and_off_target_is_capped(self) -> None:
         m = self.macro()
-        out = m.resolve(Action(aim=1, turn=TURN_LEFT_FAST), obs_with([actor(1, (10, 1, 0))]))
-        self.assertEqual((out.aim, out.turn, out.fire), (0, TURN_NONE, 1))
-        self.assertAlmostEqual(out.look[0], math.degrees(math.atan2(1, 10)), places=6)
+        out = m.resolve(Action(aim=1, turn=TURN_LEFT_FAST), obs_with([actor(1, (10, 0.3, 0))]))
+        self.assertEqual((out.aim, out.turn, out.fire), (0, TURN_NONE, 1))   # 1.7 deg at start
+        self.assertAlmostEqual(out.look[0], math.degrees(math.atan2(0.3, 10)), places=6)
         far = m.resolve(Action(aim=1, fire=1), obs_with([actor(1, (0, 10, 0))]))   # 90 deg left
         self.assertAlmostEqual(far.look[0], CAP, places=6)
         self.assertAlmostEqual(math.hypot(*far.look), CAP, places=6)
         self.assertEqual(far.fire, 0)                                # 36.7 deg still to go
+
+    # ---- trigger rule, contract 1.2 (2026-11-05): fire is decided on the observed
+    # start-of-step view, not on the view after this step's turn (departs from R10 item 2)
+    def test_off_target_looks_this_step_and_fires_next(self) -> None:
+        m = self.macro()
+        a = [actor(1, (10, 10 * math.tan(math.radians(20)), 0))]            # 20 deg left
+        first = m.resolve(Action(aim=1, fire=1), obs_with(a, yaw=0.0))
+        self.assertAlmostEqual(first.look[0], 20.0, places=6)              # inside the cap
+        self.assertEqual(first.fire, 0)                                    # start view 20 deg off
+        self.assertAlmostEqual(m.last["error_deg"], 20.0, places=3)
+        self.assertAlmostEqual(m.last["post_rotation_error_deg"], 0.0, places=3)  # old rule fired
+        self.assertEqual(m.last["fire_check"], "pre_rotation")
+        second = m.resolve(Action(aim=1), obs_with(a, yaw=20.0))           # the view arrived
+        self.assertEqual(second.fire, 1)
+        self.assertAlmostEqual(second.look[0], 0.0, places=6)
+        self.assertEqual(m.counters["aim_fired"], 1)
+
+    def test_within_tolerance_fires_at_once(self) -> None:
+        m = self.macro()
+        a = [actor(1, (10, 10 * math.tan(math.radians(2.9)), 0))]
+        out = m.resolve(Action(aim=1), obs_with(a, yaw=0.0))
+        self.assertEqual(out.fire, 1)
+        self.assertAlmostEqual(out.look[0], 2.9, places=6)                 # still turns onto it
+        just_out = m.resolve(Action(aim=1), obs_with([actor(1, (10, 10 * math.tan(math.radians(3.1)), 0))]))
+        self.assertEqual(just_out.fire, 0)
+
+    def test_trigger_uses_true_point_not_noisy_look(self) -> None:
+        # with a large aim error the look is noisy, but the trigger follows the TRUE
+        # start-of-step error only
+        a_on = [actor(1, (10, 0.1, 0))]                                    # 0.57 deg
+        a_off = [actor(1, (10, 10 * math.tan(math.radians(10)), 0))]       # 10 deg
+        m = AimMacro(3, sigma_deg=20.0, eye_height=0.0, target_height=0.0)
+        self.assertTrue(all(m.resolve(Action(aim=1), obs_with(a_on)).fire == 1 for _ in range(20)))
+        self.assertTrue(all(m.resolve(Action(aim=1), obs_with(a_off)).fire == 0 for _ in range(20)))
+
+    def test_click_mode_releases_between_shots(self) -> None:
+        a = [actor(1, (10, 0.2, 0))]
+        m = self.macro()
+        m.fire_release = True
+        fires = [m.resolve(Action(aim=1), obs_with(a)).fire for _ in range(5)]
+        self.assertEqual(fires, [1, 0, 1, 0, 1])
+        self.assertEqual(m.counters["aim_click_release"], 2)
+        # per-step flag from the adapter overrides the capability
+        m2 = self.macro()
+        o = obs_with(a)
+        o["extra"]["fire_needs_release"] = True
+        self.assertEqual([m2.resolve(Action(aim=1), o).fire for _ in range(3)], [1, 0, 1])
+        o["extra"]["fire_needs_release"] = False
+        self.assertEqual([m2.resolve(Action(aim=1), o).fire for _ in range(2)], [1, 1])
 
     def test_picks_nearest_and_respects_predicate(self) -> None:
         m = self.macro()
@@ -220,7 +270,7 @@ class LayerLookTests(unittest.TestCase):
         self.assertEqual(hl.counters["look_violations"], 1)       # 56.6 deg of view is not
 
     def test_layer_resolves_aim_on_perceived_after_delay(self) -> None:
-        frames = [obs_with([actor(7, (10, 1, 0))])] * 6
+        frames = [obs_with([actor(7, (10, 0.3, 0))])] * 6               # 1.7 deg: fires at once
         fa = FrameAdapter(frames)
         hl = HumanLikeLayer(fa, aim_kw={"sigma_deg": 0.0})
         hl.launch(1)

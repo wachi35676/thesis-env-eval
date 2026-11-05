@@ -19,9 +19,27 @@ asks this macro to do what Stage 3H's aim macro did, under the same limits:
     look support gets the nearest discrete turn and pitch instead.
   * NOISE.  An independent zero-mean Gaussian on the intended yaw and pitch, every
     control step with a target, BEFORE the cap, so the cap stays a hard guarantee.
-  * TRIGGER.  Fire is pressed only when the angle that REMAINS after this step's turn,
-    to the TRUE (noise-free) point, is inside the tolerance (ruling R10 item 2). With
-    a target the macro owns the trigger; with no target it does nothing at all.
+  * TRIGGER (contract 1.2, dated 2026-11-05).  Fire is pressed only when the angle
+    from the OBSERVED view at the START of the step (the orientation the observation
+    reports, before this step's turn) to the TRUE (noise-free) point is inside the
+    tolerance. The macro still issues this step's capped look toward the target in the
+    same step. With a target the macro owns the trigger; with no target it does
+    nothing at all.
+    Why: every adapter presses fire on the first engine tick of the step, before the
+    look has moved the view, so the shot leaves along the start view, or within
+    look/N of it when the adapter applies the first look increment before the press.
+    Checking the start view checks the view the shot actually uses. It is also how a
+    human clicks: turn on one decision, click on the next once the crosshair is seen
+    on the target. The cost is one control step of delay before the first shot of an
+    engagement, so the rule errs toward a weaker agent, the conservative direction.
+    This departs DELIBERATELY from Stage 3H ruling R10 item 2, which checked the angle
+    that remains after the step's turn. That check let the press on tick 0 leave off
+    target, which is what Phantom Overload's replay showed (0 hits from 48 shots).
+    The departure applies to the FPS expansion contract only; the frozen Stage 3H
+    instrument under bridges/ is untouched. R10 item 1 (the turn is spread as a rate
+    over the step's ticks, never a snap) is unchanged. The angle that remains after
+    the turn is still computed and logged as ``post_rotation_error_deg``, as a
+    diagnostic only. Analysis: docs/fps-expansion/AUDIT-FIRE-TICK.md section 4.
 
 Deterministic given the seed and the observations: the random stream is drawn only
 on steps with a target, two draws per such step.
@@ -58,6 +76,7 @@ PARAMS: dict[str, Any] = {
     "max_turn_deg_step": AIM_MAX_TURN_DEG_S * STEP_S,
     "sigma_deg": AIM_SIGMA_DEG,
     "fire_tol_deg": AIM_FIRE_TOL_DEG,
+    "fire_check": "pre_rotation",     # contract 1.2, 2026-11-05: start-of-step view, not R10 item 2
     "source": "bridges/openfire/humanlike/hl_params.py (TURN_CAP_DPS, AIM_SIGMA_DEG, FIRE_TOL_DEG); "
               "docs/stage3/STAGE3H-RULINGS.md R10, R11, R12, R14",
 }
@@ -261,11 +280,15 @@ class AimMacro:
             realised = (_turn_signed(out.turn, self.turn_deg), _pitch_signed(out.pitch))
         else:
             realised = look
-        # remaining angle to the TRUE point from the orientation this step ends at
+        # The trigger is decided on the angle from the OBSERVED start-of-step view to the
+        # TRUE point (contract 1.2): the shot leaves on tick 0, before this step's look.
+        pre_error = math.hypot(wrap_deg(tgt["yaw_deg"] - yaw0), tgt["pitch_deg"] - pitch0)
+        # Diagnostic only: the angle that would remain after this step's turn (the
+        # Stage 3H R10 item 2 quantity, no longer used for the trigger).
         rem_yaw = wrap_deg(tgt["yaw_deg"] - (yaw0 + realised[0]))
         rem_pitch = tgt["pitch_deg"] - (pitch0 + realised[1])
-        remaining = math.hypot(rem_yaw, rem_pitch)
-        fire = 1 if remaining <= self.fire_tol_deg else 0
+        post_error = math.hypot(rem_yaw, rem_pitch)
+        fire = 1 if pre_error <= self.fire_tol_deg else 0
         needs = (obs.get("extra") or {}).get("fire_needs_release")  # type: ignore[union-attr]
         click = bool(needs) if isinstance(needs, bool) else getattr(self, "fire_release", False)
         if click and fire and getattr(self, "_fired_last", False):
@@ -275,10 +298,11 @@ class AimMacro:
         self.counters["aim_fired"] += fire
         out = out.replace(fire=fire)
         self.last = {"target": tgt["actor"].get("id"), "dist": round(tgt["dist"], 4),
-                     "error_deg": round(math.hypot(wrap_deg(tgt["yaw_deg"] - yaw0),
-                                                   tgt["pitch_deg"] - pitch0), 4),
+                     "error_deg": round(pre_error, 4),            # start of step: decides fire
+                     "fire_check": "pre_rotation",
                      "look": [round(realised[0], 4), round(realised[1], 4)], "capped": capped,
-                     "remaining_deg": round(remaining, 4), "fire": fire}
+                     "post_rotation_error_deg": round(post_error, 4),   # diagnostic only
+                     "fire": fire}
         return out
 
 
