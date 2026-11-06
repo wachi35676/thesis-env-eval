@@ -21,6 +21,7 @@ Standard library only.
 from __future__ import annotations
 
 import gzip
+import re
 import json
 import math
 from pathlib import Path
@@ -234,10 +235,37 @@ def num(x: Any) -> float | None:
 
 # ----------------------------------------------------------------- storage
 
+_BAD_FILENAME_CHARS = re.compile(r'[:*?"<>|\\/%\x00-\x1f]')
+
+
+def safe_filename(name: str) -> str:
+    """Make one filename component safe on Windows NTFS (a colon would create an alternate data stream).
+
+    Illegal characters (: * ? " < > | backslash / control chars) and the escape char % become %XX. Deterministic and
+    reversible with ``unsafe_filename``. Trailing dots and spaces (also illegal on Windows) are escaped too.
+    The ledger row holding the path actually written is the source of truth, not the name."""
+    out = _BAD_FILENAME_CHARS.sub(lambda m: "%%%02X" % ord(m.group(0)), str(name))
+    if out and out[-1] in ". ":
+        out = out[:-1] + "%%%02X" % ord(out[-1])
+    return out
+
+
+def unsafe_filename(name: str) -> str:
+    return re.sub(r"%([0-9A-F]{2})", lambda m: chr(int(m.group(1), 16)), name)
+
+
+def safe_path(path: str | Path) -> Path:
+    """Sanitise only the final component of a path (directories are chosen by the caller)."""
+    p = Path(path)
+    return p.with_name(safe_filename(p.name))
+
+
 def save_stream(path: str | Path, stream: Stream | Sequence[Mapping[str, Any]],
                 meta: Mapping[str, Any] | None = None) -> Path:
-    """Write one episode as gzip JSONL: a meta line, then one record per step."""
-    path = Path(path)
+    """Write one episode as gzip JSONL: a meta line, then one record per step.
+
+    The final filename component is passed through ``safe_filename``. The returned path is the real one."""
+    path = safe_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     recs = stream.records if isinstance(stream, Stream) else list(stream)
     m = dict(stream.meta) if isinstance(stream, Stream) else {}

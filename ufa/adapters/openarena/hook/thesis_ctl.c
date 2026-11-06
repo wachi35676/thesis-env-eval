@@ -31,6 +31,15 @@
  * game does.
  *   -> QUIT
  *   <- one JSON state line
+ *
+ * Keep alive (2026-11-06, TIMEOUT-DIAGNOSIS.md). The agent slot is a bot slot to the
+ * engine, and the engine refreshes a bot slot's lastPacketTime and reliableAcknowledge
+ * only in SV_BotGetConsoleMessage, which stock bots reach every AI frame through
+ * trap_BotGetServerCommand (ai_main.c, BotAI). The agent never called it, so the engine
+ * dropped it as "timed out" after sv_timeout (200 s of server time, about 1,500 steps).
+ * TB_KeepAlive drains the agent slot's pending server commands once per control step,
+ * exactly as BotAI does, and discards the text. It touches only that connection
+ * bookkeeping. No random number, game entity, cvar or state line field is read or set.
  */
 
 #include "g_local.h"
@@ -599,6 +608,17 @@ static void TB_PushCmd(int subframe)
 	trap_BotUserCommand(tb_agent, &cmd);
 }
 
+/* Connection keep alive for the agent's bot slot, the same call loop as BotAI
+ * (ai_main.c). The server command text is for a client display the agent does not have. */
+static void TB_KeepAlive(void)
+{
+	char buf[1024];
+
+	while (trap_BotGetServerCommand(tb_agent, buf, sizeof(buf))) {
+		;
+	}
+}
+
 static void TB_StepReset(void)
 {
 	tb_a_shots = tb_a_dmgout = tb_a_dmgin = tb_a_kills = tb_a_deaths = tb_a_pick = 0;
@@ -681,6 +701,9 @@ void ThesisCtl_PreFrame(void)
 			       &tb_act.dyaw, &tb_act.dpitch, &tb_act.buttons, &tb_act.nextwep);
 		}
 		TB_StepReset();
+		if (tb_spawned) {
+			TB_KeepAlive();   /* 2026-11-06: engine connection bookkeeping only */
+		}
 	}
 	if (tb_spawned) {
 		TB_PushCmd(tb_subframe);

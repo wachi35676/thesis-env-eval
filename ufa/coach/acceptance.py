@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from ..aim import AimMacro
+from ..bugs.stream import safe_filename, safe_path
 from ..contract import wrap_deg
 from .coach import COACH_VERSION, GenericCoach, RandomBody, coach_fingerprint
 
@@ -136,7 +137,7 @@ def run_episode(layer: Any, body: Any, ep_seed: int, max_steps: int, geo: AimMac
     meter.prev_alive = (obs.get("self") or {}).get("alive")
     rules: dict[str, int] = {}
     done_reason = None
-    tf = gzip.open(trace_path, "wt", encoding="utf-8") if trace_path else None
+    tf = gzip.open(safe_path(trace_path), "wt", encoding="utf-8") if trace_path else None
     try:
         for _ in range(max_steps):
             act = body(obs)
@@ -209,7 +210,7 @@ def run_game(game: str, out_root: Path, rules: Mapping[str, Any], log: Callable[
             for g, k in todo:
                 ep_seed = g * 10 + k
                 body = make_body(arm, caps, ep_seed)
-                tp = out / "traces" / f"{arm}_g{g}_e{k}.jsonl.gz" if arm == "coach" else None
+                tp = out / "traces" / (safe_filename(f"{arm}_g{g}_e{k}") + ".jsonl.gz") if arm == "coach" else None
                 r = run_episode(layer, body, ep_seed, d["max_steps"], geo, upm, tp)
                 r.update(arm=arm, group=g, episode=k)
                 rec["episodes"].append(r)

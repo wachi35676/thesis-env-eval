@@ -118,6 +118,8 @@ class Trainer:
         self.relaunch_sleep: Callable[[float], None] = time.sleep
         self.next_ep_seed = self.seed * 1000
         self.history: list[dict[str, Any]] = []
+        self.reward_name = "ufa.env.default_reward"     # recorded in the result; set by subclasses
+        self.retry_first_launch = False                  # True: a failed first launch gets the relaunch retry
         self.env: UfaEnv | None = None
         self.gen = torch.Generator().manual_seed(self.seed)
 
@@ -139,16 +141,25 @@ class Trainer:
         random.setstate(st["py_rng"])
         self.gen.set_state(st["gen"])
 
+    def ckpt_extra(self) -> dict[str, Any]:
+        """Extra keys for an immutable checkpoint (none here; the shared trainer adds its own)."""
+        return {}
+
     def save(self, final: bool = False) -> Path:
         _atomic_save(self.state(), self.out / "resume.pt")
         if final or (self.steps // self.hp["ckpt_every"]) > ((self.steps - self.hp["rollout"]) // self.hp["ckpt_every"]):
             p = self.out / f"ckpt_{self.steps}.pt"
             _atomic_save({"net": self.net.state_dict(), "hparams": self.hp, "steps": self.steps,
-                          "seed": self.seed, "fields": FIELDS, "sizes": SIZES, "obs_dim": OBS_DIM}, p)
+                          "seed": self.seed, "fields": FIELDS, "sizes": SIZES, "obs_dim": OBS_DIM,
+                          **self.ckpt_extra()}, p)
             return p
         return self.out / "resume.pt"
 
     # ------------------------------------------------------------ env
+    def _launch_seed(self) -> int:
+        """Launch seed of the first env of a run (subclasses vary it per turn)."""
+        return self.seed
+
     def _env_reset(self) -> np.ndarray:
         assert self.env is not None
         x, _ = self.env.reset(seed=self.next_ep_seed)
@@ -187,11 +198,30 @@ class Trainer:
 
     # ------------------------------------------------------------ training
     def train(self, total_steps: int, max_wall_s: float, progress: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
-        hp = self.hp
         t0 = time.time()
-        if self.env is None:
-            self.env = self.make_env(self.seed)
-        x = self._env_reset()
+        stop_reason = self._run(total_steps, max_wall_s, progress, t0)
+        ck = self.save(final=True)
+        return {"stop_reason": stop_reason, "steps": self.steps, "updates": self.updates,
+                "episodes": self.episodes, "relaunches": self.relaunches, "wall_s": round(time.time() - t0, 1),
+                "final_checkpoint": str(ck), "final_checkpoint_sha256": file_sha256(ck),
+                "reward": self.reward_name}
+
+    def _run(self, total_steps: int, max_wall_s: float, progress: Callable[[dict[str, Any]], None] | None,
+             t0: float) -> str:
+        """Rollouts and PPO updates on the current env until ``total_steps`` or the wall clock
+        guard (measured from ``t0``); closes the env at the end and returns the stop reason.
+        No final checkpoint is written here (``train`` does that)."""
+        hp = self.hp
+        if self.env is None and self.retry_first_launch:
+            try:
+                self.env = self.make_env(self._launch_seed())
+                x = self._env_reset()
+            except Exception as e:                      # noqa: BLE001  the same retry as a lost host
+                x = self._relaunch(f"launch {type(e).__name__}: {e}")
+        else:
+            if self.env is None:
+                self.env = self.make_env(self.seed)
+            x = self._env_reset()
         ep_r, ep_len = 0.0, 0
         stop_reason = "budget reached"
         try:
@@ -281,11 +311,7 @@ class Trainer:
             except Exception:
                 pass
             self.env = None
-        ck = self.save(final=True)
-        return {"stop_reason": stop_reason, "steps": self.steps, "updates": self.updates,
-                "episodes": self.episodes, "relaunches": self.relaunches, "wall_s": round(time.time() - t0, 1),
-                "final_checkpoint": str(ck), "final_checkpoint_sha256": file_sha256(ck),
-                "reward": "ufa.env.default_reward"}
+        return stop_reason
 
 
 def measure_rate(make_env: Callable[[int], UfaEnv], seed: int, updates: int, out_dir: Path,

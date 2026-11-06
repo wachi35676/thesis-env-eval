@@ -35,7 +35,7 @@ from ..replay import step_hash
 from ..smoke import obs_signature
 from .policies import PolicyFactory, load_factory
 from .spec import ArmedSet, resolve_callable
-from .stream import Stream, save_stream
+from .stream import Stream, safe_filename, save_stream
 
 MIN_AVAIL_GB = 4.0
 MIN_COMMIT_GB = 10.0
@@ -268,7 +268,7 @@ class Cache:
 def maybe_save(stream: Stream, out_dir: str | Path | None, name: str) -> str | None:
     if not out_dir:
         return None
-    return str(save_stream(Path(out_dir) / f"{name}.jsonl.gz", stream))
+    return str(save_stream(Path(out_dir) / (safe_filename(name) + ".jsonl.gz"), stream))
 
 
 def env_flag(name: str) -> bool:

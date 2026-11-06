@@ -22,8 +22,8 @@ from .gates import GATES, evaluate_gate, register_gate
 from .oracles import ORACLES, Firing, evaluate_oracle, register_oracle
 from .params import Params, ParamError
 from .spec import ARCHETYPES, ArmedSet, Cause, SpecError, load_armed_set
-from .stream import AGENT, Stream, load_stream, save_stream
+from .stream import AGENT, Stream, load_stream, safe_filename, safe_path, save_stream, unsafe_filename
 
 __all__ = ["GATES", "ORACLES", "ARCHETYPES", "AGENT", "ArmedSet", "Cause", "Firing", "Params", "ParamError",
            "SpecError", "Stream", "evaluate_gate", "evaluate_oracle", "load_armed_set", "load_stream",
-           "register_gate", "register_oracle", "save_stream"]
+           "register_gate", "register_oracle", "safe_filename", "safe_path", "save_stream", "unsafe_filename"]

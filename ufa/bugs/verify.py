@@ -37,7 +37,7 @@ from .attribution import agent_share, evaluate_episode, firings_of, gate_rate
 from .policies import load_factory
 from .runner import Cache, Runner
 from .spec import ArmedSet, resolve_callable
-from .stream import save_stream
+from .stream import safe_filename, save_stream
 
 LEGS = ("pristine", "armed", "only", "minus", "sabotage")
 
@@ -75,7 +75,7 @@ class Legs:
                        obs_problems=s.meta.get("obs_problems"),
                        final_sig=s.meta["sig_hashes"][-1] if s.meta.get("sig_hashes") else None)
             if self.save_streams:
-                row["stream"] = str(save_stream(self.out / "streams" / f"{leg}_{config}_{body}_g{group}_e{e}.jsonl.gz", s))
+                row["stream"] = str(save_stream(self.out / "streams" / (safe_filename(f"{leg}_{config}_{body}_g{group}_e{e}") + ".jsonl.gz"), s))
             cache.put(Cache.key(leg, config, body, group, e), row)
             rows.append(row)
         t0 = time.monotonic()
