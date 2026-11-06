@@ -145,6 +145,14 @@ void ufa_note_pickup(struct bork_entity* item)
     if(d) ev_add("pickup", 1, BORK_ENT_PROFILES[item->type].name, -1, "self");
 }
 
+/*  Contract 1.3 pass: a vent grate broken by a bullet (bullet.c).  Only the player
+    fires BORK_BULLET_HURTS_ENEMY projectiles, so those are the agent's.  An event
+    only: nothing in the game is written.   */
+void ufa_note_grate(int by_player)
+{
+    if(d) ev_add("objective", 1, "grate_broken", -1, by_player ? "self" : "enemy");
+}
+
 void ufa_note_player_hurt(int damage)
 {
     plr_hurt_noted += damage;
@@ -287,7 +295,18 @@ static void put_state(void)
             res = d->ammo[prof->use_ammo[held->ammo_type] - BORK_ITEM_BULLETS];
         }
     }
-    put("{\"t\":%d,\"p\":[%.5f,%.5f,%.5f],\"v\":[%.5f,%.5f,%.5f],\"dir\":[%.6f,%.6f],"
+    /*  Contract 1.3 pass, observation only: reload state, the tile type under the
+        player (vent duct), the game's own headroom test for standing up
+        (tick_control_play), and the flashlight switch    */
+    int px = (int)floor(plr->pos[0] / 2), py = (int)floor(plr->pos[1] / 2),
+        pz = (int)floor(plr->pos[2] / 2);
+    struct bork_tile* ptile = bork_map_tile_ptri(&d->map, px, py, pz);
+    vec3 unc_pos;
+    vec3_sub(unc_pos, plr->pos, (vec3){ 0, 0, 0.1 });
+    int can_unc = bork_map_vis_dist(&d->map, unc_pos, (vec3){ 0, 0, 1 }, 1.5) >= 1;
+    put("{\"rl\":%d,\"duct\":%d,\"unc\":%d,\"fl\":%d,", d->reload_ticks > 0,
+        ptile ? ptile->type == BORK_TILE_DUCT : 0, can_unc, d->flashlight_on);
+    put("\"t\":%d,\"p\":[%.5f,%.5f,%.5f],\"v\":[%.5f,%.5f,%.5f],\"dir\":[%.6f,%.6f],"
         "\"hp\":%d,\"ground\":%d,\"crouch\":%d,\"eye\":%.4f,\"mag\":%d,\"res\":%d,\"fhit\":%d,\"w\":",
         d->play_ticks, plr->pos[0], plr->pos[1], plr->pos[2],
         plr->vel[0], plr->vel[1], plr->vel[2], plr->dir[0], plr->dir[1], plr->HP,

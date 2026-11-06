@@ -14,6 +14,8 @@ spawned in waves by ``Map3.gd`` and pathfinding to the player.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import os
 import subprocess
@@ -47,6 +49,44 @@ def _free_gb() -> float:
     return float(r.stdout.strip()) / (1024 * 1024)
 
 
+def _tree_manifest(tree: Path) -> dict[str, str]:
+    """sha256 of every GDScript file and project.godot in a game copy (relative path -> hash)."""
+    out = {}
+    for f in sorted(tree.rglob("*.gd")) + [tree / "project.godot"]:
+        if f.is_file() and ".import" not in f.parts:
+            out[f.relative_to(tree).as_posix()] = hashlib.sha256(f.read_bytes()).hexdigest()
+    return out
+
+
+def sync_build(tree: str | os.PathLike[str], mirror: str) -> dict[str, Any]:
+    """Make the ext4 mirror ``mirror`` (a WSL directory) run the game copy ``tree`` (a Windows
+    directory with the same layout as WORK/game, for example a patched or sabotage copy of the
+    bug tools). The mirror starts as a copy of the hook-only mirror (assets and the import
+    cache are identical), then every GDScript file and project.godot is copied from ``tree``.
+    Returns the manifest; refuses when any mirrored file differs from ``tree`` afterwards."""
+    tree = Path(tree)
+    man = _tree_manifest(tree)
+    digest = hashlib.sha256(json.dumps(man, sort_keys=True).encode()).hexdigest()
+    tw = win_to_wsl_path(tree)
+    r = run_wsl(f"cat {mirror}/.ufa_tree_sha 2>/dev/null", timeout=30)
+    if r.stdout.strip() != digest:
+        files = " ".join(f"'{k}'" for k in man)
+        script = (f"set -e; mkdir -p {mirror}/xdg; "
+                  f"[ -d {mirror}/game ] || cp -a {GAME_DIR} {mirror}/game; "
+                  f"[ -x {mirror}/Godot_v3.4.4-stable_x11.64 ] || cp {GODOT} {mirror}/; "
+                  f"cd {tw} && cp --parents {files} {mirror}/game/ && echo {digest} > {mirror}/.ufa_tree_sha")
+        r = run_wsl(script, timeout=600)
+        if r.returncode != 0:
+            raise RuntimeError(f"sync_build failed: {r.stderr[-800:]}")
+    files = " ".join(f"'{k}'" for k in man)
+    r = run_wsl(f"cd {mirror}/game && sha256sum {files}", timeout=120)
+    got = {ln.split(None, 1)[1].strip().lstrip("*"): ln.split(None, 1)[0] for ln in r.stdout.splitlines() if ln.strip()}
+    bad = sorted(k for k, v in man.items() if got.get(k) != v)
+    if bad:
+        raise RuntimeError(f"mirror {mirror} differs from {tree} in {bad[:5]}")
+    return {"tree": str(tree), "mirror": mirror, "files": len(man), "digest": digest}
+
+
 def _g2c(v: list[float]) -> list[float]:
     """Godot (x, y-up, z) -> canonical z-up right-handed (x, -z, y)."""
     return [float(v[0]), float(-v[2]), float(v[1])]
@@ -63,34 +103,62 @@ class BattleOfBottlesAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self.armed: list[str] = []
+        self.build_info: dict[str, Any] | None = None
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
-        self.config = {"max_steps": 0, "connect_timeout": 120.0, "render": False,
+        self.config = {"max_steps": 0, "connect_timeout": 120.0, "render": False, "ufa_bugs": [],
                        "resolution": "960x540", "display": XVFB_DISPLAY,
                        "log_path": str(WORK / "game.log"), **(config or {})}
-        for _ in range(10):                  # memory guard of the adapter brief
-            if _free_gb() >= 6.0:
+        # memory guard: wait (up to 10 min) for the 4 GB available that the pilot brief and
+        # ufa.bugs.runner require; the adapter phase used 6 GB, which on the shared machine
+        # made most bug-tool launches wait 5 to 10 minutes (changed 2026-11-05, bug tools pass)
+        for _ in range(10):
+            if _free_gb() >= 4.0:
                 break
             time.sleep(60)
         if _free_gb() < 4.0:
             raise RuntimeError("memory guard: less than 4 GB free, not starting the game")
+        # Build selection for the bug tools (ufa/bugs): config "tree" names a game copy on D:
+        # (hook-only, patched or sabotage) and "mirror" its own ext4 mirror; without them the
+        # adapter runs the hook-only working copy WORK/game from MIRROR, as before.
+        mirror = str(self.config.get("mirror") or MIRROR)
+        game_dir, godot = f"{mirror}/game", f"{mirror}/Godot_v3.4.4-stable_x11.64"
+        self.build_info = None
+        if self.config.get("tree"):
+            if mirror == MIRROR:
+                raise RuntimeError("a build tree needs its own mirror (config 'mirror')")
+            self.build_info = sync_build(self.config["tree"], mirror)
         hook_wsl = win_to_wsl_path(HOOK_SRC)
-        r = run_wsl(f"test -x {GODOT} && cmp -s {hook_wsl} {GAME_DIR}/ufa_hook.gd && echo ok",
+        r = run_wsl(f"test -x {godot} && cmp -s {hook_wsl} {game_dir}/ufa_hook.gd && echo ok",
                     timeout=30)
         if "ok" not in r.stdout:
             raise RuntimeError("mirror missing or hook out of date: run hook/apply.py apply")
-        tcp_port = find_free_port(PORT_BLOCK[0], PORT_BLOCK[0] + 10)
-        udp_port = find_free_port(PORT_BLOCK[0] + 10, PORT_BLOCK[1], kind="udp")
+        # The single guard of the bug tools: the armed cause ids reach the game as the
+        # environment variable UFA_BUGS (read once at start by the guarded copy's Global
+        # autoload). An empty list leaves every guarded branch on the shipped path.
+        bugs = self.config.get("ufa_bugs") or []
+        if isinstance(bugs, str):
+            bugs = [b for b in bugs.split(",") if b]
+        self.armed = [str(b) for b in bugs]
+        # The block is split in two disjoint halves so that two processes of this adapter
+        # (for example pilot training and the bug tools) can never pick the same port, even
+        # in the window between the free-port probe and Godot's own bind: the default half
+        # is TCP 40160..40164 and UDP 40170..40174; config port_half "high" (the bug tools)
+        # uses TCP 40165..40169 and UDP 40175..40179.
+        off = 5 if str(self.config.get("port_half", "low")) == "high" else 0
+        tcp_port = find_free_port(PORT_BLOCK[0] + off, PORT_BLOCK[0] + off + 5)
+        udp_port = find_free_port(PORT_BLOCK[0] + 10 + off, PORT_BLOCK[0] + 15 + off, kind="udp")
         self._procs = ProcessGroup(label=self.name)
         w, h = (int(v) for v in str(self.config["resolution"]).split("x"))
         xvfb = Xvfb(int(self.config["display"]), self._procs, width=w, height=h)
         xvfb.start()
         env = {**xvfb.env(), "UFA_PORT": str(tcp_port), "UFA_ENET_PORT": str(udp_port),
                "UFA_RENDER": "1" if self.config["render"] else "0", "UFA_NOSHARD": "0" if self.config.get("shards_collide", True) else "1",
-               "XDG_DATA_HOME": f"{MIRROR}/xdg", "GODOT_SILENCE_ROOT_WARNING": "1",
-               "LIBGL_ALWAYS_SOFTWARE": "1"}
-        argv = [GODOT, "--path", GAME_DIR,
+               "XDG_DATA_HOME": f"{mirror}/xdg", "GODOT_SILENCE_ROOT_WARNING": "1",
+               "LIBGL_ALWAYS_SOFTWARE": "1", "UFA_BUGS": ",".join(self.armed)}
+        argv = [godot, "--path", game_dir,
                 "--fixed-fps", str(TICK_HZ), "--disable-vsync", "--audio-driver", "Dummy",
                 "--resolution", str(self.config["resolution"])]
         lp = self.config.get("log_path")
@@ -135,7 +203,8 @@ class BattleOfBottlesAdapter(Adapter):
                  "self.hp": "authoritative", "self.weapon": "authoritative",
                  "self.ammo_mag": "authoritative", "self.alive": "authoritative",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "derived"},
+                 "actors.los": "authoritative", "events": "derived",
+                 "extra.reload_active": "authoritative", "extra.phase": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=16 / 9,
@@ -186,7 +255,14 @@ class BattleOfBottlesAdapter(Adapter):
                       "mag_max": raw.get("mag_max"), "eye": _g2c(raw["eye"]),
                       "phys_frame": raw.get("phys_frame"),
                       "eye_height_now": raw.get("eye_h"),
-                      "fire_needs_release": bool(raw.get("fire_needs_release"))},
+                      "fire_needs_release": bool(raw.get("fire_needs_release")),
+                      # contract 1.3: Player.reloading, and Map3.current_wave as the game keeps it
+                      # (the number of the NEXT wave to start; the game names no phase)
+                      "reload_active": bool(raw.get("reloading")),
+                      "phase": {"name": None, "index": (int(raw["wave"]) if raw.get("wave") is not None else None)},
+                      # bug tools pass: whether each listed zombie's Zombie.target is this
+                      # player (the hook has always sent it; observation only)
+                      "zombie_target_self": {f"z{z['id']}": bool(z.get("target_self")) for z in raw["zombies"]}},
         }
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)

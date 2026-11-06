@@ -114,6 +114,8 @@ class Trainer:
         self.episodes = 0
         self.ep_returns: list[float] = []
         self.relaunches = 0
+        self.relaunch_waits: tuple[float, ...] = (30.0, 60.0, 120.0)   # waits before attempts 2, 3, 4
+        self.relaunch_sleep: Callable[[float], None] = time.sleep
         self.next_ep_seed = self.seed * 1000
         self.history: list[dict[str, Any]] = []
         self.env: UfaEnv | None = None
@@ -160,9 +162,28 @@ class Trainer:
                 self.env.close()
         except Exception:
             pass
-        self.relaunches += 1
-        self.env = self.make_env(self.seed + 1000 + self.relaunches)
-        return self._env_reset()
+        self.env = None
+        waits = tuple(self.relaunch_waits)
+        last: Exception | None = None
+        for attempt in range(len(waits) + 1):
+            if attempt:
+                self.log(f"relaunch attempt {attempt + 1} of {len(waits) + 1} after {waits[attempt - 1]} s")
+                self.relaunch_sleep(waits[attempt - 1])
+            self.relaunches += 1
+            try:
+                self.env = self.make_env(self.seed + 1000 + self.relaunches)
+                return self._env_reset()
+            except Exception as e:                      # noqa: BLE001
+                last = e
+                self.log(f"relaunch attempt {attempt + 1} failed: {type(e).__name__}: {e}")
+                try:
+                    if self.env is not None:
+                        self.env.close()
+                except Exception:
+                    pass
+                self.env = None
+        assert last is not None
+        raise last
 
     # ------------------------------------------------------------ training
     def train(self, total_steps: int, max_wall_s: float, progress: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:

@@ -204,11 +204,28 @@ class SandstormClaGoAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "width": 1280, "height": 720, "boot_timeout": 90.0,
                        "log_path": None, "mode": "comp", "team": "CT", "diff": "normal",
-                       "size": 5, "skip_freeze": False, "end_on_death": True, **(config or {})}
+                       "size": 5, "skip_freeze": False, "end_on_death": True, "src_root": None,
+                       "ufa_bugs": [], **(config or {})}
         self._manifest = apply_hook.apply()
-        lo, hi = PORT_BLOCK
+        # Bug tools (ufa/bugs, contract 1.3): ``src_root`` selects the served copy of the game
+        # (hook-only by default, else a patched or sabotage copy that the patch controller wrote
+        # from the hook-only copy); ``ufa_bugs`` is the single guard list, delivered to the page
+        # as ``window.UFA_BUGS`` through the URL before the game boots. Empty means nothing armed.
+        root = Path(self.config["src_root"]) if self.config.get("src_root") else apply_hook.WORK_SRC
+        if root.resolve() != apply_hook.WORK_SRC.resolve():
+            apply_hook.sync_page(root)
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        for b in bugs:
+            if not b or "," in b or "&" in b or "#" in b:
+                raise ValueError(f"bad bug id {b!r}")
+        self._bugs = bugs
+        # ``port_block`` (lo, hi) moves the HTTP and DevTools ports off the shipped block, so a
+        # bug-tool run can never share ports with a pilot training process of this adapter
+        # (orchestrator note 2026-11-05: a port clash killed a training run). Default unchanged.
+        lo, hi = tuple(self.config.get("port_block") or PORT_BLOCK)
+        self._port_hi = hi
         self._http_port = find_free_port(lo, hi)
-        handler = functools.partial(_Handler, directory=str(apply_hook.WORK_SRC))
+        handler = functools.partial(_Handler, directory=str(root))
         self._httpd = _Server(("127.0.0.1", self._http_port), handler)
         threading.Thread(target=self._httpd.serve_forever, daemon=True).start()
         cdp_port = find_free_port(self._http_port + 1, hi)
@@ -250,6 +267,8 @@ class SandstormClaGoAdapter(Adapter):
                        {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
         # boot the game once per launch (up to 3 page loads if a script fails to load)
         url = f"http://127.0.0.1:{self._http_port}/index.html?test=1&seed=1"
+        if self._bugs:
+            url += "&ufa_bugs=" + ",".join(self._bugs)
         last_err = "no attempt"
         for attempt in range(3):
             self._cdp.call("Page.navigate", {"url": url + f"&n={attempt}"})
@@ -333,7 +352,9 @@ class SandstormClaGoAdapter(Adapter):
                  "self.weapon": "authoritative", "self.ammo_mag": "authoritative",
                  "self.ammo_reserve": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "authoritative"},
+                 "actors.los": "authoritative", "events": "authoritative",
+                 "extra.score": "authoritative",
+                 "extra.reload_active": "authoritative", "extra.phase": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=STAND_EYE, look=True, target_height=TARGET_H,
@@ -371,9 +392,25 @@ class SandstormClaGoAdapter(Adapter):
         for ev in raw["events"]:
             if ev["type"] not in EVENT_TYPES:
                 continue
+            det = ev.get("detail")
+            if isinstance(det, dict) and det.get("pos3") is not None:
+                bx, by, bz = det["pos3"]
+                det = {k: v for k, v in det.items() if k != "pos3"}
+                det["pos"] = [float(bx), float(-bz), float(by)]
             events.append(make_event(ev["type"], int(ev["frame"]), ev.get("source"), ev.get("target"),
-                                     None if ev.get("amount") is None else float(ev["amount"]),
-                                     ev.get("detail")))
+                                     None if ev.get("amount") is None else float(ev["amount"]), det))
+        # Floor weapons (the game's own drop list, C4 excluded), NOT claimed as extra.items:
+        # this game has no item respawn (no PKR mechanic), and a dropped pistol swap would
+        # put the generic coach's collect rule in an endless swap loop, so the list stays an
+        # unclaimed game fact for the bug oracles only.
+        drops = []
+        for it in raw.get("items") or []:
+            ix, iy, iz = it["pos3"]
+            drops.append({"id": int(it["id"]), "kind": str(it["kind"]), "pos": [float(ix), float(-iz), float(iy)],
+                          "at_rest": bool(it["rest"])})
+        drops.sort(key=lambda r: r["id"])
+        sc = raw.get("score")
+        teams = {"CT": sc.get("CT"), "T": sc.get("T")} if isinstance(sc, dict) else None
         done = bool(raw["over"])
         reason = raw["reason"] if done else None
         return {
@@ -390,7 +427,7 @@ class SandstormClaGoAdapter(Adapter):
             "actors": actors, "events": events,
             "episode": {"done": done, "reason": reason},
             "extra": {"eye_height_now": float(p["eye"]), "team": my_team, "mode": raw["mode"],
-                      "phase": raw["phase"], "round": raw["round"], "score": raw["score"],
+                      "phase_name": raw["phase"], "round": raw["round"],
                       "time_left_s": raw["timeLeft"], "frozen": raw["frozen"], "money": p["money"],
                       "helmet": p["helmet"], "sliding": p["sliding"], "on_ground": p["onGround"],
                       "scoped": p["scoped"], "planting": p["planting"], "defusing": p["defusing"],
@@ -398,7 +435,17 @@ class SandstormClaGoAdapter(Adapter):
                       "has_defuser": p["hasDefuser"], "reloading": p["reloading"],
                       "in_site": raw["inSite"], "in_buy_zone": raw["inBuyZone"], "bomb": raw["bomb"],
                       "kills": raw["kills"], "deaths": raw["deaths"], "game_time_exact_s": raw["gtime"],
-                      "aspect": float(p["aspect"])},
+                      "aspect": float(p["aspect"]),
+                      # contract 1.3 keys (PROTOCOL A9), read from game state, observation only
+                      "drops": drops,
+                      "score": {"self": None, "kills": int(raw["kills"]), "teams": teams},
+                      "reload_active": bool(p["reloading"]),
+                      "phase": {"name": raw["phase"], "index": raw["round"]},
+                      "score_teams": sc,
+                      # extra game facts for the bug oracles (observation only)
+                      "can_buy": raw.get("canBuy"), "hud": raw.get("hud"),
+                      "defuse_t": raw.get("defuseT"), "defuser_is_agent": raw.get("defuserIsAgent"),
+                      "inv": raw.get("inv")},
         }
 
     # ------------------------------------------------------------------ optional

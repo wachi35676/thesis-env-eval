@@ -52,6 +52,7 @@ var look_dyaw = 0.0   # per-tick yaw (deg) of the current step's look, applied e
 var look_dpitch = 0.0
 var fire_held = false   # last applied fire level (press only on 0->1, release on 1->0)
 var gt_base_frame = 0 # physics frame counter at episode start; game_time = (frames - base) / tick rate
+var last_cleared_wave = -1 # contract 1.3 pass: the game's current_wave at the last wave_cleared event
 
 
 func _ready():
@@ -361,6 +362,7 @@ func _rebase(p):
 	prev_dead = Multiplayer.dead
 	prev_wave = get_tree().current_scene.current_wave
 	zombie_hp = {}
+	last_cleared_wave = -1
 	for z in _zombies():
 		zombie_hp[z.id] = z.health
 
@@ -399,6 +401,7 @@ func _sample():
 		_ev("objective", null, null, null, {"wave_started": prev_wave})
 		prev_wave = wave
 	var seen = {}
+	var kills_before = kills
 	for z in _zombies():
 		if z.is_queued_for_deletion():
 			continue
@@ -422,6 +425,18 @@ func _sample():
 				kills += 1
 				_ev("kill", "self", "z" + str(zid), null, null)
 			zombie_hp.erase(zid)
+	# Contract 1.3 pass (observation only): the agent's kill that leaves the running wave with no
+	# live zombie and an empty spawn queue completes that wave. Only the agent damages zombies on
+	# this map (Gun.shoot is the only caller of bullet_hit), so the completion is the agent's.
+	if kills > kills_before:
+		var live = 0
+		for z in _zombies():
+			if not z.is_queued_for_deletion() and z.health > 0:
+				live += 1
+		var sc = get_tree().current_scene
+		if live == 0 and sc.zombie_queue.size() == 0 and sc.current_wave >= 2 and sc.current_wave != last_cleared_wave:
+			last_cleared_wave = sc.current_wave
+			_ev("objective", "self", null, null, {"kind": "wave_cleared", "wave": sc.current_wave - 1})
 
 
 func _v(v):

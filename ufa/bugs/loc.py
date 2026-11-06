@@ -21,6 +21,7 @@ Standard library only.
 """
 from __future__ import annotations
 
+import functools
 import inspect
 import os
 import sys
@@ -55,9 +56,11 @@ def _is_shared(fn: str) -> bool:
     return p.parent == SHARED_DIR and p.suffix == ".py"
 
 
+@functools.lru_cache(maxsize=None)
 def _is_counted(fn: str) -> bool:
     """Counted code: any Python source file outside the standard library and installed
-    packages, except this counter itself."""
+    packages, except this counter itself. Cached per file name, since the trace calls it
+    on every function call and the answer depends only on the name."""
     if fn.startswith("<") or not fn.endswith(".py"):
         return False
     p = Path(fn).resolve()

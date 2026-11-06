@@ -276,8 +276,20 @@ def crosstrigger_markdown(ct: Mapping[str, Any], ids: list[str]) -> str:
 
 def foreclosing_report(minus_rows: list[dict], armed_rows: list[dict], aset: ArmedSet,
                        gated: Iterable[str] | None = None) -> dict[str, Any]:
-    """PROTOCOL 1.6: gatepass_j(all minus k) / gatepass_j(armed-all) <= 2 for every k != j."""
+    """PROTOCOL 1.6: gatepass_j(all minus k) / gatepass_j(armed-all) <= 2 for every k != j.
+
+    The two legs are compared on the same bodies only: a body present in one leg and
+    absent from the other (for example a pilot run on the armed leg but not on the minus
+    leg) would compare different populations and report false violations. Rows of such
+    bodies are excluded from both sides and the output records which bodies were compared
+    and which were excluded (2026-11-06)."""
     gated = list(gated or [c.id for c in aset.causes if c.cls != "A"])
+    mb = {r.get("body") for r in minus_rows}
+    ab = {r.get("body") for r in armed_rows}
+    common = mb & ab
+    excluded = {"minus_only": sorted(map(str, mb - ab)), "armed_only": sorted(map(str, ab - mb))}
+    minus_rows = [r for r in minus_rows if r.get("body") in common]
+    armed_rows = [r for r in armed_rows if r.get("body") in common]
     bad = []
     for k in aset.ids():
         mk = [r for r in minus_rows if r.get("config") == "minus_" + k]
@@ -294,7 +306,8 @@ def foreclosing_report(minus_rows: list[dict], armed_rows: list[dict], aset: Arm
                     bad.append({"k": k, "j": j, "minus": num_, "armed": den, "ratio": None})
             elif num_ / den > 2.0:
                 bad.append({"k": k, "j": j, "minus": num_, "armed": den, "ratio": round(num_ / den, 3)})
-    return {"rule": "ratio <= 2", "violations": bad, "pass": not bad}
+    return {"rule": "ratio <= 2", "violations": bad, "bodies_compared": sorted(map(str, common)),
+            "bodies_excluded": excluded, "pass": not bad and bool(common)}
 
 
 def perception_report(pristine: list[dict], armed: list[dict], body: str = "random") -> dict[str, Any]:

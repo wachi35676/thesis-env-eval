@@ -24,7 +24,8 @@ window.__ufa=(function(){
   /* ---------- events from the game's own methods ---------- */
   const _ad=Game.prototype.applyDamage;
   Game.prototype.applyDamage=function(v,att,dmg,group,def,dir,point,wall,melee){
-    const hp0=v.hp, alive0=v.alive, ar0=v.armor;
+    const hp0=v.hp, alive0=v.alive, ar0=v.armor, hm0=!!v.helmet;
+    let sdist=null; if(att&&point&&att.eyePos){ const e0=att.eyePos(new THREE.Vector3()); sdist=e0.distanceTo(point); }
     const r=_ad.apply(this,arguments);
     const dealt=Math.max(0,Math.min(hp0,hp0-v.hp));
     if(alive0 && dealt>0){
@@ -35,7 +36,8 @@ window.__ufa=(function(){
       } else if(isMe(att)){
         const tm=att.team===v.team;
         push('hit','self',idx(v),null,{group,head:group==='head',team_hit:tm,self:false,weapon:def?def.id:null});
-        push('damage_dealt','self',idx(v),dealt,{raw:dmg,group,head:group==='head',team_hit:tm,friendly_fire:tm,wallbang:!!wall,weapon:def?def.id:null});
+        push('damage_dealt','self',idx(v),dealt,{raw:dmg,group,head:group==='head',team_hit:tm,friendly_fire:tm,wallbang:!!wall,weapon:def?def.id:null,
+             melee:!!melee,armor_before:ar0,helmet_before:hm0,hp_before:hp0,armor_after:v.armor,dist:sdist});
       }
     }
     return r;
@@ -59,12 +61,13 @@ window.__ufa=(function(){
   Actor.prototype.knifeAttack=function(heavy,combo){ const r=_ka.apply(this,arguments);
     if(this.isPlayer) push('weapon_fired','self',null,null,{weapon:this.weapon.id,melee:true,heavy:!!heavy}); return r; };
   const _take=Game.prototype.take;
-  Game.prototype.take=function(a,d,i){ const id=d.inst&&d.inst.id; const r=_take.apply(this,arguments);
-    if(isMe(a)) push('pickup','self',null,null,{item:id}); return r; };
+  Game.prototype.take=function(a,d,i){ const id=d.inst&&d.inst.id, nid=d.nid, m0=d.inst?d.inst.mag:null, r0=d.inst?d.inst.reserve:null;
+    const r=_take.apply(this,arguments);
+    if(isMe(a)) push('pickup','self',nid==null?null:nid,null,{item:id,kind:id,item_id:nid==null?null:nid,mag:m0,reserve:r0}); return r; };
   if(typeof ModeComp!=='undefined'){
     const _pb=ModeComp.prototype.plantBomb;
     ModeComp.prototype.plantBomb=function(a,site){ const r=_pb.apply(this,arguments);
-      push('objective',isMe(a)?'self':idx(a),null,null,{action:'plant',site,by_agent:isMe(a)}); return r; };
+      const B=this.bomb; push('objective',isMe(a)?'self':idx(a),null,null,{action:'plant',kind:'plant',site,by_agent:isMe(a),pos3:B?[B.pos.x,B.pos.y,B.pos.z]:null}); return r; };
     const _pu=ModeComp.prototype.pickupBomb;
     ModeComp.prototype.pickupBomb=function(a){ const r=_pu.apply(this,arguments);
       if(isMe(a)) push('pickup','self',null,null,{item:'c4'}); return r; };
@@ -76,8 +79,8 @@ window.__ufa=(function(){
       if(was==='live'){
         const P=this.g.player, win=winner===P.team;
         lastRound={winner,reason,win};
-        if(reason==='defuse') push('objective',isMe(defuser)?'self':idx(defuser),null,null,{action:'defuse',by_agent:isMe(defuser)});
-        if(reason==='bomb') push('objective',null,null,null,{action:'explode',by_agent:false});
+        if(reason==='defuse') push('objective',isMe(defuser)?'self':idx(defuser),null,null,{action:'defuse',kind:'defuse',by_agent:isMe(defuser)});
+        if(reason==='bomb') push('objective',null,null,null,{action:'explode',kind:'explode',by_agent:false});
         push('round_end',null,null,null,{winner,reason,win,score:{CT:this.score.CT,T:this.score.T}});
       }
       return r; };
@@ -135,8 +138,16 @@ window.__ufa=(function(){
       bomb:B?{planted:!!B.planted,dropped:!!B.dropped,site:B.site||null,timer:B.timer,exploded:!!B.exploded,defused:!!B.defused,
               pos:[B.pos.x,B.pos.y,B.pos.z],carrierIsAgent:B.carrier===P}:null,
       kills:P.kills,deaths:P.deaths,
+      items:g.drops.filter(d=>!d.c4).map(d=>({id:d.nid,kind:d.inst.id,pos3:[d.pos.x,d.pos.y,d.pos.z],rest:!!d.rest})),
+      canBuy:(md.canBuy?!!md.canBuy(P):null),
+      hud:{money:hudText('money'),mag:hudText('mag'),reserve:hudText('reserve'),buyhint:hudShown('buyhint')},
+      defuseT:B?B.defuseT:null, defuserIsAgent:!!(B&&B.defuser===P),
+      inv:{primary:P.inv.primary?{id:P.inv.primary.id,mag:P.inv.primary.mag,reserve:P.inv.primary.reserve}:null,
+           secondary:P.inv.secondary?{id:P.inv.secondary.id,mag:P.inv.secondary.mag,reserve:P.inv.secondary.reserve}:null},
       gtime:g.time};
   }
+  function hudText(id){ const el=document.getElementById(id); return el?el.textContent:null; }
+  function hudShown(id){ const el=document.getElementById(id); return el?!el.classList.contains('hidden'):null; }
   function runFrames(n,pre,afterFirst){
     for(let i=0;i<n;i++){
       if(pre) pre();

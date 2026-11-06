@@ -47,6 +47,35 @@ FULLAUTO = (1, 0, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1)
 # height, and the eye sits at the body height above the feet, so 0.55 x 27 units (game.h).
 TARGET_HEIGHT_M = 0.55 * 27.0 / UNITS_PER_M
 
+# game state names, in the order of the shipped enum and name table (src/game/gamemode.h,
+# G_S_WAITING .. G_S_VOTING and gamestates[0])
+GAMESTATES = ("waiting", "getmap", "sendmap", "readying", "syncing", "playing", "overtime",
+              "intermission", "voting")
+
+
+# weapon item respawn interval in seconds, the shipped ``spawntime`` row of src/game/weapons.h
+# (claw .. melee: 15000 ms each except grenade and mine 45000 and rocket 60000)
+SPAWNTIME_S = {"claw": 15.0, "pistol": 15.0, "sword": 15.0, "shotgun": 15.0, "smg": 15.0,
+               "flamer": 15.0, "plasma": 15.0, "zapper": 15.0, "rifle": 15.0, "grenade": 45.0,
+               "mine": 45.0, "rocket": 60.0, "melee": 15.0}
+
+
+def _gamestate_name(v: Any) -> str | None:
+    try:
+        i = int(v)
+    except (TypeError, ValueError):
+        return None
+    return GAMESTATES[i] if 0 <= i < len(GAMESTATES) else None
+
+
+def _bugs_str(v: Any) -> str:
+    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    if not v:
+        return ""
+    if isinstance(v, str):
+        return v
+    return ",".join(str(x) for x in v)
+
 
 class RedEclipseAdapter(Adapter):
     name = "red_eclipse"
@@ -63,6 +92,7 @@ class RedEclipseAdapter(Adapter):
         self._ep_steps = 0
         self._prev_fire = 0          # the agent's own fire input on the previous step
         self._press_pending = False  # a semi-automatic press that has not yet produced a shot
+        self._game_dir, self._home_dir = GAME_DIR, HOME_DIR
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -72,27 +102,44 @@ class RedEclipseAdapter(Adapter):
                        "init": "", "log_path": None, "memory_guard": True,
                        # opt-in diagnostic only (pass 3): a spawn attempt on every dead step
                        # without a press. Default off, the shipped spawn on a fire or jump press.
-                       "autorespawn": False, **(config or {})}
+                       "autorespawn": False,
+                       # injection pilot (2026-11-05): which build tree runs, an X display and a
+                       # home directory of its own (so a second instance can run beside another,
+                       # never on another game's display), and the armed cause list, delivered as
+                       # the environment variable UFA_BUGS read once by the guarded game code.
+                       # An empty list, or the hook-only tree, runs exactly as before.
+                       "game_dir": GAME_DIR, "home_dir": HOME_DIR, "display": XVFB_DISPLAY,
+                       "ufa_bugs": [],
+                       # the hook port is the first free port of this range; a second instance
+                       # of this adapter (armed-set runs beside the pilot trainer) takes the
+                       # upper half of the game's own block so the two never pick the same port
+                       "port_range": list(PORT_BLOCK), **(config or {})}
         if self.config["memory_guard"]:
             r = subprocess.run(["powershell", "-NoProfile", "-File", MEMGUARD], capture_output=True,
                                text=True, timeout=660)
             if r.returncode != 0:
                 raise RuntimeError(f"memory guard refused the launch: {r.stdout.strip()}")
-        port = find_free_port(*PORT_BLOCK)
+        lo, hi = (int(x) for x in self.config["port_range"])
+        if not (PORT_BLOCK[0] <= lo < hi <= PORT_BLOCK[1]):
+            raise ValueError(f"port_range {lo}..{hi} is outside this game's block {PORT_BLOCK}")
+        port = find_free_port(lo, hi)
         self._procs = ProcessGroup(label=self.name)
         w, h = int(self.config["width"]), int(self.config["height"])
-        self._xvfb = Xvfb(XVFB_DISPLAY, self._procs, width=w, height=h)
+        game_dir, home_dir = str(self.config["game_dir"]), str(self.config["home_dir"])
+        self._game_dir, self._home_dir = game_dir, home_dir
+        self._xvfb = Xvfb(int(self.config["display"]), self._procs, width=w, height=h)
         self._xvfb.start()
-        run_wsl(f"mkdir -p {HOME_DIR}", timeout=20)
+        run_wsl(f"mkdir -p {home_dir}", timeout=20)
         init = ("name ufabot; playerloadweap \"4 8\"; maxfps 0; menufps 0; showloadoutmenu 0; waitmode 0; specmode 0; intermmode 0; ui_profile_welcome = 0; "
                 "ui_profile_controls = 0; " + str(self.config["init"]))
         env = {**self._xvfb.env(), "SDL_AUDIODRIVER": "dummy", "UFA_PORT": str(port),
                "UFA_FRAMES": str(int(self.config["frames_per_step"])),
                "LIBGL_ALWAYS_SOFTWARE": "1",
-               "UFA_AUTORESPAWN": "1" if self.config.get("autorespawn") else "0"}
+               "UFA_AUTORESPAWN": "1" if self.config.get("autorespawn") else "0",
+               "UFA_BUGS": _bugs_str(self.config.get("ufa_bugs"))}
         proc = self._procs.start(
-            ["setarch", "x86_64", "-R", BINARY, f"-h{HOME_DIR}", "-df0", f"-dw{w}", f"-dh{h}", f"-x{init}"],
-            cwd=GAME_DIR, env=env, wsl=True, log_path=self.config.get("log_path"))
+            ["setarch", "x86_64", "-R", f"{game_dir}/bin/redeclipse_ufa", f"-h{home_dir}", "-df0", f"-dw{w}", f"-dh{h}", f"-x{init}"],
+            cwd=game_dir, env=env, wsl=True, log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
                                            io_timeout=60.0, alive=lambda: proc.poll() is None)
@@ -178,7 +225,10 @@ class RedEclipseAdapter(Adapter):
                  "self.ammo_reserve": "authoritative",
                  "self.crouched": "authoritative", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "authoritative",
-                 "events": "authoritative"},
+                 "events": "authoritative",
+                 # contract 1.3 (injection pilot): read from the game's own state, see ADAPTER.md 10
+                 "extra.items": "authoritative", "extra.score": "authoritative",
+                 "extra.reload_active": "authoritative", "extra.phase": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=27.0 / UNITS_PER_M, look=True, target_height=TARGET_HEIGHT_M, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
@@ -249,6 +299,8 @@ class RedEclipseAdapter(Adapter):
             # the hook names the agent "player"; the contract's agent id is "self"
             src = "self" if e.get("source") == "player" else e.get("source")
             tgt = "self" if e.get("target") == "player" else e.get("target")
+            if e["type"] == "pickup" and isinstance(e.get("detail"), dict) and tgt is None:
+                tgt = e["detail"].get("ent")     # contract 1.3: the item id (entity index) as target
             events.append(make_event(e["type"], int(e["tick"]), src, tgt,
                                      e.get("amount"), e.get("detail")))
         done, reason = False, None
@@ -271,8 +323,26 @@ class RedEclipseAdapter(Adapter):
                       "deaths": p.get("deaths"), "points": p.get("points"), "team": p.get("team"),
                       "zoomed": bool(p.get("zoom")), "eye_height_now": eye, "eye_height_m": eye,
                       "hfov_deg": raw.get("curfov"), "state": p["state"], "step": raw.get("step"),
-                      "fire_needs_release": bool(0 <= int(p["weap"]) < len(FULLAUTO) and not FULLAUTO[int(p["weap"])])},
+                      "fire_needs_release": bool(0 <= int(p["weap"]) < len(FULLAUTO) and not FULLAUTO[int(p["weap"])]),
+                      # contract 1.3 keys
+                      "items": self._items(raw),
+                      "score": {"self": p.get("points"), "kills": p.get("frags"), "teams": None},
+                      "reload_active": (bool(raw["reload"]) if "reload" in raw else None),
+                      "phase": {"name": _gamestate_name(raw.get("gamestate")), "index": None},
+                      # remaining spawn protection, seconds (clientstate::protect, game.h)
+                      "spawn_protect_s": (float(raw["protect"]) / 1000.0 if "protect" in raw else None)},
         }
+
+    def _items(self, raw: dict[str, Any]) -> list[dict[str, Any]]:
+        """Every weapon item entity, in entity order. ``available`` is the client's copy of the
+        server's spawned flag. ``respawn_s`` is the weapon's own ``spawntime`` (weapons.h), which
+        the server adds when an item is taken (server.cpp setspawn)."""
+        out = []
+        for it in raw.get("items") or []:
+            out.append({"id": int(it["i"]), "kind": str(it["w"]), "pos": self._pos(it["o"]),
+                        "available": bool(it["s"]),
+                        "respawn_s": SPAWNTIME_S.get(str(it["w"]))})
+        return out
 
     # ------------------------------------------------------------------ optional
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
@@ -286,7 +356,7 @@ class RedEclipseAdapter(Adapter):
             return False
         out = win_to_wsl_path(Path(path).resolve())
         # the engine writes relative to its home directory and appends the image extension
-        run_wsl(f"f=$(ls {HOME_DIR}/{name}* {GAME_DIR}/{name}* 2>/dev/null | head -1); "
+        run_wsl(f"f=$(ls {self._home_dir}/{name}* {self._game_dir}/{name}* 2>/dev/null | head -1); "
                 f"[ -n \"$f\" ] && convert \"$f\" png:'{out}' && rm -f \"$f\"; echo rc=$?", timeout=60)
         return Path(path).exists() and Path(path).stat().st_size > 0
 

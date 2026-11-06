@@ -67,7 +67,7 @@ class CommunistDogifestoAdapter(Adapter):
         self.config = {"width": 800, "height": 600, "render": False, "max_steps": 0,
                        "port_block": PORT_BLOCK, "display": XVFB_DISPLAY,
                        "connect_timeout": 300.0, "log_path": None, "debug_validate": False,
-                       "start_weapon": False,
+                       "start_weapon": False, "work_wsl": WORK_WSL, "ufa_bugs": [],
                        **(config or {})}
         memory_guard()
         w, h = int(self.config["width"]), int(self.config["height"])
@@ -80,10 +80,17 @@ class CommunistDogifestoAdapter(Adapter):
         # and must be picked up with `use`).  start_weapon=True is a named opt-in
         # diagnostic that collects it at reset through the game's own pickup_item.
         start_env = {} if self.config.get("start_weapon") else {"UFA_NO_START_WEAPON": "1"}
+        # Contract 1.3 pass: the single guard list of injected causes (ufa/bugs).  An
+        # empty list sets nothing, so every guarded branch takes the shipped path.
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        if bugs:
+            start_env["UFA_BUGS"] = ",".join(bugs)
         env = {**self._xvfb.env(), "UFA_HOOK_PORT": str(port), "SDL_AUDIODRIVER": "dummy",
                "LIBGL_ALWAYS_SOFTWARE": "1", **start_env,
                **dict(self.config.get("game_env") or {})}
-        self._proc = self._procs.start(["./procgame"], wsl=True, cwd=WORK_WSL, env=env,
+        # work_wsl selects the build tree (hook-only, patched or sabotage copy, ufa/bugs)
+        self._proc = self._procs.start(["./procgame"], wsl=True, cwd=str(self.config["work_wsl"]),
+                                       env=env,
                                        log_path=self.config.get("log_path"))
         # the Windows relay accepts early and drops: wait for the listener inside WSL
         deadline = time.monotonic() + float(self.config["connect_timeout"])
@@ -145,7 +152,8 @@ class CommunistDogifestoAdapter(Adapter):
                  "self.ammo_mag": "authoritative", "self.ammo_reserve": "authoritative",
                  "self.crouched": "authoritative", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "authoritative",
-                 "events": "authoritative", "episode": "authoritative"},
+                 "events": "authoritative", "episode": "authoritative",
+                 "extra.reload_active": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_STAND, look=True, target_height=TARGET_HEIGHT,
@@ -208,7 +216,13 @@ class CommunistDogifestoAdapter(Adapter):
                       "flashlight_power": int(raw["flash"]),
                       "in_combat": bool(raw["combat"]),
                       # the held item fires once per PRESS (pipe, pistol, shotgun...)
-                      "fire_needs_release": bool(raw.get("fhit", 0))},
+                      "fire_needs_release": bool(raw.get("fhit", 0)),
+                      # contract 1.3: the game's own reload state (d->reload_ticks > 0)
+                      "reload_active": bool(raw["rl"]),
+                      # observation only (bug oracles): tile under the player is a vent
+                      # duct, the game's own stand-up headroom test, the flashlight switch
+                      "in_duct": bool(raw["duct"]), "can_uncrouch": bool(raw["unc"]),
+                      "flashlight_on": bool(raw["fl"])},
         }
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)

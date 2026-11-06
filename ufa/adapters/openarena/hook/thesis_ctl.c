@@ -22,6 +22,13 @@
  *   -> ACT fwd right up dyaw dpitch buttons nextweapon   one control step
  *   -> CMD console text                                  one no-op step
  *   -> ITEMS                                             no step, static item list
+ *
+ * Contract 1.3 additions (2026-11-05, observation only): per step records of the
+ * agent's own damage events (target, amount, means of death, target kind), its
+ * kills (victim, means of death) and its pickups (item entity number), the
+ * agent's quad and invisibility remaining time, and the entity number of every
+ * listed item. Pickups are recorded for every client. Nothing here changes what the
+ * game does.
  *   -> QUIT
  *   <- one JSON state line
  */
@@ -77,6 +84,13 @@ static int tb_d_hits = 0;
 static int tb_t_kills = 0, tb_t_deaths = 0;
 static int tb_killed_by = -1, tb_last_victim = -1, tb_last_mod = 0;
 
+/* contract 1.3: per step event records, reset with the accumulators */
+#define TB_MAXREC 64
+static int tb_rd_n, tb_rd[TB_MAXREC][4];   /* agent damage: target cn (-1 not a client), amount, mod, kind */
+static int tb_rk_n, tb_rk[TB_MAXREC][2];   /* agent kills of an enemy: victim cn, mod */
+static int tb_rp_n, tb_rp[TB_MAXREC][2];   /* pickups by ANY client: client number, item entity number */
+static int tb_rec_over = 0;                /* records dropped because a list was full, cumulative */
+
 /* ------------------------------------------------------------- public taps */
 
 int ThesisCtl_IsControlled(int clientNum)
@@ -96,26 +110,40 @@ void ThesisCtl_NoteShot(int clientNum)
 	}
 }
 
-void ThesisCtl_NoteDamage(int attacker, int target, int damage)
+void ThesisCtl_NoteDamage(int attacker, int target, int damage, int mod)
 {
 	if (!tb_enabled) {
 		return;
 	}
 	if (attacker == tb_agent && target != tb_agent) {
 		gentity_t *t = &g_entities[target];
+		int        kind;
 
 		/* The tap runs before the health is taken, so a live body has health > 0 here.
 		 * Corpses still take damage (player_die, CopyToBodyQue: "can still be gibbed"). */
 		if (t->client && t->health > 0) {
 			if (OnSameTeam(t, &g_entities[tb_agent])) {
 				tb_a_dmgteam += damage;
+				kind = 1;
 			} else {
 				tb_a_dmgout += damage;
+				kind = 0;
 			}
 		} else if (t->client || t->r.contents == CONTENTS_CORPSE) {
 			tb_a_dmgcorpse += damage;
+			kind = 2;
 		} else {
 			tb_a_dmgother += damage;
+			kind = 3;
+		}
+		if (tb_rd_n < TB_MAXREC) {
+			tb_rd[tb_rd_n][0] = (target >= 0 && target < MAX_CLIENTS) ? target : -1;
+			tb_rd[tb_rd_n][1] = damage;
+			tb_rd[tb_rd_n][2] = mod;
+			tb_rd[tb_rd_n][3] = kind;
+			tb_rd_n++;
+		} else {
+			tb_rec_over++;
 		}
 	}
 	if (target == tb_agent) {
@@ -149,13 +177,32 @@ void ThesisCtl_NoteDeath(int attacker, int victim, int mod)
 		tb_t_kills++;
 		tb_last_victim = victim;
 		tb_last_mod    = mod;
+		if (tb_rk_n < TB_MAXREC) {
+			tb_rk[tb_rk_n][0] = victim;
+			tb_rk[tb_rk_n][1] = mod;
+			tb_rk_n++;
+		} else {
+			tb_rec_over++;
+		}
 	}
 }
 
-void ThesisCtl_NotePickup(int clientNum)
+void ThesisCtl_NotePickup(int clientNum, int itemEnt)
 {
-	if (tb_enabled && clientNum == tb_agent) {
+	if (!tb_enabled) {
+		return;
+	}
+	if (clientNum == tb_agent) {
 		tb_a_pick++;
+	}
+	/* Every client's pickup is recorded, so an item a bot takes again in the very step it
+	 * respawns is still seen as taken (its availability flag never shows it up). */
+	if (tb_rp_n < TB_MAXREC) {
+		tb_rp[tb_rp_n][0] = clientNum;
+		tb_rp[tb_rp_n][1] = itemEnt;
+		tb_rp_n++;
+	} else {
+		tb_rec_over++;
 	}
 }
 
@@ -382,7 +429,24 @@ static void TB_BuildState(void)
 			           CONTENTS_SOLID | CONTENTS_PLAYERCLIP);
 			TB_EMIT("%s%.0f", i ? "," : "", tr.fraction * TB_RAYLEN);
 		}
-		TB_EMIT("]},");
+		/* contract 1.3 records of this step, and the two powerups oa_dm1 carries */
+		TB_EMIT("],\"dmg_recs\":[");
+		for (i = 0; i < tb_rd_n; i++) {
+			TB_EMIT("%s[%i,%i,%i,%i]", i ? "," : "", tb_rd[i][0], tb_rd[i][1], tb_rd[i][2], tb_rd[i][3]);
+		}
+		TB_EMIT("],\"kill_recs\":[");
+		for (i = 0; i < tb_rk_n; i++) {
+			TB_EMIT("%s[%i,%i]", i ? "," : "", tb_rk[i][0], tb_rk[i][1]);
+		}
+		TB_EMIT("],\"pick_recs\":[");
+		for (i = 0; i < tb_rp_n; i++) {
+			TB_EMIT("%s[%i,%i]", i ? "," : "", tb_rp[i][0], tb_rp[i][1]);
+		}
+		TB_EMIT("],\"pwq\":%i,\"pwi\":%i,\"rec_over\":%i",
+		        ps->powerups[PW_QUAD] > level.time ? ps->powerups[PW_QUAD] - level.time : 0,
+		        ps->powerups[PW_INVIS] > level.time ? ps->powerups[PW_INVIS] - level.time : 0,
+		        tb_rec_over);
+		TB_EMIT("},");
 	} else {
 		TB_EMIT("\"agent\":{\"spawned\":0,\"alive\":0},");
 	}
@@ -435,8 +499,8 @@ static void TB_BuildItems(void)
 		gentity_t *e = &g_entities[i];
 
 		if (e->inuse && e->item && e->s.eType == ET_ITEM && !(e->flags & FL_DROPPED_ITEM)) {
-			TB_EMIT("%s{\"class\":\"%s\",\"pos\":[%.1f,%.1f,%.1f]}", n ? "," : "",
-			        e->item->classname, e->r.currentOrigin[0], e->r.currentOrigin[1],
+			TB_EMIT("%s{\"ent\":%i,\"class\":\"%s\",\"pos\":[%.1f,%.1f,%.1f]}", n ? "," : "",
+			        i, e->item->classname, e->r.currentOrigin[0], e->r.currentOrigin[1],
 			        e->r.currentOrigin[2]);
 			n++;
 		}
@@ -540,6 +604,7 @@ static void TB_StepReset(void)
 	tb_a_shots = tb_a_dmgout = tb_a_dmgin = tb_a_kills = tb_a_deaths = tb_a_pick = 0;
 	tb_a_dmgteam = tb_a_dmgcorpse = tb_a_dmgother = tb_a_tk = 0;
 	tb_a_in_enemy = tb_a_in_team = tb_a_in_self = tb_a_in_hazard = 0;
+	tb_rd_n = tb_rk_n = tb_rp_n = 0;
 	if (tb_spawned && g_entities[tb_agent].client) {
 		tb_prev_hits = g_entities[tb_agent].client->accuracy_hits;
 	}

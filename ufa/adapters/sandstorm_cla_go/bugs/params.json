@@ -1,0 +1,28 @@
+{
+  "game": "sandstorm_cla_go",
+  "_source": "Sandstorm (Cla-Go) commit 0cb5e7d0, pristine tree D:/fps-slr/games/R49872-sandstorm-cla-go/src; every value below is copied from the shipped js files named in its section",
+  "weapons": {
+    "_source": "js/weapons.js WEAPONS table (lines 30 to 89): damage, armorPen, killReward, mag, reserve, reload, cycle, slot; knife ids are knife and butterfly (lines 30 and 33)",
+    "usp":       {"damage": 35, "armor_pen": 0.505, "kill_reward": 300, "mag_size": 12, "reserve": 24, "reload_s": 2.2, "refire_s": 0.17, "slot": 2},
+    "glock":     {"damage": 30, "armor_pen": 0.47,  "kill_reward": 300, "mag_size": 20, "reserve": 120, "reload_s": 2.27, "refire_s": 0.15, "slot": 2},
+    "deagle":    {"damage": 63, "armor_pen": 0.932, "kill_reward": 300, "mag_size": 7,  "reserve": 35, "reload_s": 2.2, "refire_s": 0.225, "slot": 2},
+    "mp9":       {"damage": 26, "armor_pen": 0.6,   "kill_reward": 600, "mag_size": 30, "reserve": 120, "reload_s": 2.13, "refire_s": 0.07, "slot": 1},
+    "ak47":      {"damage": 36, "armor_pen": 0.775, "kill_reward": 300, "mag_size": 30, "reserve": 90, "reload_s": 2.43, "refire_s": 0.1, "slot": 1},
+    "m4a4":      {"damage": 33, "armor_pen": 0.7,   "kill_reward": 300, "mag_size": 30, "reserve": 90, "reload_s": 3.07, "refire_s": 0.09, "slot": 1},
+    "awp":       {"damage": 115, "armor_pen": 0.975, "kill_reward": 100, "mag_size": 5, "reserve": 30, "reload_s": 3.67, "refire_s": 1.46, "slot": 1},
+    "knife":     {"armor_pen": 0.85, "kill_reward": 1500, "mag_size": null, "slot": 3},
+    "butterfly": {"armor_pen": 0.85, "kill_reward": 1500, "mag_size": null, "slot": 3}
+  },
+  "armor": {"_source": "js/game.js Game.applyDamage lines 335 to 342: armoured unless leg, fall, or head without helmet; toH = d * (armorPen || 0.5), toA = (d - toH) * 0.5, capped by armour; d = max(1, floor(d))", "default_pen": 0.5},
+  "economy": {"_source": "js/game.js Game.kill line 377 (reward def.killReward || 300, money capped at 16000)", "money_cap": 16000, "default_kill_reward": 300},
+  "score": {"_source": "js/game.js Game.kill line 376 (att.kills++ per enemy kill); extra.score.kills is the agent's kills", "per_kill": 1, "counter": "kills"},
+  "spawn": {"_source": "js/game.js ModeComp.setup and startRound lines 1032 to 1056 (CT pistol usp, reserve reset to def.reserve) and js/actor.js spawnAt line 68 (hp 100); armour 0 from stripForNewGame (actor.js line 88); usp mag 12 reserve 24 from weapons.js line 43",
+            "hp": 100, "armor": 0, "weapon": "usp", "ammo_mag": 12, "ammo_reserve": 24},
+  "regen": {"_source": "no health regeneration exists in the game (hp only changes in Game.applyDamage, game.js lines 328 to 368, and at spawn)", "per_s": 0, "cap": null},
+  "round": {"_source": "js/game.js ModeComp constructor line 1028: roundTime 115, freezeTime 8, buyWindow 18", "round_time_s": 115, "freeze_time_s": 8, "buy_window_s": 18},
+  "defuse": {"_source": "js/game.js ModeComp.tick lines 1141 to 1154: defuser within 1.6 m horizontally, height difference below 1.2, on ground; 10 s without kit, 5 s with kit", "radius_m": 1.6, "height_m": 1.2, "time_no_kit_s": 10, "time_kit_s": 5},
+  "sites": {"_source": "js/map.js info.sites lines 688 to 691 (game frame x and z, inclusive edges as inSite line 703)",
+            "A": {"min": [24, -42], "max": [42, -24]}, "B": {"min": [-42, -42], "max": [-24, -24]}},
+  "buy_zones": {"_source": "js/map.js info.buyZones line 692", "T": {"min": [-18, 28], "max": [16, 44]}, "CT": {"min": [-12, -44], "max": [12, -32]}},
+  "tolerances": {"_source": "strictest defaults; no slack set. reload_margin is not used (AMM checks only over_capacity in this set)", "damage_tol": 0, "event_lag_steps": 0}
+}

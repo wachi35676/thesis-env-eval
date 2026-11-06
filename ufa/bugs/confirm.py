@@ -19,7 +19,12 @@ Rules, verbatim from Addendum M (the thresholds are not parameters):
   it (not in the plan library).
 * Asserted RP: confirmed iff its R link (standalone) is R-confirmed, its P prefix
   (standalone) is P-confirmed, and the full gate has g_coach < 0.25 and g_pilot < 0.25.
-  Otherwise reclassified by whichever body reaches the whole.
+  Otherwise reclassified by whichever body reaches the whole: after the A demotion and the
+  RP-confirmed test, the whole gate goes through the asserted-R rule (``classify_r``), so
+  g_coach >= 0.50 gives P, 0.25 <= g_coach < 0.50 gives BORDERLINE-R, g_coach < 0.25 with
+  the pilot in >= 2 groups gives R, neither body reaching it drops it, and the remaining
+  case is ``unconfirmed``. (Before 2026-11-06 a whole gate with 0.25 <= g_coach < 0.50 was
+  dropped, contrary to the rule.)
 * Ceiling: the coach's mean per-seed-group count of confirmed R plus RP causes is at
   most half the countable R plus RP maximum.
 
@@ -132,13 +137,13 @@ def confirm(aset: ArmedSet, pristine: list[Mapping[str, Any]], *, armed: list[Ma
                     st, why = "RP", "confirmed: R link and P prefix confirm standalone, neither body reaches the whole"
                     if p_st.endswith("borderline") or r_st.endswith("borderline"):
                         flags.append("borderline link")
-                elif g["coach"] >= COACH_P:
-                    st, why = "P", "reclassified: the coach reaches the whole (g_coach >= 0.50)"
-                elif pg >= PILOT_GROUPS and g["coach"] < CONFIRM_LOW:
-                    st, why = "R", "reclassified: the pilot reaches the whole in >= 2 groups, the coach does not"
                 else:
-                    st, why = "dropped", (f"links: prefix {p_st}, R link {r_st}; whole g_coach {g['coach']:.2f}, "
-                                          f"g_pilot {g['pilot']:.2f}")
+                    # Addendum M: "reclassified by whichever body reaches it", applying the R
+                    # rule to the whole gate (P, BORDERLINE-R, R, dropped, else unconfirmed).
+                    st, r_why = classify_r(g["rand"], g["coach"], pg, cg)
+                    why = (f"reclassified by whichever body reaches the whole: {r_why} "
+                           f"(links: prefix {p_st}, R link {r_st}; whole g_coach {g['coach']:.2f}, "
+                           f"g_pilot {g['pilot']:.2f}, pilot groups {pg})")
         rec.update(status=st, why=why, flags=flags,
                    confirmed_class=st.split("-")[0] if st in ("R", "P", "RP", "A", "R-borderline", "P-borderline") else None)
         per[c.id] = rec

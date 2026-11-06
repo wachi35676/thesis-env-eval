@@ -231,6 +231,59 @@ class TestConfirmRules(unittest.TestCase):
         self.assertEqual(confirm(aset, rows2)["per_cause"]["TOY-AMM-RP"]["status"], "P")
         self.assertIn("error", confirm(aset, [x for x in rows if x["body"] != "pilot"]))
 
+    def test_rp_unconfirmed_reclassified_by_whole_gate(self):
+        # BOB-RP-01 shape: coach 0.42 on the whole gate, pilot in all 6 groups. Addendum M:
+        # reclassified by whichever body reaches it, so the R rule gives BORDERLINE-R, not dropped.
+        root, cat = make_toy_tree()
+        try:
+            aset = armed_set_from_dict(toy_spec(root), catalogue=cat)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+        rows = []
+        for g in range(1, 7):
+            rows.append(row("random", g, {}))
+            for e in range(12):                              # coach reaches the whole in 5 of 12 = 0.42
+                rows.append(row("coach", g, {"TOY-AMM-RP": 1} if e < 5 else {}))
+            rows.append(row("pilot", g, {"TOY-AMM-RP": 2}))
+        rec = confirm(aset, rows)["per_cause"]["TOY-AMM-RP"]
+        self.assertEqual(rec["status"], "R-borderline")
+        self.assertEqual(rec["confirmed_class"], "R")
+        self.assertIn("reclassified by whichever body reaches the whole", rec["why"])
+        self.assertIn("0.25 <= g_coach < 0.50", rec["why"])
+        # pilot only, coach never: R; neither body: dropped; pilot in 1 group: unconfirmed
+        def st(coach_hit, pilot_groups):
+            rs = []
+            for g in range(1, 7):
+                rs.append(row("random", g, {}))
+                rs.append(row("coach", g, {"TOY-AMM-RP": 1} if coach_hit else {}))
+                rs.append(row("pilot", g, {"TOY-AMM-RP": 1} if g <= pilot_groups else {}))
+            return confirm(aset, rs)["per_cause"]["TOY-AMM-RP"]["status"]
+        self.assertEqual(st(False, 6), "R")
+        self.assertEqual(st(False, 0), "dropped")
+        self.assertEqual(st(False, 1), "unconfirmed")
+        self.assertEqual(st(True, 0), "P")
+
+    def test_foreclosure_compares_common_bodies_only(self):
+        from ufa.bugs.verify import foreclosing_report
+        root, cat = make_toy_tree()
+        try:
+            aset = armed_set_from_dict(toy_spec(root), catalogue=cat)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+        minus = [dict(row("random", 1, {}), config="minus_TOY-DMG-01"),
+                 dict(row("random", 1, {"TOY-KIL-01": 1}), config="minus_TOY-DMG-01")]
+        armed = [row("random", 1, {"TOY-KIL-01": 1}), row("random", 1, {"TOY-KIL-01": 1}),
+                 row("pilot", 1, {}), row("pilot", 1, {}), row("pilot", 1, {}), row("pilot", 1, {}),
+                 row("pilot", 1, {}), row("pilot", 1, {})]
+        r = foreclosing_report(minus, armed, aset)
+        self.assertTrue(r["pass"], r)                        # 0.5 / 1.0 on random alone
+        self.assertEqual(r["bodies_compared"], ["random"])
+        self.assertEqual(r["bodies_excluded"], {"minus_only": [], "armed_only": ["pilot"]})
+        # a real violation on a common body is still reported
+        minus2 = [dict(row("random", 1, {"TOY-KIL-01": 1}), config="minus_TOY-DMG-01")]
+        armed2 = [row("random", 1, {"TOY-KIL-01": 1})] + [row("random", 1, {}) for _ in range(3)]
+        self.assertFalse(foreclosing_report(minus2, armed2, aset)["pass"])
+
     def test_ceiling(self):
         c = ceiling_check(["a", "b"], [row("coach", 1, {"a": 1, "b": 2}), row("coach", 2, {"a": 1})])
         self.assertEqual(c["from_gate_passes"]["mean"], 1.5)

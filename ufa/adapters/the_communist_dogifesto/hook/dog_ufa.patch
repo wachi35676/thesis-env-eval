@@ -1,6 +1,6 @@
 diff -ruN orig/Makefile new/Makefile
---- orig/Makefile	2026-11-02 12:47:17.294568200 +0500
-+++ new/Makefile	2026-11-02 12:47:45.054552200 +0500
+--- orig/Makefile	2026-11-05 22:19:30.284073600 +0500
++++ new/Makefile	2026-11-05 22:19:37.021426900 +0500
 @@ -31,7 +31,7 @@
   obj/upgrades.o obj/game_effects.o \
   obj/state_play.o obj/play_misc.o obj/play_inventory.o obj/play_menu_doorpad.o \
@@ -20,8 +20,8 @@ diff -ruN orig/Makefile new/Makefile
   src/BORK_of_DOOM/game_states.h src/BORK_of_DOOM/map_area.h src/BORK_of_DOOM/entity.h \
   $(PROCGL) $(PROCGL_LIBS)
 diff -ruN orig/src/BORK_of_DOOM/bullet.c new/src/BORK_of_DOOM/bullet.c
---- orig/src/BORK_of_DOOM/bullet.c	2026-11-02 12:47:17.607183800 +0500
-+++ new/src/BORK_of_DOOM/bullet.c	2026-11-02 12:47:44.813974200 +0500
+--- orig/src/BORK_of_DOOM/bullet.c	2026-11-05 22:19:30.364554400 +0500
++++ new/src/BORK_of_DOOM/bullet.c	2026-11-05 22:19:37.234478600 +0500
 @@ -10,6 +10,7 @@
  #include "upgrades.h"
  #include "recycler.h"
@@ -48,9 +48,17 @@ diff -ruN orig/src/BORK_of_DOOM/bullet.c new/src/BORK_of_DOOM/bullet.c
                  blt->flags |= BORK_BULLET_DEAD;
                  if(!(closest_ent->flags & BORK_ENTFLAG_STATIONARY)
                  && closest_ent->freeze_ticks < 60 && blt->type != 8) {
+@@ -267,6 +271,7 @@
+             } else if(hit_obj && hit_obj->type == BORK_MAP_GRATE) {
+                 show_tut_message(d, BORK_TUT_CROUCH);
+                 hit_obj->dead = 1;
++                UFA(ufa_note_grate((blt->flags & BORK_BULLET_HURTS_ENEMY) != 0));
+             }
+             bullet_die(blt, d);
+             return;
 diff -ruN orig/src/BORK_of_DOOM/item_use_funcs.c new/src/BORK_of_DOOM/item_use_funcs.c
---- orig/src/BORK_of_DOOM/item_use_funcs.c	2026-11-02 12:47:18.890678500 +0500
-+++ new/src/BORK_of_DOOM/item_use_funcs.c	2026-11-02 12:47:44.996802600 +0500
+--- orig/src/BORK_of_DOOM/item_use_funcs.c	2026-11-05 22:19:30.616739400 +0500
++++ new/src/BORK_of_DOOM/item_use_funcs.c	2026-11-05 22:19:37.067570100 +0500
 @@ -10,6 +10,7 @@
  #include "upgrades.h"
  #include "recycler.h"
@@ -76,8 +84,8 @@ diff -ruN orig/src/BORK_of_DOOM/item_use_funcs.c new/src/BORK_of_DOOM/item_use_f
      mat4 view;
      bork_entity_get_view(&d->plr, view);
 diff -ruN orig/src/BORK_of_DOOM/play_misc.c new/src/BORK_of_DOOM/play_misc.c
---- orig/src/BORK_of_DOOM/play_misc.c	2026-11-02 12:47:21.424475900 +0500
-+++ new/src/BORK_of_DOOM/play_misc.c	2026-11-02 12:47:44.945592400 +0500
+--- orig/src/BORK_of_DOOM/play_misc.c	2026-11-05 22:19:31.034082100 +0500
++++ new/src/BORK_of_DOOM/play_misc.c	2026-11-05 22:19:37.095847300 +0500
 @@ -12,6 +12,7 @@
  #include "recycler.h"
  #include "game_states.h"
@@ -111,8 +119,8 @@ diff -ruN orig/src/BORK_of_DOOM/play_misc.c new/src/BORK_of_DOOM/play_misc.c
  }
  
 diff -ruN orig/src/BORK_of_DOOM/state_play.c new/src/BORK_of_DOOM/state_play.c
---- orig/src/BORK_of_DOOM/state_play.c	2026-11-02 12:47:23.188276700 +0500
-+++ new/src/BORK_of_DOOM/state_play.c	2026-11-02 12:47:45.103853100 +0500
+--- orig/src/BORK_of_DOOM/state_play.c	2026-11-05 22:19:31.566773300 +0500
++++ new/src/BORK_of_DOOM/state_play.c	2026-11-05 22:19:37.154821100 +0500
 @@ -13,6 +13,7 @@
  #include "recycler.h"
  #include "game_states.h"
@@ -138,8 +146,8 @@ diff -ruN orig/src/BORK_of_DOOM/state_play.c new/src/BORK_of_DOOM/state_play.c
 +void ufa_play_tick(struct pg_game_state* s) { bork_play_tick(s); }
 +void ufa_play_draw(struct pg_game_state* s) { bork_play_draw(s); }
 diff -ruN orig/src/main.c new/src/main.c
---- orig/src/main.c	2026-11-02 12:47:24.230613000 +0500
-+++ new/src/main.c	2026-11-02 12:47:43.581313700 +0500
+--- orig/src/main.c	2026-11-05 22:19:31.813499900 +0500
++++ new/src/main.c	2026-11-05 22:19:37.176771000 +0500
 @@ -4,6 +4,7 @@
  #include "procgl/procgl.h"
  #include "BORK_of_DOOM/bork.h"
@@ -160,8 +168,8 @@ diff -ruN orig/src/main.c new/src/main.c
      } else {
          bork_menu_start(&game, &bork);
 diff -ruN orig/src/procgl/procgl_base.c new/src/procgl/procgl_base.c
---- orig/src/procgl/procgl_base.c	2026-11-02 12:47:28.335949100 +0500
-+++ new/src/procgl/procgl_base.c	2026-11-02 12:47:43.607909500 +0500
+--- orig/src/procgl/procgl_base.c	2026-11-05 22:19:33.015773100 +0500
++++ new/src/procgl/procgl_base.c	2026-11-05 22:19:37.201719200 +0500
 @@ -327,6 +327,26 @@
      return 0;
  }

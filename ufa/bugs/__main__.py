@@ -113,6 +113,10 @@ def main(argv: list[str] | None = None) -> int:
         _dump(r, a.out)
         return 0 if r["pass"] else 1
     out_dir = Path(a.out or "bugs_out")
+    loc_file = None
+    if a.command == "loc" and a.out and a.out.lower().endswith(".json"):
+        # --out DIR/loc.json writes that file; the legs directory is DIR (2026-11-06)
+        loc_file, out_dir = a.out, Path(a.out).parent
     legs = Legs(aset, runner, out_dir, save_streams=a.save_streams, log=lambda m: print(m, flush=True))
     if a.command == "legs":
         bodies = _bodies(a.body, {"random": "random"})
@@ -158,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
             paths = [r["stream"] for leg in ("armed", "only", "sabotage", "pristine") for r in legs.rows(leg)
                      if r.get("stream")]
         r = share_report(aset, (load_stream(p) for p in paths))
-        _dump(r, a.out)
+        _dump(r, loc_file or str(out_dir / "loc.json") if a.out else None)
         return 0 if r["pass"] else 1
     return 2
 

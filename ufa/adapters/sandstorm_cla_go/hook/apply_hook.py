@@ -69,6 +69,33 @@ def apply() -> dict:
     return m
 
 
+def sync_page(root: Path) -> None:
+    """Bug tools: make the hook page of a build copy (patched or sabotage, written by the
+    ufa/bugs patch controller from the hook-only copy) equal to the hook-only page. The
+    page carries no cause (causes live in js/), so it is always the hook-only page."""
+    root = Path(root)
+    if not (root / "js").is_dir():
+        raise RuntimeError(f"build copy {root} is missing; mirror the hook-only copy and run "
+                           f"'python -m ufa.bugs apply' first")
+    src = (WORK_SRC / "index.html").read_bytes()
+    dst = root / "index.html"
+    if not dst.exists() or dst.read_bytes() != src:
+        dst.write_bytes(src)
+
+
+def mirror(root: Path) -> dict:
+    """Bug tools: copy the whole hook-only copy to a build copy (every file overwritten), so
+    the patch controller can then rebuild the touched files. Returns a file count."""
+    root = Path(root)
+    apply()
+    if root.resolve() == WORK_SRC.resolve():
+        raise RuntimeError("refusing to mirror onto the hook-only copy")
+    if root.exists():
+        shutil.rmtree(root)
+    shutil.copytree(WORK_SRC, root)
+    return {"root": str(root), "files": sum(1 for _ in root.rglob("*") if _.is_file())}
+
+
 def revert() -> None:
     if WORK_SRC.exists():
         shutil.rmtree(WORK_SRC)

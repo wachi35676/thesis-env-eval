@@ -6,7 +6,7 @@
 # The hook is inert unless UFA_PORT is set (see ufa_hook.cpp).
 set -e
 HOOK="$(cd "$(dirname "$0")" && pwd)"
-W=/mnt/d/fps-slr/adapters/work/N0306/game
+W=${1:-/mnt/d/fps-slr/adapters/work/N0306/game}   # optional argument: another working copy (injection pilot trees)
 PRIS=/mnt/d/fps-slr/games/N0306-red-eclipse/game/redeclipse-2.0.0-win
 mkdir -p "$W"
 for d in src config doc data; do [ -d "$W/$d" ] || cp -r "$PRIS/$d" "$W/$d"; done

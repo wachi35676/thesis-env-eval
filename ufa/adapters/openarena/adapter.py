@@ -14,6 +14,15 @@ Wire, one line each way:
     -> "QUIT"
     <- one JSON line
 
+Contract 1.3 (2026-11-05, observation only): ``extra.items`` (every listed item with its
+entity number as ``id``, its class as ``kind``, its position and ``available`` from the
+game's own SVF_NOCLIENT flag), ``extra.score`` (``self`` is PERS_SCORE), one
+``damage_dealt`` and one ``kill`` event per game call with the target client and the
+means of death, and one ``pickup`` event per take by ANY client, ``source`` the taker
+("self" for the agent) and ``target`` the item entity. The
+injected-bug guard list ``UFA_BUGS`` is delivered from ``config["ufa_bugs"]`` as an
+environment variable, and ``config["rt"]``/``config["home"]`` select a build's runtime.
+
 An episode reset is a process relaunch. On this engine map_restart unloads the
 native module, which drops the socket (VM_Restart), and the relaunch is also the
 determinism safe choice because rand() is seeded once per process.
@@ -55,6 +64,15 @@ ASPECT = 4.0 / 3.0
 # cg_fov 90 is horizontal at 4:3 in the client; the vertical angle follows.
 FOV_V = 2.0 * math.degrees(math.atan(1.0 / ASPECT))
 BOT_NAMES = ["Angelyss", "Arachna", "Major", "Sarge", "Gargoyle", "Kyonshi", "Liz", "Merman"]
+
+# Means of death (bg_public.h meansOfDeath_t, gamecode 5478aad), for event detail only.
+MODS = {0: "unknown", 1: "shotgun", 2: "gauntlet", 3: "machinegun", 4: "grenade", 5: "grenade_splash",
+        6: "rocket", 7: "rocket_splash", 8: "plasma", 9: "plasma_splash", 10: "railgun",
+        11: "lightning", 12: "bfg", 13: "bfg_splash", 14: "water", 15: "slime", 16: "lava",
+        17: "crush", 18: "telefrag", 19: "falling", 20: "suicide", 21: "target_laser",
+        22: "trigger_hurt", 23: "nail", 24: "chaingun", 25: "proximity_mine", 26: "kamikaze",
+        27: "juiced", 28: "grapple"}
+DMG_KINDS = {0: "enemy", 1: "team", 2: "corpse", 3: "object"}
 
 WEAPONS = {0: "none", 1: "gauntlet", 2: "machinegun", 3: "shotgun", 4: "grenade_launcher",
            5: "rocket_launcher", 6: "lightning", 7: "railgun", 8: "plasmagun", 9: "bfg",
@@ -131,6 +149,8 @@ class OpenArenaAdapter(Adapter):
         self._boot_seed: int | None = None
         self._fresh = False
         self._items: list[dict[str, Any]] = []
+        self._item_rows: list[dict[str, Any]] = []
+        self._item_kind: dict[int, Any] = {}
         self._last: dict[str, Any] = {}
         self.ctl_port = 0
         self.net_port = 0
@@ -141,7 +161,8 @@ class OpenArenaAdapter(Adapter):
                     "kticks": 7, "fixedtime": 57, "fraglimit": 0, "timelimit": 0,
                     "connect_timeout": 60.0, "io_timeout": 60.0, "max_steps": 0,
                     "spawn_steps": 60, "bot_settle_steps": 8,
-                    "argv_prefix": ["setarch", "x86_64", "-R"]}
+                    "argv_prefix": ["setarch", "x86_64", "-R"], "rt": RT, "home": HOME,
+                    "ufa_bugs": []}
         self.cfg.update(config or {})
         self._closed = False
         c = self.cfg
@@ -149,7 +170,8 @@ class OpenArenaAdapter(Adapter):
         cfg = CFG.format(**{k: c[k] for k in ("sv_fps", "fixedtime", "gametype", "fraglimit",
                                               "timelimit", "kticks")})
         cfg += "".join(f"{x}\n" for x in c.get("cfg_extra") or [])
-        run_wsl(f"mkdir -p {HOME}/baseoa; cat > {HOME}/baseoa/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n",
+        home = str(c["home"])
+        run_wsl(f"mkdir -p {home}/baseoa; cat > {home}/baseoa/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n",
                 timeout=30, check=True)
         if not c.get("skip_memory_guard"):
             memory_guard()
@@ -158,20 +180,30 @@ class OpenArenaAdapter(Adapter):
     def _boot(self, seed: int) -> None:
         c = self.cfg
         self._stop_server()
-        self.ctl_port = find_free_port(PORT_LO, PORT_HI, kind="tcp")
+        # config "port_lo" starts the search higher inside the block, so two jobs of this
+        # adapter (for example a trainer and the bug legs) do not race for the same ports
+        lo = max(PORT_LO, min(int(c.get("port_lo") or PORT_LO), PORT_HI - 4))
+        self.ctl_port = find_free_port(lo, PORT_HI, kind="tcp")
         self.net_port = find_free_port(self.ctl_port + 1, PORT_HI, kind="udp")
         self._log = os.path.join(WORK_WIN, "logs", "server.log")
         with open(self._log, "w", encoding="ascii"):
             pass                                  # the log of the last boot only
-        argv = list(c.get("argv_prefix") or []) + [f"{RT}/oa_ded.x86_64",
-                "+set", "fs_basepath", RT, "+set", "fs_homepath", HOME, "+set", "dedicated", "1",
+        rt, home = str(c["rt"]), str(c["home"])
+        argv = list(c.get("argv_prefix") or []) + [f"{rt}/oa_ded.x86_64",
+                "+set", "fs_basepath", rt, "+set", "fs_homepath", home, "+set", "dedicated", "1",
                 "+set", "net_enabled", "1", "+set", "net_ip", "127.0.0.1",
                 "+set", "net_port", str(self.net_port),
                 "+set", "thesis_port", str(self.ctl_port),
                 "+set", "thesis_seed", str(max(1, int(seed))),
                 "+exec", "ufa_env.cfg", "+devmap", str(c["map"])]
         self._server = ProcessGroup("openarena")
-        self._pop = self._server.start(argv, wsl=True, cwd=RT, log_path=self._log)
+        # The single guard list of the injected-bug builds, read once by the game module
+        # at start (ufa/bugs/API.md 4). Empty on every run that arms nothing.
+        bugs = c.get("ufa_bugs") or []
+        if isinstance(bugs, str):
+            bugs = [b for b in bugs.replace(";", ",").replace(" ", ",").split(",") if b]
+        env = {"UFA_BUGS": ",".join(str(b) for b in bugs)}
+        self._pop = self._server.start(argv, wsl=True, cwd=rt, log_path=self._log, env=env)
         self._ch = JsonLineChannel.connect(
             "127.0.0.1", self.ctl_port, timeout=float(c["connect_timeout"]),
             io_timeout=float(c["io_timeout"]), alive=lambda: self._pop.poll() is None)
@@ -184,6 +216,12 @@ class OpenArenaAdapter(Adapter):
         else:
             raise RuntimeError("agent never spawned; see " + self._log)
         self._items = self._line("ITEMS").get("items", [])
+        # extra.items rows (contract 1.3): the entity number is the id when the hook gives
+        # it (1.3 hook), else the list index; the order is the hook's, which items_up uses.
+        self._item_rows = [{"id": int(it["ent"]) if "ent" in it else n, "kind": it.get("class"),
+                            "pos": [float(v) for v in it.get("pos") or (0.0, 0.0, 0.0)],
+                            "respawn_s": None} for n, it in enumerate(self._items)]
+        self._item_kind = {r["id"]: r["kind"] for r in self._item_rows}
         for i in range(int(c["bots"])):
             st = self._line(f"CMD addbot {BOT_NAMES[i % len(BOT_NAMES)]} {int(c['bot_skill'])}")
         for _ in range(int(c["bot_settle_steps"])):
@@ -261,7 +299,7 @@ class OpenArenaAdapter(Adapter):
         self._last = st
         evs = [make_event(EV_ROUND_START, 0, detail={"seed": int(seed), "map": self.cfg["map"]})]
         obs = self._to_canonical(st, evs)
-        obs["extra"]["items"] = self._items
+        obs["extra"]["items_static"] = self._items
         return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -286,19 +324,32 @@ class OpenArenaAdapter(Adapter):
         if ag.get("hits"):
             ev.append(make_event(EV_HIT, t, source=SELF, amount=float(ag["hits"]),
                                  detail={"kind": "enemy"}))
-        if ag.get("dmg_out"):
-            ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag["dmg_out"]),
-                                 detail={"kind": "enemy"}))
-        for key, kind in (("d_team", "team"), ("d_corpse", "corpse"), ("d_other", "object")):
-            if ag.get(key):
-                ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag[key]),
-                                     detail={"kind": kind}))
+        if "dmg_recs" in ag:
+            # Contract 1.3 hook: one event per G_Damage call by the agent, with the target
+            # client (null when not a client), the amount (health plus armour taken), the
+            # means of death and the target kind. Only kind "enemy" is agent combat credit.
+            for tgt, amt, mod, kind in ag["dmg_recs"]:
+                ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, target=(tgt if tgt >= 0 else None),
+                                     amount=float(amt),
+                                     detail={"kind": DMG_KINDS.get(kind, str(kind)), "mod": MODS.get(mod, mod)}))
+        else:
+            if ag.get("dmg_out"):
+                ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag["dmg_out"]),
+                                     detail={"kind": "enemy"}))
+            for key, kind in (("d_team", "team"), ("d_corpse", "corpse"), ("d_other", "object")):
+                if ag.get(key):
+                    ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag[key]),
+                                         detail={"kind": kind}))
         for key, kind in (("in_enemy", "enemy"), ("in_team", "team"), ("in_self", "self"),
                           ("in_hazard", "hazard")):
             if ag.get(key):
                 ev.append(make_event(EV_DAMAGE_TAKEN, t, target=SELF, amount=float(ag[key]),
                                      source=SELF if kind == "self" else None, detail={"kind": kind}))
-        if ag.get("d_kills"):          # enemy kills only, a team kill is counted in d_tk
+        if "kill_recs" in ag:          # 1.3 hook: one event per enemy killed, with its mod
+            for victim, mod in ag["kill_recs"]:
+                ev.append(make_event(EV_KILL, t, source=SELF, target=victim, amount=1.0,
+                                     detail={"kind": "enemy", "mod": MODS.get(mod, mod)}))
+        elif ag.get("d_kills"):        # enemy kills only, a team kill is counted in d_tk
             ev.append(make_event(EV_KILL, t, source=SELF, target=ag.get("last_victim"),
                                  amount=float(ag["d_kills"]),
                                  detail={"kind": "enemy", "mod": ag.get("last_mod")}))
@@ -310,8 +361,16 @@ class OpenArenaAdapter(Adapter):
                                  target=SELF,
                                  amount=float(ag["d_deaths"]),
                                  detail={"kind": kind, "mod": ag.get("last_mod")}))
-        if ag.get("d_pickups"):
-            ev.append(make_event(EV_PICKUP, t, target=SELF, amount=float(ag["d_pickups"])))
+        if "pick_recs" in ag:
+            # 1.3 hook: every client's pickup, [client, item entity]. The taker is the source
+            # ("self" for the agent, else the client number), the item entity the target.
+            for rec in ag["pick_recs"]:
+                taker, ent = (rec if isinstance(rec, list) else (cn, rec))
+                kind = self._item_kind.get(ent)
+                ev.append(make_event(EV_PICKUP, t, source=SELF if taker == cn else taker, target=ent,
+                                     amount=1.0, detail={"kind": kind, "item_id": ent, "listed": kind is not None}))
+        elif ag.get("d_pickups"):
+            ev.append(make_event(EV_PICKUP, t, source=SELF, amount=float(ag["d_pickups"])))
         if "pos" in ag:
             alive = bool(ag.get("alive"))
             if alive and self._was_alive is False:
@@ -373,7 +432,10 @@ class OpenArenaAdapter(Adapter):
             "episode": {"done": done, "reason": reason},
             "extra": {"map": self.cfg.get("map"), "team": TEAMS.get(my_team), "server_time_ms": st.get("time"),
                       "eye_height_now": float(src["vh"]) if "vh" in src else EYE_HEIGHT,
-                      "score": src.get("score"), "kills": src.get("kills"),
+                      "score": {"self": src.get("score"), "kills": None, "teams": None},
+                      "items": self._items_now(st),
+                      "pw_quad_ms": src.get("pwq"), "pw_invis_ms": src.get("pwi"),
+                      "rec_overflow": src.get("rec_over"), "kills": src.get("kills"),
                       "deaths": src.get("deaths"), "rays": src.get("rays"),
                       "onground": bool(src.get("ground")), "weapons_mask": src.get("weapons"),
                       "weapon_state": src.get("wstate"), "powerups_mask": src.get("powerups"),
@@ -381,6 +443,17 @@ class OpenArenaAdapter(Adapter):
                       "holdable": src.get("holdable"), "acc_hits": src.get("acc_hits"),
                       "acc_shots": src.get("acc_shots"), "items_up": st.get("items_up")},
         }
+
+    def _items_now(self, st: dict[str, Any]) -> list[dict[str, Any]]:
+        """extra.items (contract 1.3): every listed item, available from the game's own
+        SVF_NOCLIENT flag as the hook reads it each step (items_up, same order as ITEMS)."""
+        up = st.get("items_up") or ""
+        rows = []
+        for n, r in enumerate(self._item_rows):
+            row = dict(r)
+            row["available"] = (up[n] == "1") if n < len(up) else None
+            rows.append(row)
+        return rows
 
     # ---------------------------------------------------------------- scripted aimer
     @staticmethod
@@ -474,7 +547,8 @@ class OpenArenaAdapter(Adapter):
                  "self.ammo_mag": "absent", "self.ammo_reserve": "authoritative",
                  "self.alive": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "derived", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "authoritative"},
+                 "actors.los": "authoritative", "events": "authoritative",
+                 "extra.items": "authoritative", "extra.score": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,

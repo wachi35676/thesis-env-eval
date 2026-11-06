@@ -278,6 +278,26 @@ static Str state_json()
     // fovy is only refreshed inside gl_drawframe, which the armed loop skips; game::fixview sets curfov
     float asp = float(screenw)/float(max(screenh, 1));
     app(s, "\"fovy\":%.4f,\"curfov\":%.4f,\"aspect\":%.5f,", 2*atan2(tan(curfov/2*RAD), asp)/RAD, curfov, asp);
+    // contract 1.3 (injection pilot, 2026-11-05), observation only: the agent's reload state for
+    // the selected weapon (weapons.cpp sets W_S_RELOAD and weapwait), and every weapon item entity
+    // with the client's own copy of the server's spawned flag (N_ITEMSPAWN, N_ITEMACC)
+    app(s, "\"reload\":%d,", (isweap(w) && p.weapstate[w] == W_S_RELOAD && !p.weapwaited(w, lastmillis)) ? 1 : 0);
+    // remaining spawn protection of the agent in ms, the game's own clientstate::protect()
+    app(s, "\"protect\":%d,", p.protect(lastmillis, m_protect(game::gamemode, game::mutators)));
+    s += "\"items\":[";
+    {
+        bool ifirst = true;
+        loopv(entities::ents)
+        {
+            extentity &e = *entities::ents[i];
+            if(e.type != WEAPON) continue;
+            int attr = m_attr(e.type, e.attrs[0]);
+            if(!ifirst) s += ",";
+            ifirst = false;
+            app(s, "{\"i\":%d,\"w\":\"%s\",\"o\":[%.4f,%.4f,%.4f],\"s\":%d}", i, weapname(attr), e.o.x, e.o.y, e.o.z, e.spawned() ? 1 : 0);
+        }
+    }
+    s += "],";
     s += "\"actors\":[";
     bool first = true;
     loopv(game::players)

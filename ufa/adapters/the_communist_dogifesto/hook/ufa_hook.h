@@ -16,6 +16,8 @@ void ufa_note_hit(struct bork_entity* ent, int damage, int blt_type, int splash)
 void ufa_note_melee(void);
 void ufa_note_pickup(struct bork_entity* item);
 void ufa_note_player_hurt(int damage);
+/*  a bullet broke a vent grate; by_player is 1 for the player's own projectiles  */
+void ufa_note_grate(int by_player);
 void ufa_hook_main(struct pg_game_state* state, struct bork_game_core* core);
 
 /*  defined at the end of state_play.c, where the tick and draw are static  */

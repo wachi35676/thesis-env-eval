@@ -134,6 +134,33 @@ class TestToyEndToEnd(unittest.TestCase):
         self.assertIn("oracles.py", files)
         self.assertNotIn("threading.py", files)
 
+    def test_loc_cli_json_out_and_cached_is_counted(self):
+        from ufa.bugs import loc
+        from ufa.bugs.__main__ import main
+        paths = [r["stream"] for r in self.legs.rows("armed")][:2]
+        loc._is_counted.cache_clear()
+        ref = share_report(self.aset, [load_stream(p) for p in paths])
+        self.assertGreater(loc._is_counted.cache_info().hits, 0)
+        loc._is_counted.cache_clear()
+        fresh = {f: loc._is_counted.__wrapped__(f) for f in [__file__, loc.__file__, "<string>", "x.txt"]}
+        self.assertEqual(fresh, {f: loc._is_counted(f) for f in fresh})
+        spec = self.root / "armed_set_cli.json"
+        spec.write_text(json.dumps(toy_spec(self.root)), encoding="utf-8")
+        out = self.root / "locout" / "loc.json"
+        with redirect_stdout(io.StringIO()):
+            rc = main(["loc", "--spec", str(spec), "--catalogue", str(self.cat), "--no-memory-check",
+                       "--streams", *paths, "--out", str(out)])
+        self.assertEqual(rc, 0)
+        self.assertTrue(out.is_file())
+        got = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual((got["shared_lines"], got["per_game_lines"]), (ref["shared_lines"], ref["per_game_lines"]))
+        d = self.root / "locdir"
+        with redirect_stdout(io.StringIO()):
+            main(["loc", "--spec", str(spec), "--catalogue", str(self.cat), "--no-memory-check",
+                  "--streams", *paths, "--out", str(d)])
+        self.assertTrue(d.is_dir())
+        self.assertTrue((d / "loc.json").is_file())
+
     def test_stream_roundtrip_and_reeval(self):
         row = self.legs.rows("armed")[0]
         s = load_stream(row["stream"])

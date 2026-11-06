@@ -25,9 +25,9 @@ EDITS = [
      "int  ThesisCtl_IsControlled(int clientNum);\n"
      "int  ThesisCtl_Seed(void);\n"
      "void ThesisCtl_NoteShot(int clientNum);\n"
-     "void ThesisCtl_NoteDamage(int attacker, int target, int damage);\n"
+     "void ThesisCtl_NoteDamage(int attacker, int target, int damage, int mod);\n"
      "void ThesisCtl_NoteDeath(int attacker, int victim, int mod);\n"
-     "void ThesisCtl_NotePickup(int clientNum);",
+     "void ThesisCtl_NotePickup(int clientNum, int itemEnt);",
      "declare hook entry points"),
     ("code/game/g_main.c",
      "\tcase GAME_RUN_FRAME:\n\t\tG_RunFrame( arg0 );\n\t\treturn 0;",
@@ -57,7 +57,7 @@ EDITS = [
     ("code/game/g_combat.c",
      "\t// do the damage\n\tif (take) {\n",
      "\t// THESIS-UFA telemetry: damage after the armour split, health plus armour taken\n"
-     "\tThesisCtl_NoteDamage( attacker ? attacker->s.number : ENTITYNUM_NONE, targ->s.number, take + asave );\n\n"
+     "\tThesisCtl_NoteDamage( attacker ? attacker->s.number : ENTITYNUM_NONE, targ->s.number, take + asave, mod );\n\n"
      "\t// do the damage\n\tif (take) {\n",
      "damage tap"),
     ("code/game/g_combat.c",
@@ -71,7 +71,7 @@ EDITS = [
     ("code/game/g_items.c",
      "\tif ( !respawn ) {\n\t\treturn;\n\t}\n\n\t// play the normal pickup sound\n",
      "\tif ( !respawn ) {\n\t\treturn;\n\t}\n\n"
-     "\tThesisCtl_NotePickup( other->s.number );   // THESIS-UFA telemetry\n\n"
+     "\tThesisCtl_NotePickup( other->s.number, ent->s.number );   // THESIS-UFA telemetry\n\n"
      "\t// play the normal pickup sound\n",
      "pickup tap"),
     ("code/game/g_main.c",
@@ -85,11 +85,45 @@ EDITS = [
      "add the hook to the baseoa object list"),
 ]
 
+# Contract 1.3 (2026-11-05): two taps gained an argument (observation only). A tree that
+# already carries the pre-1.3 hook is upgraded in place by these exact replacements.
+UPGRADES = [
+    ("code/game/g_local.h",
+     "void ThesisCtl_NoteDamage(int attacker, int target, int damage);\n",
+     "void ThesisCtl_NoteDamage(int attacker, int target, int damage, int mod);\n"),
+    ("code/game/g_local.h",
+     "void ThesisCtl_NotePickup(int clientNum);\n",
+     "void ThesisCtl_NotePickup(int clientNum, int itemEnt);\n"),
+    ("code/game/g_combat.c",
+     "targ->s.number, take + asave );\n",
+     "targ->s.number, take + asave, mod );\n"),
+    ("code/game/g_items.c",
+     "\tThesisCtl_NotePickup( other->s.number );   // THESIS-UFA telemetry\n",
+     "\tThesisCtl_NotePickup( other->s.number, ent->s.number );   // THESIS-UFA telemetry\n"),
+]
+
+
+def upgrade(root):
+    """Bring a tree that carries the pre-1.3 hook to the 1.3 taps (no-op on a fresh tree)."""
+    for rel, old, new in UPGRADES:
+        path = os.path.join(root, rel)
+        with open(path, "r", encoding="utf-8", errors="surrogateescape", newline="") as fh:
+            src = fh.read()
+        crlf = "\r\n" in src
+        o, n = (old, new) if not crlf else (old.replace("\n", "\r\n"), new.replace("\n", "\r\n"))
+        if src.count(o) == 1 and src.count(n) == 0:
+            with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
+                fh.write(src.replace(o, n, 1))
+            print("  ^ upgraded to 1.3:", rel)
+
+
 NEW_FILES = ["thesis_ctl.c"]
 
 
 def apply(root, revert):
     ok = True
+    if not revert:
+        upgrade(root)
     for rel, find, repl, desc in EDITS:
         path = os.path.join(root, rel)
         with open(path, "r", encoding="utf-8", errors="surrogateescape", newline="") as fh:
