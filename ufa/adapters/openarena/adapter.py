@@ -56,6 +56,7 @@ SELF = "self"                            # the agent in event source and target 
 TARGET_HEIGHT = 4.0
 MAX_CLIENTS = 64
 PMF_DUCKED = 1
+PMF_RESPAWNED = 512                      # bg_public.h line 186, the respawn latch (correction C1, 2026-11-07)
 MOVES = {0: (0, 0), 1: (127, 0), 2: (-127, 0), 3: (0, -127), 4: (0, 127)}
 TEAMS = {0: "free", 1: "red", 2: "blue", 3: "spectator"}
 UNITS_PER_M = 32.0                       # 56 unit tall body read as 1.75 m (approximate)
@@ -441,7 +442,10 @@ class OpenArenaAdapter(Adapter):
                       "weapon_state": src.get("wstate"), "powerups_mask": src.get("powerups"),
                       "team_kills_step": ag.get("d_tk", 0),
                       "holdable": src.get("holdable"), "acc_hits": src.get("acc_hits"),
-                      "acc_shots": src.get("acc_shots"), "items_up": st.get("items_up")},
+                      "acc_shots": src.get("acc_shots"), "items_up": st.get("items_up"),
+                      # C1 (2026-11-07, DECISION-LOG ruling C1): the game's own respawn latch,
+                      # ps.pm_flags & PMF_RESPAWNED at the step end, as the hook reports it ("pmf")
+                      "respawn_latch": bool(int(src["pmf"]) & PMF_RESPAWNED) if "pmf" in src else None},
         }
 
     def _items_now(self, st: dict[str, Any]) -> list[dict[str, Any]]:

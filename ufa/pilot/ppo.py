@@ -42,7 +42,7 @@ import torch
 import torch.nn as nn
 
 from ..contract import ACTION_FIELDS, Action
-from ..env import OBS_DIM, UfaEnv, default_reward
+from ..env import OBS_DIM, UfaEnv, default_reward, reward_by_name
 
 FIELDS = [k for k in ACTION_FIELDS]
 SIZES = [ACTION_FIELDS[k] for k in FIELDS]
@@ -118,7 +118,9 @@ class Trainer:
         self.relaunch_sleep: Callable[[float], None] = time.sleep
         self.next_ep_seed = self.seed * 1000
         self.history: list[dict[str, Any]] = []
-        self.reward_name = "ufa.env.default_reward"     # recorded in the result; set by subclasses
+        # recorded in the result and in resume.pt; the factory carries it when built by
+        # make_env_factory(reward=...); subclasses set their own
+        self.reward_name = getattr(make_env, "reward_name", "ufa.env.default_reward")
         self.retry_first_launch = False                  # True: a failed first launch gets the relaunch retry
         self.env: UfaEnv | None = None
         self.gen = torch.Generator().manual_seed(self.seed)
@@ -129,10 +131,16 @@ class Trainer:
                 "updates": self.updates, "episodes": self.episodes, "ep_returns": self.ep_returns[-200:],
                 "relaunches": self.relaunches, "next_ep_seed": self.next_ep_seed, "history": self.history,
                 "torch_rng": torch.get_rng_state(), "py_rng": random.getstate(),
-                "gen": self.gen.get_state(), "hparams": self.hp, "seed": self.seed}
+                "gen": self.gen.get_state(), "hparams": self.hp, "seed": self.seed,
+                "reward_name": self.reward_name}
 
     def load(self, path: Path) -> None:
         st = torch.load(path, weights_only=False)
+        # a state written before 2026-11-06 carries no reward name and is not checked here
+        # (ufa.pilot.sequence checks the manifest instead); a recorded one must match
+        saved = st.get("reward_name")
+        if saved is not None and saved != self.reward_name:
+            raise ValueError(f"{path} was trained with reward {saved}, this trainer uses {self.reward_name}")
         self.net.load_state_dict(st["net"])
         self.opt.load_state_dict(st["opt"])
         for k in ("steps", "updates", "episodes", "ep_returns", "relaunches", "next_ep_seed", "history"):
@@ -151,7 +159,7 @@ class Trainer:
             p = self.out / f"ckpt_{self.steps}.pt"
             _atomic_save({"net": self.net.state_dict(), "hparams": self.hp, "steps": self.steps,
                           "seed": self.seed, "fields": FIELDS, "sizes": SIZES, "obs_dim": OBS_DIM,
-                          **self.ckpt_extra()}, p)
+                          "reward_name": self.reward_name, **self.ckpt_extra()}, p)
             return p
         return self.out / "resume.pt"
 
@@ -331,15 +339,21 @@ def measure_rate(make_env: Callable[[int], UfaEnv], seed: int, updates: int, out
 
 
 def make_env_factory(game: str, launch_config: dict[str, Any] | None = None,
-                     max_steps: int = 1000) -> Callable[[int], UfaEnv]:
+                     max_steps: int = 1000, reward: str = "ufa.env.default_reward") -> Callable[[int], UfaEnv]:
+    """``launch_seed -> UfaEnv`` for one game under the human-like layer. ``reward`` names
+    the return (``ufa.env.REWARDS`` or an alias of ``ufa.env.REWARD_ALIASES``); the default
+    is the frozen pilots' ``ufa.env.default_reward``. The factory carries the full name as
+    ``.reward_name``, which ``Trainer`` records."""
     from ..humanlike import HumanLikeLayer
     from ..registry import load_adapter_class
+    reward_name, reward_fn = reward_by_name(reward)
     repo = Path(__file__).resolve().parents[2]
     cls = load_adapter_class(str(repo / "ufa" / "adapters" / game / "adapter.py"))
 
     def make(launch_seed: int) -> UfaEnv:
         return UfaEnv(HumanLikeLayer(cls(), aim_seed=launch_seed), config=launch_config or {},
-                      max_steps=max_steps, launch_seed=launch_seed, reward_fn=default_reward)
+                      max_steps=max_steps, launch_seed=launch_seed, reward_fn=reward_fn)
+    make.reward_name = reward_name      # type: ignore[attr-defined]
     return make
 
 

@@ -230,12 +230,18 @@ void ufa_hook_kill(gameent *d, gameent *v, int weap, int flags)
     if(d == game::player1) ev("death", self ? "null" : src, tgt, UFA_NOAMT, det);
 }
 
+// Amendment E6 (2026-11-06, ruling B2): a pickup by EVERY body is reported, with the taker as
+// source ("player" for the agent, "c<cn>" for any other client). useeffects runs on this client for
+// every N_ITEMACC (client.cpp), so a bot that retakes a respawned item inside one control step is
+// now visible. Before E6 only the agent's own pickups were reported. Observation only.
 void ufa_hook_pickup(gameent *d, int ent, int weap)
 {
-    if(!ufa_on || d != game::player1) return;
+    if(!ufa_on || !d) return;
+    char src[32];
+    who(src, sizeof(src), d);
     Str det;
     app(det, "{\"ent\":%d,\"weapon\":\"%s\"}", ent, weapname(weap));
-    ev("pickup", "\"player\"", "null", UFA_NOAMT, det);
+    ev("pickup", src, "null", UFA_NOAMT, det);
 }
 
 // ------------------------------------------------------------------ per-frame diff
@@ -250,7 +256,14 @@ static void diff()
     gameent &p = *game::player1;
     if(p.lastshoot != p_lastshoot && p.lastshoot)
     {
-        Str det; app(det, "{\"weapon\":\"%s\"}", weapname(p.weapselect));
+        // Amendment E4 (2026-11-06, ruling B2): name the weapon that actually fired. A slide or
+        // kick (physics.cpp doshot with W_MELEE) sets lastshoot together with the melee weapon's
+        // weapstate and weaptime (projs.cpp setweapstate then lastshoot), so when the melee state
+        // carries this very shot time the shot was the melee, not the selected weapon.
+        int fw = p.weapselect;
+        if(p.weaptime[W_MELEE] == p.lastshoot && (p.weapstate[W_MELEE] == W_S_PRIMARY || p.weapstate[W_MELEE] == W_S_SECONDARY))
+            fw = W_MELEE;
+        Str det; app(det, "{\"weapon\":\"%s\"}", weapname(fw));
         ev("weapon_fired", "\"player\"", "null", UFA_NOAMT, det);
     }
     if(p_state != CS_ALIVE && p.state == CS_ALIVE && p_state >= 0) ev("respawn", "null", "\"player\"", UFA_NOAMT, "");
@@ -282,6 +295,10 @@ static Str state_json()
     // the selected weapon (weapons.cpp sets W_S_RELOAD and weapwait), and every weapon item entity
     // with the client's own copy of the server's spawned flag (N_ITEMSPAWN, N_ITEMACC)
     app(s, "\"reload\":%d,", (isweap(w) && p.weapstate[w] == W_S_RELOAD && !p.weapwaited(w, lastmillis)) ? 1 : 0);
+    // Amendment E3 (2026-11-06, ruling B2), observation only: the game's own primary trigger
+    // state (action[AC_PRIMARY], which a semi-automatic shot and death clear) and whether the
+    // selected weapon has finished its current wait (game.h weapwaited: switch, item use, refire)
+    app(s, "\"pheld\":%d,\"wready\":%d,", p.action[AC_PRIMARY] ? 1 : 0, (isweap(w) && p.weapwaited(w, lastmillis)) ? 1 : 0);
     // remaining spawn protection of the agent in ms, the game's own clientstate::protect()
     app(s, "\"protect\":%d,", p.protect(lastmillis, m_protect(game::gamemode, game::mutators)));
     s += "\"items\":[";

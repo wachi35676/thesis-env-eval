@@ -139,6 +139,19 @@ def respawn_latched(s: Stream) -> set[int]:
     return out
 
 
+def latch_flagged(s: Stream) -> set[int] | None:
+    """Correction C1 (2026-11-07, DECISION-LOG ruling C1, CLEAN-SUITE-PROPOSAL-2026-11-06.md
+    section 3). Step t is blocked when the game's own latch flag ``extra.respawn_latch``
+    (ps.pm_flags & PMF_RESPAWNED at the step end, read by the adapter from the hook's
+    ``pmf`` field) is True at step t-1, since only then can no frame of step t that holds
+    fire shoot. Returns None for a stream that carries no flag (every stream written
+    before C1), which keeps the earlier rule ``respawn_latched`` for those streams so the
+    frozen counts re-evaluate as recorded."""
+    if not any((r["obs"].get("extra") or {}).get("respawn_latch") is not None for r in s.records):
+        return None
+    return {t for t in range(1, len(s)) if s.extra(t - 1, "respawn_latch") is True}
+
+
 WEAPON_RAISING, WEAPON_DROPPING = 1, 2      # bg_public.h weaponstate_t
 
 
@@ -160,8 +173,11 @@ def oracle_fir(s: Stream, P, cfg: dict) -> list[Firing]:
     """The shared FIR oracle, with ``self.ammo_mag`` set to ``self.ammo_reserve`` (the
     weapon's one pool), so a dry weapon is not read as a jammed one, and set to 0 before
     each step on which the game cannot fire for a shipped reason: the respawn latch
-    (``respawn_latched``) or a weapon change in progress (``switching``)."""
-    blocked = respawn_latched(s) | switching(s)
+    (``latch_flagged`` from the game's own flag under C1 of 2026-11-07, or
+    ``respawn_latched`` on a stream without the flag) or a weapon change in progress
+    (``switching``)."""
+    lat = latch_flagged(s)
+    blocked = (respawn_latched(s) if lat is None else lat) | switching(s)
     recs = []
     for r in s.records:
         o = dict(r["obs"])

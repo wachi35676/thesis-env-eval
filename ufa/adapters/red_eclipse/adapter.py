@@ -330,7 +330,11 @@ class RedEclipseAdapter(Adapter):
                       "reload_active": (bool(raw["reload"]) if "reload" in raw else None),
                       "phase": {"name": _gamestate_name(raw.get("gamestate")), "index": None},
                       # remaining spawn protection, seconds (clientstate::protect, game.h)
-                      "spawn_protect_s": (float(raw["protect"]) / 1000.0 if "protect" in raw else None)},
+                      "spawn_protect_s": (float(raw["protect"]) / 1000.0 if "protect" in raw else None),
+                      # amendment E3 (2026-11-06): the game's own primary trigger state and the
+                      # selected weapon's weapwaited at the step end (None on an older hook)
+                      "primary_held": (bool(raw["pheld"]) if "pheld" in raw else None),
+                      "weapon_ready": (bool(raw["wready"]) if "wready" in raw else None)},
         }
 
     def _items(self, raw: dict[str, Any]) -> list[dict[str, Any]]:

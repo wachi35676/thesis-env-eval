@@ -133,10 +133,29 @@ def oracle_dmg(s: Stream, P: Params, cfg: dict) -> list[Firing]:
     ``hp_drop_vs_amount`` (cfg ``checks`` must list it): the target actor's health drop
         over the step equals the summed ``damage_dealt`` amounts naming it, within
         ``damage_tol``, unless it died or respawned.
+
+    Per game cfg keys added by a dated amendment (Red Eclipse, 2026-11-06, ruling B2).
+    Absent, the behaviour above is unchanged.
+    ``weapon_from_event`` (E1): every hit, the agent's included, is judged against the
+        weapon the event itself names (``detail.weapon``); the step start weapon is used
+        only when the event names none.
+    ``regen_tick`` (E5): the health drop may also equal the summed amount minus one
+        regeneration quantum, min(params ``regen.quantum``, params ``spawn.hp_max`` minus
+        the start health), when a tick was due inside the step, that is when the target
+        was not hurt (no ``damage_dealt`` naming it) during the last params
+        ``regen.delay_s`` minus one control step before the step started. A tick only
+        makes the drop smaller, so this cannot hide extra damage.
     """
     checks = cfg.get("checks", ["amount_vs_table"])
     ev = cfg.get("event", "damage_dealt")
     dt = tol(P, cfg, "damage_tol", 0.0)
+    w_from_event = bool(cfg.get("weapon_from_event", False))
+    regen_tick = bool(cfg.get("regen_tick", False))
+    if regen_tick:
+        r_q = float(P.need("regen.quantum"))
+        r_delay = float(P.need("regen.delay_s"))
+        hp_max = float(P.need("spawn.hp_max"))
+    last_pain: dict[Any, float] = {}
     out: list[Firing] = []
     for t in range(1, len(s)):
         evs = s.events(t, ev)
@@ -147,7 +166,11 @@ def oracle_dmg(s: Stream, P: Params, cfg: dict) -> list[Firing]:
                     continue
                 src = e.get("source")
                 d = e.get("detail") if isinstance(e.get("detail"), Mapping) else {}
-                w = s.weapon_at_start(t) if src == AGENT else d.get("weapon")
+                if w_from_event:
+                    w = d.get("weapon") if d.get("weapon") is not None else (
+                        s.weapon_at_start(t) if src == AGENT else None)
+                else:
+                    w = s.weapon_at_start(t) if src == AGENT else d.get("weapon")
                 if w is None:
                     continue
                 vals = _dmg_values(P, w)
@@ -178,11 +201,21 @@ def oracle_dmg(s: Stream, P: Params, cfg: dict) -> list[Firing]:
                 if h0 is None or h1 is None or h1 > h0:
                     continue
                 total = sum(float(e["amount"]) for e in es)
-                if abs((h0 - h1) - total) > dt:
+                allowed = [total]
+                if regen_tick:
+                    lp = last_pain.get(tid)
+                    if lp is None or s.time(t - 1) - lp >= r_delay - (s.time(t) - s.time(t - 1)) - 1e-9:
+                        allowed.append(total - min(r_q, max(0.0, hp_max - h0)))
+                if all(abs((h0 - h1) - a) > dt for a in allowed):
                     srcs = sorted({str(e.get("source")) for e in es})
                     body = es[0].get("source") if len(srcs) == 1 else None
+                    extra = {"regen_allowed": allowed[1:]} if regen_tick else {}
                     out.append(_f(s, t, body, "hp_drop_vs_amount", target=tid, hp_drop=h0 - h1,
-                                  amount=total, damage_tol=dt))
+                                  amount=total, damage_tol=dt, **extra))
+        if regen_tick:
+            for e in evs:
+                if e.get("target") is not None:
+                    last_pain[e["target"]] = s.time(t)
     return out
 
 
@@ -246,10 +279,22 @@ def oracle_fir(s: Stream, P: Params, cfg: dict) -> list[Firing]:
         event amount when it counts shots).
     cfg ``direction``: "slow", "fast" or "both" (default). ``fire_margin`` default 1.0.
     cfg ``switch_grace_s`` (default 0): time after a weapon change that is skipped.
+
+    Per game cfg keys added by a dated amendment (Red Eclipse, 2026-11-06, ruling B2).
+    Absent, the behaviour above is unchanged.
+    ``held_path`` (E3): a dotted observation path to the game's own trigger state. The
+        hold also needs it True at steps t-1 and t.
+    ``ready_path`` (E3): a dotted observation path to the game's own "selected weapon has
+        finished its wait" flag. The hold also needs it True at step t-1.
+    ``held_weapon_shots_only`` (E4): a ``weapon_fired`` event counts as a shot only when
+        its ``detail.weapon`` is the held weapon (events that name no weapon still count).
     """
     direction = cfg.get("direction", "both")
     margin = tol(P, cfg, "fire_margin", 1.0)
     grace = float(cfg.get("switch_grace_s", 0.0))
+    held_path = cfg.get("held_path")
+    ready_path = cfg.get("ready_path")
+    held_only = bool(cfg.get("held_weapon_shots_only", False))
     out: list[Firing] = []
     hold_t0: float | None = None
     last_shot: float | None = None
@@ -267,7 +312,20 @@ def oracle_fir(s: Stream, P: Params, cfg: dict) -> list[Firing]:
                    and s.extra(t, "reload_active") is not True
                    and m0.get("weapon") == m1.get("weapon") and s.time(t) - last_switch > grace
                    and rf is not None and rf > 0)
-        n = _fired(s, t)
+        if holding and held_path:
+            holding = get_path(s.obs(t - 1), held_path) is True and get_path(s.obs(t), held_path) is True
+        if holding and ready_path:
+            holding = get_path(s.obs(t - 1), ready_path) is True
+        if held_only:
+            n = 0
+            for e in s.events(t, "weapon_fired", source=AGENT):
+                dd = e.get("detail") if isinstance(e.get("detail"), Mapping) else {}
+                if dd.get("weapon") is not None and dd.get("weapon") != w:
+                    continue
+                a = num(e.get("amount"))
+                n += int(a) if a is not None and a >= 1 else 1
+        else:
+            n = _fired(s, t)
         if not holding:
             hold_t0, last_shot, flagged_gap = None, None, False
             continue

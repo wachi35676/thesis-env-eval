@@ -56,6 +56,64 @@ def default_reward(prev: Mapping[str, Any] | None, obs: Mapping[str, Any]) -> fl
     return r
 
 
+def agent_credit_excluded(e: Mapping[str, Any]) -> bool:
+    """True when a damage event must not be credited to the agent: friendly, team or self
+    damage, as the adapters mark it. The same rule as ``ufa.pilot.shared._excluded`` (a unit
+    test holds the two equal); copied here so ``ufa.env`` keeps importing nothing from
+    ``ufa.pilot``."""
+    if e.get("target") == "self":
+        return True
+    d = e.get("detail")
+    if not isinstance(d, dict):
+        return False
+    if d.get("friendly") or d.get("team_hit") or d.get("team_kill") or d.get("self") is True:
+        return True
+    return d.get("kind") not in (None, "enemy")
+
+
+def agent_damage_reward(prev: Mapping[str, Any] | None, obs: Mapping[str, Any]) -> float:
+    """``default_reward`` with the damage dealt term restricted to the agent's own damage.
+
+    Added 2026-11-06 under ruling B1 (DECISION-LOG). ``default_reward`` adds every
+    ``damage_dealt`` event whatever its source, and some adapters (Red Eclipse,
+    ``hook/ufa_hook.cpp`` ``ufa_hook_damage``) emit bot on bot damage as ``damage_dealt``
+    with a bot as the source. Here a ``damage_dealt`` event earns +0.01 per point only when
+    its source is ``"self"`` and ``agent_credit_excluded`` is false (no friendly, team or
+    self damage), matching ``shared_reward``. The kill, death and damage taken terms are
+    exactly those of ``default_reward``. ``default_reward`` itself is unchanged, since it is
+    frozen with the per-game pilots trained on it."""
+    r = 0.0
+    for e in obs.get("events", []):
+        t, amt = e.get("type"), e.get("amount") or 0.0
+        if t == "kill" and e.get("source") == "self":
+            r += 1.0 if not (isinstance(e.get("detail"), dict) and e["detail"].get("friendly")) else -1.0
+        elif t == "death":
+            r -= 1.0
+        elif t == "damage_dealt":
+            if e.get("source") == "self" and not agent_credit_excluded(e):
+                r += 0.01 * float(amt)
+        elif t == "damage_taken":
+            r -= 0.01 * float(amt)
+    return r
+
+
+#: Per-game pilot rewards selectable by name (``ufa.pilot.ppo.make_env_factory``).
+REWARDS: dict[str, Callable[[Mapping[str, Any] | None, Mapping[str, Any]], float]] = {
+    "ufa.env.default_reward": default_reward,
+    "ufa.env.agent_damage_reward": agent_damage_reward,
+}
+REWARD_ALIASES: dict[str, str] = {"default": "ufa.env.default_reward",
+                                  "agent_damage": "ufa.env.agent_damage_reward"}
+
+
+def reward_by_name(name: str) -> tuple[str, Callable[[Mapping[str, Any] | None, Mapping[str, Any]], float]]:
+    """``(full name, function)`` for a reward name or alias; raises on an unknown name."""
+    full = REWARD_ALIASES.get(name, name)
+    if full not in REWARDS:
+        raise ValueError(f"unknown reward {name!r}; known {sorted(REWARDS) + sorted(REWARD_ALIASES)}")
+    return full, REWARDS[full]
+
+
 def _num(x: Any, scale: float = 1.0) -> float:
     try:
         v = float(x)
