@@ -91,8 +91,19 @@ class BallpointBreachAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "connect_timeout": 120.0, "log_path": None,
-                       "port_block": PORT_BLOCK, **(config or {})}
-        if not (DIST / "index.html").exists():
+                       "port_block": PORT_BLOCK, "hook_dir": None, "dist_root": None, "ufa_bugs": [],
+                       "bug_obs": False, **(config or {})}
+        # Bug tools (ufa/bugs, rollout 2026-11-08). All keys default to the shipped behaviour:
+        # ``hook_dir`` runs another copy of hook/ (the bug tools' copy, whose driver also passes
+        # UFA_BUGS into the page URL and answers an ``eval`` read); ``dist_root`` serves another
+        # build (the patched or sabotage copy's dist); ``ufa_bugs`` is the single guard list,
+        # given to the driver as the environment variable UFA_BUGS (empty: no variable);
+        # ``bug_obs`` adds read-only observation facts after each step (needs that driver).
+        hook_dir = Path(self.config["hook_dir"]) if self.config.get("hook_dir") else HOOK
+        dist = Path(self.config["dist_root"]) if self.config.get("dist_root") else DIST
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        self._bug_obs = bool(self.config.get("bug_obs"))
+        if self.config.get("dist_root") is None and not (DIST / "index.html").exists():
             subprocess.run([sys.executable, str(HOOK / "apply_hook.py"), "apply"], check=True)
         edge = next((p for p in EDGE_CANDIDATES if Path(p).exists()), None)
         node = shutil.which("node")
@@ -118,9 +129,9 @@ class BallpointBreachAdapter(Adapter):
              "--use-angle=swiftshader", "--window-size=960,540", "about:blank"],
             log_path=log)
         drv = self._procs.start(
-            [node, str(HOOK / "driver.mjs"), "--dist", str(DIST), "--hook", str(HOOK),
+            [node, str(hook_dir / "driver.mjs"), "--dist", str(dist), "--hook", str(hook_dir),
              "--http", str(http_port), "--cdp", str(cdp_port), "--ctl", str(ctl_port)],
-            cwd=HOOK, log_path=log)
+            cwd=hook_dir, log_path=log, env=({"UFA_BUGS": ",".join(bugs)} if bugs else None))
         self._ch = JsonLineChannel.connect(
             "127.0.0.1", ctl_port, timeout=float(self.config["connect_timeout"]), io_timeout=60.0,
             alive=lambda: drv.poll() is None)  # the Edge launcher stub may exit 0 and hand over to its real browser process; the driver exits when CDP closes
@@ -134,7 +145,26 @@ class BallpointBreachAdapter(Adapter):
         self._steps = 0
         self._done = False
         self._last = self._to_canonical(raw)
+        self._add_bug_obs(self._last)
         return self._last
+
+    def _add_bug_obs(self, obs: dict[str, Any]) -> None:
+        """``bug_obs``: read-only facts for the bug oracles. ``reload_active`` from the
+        weapon phase the hook already reports; the grapple state and the supply points read
+        from the game object through the bug tools' driver (``eval``, no write)."""
+        if not getattr(self, "_bug_obs", False):
+            return
+        ex = obs.setdefault("extra", {})
+        ex["reload_active"] = ex.get("weapon_phase") == "reloading"
+        r = self._call({"cmd": "eval", "expr": (
+            "(()=>{const g=window.__UFA_GAME__;return {grapple:!!g.grapple.active,"
+            "supplies:g.supplies.supplies.map(s=>({id:s.point.id,kind:s.point.kind,"
+            "p:[s.point.position.x,s.point.position.y,s.point.position.z],cd:s.cooldown,"
+            "rs:s.point.respawnSeconds}))};})()")})
+        ex["grapple_active"] = bool(r.get("grapple"))
+        ex["supplies"] = [{"id": u["id"], "kind": u["kind"], "pos": [float(u["p"][0]), float(-u["p"][2]), float(u["p"][1])],
+                           "game_pos": u["p"], "available": float(u["cd"]) <= 0, "cooldown": u["cd"],
+                           "respawn_s": u["rs"]} for u in r.get("supplies", [])]
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         if self._done and self._last is not None:
@@ -155,6 +185,7 @@ class BallpointBreachAdapter(Adapter):
         raw = self._call({"cmd": "step", "action": action.to_dict(), "turn": turn, "pitch": pitch})
         self._steps += 1
         self._last = self._to_canonical(raw)
+        self._add_bug_obs(self._last)
         self._done = self._last["episode"]["done"]
         return self._last, self._last["events"]
 
@@ -192,7 +223,8 @@ class BallpointBreachAdapter(Adapter):
         return make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "reload", "use", "next_weapon"],
-            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+            obs={**({"extra.reload_active": "authoritative"} if self.config.get("bug_obs") else {}),
+                 "self.pos": "authoritative", "self.yaw_deg": "authoritative",
                  "self.pitch_deg": "authoritative", "self.vel": "authoritative",
                  "self.hp": "authoritative", "self.weapon": "authoritative",
                  "self.ammo_mag": "authoritative", "self.ammo_reserve": "authoritative",

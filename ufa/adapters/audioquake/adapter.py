@@ -88,6 +88,9 @@ class AudioQuakeAdapter(Adapter):
                        "connect_timeout": 60.0, "render": False, **(config or {})}
         if not BINARY.exists():
             raise RuntimeError(f"hooked binary missing: run python ufa/adapters/audioquake/hook/apply.py apply ({BINARY})")
+        # Ruling H20 (2), 2026-11-10: config "engine" (a WSL path) selects a private engine build, the
+        # one with the observation only item list (bugs/make_h20.py), and config "item_list" (default
+        # off) asks it for the list. Both absent, the launch and every observation are as before.
         for _ in range(10):                       # memory guard (brief): >= 6 GB, never < 4 GB
             if _mem_free_gb() >= 6.0:
                 break
@@ -104,9 +107,13 @@ class AudioQuakeAdapter(Adapter):
         env["UFA_PORT"] = str(port)
         if self.config["render"]:
             env["UFA_RENDER"] = "1"
-        data = win_to_wsl_path(DATA)
+        if self.config.get("item_list"):
+            env["UFA_ITEMS"] = "1"
+        # Injected-bug builds (ufa/adapters/audioquake/bugs, rollout 2026-11-08): config "data_dir"
+        # (a WSL path) selects a build's own data directory. Absent, the launch is exactly as before.
+        data = str(self.config["data_dir"]) if self.config.get("data_dir") else win_to_wsl_path(DATA)
         proc = self._procs.start(
-            [win_to_wsl_path(BINARY), "-basedir", data, "-game", "oq", "-nosound", "-nocdaudio",
+            [str(self.config.get("engine") or win_to_wsl_path(BINARY)), "-basedir", data, "-game", "oq", "-nosound", "-nocdaudio",
              "-width", str(VID_W), "-height", str(VID_H), "-window",
              "-ip", "127.0.0.1", "-port", str(port),     # UDP sockets on loopback, in our block
              "+set", "cl_writecfg", "0"],
@@ -115,6 +122,16 @@ class AudioQuakeAdapter(Adapter):
                                            timeout=float(self.config["connect_timeout"]),
                                            io_timeout=60.0, alive=lambda: proc.poll() is None)
         self._raw("C " + str(self.config["mode"]))
+        if self.config.get("bugs_bits") is not None:
+            # the UFA_BUGS guard list as a bit mask on the user cvar ufa_bugs, which the QuakeC
+            # reads once per map load in worldspawn. Sent before the first map load.
+            bits = self.config["bugs_bits"]
+            mask = 0
+            for cid in self.config.get("ufa_bugs") or []:
+                if cid not in bits:
+                    raise RuntimeError(f"no guard bit for armed id {cid!r}")
+                mask |= 1 << int(bits[cid])
+            self._raw(f"C set ufa_bugs {mask}")
         # The first map after launch goes through the full connect path; every later one is a
         # reconnect, which consumes a different number of frames (and rand() calls). Burn the
         # first so that all real episodes share one path and the same seed replays exactly.
@@ -177,7 +194,8 @@ class AudioQuakeAdapter(Adapter):
             obs={"self.pos": A, "self.yaw_deg": A, "self.pitch_deg": A, "self.vel": A,
                  "self.hp": A, "self.armor": A, "self.weapon": A, "self.ammo_reserve": A,
                  "self.alive": A, "self.fov_deg": A, "actors": A, "actors.los": A,
-                 "events": "derived"},
+                 "events": "derived",
+                 **({"extra.items": A} if self.config.get("item_list") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
             eye_height=22.0, aspect=VID_W / VID_H, look=True, target_height=4.0,
@@ -266,13 +284,28 @@ class AudioQuakeAdapter(Adapter):
             "episode": {"done": done, "reason": "intermission" if done else None},
             "extra": {"map": raw.get("map"), "sv_time": raw.get("sv_time"),
                       "frags": None if s is None else s.get("frags"),
-                      "items": None if s is None else s.get("items"),
+                      **({"items": self.item_rows(raw), "item_bits": None if s is None else s.get("items")}
+                         if self.config.get("item_list") else
+                         {"items": None if s is None else s.get("items")}),
                       "ammo": None if s is None else s.get("ammo"),
                       "units": "quake", "control_step": self._steps,
                       "eye_height_now": self._last_eye,
                       "frags_no_victim": raw.get("frags_no_victim"),
                       "frames_per_step": FRAMES_PER_STEP},
         }
+
+
+    @staticmethod
+    def item_rows(raw: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """Ruling H20 (2): the engine hook's item list as contract 1.3 ``extra.items`` rows. id is
+        the edict number, kind the QuakeC classname, available the hook's av flag (solid is
+        SOLID_TRIGGER). respawn_s is null: the interval is a constant in each QuakeC touch
+        function, so it comes from params ``items.<kind>.respawn_s``. While the list is on the
+        player's own item bit field moves to ``extra.item_bits``."""
+        return [{"id": int(r["id"]), "kind": str(r.get("c") or ""),
+                 "pos": [float(v) for v in r["pos"]], "available": bool(r.get("av")),
+                 "respawn_s": None}
+                for r in raw.get("it") or [] if isinstance(r, dict)]
 
 
 ADAPTER_CLASS = AudioQuakeAdapter

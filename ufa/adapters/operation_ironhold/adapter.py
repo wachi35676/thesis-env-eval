@@ -196,15 +196,30 @@ class OperationIronholdAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._bugs: list[str] = []
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "width": 1280, "height": 720,
                        "boot_timeout": 180.0, "log_path": None, **(config or {})}
-        self._manifest = apply_hook.apply()
+        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
+        # game (the hook-only, patched or sabotage tree of an armed set) instead of the default
+        # working copy, which is then neither rebuilt nor touched. ``ufa_bugs`` is the single
+        # guard list, delivered to the page in the URL (``&ufa_bugs=a,b``) before the game boots.
+        # Both absent or empty: the launch and every URL are exactly as before.
+        src_root = self.config.get("src_root")
+        self._bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        if src_root:
+            serve_dir = Path(src_root)
+            if not (serve_dir / "index.html").exists():
+                raise RuntimeError(f"src_root has no index.html: {serve_dir}")
+            self._manifest = {"src_root": str(serve_dir)}
+        else:
+            self._manifest = apply_hook.apply()
+            serve_dir = apply_hook.WORK_SRC
         lo, hi = PORT_BLOCK
         self._http_port = find_free_port(lo, hi)
-        handler = functools.partial(_Handler, directory=str(apply_hook.WORK_SRC))
+        handler = functools.partial(_Handler, directory=str(serve_dir))
         self._httpd = http.server.ThreadingHTTPServer(("127.0.0.1", self._http_port), handler)
         threading.Thread(target=self._httpd.serve_forever, daemon=True).start()
         cdp_port = find_free_port(self._http_port + 1, hi)
@@ -249,6 +264,8 @@ class OperationIronholdAdapter(Adapter):
         cdp = self._need()
         self._nav += 1
         qs = f"?seed={int(seed) & 0xFFFFFFFF}&n={self._nav}"
+        if getattr(self, "_bugs", None):
+            qs += "&ufa_bugs=" + ",".join(self._bugs)
         cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{self._http_port}/index.html{qs}"})
         deadline = time.monotonic() + float(self.config["boot_timeout"])
         while True:

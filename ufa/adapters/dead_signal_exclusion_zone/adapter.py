@@ -147,18 +147,29 @@ class DeadSignalAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"width": 1280, "height": 720, "connect_timeout": 90.0,
-                       "max_steps": 0, "log_dir": str(WORK / "logs"), **(config or {})}
-        if not (DIST / "index.html").exists():
-            raise RuntimeError(f"hooked build missing: run hook/apply_hook.py apply && build ({DIST})")
+                       "max_steps": 0, "log_dir": str(WORK / "logs"), "dist_root": None,
+                       "ufa_bugs": [], "port_block": None, "bug_obs": False, **(config or {})}
+        # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
+        # ``dist_root`` serves another build folder (the patched or sabotage copy's dist-ufa);
+        # ``ufa_bugs`` is the single guard list, delivered to the page as the URL parameter
+        # ``ufa_bugs`` that the GUARD support block reads once at boot (empty: URL unchanged);
+        # ``port_block`` moves the ports; ``bug_obs`` adds read-only observation facts
+        # (extra.reload_active) read from the game state after each step.
+        dist = Path(self.config["dist_root"]) if self.config.get("dist_root") else DIST
+        self._dist = dist
+        self._bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        self._bug_obs = bool(self.config.get("bug_obs"))
+        if not (dist / "index.html").exists():
+            raise RuntimeError(f"hooked build missing: run hook/apply_hook.py apply && build ({dist})")
         memory_guard()
-        lo, hi = PORT_BLOCK
+        lo, hi = tuple(self.config.get("port_block") or PORT_BLOCK)
         http_port = find_free_port(lo, hi)
         cdp_port = find_free_port(http_port + 1, hi)
         logs = Path(self.config["log_dir"])
         logs.mkdir(parents=True, exist_ok=True)
         self._procs = ProcessGroup(label=self.name)
         self._procs.start([sys.executable, "-m", "http.server", str(http_port), "--bind", "127.0.0.1",
-                           "-d", str(DIST)], cwd=DIST, log_path=logs / "http.log")
+                           "-d", str(dist)], cwd=dist, log_path=logs / "http.log")
         # A fresh profile per launch: a just-closed Edge can hold the old profile's lock for a
         # moment, and a second Edge on a locked profile aborts (ProcessSingleton), which broke
         # close-and-relaunch. Old profiles of this adapter are removed first.
@@ -175,7 +186,8 @@ class DeadSignalAdapter(Adapter):
             "--disable-component-update", "--disable-background-timer-throttling",
             "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
             "--mute-audio", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
-            f"http://127.0.0.1:{http_port}/index.html?ufa"], log_path=logs / "edge.log")
+            f"http://127.0.0.1:{http_port}/index.html?ufa"
+            + ("&ufa_bugs=" + ",".join(self._bugs) if self._bugs else "")], log_path=logs / "edge.log")
         deadline = time.monotonic() + float(self.config["connect_timeout"])
         ws_url = None
         while time.monotonic() < deadline and ws_url is None:
@@ -210,7 +222,7 @@ class DeadSignalAdapter(Adapter):
         self.http_port, self.cdp_port = http_port, cdp_port
 
     def reset(self, seed: int) -> dict[str, Any]:
-        raw = self._js(f"__UFA.reset({int(seed) & 0xFFFFFFFF})")
+        raw = self._js(self._wrap(f"__UFA.reset({int(seed) & 0xFFFFFFFF})"))
         self._t0 = raw["tick"]
         self._mt0 = float(raw["mission"]["time"])
         self._prev_ws = dict(raw["weaponStats"])
@@ -220,7 +232,7 @@ class DeadSignalAdapter(Adapter):
         return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        raw = self._js(f"__UFA.step({json.dumps(action.to_dict())}, {TICKS_PER_STEP})")
+        raw = self._js(self._wrap(f"__UFA.step({json.dumps(action.to_dict())}, {TICKS_PER_STEP})"))
         self._steps += 1
         obs = self._to_canonical(raw)
         ms = int(self.config.get("max_steps") or 0)
@@ -254,7 +266,8 @@ class DeadSignalAdapter(Adapter):
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use",
                      "next_weapon"],
-            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+            obs={**({"extra.reload_active": "authoritative"} if self.config.get("bug_obs") else {}),
+                 "self.pos": "authoritative", "self.yaw_deg": "authoritative",
                  "self.pitch_deg": "authoritative", "self.vel": "authoritative",
                  "self.hp": "authoritative", "self.armor": "authoritative",
                  "self.weapon": "authoritative", "self.ammo": "authoritative",
@@ -270,6 +283,14 @@ class DeadSignalAdapter(Adapter):
                    "when the held state differs. Turn and pitch are applied as a rate over the 8 ticks."))
 
     # ------------------------------------------------------------------ internals
+    def _wrap(self, expr: str) -> str:
+        """With ``bug_obs`` the same evaluation also reads the active weapon's reload phase
+        (read only, after the call returns, so the simulation is not touched)."""
+        if not getattr(self, "_bug_obs", False):
+            return expr
+        return ("(() => { const r = " + expr + "; const w = __UFA.game.weapons.active; "
+                "r.ufaReload = w ? w.reloadPhase !== 'none' : null; return r; })()")
+
     def _js(self, expr: str) -> dict[str, Any]:
         if self._cdp is None:
             raise RuntimeError("adapter not launched")
@@ -334,6 +355,7 @@ class DeadSignalAdapter(Adapter):
                 # Only the rifle is auto (config.ts WEAPONS); pistol and shotgun fire once per
                 # press (WeaponSystem.ts semiBuffer on consumeFire), so the aim macro must click.
                 "fire_needs_release": raw["weapon"] != "rifle",
+                **({"reload_active": raw.get("ufaReload")} if "ufaReload" in raw else {}),
             },
         }
 

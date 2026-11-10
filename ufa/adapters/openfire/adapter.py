@@ -94,6 +94,7 @@ class OpenFireAdapter(Adapter):
         self._prev: dict[str, Any] | None = None
         self._last_raw: dict[str, Any] | None = None
         self._tick0 = 0
+        self._boot: tuple[list, list] | None = None
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -102,6 +103,27 @@ class OpenFireAdapter(Adapter):
                        "connect_timeout": 120.0, "log_path": None, **(config or {})}
         if not self._mod:
             self._mod = _load_bridge_env()
+        # ufa/bugs rollout (2026-11-09). "runtime" points this adapter's own copy of the
+        # frozen bridge module at a game tree (the frozen tooling's own RUNTIME rebinding,
+        # as bridges/openfire/arcade/arcade_env.py does, in this process only). "ufa_bugs"
+        # (cause ids) is translated by "bug_numbers" into the frozen bug numbers and handed
+        # to the frozen OpenFireEnv(bugs=...), the frozen tooling's only arming route.
+        # "s3_raw" puts the bridge's raw state in extra.s3_raw, with the reset state's
+        # instrument notes and bug events prepended to the first step (as arcade_lane.py
+        # does), so the frozen detectors can be run over the stream. With none of these
+        # keys the adapter behaves exactly as before.
+        bugs: list[int] = []
+        ids = list(self.config.get("ufa_bugs") or [])
+        if ids:
+            if not self.config.get("runtime"):
+                raise RuntimeError("ufa_bugs needs a runtime tree")
+            nums = self.config.get("bug_numbers") or {}
+            missing = [i for i in ids if str(i) not in nums]
+            if missing:
+                raise RuntimeError(f"no frozen bug number for {missing}")
+            bugs = [int(nums[str(i)]) for i in ids]
+        if self.config.get("runtime"):
+            self._mod.RUNTIME = Path(self.config["runtime"])
         if not Path(self._mod.GODOT).exists():
             raise FileNotFoundError(f"Godot binary missing: {self._mod.GODOT}")
         if not (Path(self._mod.RUNTIME) / "bridge" / "of_bridge.gd").exists():
@@ -121,7 +143,7 @@ class OpenFireAdapter(Adapter):
             env.__init__(
                 port=port, seed=int(seed), mode=self.config["mode"], map_path=self.config["map"],
                 bots=int(self.config["bots"]), skill=float(self.config["skill"]),
-                action_repeat=8, bugs=(), log_path=self.config["log_path"], quiet=True,
+                action_repeat=8, bugs=tuple(bugs), log_path=self.config["log_path"], quiet=True,
                 connect_timeout=float(self.config["connect_timeout"]))
         finally:
             if getattr(env, "_proc", None) is not None:
@@ -132,6 +154,7 @@ class OpenFireAdapter(Adapter):
 
     def reset(self, seed: int) -> dict[str, Any]:
         raw = self._env.reset(int(seed))          # rebuilds the world with this seed
+        self._boot = ([dict(e) for e in raw.get("instr") or []], [dict(e) for e in raw.get("bug_events") or []])
         self._latch = False                       # the bridge clears its latches on reset
         self._prev = None
         self._tick0 = int(raw.get("tick", 0))     # canonical tick counts from the reset obs
@@ -145,6 +168,13 @@ class OpenFireAdapter(Adapter):
         raw = self._env.step(a)
         obs = self._to_canonical(raw, [])
         obs["extra"]["openfire_action"] = a
+        if self.config.get("s3_raw"):
+            r = dict(raw)
+            if self._boot is not None:
+                r["instr"] = self._boot[0] + list(raw.get("instr") or [])
+                r["bug_events"] = self._boot[1] + list(raw.get("bug_events") or [])
+                self._boot = None
+            obs["extra"]["s3_raw"] = r
         return obs, obs["events"]
 
     def close(self) -> None:

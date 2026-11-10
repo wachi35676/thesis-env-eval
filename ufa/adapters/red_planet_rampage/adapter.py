@@ -66,17 +66,32 @@ class RedPlanetRampageAdapter(Adapter):
         self._map = str(cfg.get("map", MAPS[0]))
         if self._map not in MAPS:
             raise ValueError(f"unknown map {self._map!r}, shipped arenas are {MAPS}")
-        apply_mod = _load_apply()
-        exe = apply_mod.ensure()
+        bugs = [str(b) for b in (cfg.get("ufa_bugs") or [])]
+        tree = cfg.get("tree")
+        if tree:
+            # armed-set build copy (bugs/build_tree.py), rollout 2026-11-08. The default runtime
+            # below is used, and left untouched, whenever no tree is given.
+            tree_p = Path(str(tree))
+            exe = tree_p / "game" / "Red Planet Rampage.exe"
+            if not exe.exists():
+                raise RuntimeError(f"tree {tree_p} is not built (run bugs/build_tree.py)")
+            log = tree_p / "player.log"
+        else:
+            if bugs:
+                raise RuntimeError("ufa_bugs needs a patched tree (config key 'tree')")
+            apply_mod = _load_apply()
+            exe = apply_mod.ensure()
+            log = Path(apply_mod.WORK) / "player.log"
         _memory_guard()
         port = find_free_port(*PORT_BLOCK)
         net_port = find_free_port(port + 1, PORT_BLOCK[1])
-        log = Path(apply_mod.WORK) / "player.log"
         argv = [str(exe), "-batchmode", "-logFile", str(log), "-screen-fullscreen", "0",
                 "-screen-width", str(SHOT_SIZE[0]), "-screen-height", str(SHOT_SIZE[1])]
         self._procs = ProcessGroup(label=self.name)
-        pop = self._procs.start(argv, cwd=str(exe.parent),
-                                env={"UFA_PORT": str(port), "UFA_NET_PORT": str(net_port)})
+        env = {"UFA_PORT": str(port), "UFA_NET_PORT": str(net_port)}
+        if tree:
+            env["UFA_BUGS"] = ",".join(bugs)      # read once by UfaBugs; empty means nothing armed
+        pop = self._procs.start(argv, cwd=str(exe.parent), env=env)
         self._ch = JsonLineChannel.connect("127.0.0.1", port, timeout=float(cfg.get("connect_timeout", 180)),
                                            io_timeout=float(cfg.get("io_timeout", 300)),
                                            alive=lambda: pop.poll() is None)

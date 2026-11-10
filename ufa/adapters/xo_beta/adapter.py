@@ -20,6 +20,7 @@ import math
 import os
 import shutil
 import time
+from pathlib import Path
 from typing import Any, Mapping
 
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
@@ -48,18 +49,27 @@ class XoBetaAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "neocity", "difficulty": "hard", "max_steps": 0,
-                       "boot_timeout": 120.0, "log_path": None, "skip_drop": False, "auto_sprint": False, **(config or {})}
+                       "boot_timeout": 120.0, "log_path": None, "skip_drop": False, "auto_sprint": False,
+                       "game_root": None, "ufa_bugs": [], "port_block": None, "bug_obs": False, **(config or {})}
+        # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
+        # ``game_root`` runs the bridge from another copy of the game tree (the patched or sabotage
+        # copy); ``ufa_bugs`` is the single guard list, delivered as the environment variable
+        # UFA_BUGS (empty: no variable); ``port_block`` moves the port; ``bug_obs`` adds
+        # extra.reload_active (the bridge's own ``reloading`` flag) for the shared AMM gate.
+        game_root = Path(self.config["game_root"]) if self.config.get("game_root") else apply_hook.GAME
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         self._manifest = apply_hook.apply()
         node = shutil.which("node")
         if node is None:
             raise RuntimeError("node not found")
-        lo, hi = PORT_BLOCK
+        lo, hi = tuple(self.config.get("port_block") or PORT_BLOCK)
         self._port = find_free_port(lo, hi)
-        tsx = apply_hook.GAME / "node_modules" / "tsx" / "dist" / "cli.mjs"
+        tsx = game_root / "node_modules" / "tsx" / "dist" / "cli.mjs"
         self._procs = ProcessGroup(label=self.name)
         proc = self._procs.start(
             [node, str(tsx), "tests/ufa/ufa_bridge.ts", f"--port={self._port}"],
-            cwd=apply_hook.GAME, log_path=self.config.get("log_path"))
+            cwd=game_root, log_path=self.config.get("log_path"),
+            env=({"UFA_BUGS": ",".join(bugs)} if bugs else None))
         self._ch = JsonLineChannel.connect(
             "127.0.0.1", self._port, timeout=float(self.config["boot_timeout"]),
             io_timeout=300.0, alive=lambda: proc.poll() is None)
@@ -114,7 +124,7 @@ class XoBetaAdapter(Adapter):
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use",
                      "next_weapon"],
-            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+            obs={**({"extra.reload_active": "authoritative"} if self.config.get("bug_obs") else {}), "self.pos": "authoritative", "self.yaw_deg": "authoritative",
                  "self.pitch_deg": "authoritative", "self.vel": "authoritative",
                  "self.hp": "authoritative", "self.armor": "authoritative",
                  "self.weapon": "authoritative", "self.ammo_mag": "authoritative",
@@ -185,6 +195,7 @@ class XoBetaAdapter(Adapter):
                       "move_state": raw["move_state"], "deployed": raw["deployed"],
                       "grounded": raw["grounded"], "eye_height_now": float(raw["eye_h"]),
                       "reloading": raw["reloading"], "mag_size": raw["mag"],
+                      **({"reload_active": bool(raw["reloading"])} if self.config.get("bug_obs") else {}),
                       "slots": raw["slots"], "alive_count": raw["alive_count"],
                       "jump_gate_open": raw["gate_open"], "stats": raw["stats"],
                       "winner": raw["winner"], "agent_won": raw["agent_won"],

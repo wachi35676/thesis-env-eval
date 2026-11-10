@@ -221,9 +221,20 @@ def oracle_dmg_rule(s: Stream, P: Params, cfg: dict) -> list[Firing]:
     from the raw damage the bullet or blade delivered: min(target health before, the
     armour split of params ``weapons.<w>.armor_pen`` floored and at least 1). The raw
     value, the target's armour, helmet and health before the hit are the game's values
-    at the call (event detail). ``damage_tol`` (default 0) applies."""
+    at the call (event detail). ``damage_tol`` (default 0) applies.
+
+    cfg ``symptom`` (ruling E6 of 2026-11-07, absent means the check above, unchanged):
+    "doubled" fires only when the amount equals min(hp before, 2 x the rule value) and
+    differs from the rule (SS-DMG-01); "plus_raw" with cfg ``plus_raw`` (15 for SS-DMG-02)
+    fires only when the amount equals min(hp before, the rule applied to raw plus that
+    much) and differs from the rule. Disclosed: such an oracle names its injected value,
+    unlike Stage 3's oracles, which were defined by the game's own rule only."""
     ws = set(cfg["weapons"])
     tol = float(cfg.get("damage_tol", P.get("tolerances.damage_tol", 0.0)) or 0.0)
+    sym = cfg.get("symptom")
+    if sym not in (None, "doubled", "plus_raw"):
+        raise ValueError(f"SS_DMG_RULE symptom must be absent, 'doubled' or 'plus_raw', not {sym!r}")
+    plus = float(cfg["plus_raw"]) if sym == "plus_raw" else 0.0
     out = []
     for t in range(1, len(s)):
         for e in s.events(t, "damage_dealt", source=AGENT):
@@ -235,10 +246,22 @@ def oracle_dmg_rule(s: Stream, P: Params, cfg: dict) -> list[Firing]:
             pen = num(P.weapon(w).get("armor_pen"))
             if None in (raw, ar, hp0, amt, pen):
                 continue
-            want = min(hp0, armour_rule(raw, ar, bool(d.get("helmet_before")), str(d.get("group")), pen))
-            if abs(amt - want) > tol:
+            hm, grp = bool(d.get("helmet_before")), str(d.get("group"))
+            want = min(hp0, armour_rule(raw, ar, hm, grp, pen))
+            if not abs(amt - want) > tol:
+                continue
+            if sym is None:
                 out.append(_f(s, t, AGENT, "amount_vs_rule", weapon=w, amount=amt, expected=want, raw=raw,
                               armor_before=ar, group=d.get("group"), target=e.get("target"), damage_tol=tol))
+                continue
+            if sym == "doubled":
+                sv = min(hp0, 2.0 * armour_rule(raw, ar, hm, grp, pen))
+            else:
+                sv = min(hp0, armour_rule(raw + plus, ar, hm, grp, pen))
+            if abs(amt - sv) <= tol:
+                out.append(_f(s, t, AGENT, "amount_" + sym, weapon=w, amount=amt, expected=want, symptom=sv,
+                              raw=raw, armor_before=ar, group=d.get("group"), target=e.get("target"),
+                              damage_tol=tol))
     return out
 
 
@@ -479,6 +502,31 @@ def sab_dmg_usp(adapter: Any, obs: Mapping[str, Any], step: int) -> None:
         _run_in_tick(adapter, "if(!P.alive) return;" + _damage_js("usp", False))
 
 
+# Sabotage routes of the E6 symptom oracles (2026-11-07). Each makes an admin usp damage call
+# whose armour penetration is chosen so that the game's own damage function itself returns the
+# symptom value for the recorded raw 40 against at least 50 armour, with the cause DISARMED:
+# usp rule floor(40 x 0.505) = 20, so penetration 1.0 gives 40 = 2 x 20 ("doubled") and
+# penetration 0.68 gives floor(27.2) = 27 = floor((40 + 15) x 0.505) ("plus_raw" 15). The target
+# needs more than 40 health so the health cap cannot hide the value.
+def _damage_js_pen(pen: float) -> str:
+    return ("const v=g.actors.find(a=>a!==P&&a.alive&&a.team!==P.team&&a.hp>40&&!(a.spawnProtect>0));"
+            "if(!v) return; v.armor=Math.max(v.armor,50);"
+            f"const def=Object.assign({{}},WEAPONS['usp'],{{armorPen:{pen!r}}});"
+            "g.applyDamage(v,P,40,'chest',def,new THREE.Vector3(0,0,1),v.pos.clone().add(new THREE.Vector3(0,1.3,0)),false,false);")
+
+
+def sab_dmg_usp_doubled(adapter: Any, obs: Mapping[str, Any], step: int) -> None:
+    """SS-DMG-01 under symptom "doubled": admin usp call whose amount is twice the rule."""
+    if step in (70, 90):
+        _run_in_tick(adapter, "if(!P.alive) return;" + _damage_js_pen(1.0))
+
+
+def sab_dmg_usp_plus15(adapter: Any, obs: Mapping[str, Any], step: int) -> None:
+    """SS-DMG-02 under symptom "plus_raw" 15: admin usp call whose amount is the rule of raw + 15."""
+    if step in (70, 90):
+        _run_in_tick(adapter, "if(!P.alive) return;" + _damage_js_pen(0.68))
+
+
 def sab_dmg_knife(adapter: Any, obs: Mapping[str, Any], step: int) -> None:
     if step in (70, 90):
         _run_in_tick(adapter, "if(!P.alive) return; const kid=P.inv.knife.id;" + _damage_js("usp", True).replace("WEAPONS['usp']", "WEAPONS[kid]"))
@@ -560,9 +608,16 @@ def prepare(spec_path: str) -> dict:
     from ufa.bugs.spec import load_armed_set
     aset = load_armed_set(spec_path)
     cps = patchctl.copies(aset)
+    # the spec's hook variant (launch.config.hook_variant, absent = the default hook); the
+    # spec's hook-only copy must be that variant's copy, so patches and strip hashes are
+    # computed against the page the builds serve (2026-11-07)
+    variant = (aset.launch.get("config") or {}).get("hook_variant")
+    if Path(cps["hook_only"]).resolve() != apply_hook.work_src(variant).resolve():
+        raise RuntimeError(f"spec copies.hook_only {cps['hook_only']} is not the hook-only copy of "
+                           f"variant {variant or 'base'} ({apply_hook.work_src(variant)})")
     out = {}
     for tgt in ("patched", "sabotage"):
         root = Path(cps[tgt])
-        out[tgt + "_mirror"] = apply_hook.mirror(root)
+        out[tgt + "_mirror"] = apply_hook.mirror(root, variant)
         out[tgt] = patchctl.apply(aset, target=tgt)
     return json.loads(json.dumps(out, default=str))

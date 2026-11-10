@@ -116,12 +116,22 @@ class AlienArenaAdapter(Adapter):
         self._log = os.path.join(WORK_WIN, "logs", "server.log")
         with open(self._log, "w", encoding="ascii"):
             pass                                  # the log of the last boot only
+        # Injected-bug builds (ufa/adapters/alien_arena/bugs, rollout 2026-11-08): config "ded_path"
+        # (a WSL path) selects a build's own dedicated server binary, and "ufa_bugs" is the UFA_BUGS
+        # guard list, delivered as that environment variable. Absent, the launch is exactly as before.
         argv = list(c.get("argv_prefix") or []) + [
-            DED, "+set", "ip", "127.0.0.1", "+set", "port", str(self.net_port),
+            str(c.get("ded_path") or DED), "+set", "ip", "127.0.0.1", "+set", "port", str(self.net_port),
             "+exec", "ufa_env.cfg", "+map", str(c["map"])]
         names = ",".join((BOT_NAMES * 3)[:int(c["bots"])])
         env = {"UFA_PORT": self.ctl_port, "UFA_SEED": max(1, int(seed)), "UFA_BOTS": names,
                "HOME": HOME}
+        if c.get("ufa_bugs") is not None:
+            env["UFA_BUGS"] = ",".join(str(x) for x in c["ufa_bugs"])
+        # Ruling H20 (2), 2026-11-10: config "item_list" (default off) asks a hook that has the
+        # observation only item list (bugs/make_h20.py) to append it to every state line. Off, or on
+        # a hook without the list, the launch and every observation are exactly as before.
+        if c.get("item_list"):
+            env["UFA_ITEMS"] = 1
         self._server = ProcessGroup("alien-arena")
         self._pop = self._server.start(argv, wsl=True, cwd=RT, env=env, log_path=self._log)
         deadline = time.monotonic() + float(c["connect_timeout"])
@@ -212,7 +222,8 @@ class AlienArenaAdapter(Adapter):
         self._inter = bool(st.get("inter"))
         evs = [make_event(EV_ROUND_START, 0, detail={"seed": int(seed), "map": self.cfg["map"]})]
         obs = self._to_canonical(st, evs)
-        obs["extra"]["items"] = self._items
+        if not self.cfg.get("item_list"):
+            obs["extra"]["items"] = self._items
         return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -256,8 +267,17 @@ class AlienArenaAdapter(Adapter):
             ev.append(make_event(EV_DEATH, t, source=k if kind == "enemy" else None, target=me,
                                  amount=float(st["d_deaths"]), detail={"kind": kind, "mod": mod, "cn": cn}))
         if st.get("d_pick"):
-            ev.append(make_event(EV_PICKUP, t, target=me, amount=float(st["d_pick"]),
-                                 detail=st.get("pick")))
+            if self.cfg.get("item_list"):
+                # contract 1.3 shape (ufa/README.md): the taker in source, the item id in target and
+                # detail.item_id. One event per step as before; detail.item_ids lists every id taken.
+                ids = [int(i) for i in (st.get("pid") or [])]
+                ev.append(make_event(EV_PICKUP, t, source=me, target=ids[0] if ids else me,
+                                     amount=float(st["d_pick"]),
+                                     detail={"kind": st.get("pick"), "item_id": ids[0] if ids else None,
+                                             "item_ids": ids}))
+            else:
+                ev.append(make_event(EV_PICKUP, t, target=me, amount=float(st["d_pick"]),
+                                     detail=st.get("pick")))
         if "alive" in st:
             alive = bool(st["alive"])
             if alive and self._was_alive is False:
@@ -308,8 +328,20 @@ class AlienArenaAdapter(Adapter):
             "extra": {"map": self.cfg.get("map"), "server_frame": st.get("f"),
                       "eye_height_now": float(src["vh"]) if "vh" in src else EYE_HEIGHT,
                       "fov_h_deg": fov, "score": src.get("score"),
-                      "onground": bool(src.get("ground"))},
+                      "onground": bool(src.get("ground")),
+                      **({"items": self.item_rows(st)} if self.cfg.get("item_list") else {})},
         }
+
+    @staticmethod
+    def item_rows(st: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """Ruling H20 (2): the hook's item list as contract 1.3 ``extra.items`` rows. id is the
+        edict number, kind the classname, available the hook's av flag. respawn_s is null: the
+        interval is a constant in each pickup function, not an entity field, so it comes from
+        params ``items.<kind>.respawn_s``."""
+        return [{"id": int(r["id"]), "kind": str(r.get("c") or ""),
+                 "pos": [float(v) for v in r["pos"]], "available": bool(r.get("av")),
+                 "respawn_s": None}
+                for r in st.get("it") or [] if isinstance(r, dict)]
 
     # ---------------------------------------------------------------- scripted aimer
     @staticmethod
@@ -394,7 +426,8 @@ class AlienArenaAdapter(Adapter):
                  "self.ammo_mag": "absent", "self.ammo_reserve": "authoritative",
                  "self.alive": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "derived", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "authoritative"},
+                 "actors.los": "authoritative", "events": "authoritative",
+                 **({"extra.items": "authoritative"} if self.cfg.get("item_list") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,

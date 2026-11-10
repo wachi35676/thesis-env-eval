@@ -104,6 +104,21 @@ class OpenQuartzAdapter(Adapter):
         lo, hi = self.config.get("port_block", PORT_BLOCK)
         port = find_free_port(lo, hi)
         run_wsl(f"rm -rf {USERDIR}; mkdir -p {USERDIR}", timeout=30)
+        # Bug injection (rollout 2026-11-08): ``progs_dir`` names a WSL directory whose
+        # progs.dat (a QuakeC build of the armed-set copy) is placed in the user game
+        # directory, where DarkPlaces loads it before the paks. Absent, the shipped progs run.
+        self.progs_sha256 = None
+        if self.config.get("progs_dir"):
+            pd = str(self.config["progs_dir"]).rstrip("/")
+            r = run_wsl(f"mkdir -p {USERDIR}/id1 && cp {pd}/progs.dat {USERDIR}/id1/progs.dat && "
+                        f"sha256sum {USERDIR}/id1/progs.dat", timeout=60)
+            self.progs_sha256 = (r.stdout.split() or [None])[0]
+            if not self.progs_sha256:
+                raise RuntimeError(f"progs_dir has no progs.dat: {pd}")
+        # The single guard list UFA_BUGS reaches the QuakeC as the cvar ufa_bugs, set once on
+        # the command line and only when something is armed (an empty list adds nothing).
+        bugs = [str(x) for x in (self.config.get("ufa_bugs") or [])]
+        bug_args = ["+set", "ufa_bugs", ",".join(bugs)] if bugs else []
         self._procs = ProcessGroup(label=self.name)
         self._xvfb = Xvfb(int(self.config.get("display", XVFB_DISPLAY)), self._procs,
                           width=VID_W, height=VID_H)
@@ -112,14 +127,21 @@ class OpenQuartzAdapter(Adapter):
         env.update({"UFA_PORT": str(port), "LIBGL_ALWAYS_SOFTWARE": "1"})
         if self.config["render"]:
             env["UFA_RENDER"] = "1"
+        # Ruling H20 (2), 2026-11-10: config "engine" (a WSL path) selects the private engine build with the
+        # observation only item list (tools/h20_dp_engine.py), and config "item_list" (default off) asks it
+        # for the list. Both absent, the launch and every observation are exactly as before.
+        if self.config.get("item_list"):
+            env["UFA_ITEMS"] = "1"
         base, binary = win_to_wsl_path(BASEDIR), win_to_wsl_path(BINARY)
         if run_wsl(f"test -x {MIRROR}/openquartz-ufa-glx", timeout=60).returncode == 0:
             base, binary = MIRROR, f"{MIRROR}/openquartz-ufa-glx"
+        if self.config.get("engine"):
+            binary = str(self.config["engine"])
         proc = self._procs.start(
             [binary, "-openquartz", "-basedir", base, "-userdir", USERDIR, "-nosound",
              "-nocdaudio", "-window", "-width", str(VID_W), "-height", str(VID_H),
              "+set", "vid_fullscreen", "0", "+set", "port", str(GAME_UDP_PORT),
-             "+maxplayers", str(int(self.config["maxplayers"]))],
+             "+maxplayers", str(int(self.config["maxplayers"])), *bug_args],
             wsl=True, env=env, cwd=base, log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
@@ -183,6 +205,16 @@ class OpenQuartzAdapter(Adapter):
             self._procs = None
         self._xvfb = None
 
+    @staticmethod
+    def item_rows(raw: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """Ruling H20 (2): the engine hook's item list as contract 1.3 ``extra.items`` rows. id is
+        the edict number, kind the QuakeC classname, available the hook's av flag (solid is
+        SOLID_TRIGGER). respawn_s is null: the interval comes from params ``items.<kind>``. While
+        the list is on, the player's own item bit field moves to ``extra.item_bits``."""
+        return [{"id": int(r["id"]), "kind": str(r.get("c") or ""),
+                 "pos": [float(v) for v in r["pos"]], "available": bool(r.get("av")), "respawn_s": None}
+                for r in raw.get("it") or [] if isinstance(r, dict)]
+
     def capabilities(self) -> dict[str, Any]:
         A = "authoritative"
         return make_capabilities(
@@ -190,7 +222,8 @@ class OpenQuartzAdapter(Adapter):
             actions=["move", "turn", "pitch", "fire", "jump", "next_weapon"],
             obs={"self.pos": A, "self.yaw_deg": A, "self.pitch_deg": A, "self.vel": A,
                  "self.hp": A, "self.hp_max": A, "self.armor": A, "self.weapon": A, "self.ammo_reserve": A,
-                 "self.alive": A, "self.fov_deg": A, "actors": A, "actors.los": A, "events": "derived"},
+                 "self.alive": A, "self.fov_deg": A, "actors": A, "actors.los": A, "events": "derived", "extra.score": A,
+                 **({"extra.items": A} if self.config.get("item_list") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
             eye_height=22.0, aspect=VID_W / VID_H, look=True, target_height=TARGET_HEIGHT,
@@ -269,7 +302,10 @@ class OpenQuartzAdapter(Adapter):
             "extra": {"map": raw.get("map"), "sv_time": raw.get("sv_time"), "rng": raw.get("rng"),
                       "edicts": raw.get("edicts"),
                       "frags": None if s is None else s.get("frags"),
-                      "items": None if s is None else s.get("items"),
+                      # contract 1.3: the game's own frag counter, as the scoreboard keeps it
+                      "score": {"self": None if s is None else s.get("frags"), "kills": None, "teams": None},
+                      **({"items": self.item_rows(raw), "item_bits": None if s is None else s.get("items")}
+                         if self.config.get("item_list") else {"items": None if s is None else s.get("items")}),
                       "ammo": None if s is None else s.get("ammo"),
                       "classname": None if s is None else s.get("cn"),
                       "eye_height_now": None if s is None else s.get("view_ofs"),

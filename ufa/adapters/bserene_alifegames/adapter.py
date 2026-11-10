@@ -49,7 +49,20 @@ class BsereneAdapter(Adapter):
         lo, hi = self.config["port_block"]
         port = find_free_port(lo, hi)
         self._procs = ProcessGroup(label=self.name)
-        proc = self._procs.start([str(EXE)], cwd=GAME_DIR, env={"UFA_PORT": str(port)},
+        # Bug injection (rollout 2026-11-08), both keys absent by default so the default run is
+        # unchanged. ufa_bugs is the armed cause list, delivered as UFA_BUGS (comma separated) and
+        # read once by the guarded build. exe_path runs a private bug build's Game_ufa.exe
+        # (ufa/adapters/bserene_alifegames/bugs/build_tree.sh) from the same game folder.
+        env = {"UFA_PORT": str(port)}
+        bugs = self.config.get("ufa_bugs")
+        if isinstance(bugs, (list, tuple)):
+            bugs = ",".join(str(b) for b in bugs)
+        if bugs:
+            env["UFA_BUGS"] = str(bugs)
+        exe = Path(self.config["exe_path"]) if self.config.get("exe_path") else EXE
+        if not exe.exists():
+            raise FileNotFoundError(f"{exe} is missing")
+        proc = self._procs.start([str(exe)], cwd=GAME_DIR, env=env,
                                  log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),

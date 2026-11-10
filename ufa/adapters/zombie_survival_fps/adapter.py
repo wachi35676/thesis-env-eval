@@ -130,7 +130,18 @@ class ZombieSurvivalAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"width": 1280, "height": 720, "connect_timeout": 120.0,
                        "max_steps": 0, "log_dir": str(WORK / "logs"), **(config or {})}
-        if not (GAME / "vendor" / "ufa_hook.js").exists():
+        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the game
+        # (the hook-only, patched or sabotage tree of an armed set) instead of the default working
+        # copy; its Edge profiles then live beside that copy, so the default folder is not touched.
+        # ``ufa_bugs`` is the single guard list, delivered in the page URL (``&ufa_bugs=a,b``)
+        # before script.js runs. Both absent or empty: the launch and the URL are exactly as before.
+        src_root = self.config.get("src_root")
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        game_dir = Path(src_root) if src_root else GAME
+        run_dir = (game_dir.parent / "run") if src_root else WORK
+        if src_root and "log_dir" not in (config or {}):
+            self.config["log_dir"] = str(run_dir / "logs")
+        if not (game_dir / "vendor" / "ufa_hook.js").exists():
             raise RuntimeError("hook not applied: run hook/apply_hook.py apply")
         memory_guard()
         lo, hi = PORT_BLOCK
@@ -140,10 +151,11 @@ class ZombieSurvivalAdapter(Adapter):
         logs.mkdir(parents=True, exist_ok=True)
         self._procs = ProcessGroup(label=self.name)
         self._procs.start([sys.executable, "-m", "http.server", str(http_port), "--bind", "127.0.0.1",
-                           "-d", str(GAME)], cwd=GAME, log_path=logs / "http.log")
-        for old in WORK.glob("edge-profile-*"):
+                           "-d", str(game_dir)], cwd=game_dir, log_path=logs / "http.log")
+        run_dir.mkdir(parents=True, exist_ok=True)
+        for old in run_dir.glob("edge-profile-*"):
             shutil.rmtree(old, ignore_errors=True)
-        profile = WORK / f"edge-profile-{cdp_port}-{os.getpid()}-{int(time.time() * 1000)}"
+        profile = run_dir / f"edge-profile-{cdp_port}-{os.getpid()}-{int(time.time() * 1000)}"
         self._profile = profile
         w, h = int(self.config["width"]), int(self.config["height"])
         edge = self._procs.start([
@@ -155,7 +167,8 @@ class ZombieSurvivalAdapter(Adapter):
             "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
             "--mute-audio", "--autoplay-policy=no-user-gesture-required",
             "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
-            f"http://127.0.0.1:{http_port}/index.html?ufa"], log_path=logs / "edge.log")
+            f"http://127.0.0.1:{http_port}/index.html?ufa" + ("&ufa_bugs=" + ",".join(bugs) if bugs else "")],
+            log_path=logs / "edge.log")
         deadline = time.monotonic() + float(self.config["connect_timeout"])
         ws_url = None
         while time.monotonic() < deadline and ws_url is None:

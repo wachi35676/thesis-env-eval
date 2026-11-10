@@ -1,0 +1,99 @@
+{
+  "game": "vortex_arena",
+  "_source": "Vortex Arena release v0.1.1-alpha (tag 0acdbff). Balance values from the shipped data file data/core.pk3dir/bal-wep-xonotic.cfg and balance-xonotic.cfg in the release, code values from the tag checkout D:/fps-slr/adapters/work/R15601/src. Every value below is a shipped value, a pilot rule value with its carry-over stated, or a unit conversion (ROLLOUT-RULES-2026-11-08 section 3).",
+  "weapons": {
+    "_source": "data/core.pk3dir/bal-wep-xonotic.cfg (line numbers given per value). Weapon keys are Weapon.NetName as the adapter reports self.weapon",
+    "blaster": {
+      "refire_s": {
+        "value": 0.7,
+        "source": "bal-wep-xonotic.cfg line 34, g_balance_blaster_primary_refire"
+      },
+      "damage_core": {
+        "value": 20,
+        "source": "bal-wep-xonotic.cfg line 27, g_balance_blaster_primary_damage, the splash core value; WeaponSplash.RadiusDamage line 107 never exceeds max(damage, edgedamage)"
+      },
+      "edge_damage": {
+        "value": 10,
+        "source": "bal-wep-xonotic.cfg line 29, g_balance_blaster_primary_edgedamage"
+      },
+      "lifetime_s": {
+        "value": 5,
+        "source": "bal-wep-xonotic.cfg line 32, g_balance_blaster_primary_lifetime (the value the VA-FIR-01 defect reads by mistake)"
+      },
+      "ammo": {
+        "value": 0,
+        "source": "the blaster has no ammunition type (Blaster.cs, AmmoType None)"
+      }
+    },
+    "vortex": {
+      "damage_core": {
+        "value": 80,
+        "source": "bal-wep-xonotic.cfg line 352, g_balance_vortex_primary_damage; Vortex.cs Attack lines 320 to 332 scale it by charge at most 1 (g_balance_vortex_charge_limit 1, line 336)"
+      },
+      "ammo": {
+        "value": 6,
+        "source": "bal-wep-xonotic.cfg line 349, g_balance_vortex_primary_ammo"
+      }
+    },
+    "devastator": {
+      "damage_core": {
+        "value": 80,
+        "source": "bal-wep-xonotic.cfg line 430, g_balance_devastator_damage"
+      },
+      "ammo": {
+        "value": 4,
+        "source": "bal-wep-xonotic.cfg line 428, g_balance_devastator_ammo"
+      }
+    }
+  },
+  "score": {
+    "_source": "Deathmatch.cs line 200 (ENEMY FRAG: attacker.ScoreFrags += 1), read by the rollout extension as extra.score.self",
+    "per_kill": 1,
+    "counter": "self"
+  },
+  "powerups": {
+    "_source": "balance-xonotic.cfg",
+    "strength_damage": {
+      "value": 3,
+      "source": "balance-xonotic.cfg line 236, g_balance_powerup_strength_damage"
+    },
+    "strength_time_s": {
+      "value": 30,
+      "source": "balance-xonotic.cfg line 238, g_balance_powerup_strength_time"
+    }
+  },
+  "spawn": {
+    "_source": "SpawnSystem.ApplyStartLoadout. Checked by the custom oracle VA_SPAWN_STATE on the spawn record the rollout probe takes at the end of PutPlayerInServer, not by the shared SPW oracle (an armour item or a self hit inside the respawn step would move the observed values)",
+    "hp": {
+      "value": 100,
+      "source": "balance-xonotic.cfg line 23, g_balance_health_start"
+    },
+    "armor": {
+      "value": 0,
+      "source": "balance-xonotic.cfg line 24, g_balance_armor_start"
+    },
+    "weapons": {
+      "value": [
+        "blaster"
+      ],
+      "source": "SpawnSystem.cs line 128, DefaultLoadout = { \"blaster\" }"
+    }
+  },
+  "hull": {
+    "_source": "the player hull height (maxs z) standing and crouched",
+    "stand_maxs_z": {
+      "value": 45,
+      "source": "MovementParameters.cs line 299 PlayerMaxs (16, 16, 45), also SpawnSystem.cs line 87"
+    },
+    "crouch_maxs_z": {
+      "value": 25,
+      "source": "PlayerPhysics.cs line 94 CrouchMaxs (16, 16, 25)"
+    }
+  },
+  "tolerances": {
+    "_source": "strictest defaults of ufa/bugs/API.md section 2, none loosened",
+    "damage_tol": 0,
+    "event_lag_steps": 0,
+    "fire_margin": 1.0
+  }
+}

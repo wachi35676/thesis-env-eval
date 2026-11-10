@@ -60,11 +60,23 @@ class SystemHazardAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         cfg = dict(config or {})
         self._nographics = bool(cfg.get("nographics", False))
-        apply_mod = _load_apply()
-        exe = apply_mod.ensure()
+        bugs = [str(b) for b in (cfg.get("ufa_bugs") or [])]
+        tree = cfg.get("tree")
+        if tree:
+            # armed-set build copy (bugs/build_tree.py), rollout 2026-11-08. The default runtime
+            # below is used, and left untouched, whenever no tree is given.
+            work = Path(str(tree))
+            exe = work / "game" / "SystemHazard_Gold.exe"
+            if not exe.exists():
+                raise RuntimeError(f"tree {work} is not built (run bugs/build_tree.py)")
+        else:
+            if bugs:
+                raise RuntimeError("ufa_bugs needs a patched tree (config key 'tree')")
+            apply_mod = _load_apply()
+            exe = apply_mod.ensure()
+            work = Path(apply_mod.WORK)
         _memory_guard()
         port = find_free_port(*PORT_BLOCK)
-        work = Path(apply_mod.WORK)
         data = work / "persist"
         (data / "Data" / "Slots").mkdir(parents=True, exist_ok=True)
         argv = [str(exe), "-batchmode", "-logFile", str(work / "player.log"),
@@ -75,6 +87,8 @@ class SystemHazardAdapter(Adapter):
         env = {"UFA_PORT": str(port), "UFA_DATA": str(data)}
         if cfg.get("armed_start"):
             env["UFA_ARMED_START"] = "1"
+        if tree:
+            env["UFA_BUGS"] = ",".join(bugs)      # read once by UfaBugs; empty means nothing armed
         self._procs = ProcessGroup(label=self.name)
         pop = self._procs.start(argv, cwd=str(exe.parent), env=env)
         self.pid = pop.pid

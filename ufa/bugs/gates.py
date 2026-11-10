@@ -22,9 +22,26 @@ not go, Addendum M) are cfg keys accepted by every event-based gate:
     min_dist, max_dist   distance from the agent to the event's target actor (obs units)
     min_self_speed       the agent's own speed at the step (obs units per game second)
     crouched     True or False: the agent's crouch state must match
+    head         True or False: the event's ``detail.head`` flag (the game's own
+                 headshot flag, as the adapter reports it) must match. An event with no
+                 such flag, or a gate with no event, fails. Added 2026-11-07 (ruling D4,
+                 Sandstorm R3), absent from every earlier spec, so no earlier gate changes
+    min_target_hspeed  the event's ``detail.target_hspeed`` (the victim's horizontal speed
+                 at the call, as the adapter's hook records it) strictly above this
+    max_contact_s      the event's ``detail.contact_s`` (game seconds since the target
+                 entered the agent's line of sight, as the hook records it) at or below this
+    min_att_dist       the event's ``detail.att_dist`` (attacker to victim distance at the
+                 kill call, as the hook records it) at or above this. These three read ONE
+                 value the hook records at the very call the guarded patch reads, and fail
+                 when the event lacks it. Added 2026-11-07 (rulings E4 and E5, Sandstorm R1,
+                 R2 and R4), absent from every earlier spec, so no earlier gate changes
     min_count    qualifying events needed (default 1), counted ...
     window_s     ... within this many game seconds (sliding), and/or
     same_life    ... within one life of the agent (default False)
+    window_on    "step" (default, the step's game time) or "event": ``window_s`` is measured
+                 on each event's own ``detail.gtime`` (the game time of the call), the clock
+                 a guard inside the call uses. An event without it does not qualify. Added
+                 2026-11-07 (ruling E5, Sandstorm R1)
 
 Standard library only.
 """
@@ -82,12 +99,37 @@ def _target_dist(s: Stream, t: int, target: Any) -> float | None:
     return None if me is None or p is None else dist(me, p)
 
 
+_DETAIL_KEY = {"min_target_hspeed": "target_hspeed", "max_contact_s": "contact_s", "min_att_dist": "att_dist"}
+
+
+def _detail_num(e: Mapping[str, Any] | None, key: str) -> float | None:
+    """A finite number from an event's ``detail``, else None (booleans are not numbers)."""
+    d = None if e is None else e.get("detail")
+    if not isinstance(d, Mapping):
+        return None
+    v = d.get(key)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    v = float(v)
+    return v if v == v and v not in (float("inf"), float("-inf")) else None
+
+
 def _passes_filters(s: Stream, t: int, e: Mapping[str, Any] | None, cfg: Mapping[str, Any]) -> bool:
     ws = cfg.get("weapons")
     if ws is not None and str(s.weapon_at_start(t)) not in {str(w) for w in ws}:
         return False
     if cfg.get("crouched") is not None and bool(s.me(t).get("crouched")) != bool(cfg["crouched"]):
         return False
+    if cfg.get("head") is not None:
+        d = None if e is None else e.get("detail")
+        if not isinstance(d, Mapping) or not isinstance(d.get("head"), bool) or d["head"] != bool(cfg["head"]):
+            return False
+    for key, op in (("min_target_hspeed", "gt"), ("max_contact_s", "le"), ("min_att_dist", "ge")):
+        if cfg.get(key) is not None:
+            x = _detail_num(e, _DETAIL_KEY[key])
+            lim = float(cfg[key])
+            if x is None or not (x > lim if op == "gt" else x <= lim if op == "le" else x >= lim):
+                return False
     if cfg.get("min_self_speed") is not None:
         v = s.speed(t)
         if v is None or v < float(cfg["min_self_speed"]):
@@ -103,10 +145,12 @@ def _passes_filters(s: Stream, t: int, e: Mapping[str, Any] | None, cfg: Mapping
     return True
 
 
-def _count_passes(s: Stream, hits: list[int], cfg: Mapping[str, Any]) -> list[int]:
+def _count_passes(s: Stream, hits: list[int], cfg: Mapping[str, Any],
+                  times: list[float] | None = None) -> list[int]:
     """Given steps with one qualifying event each (repeats allowed), return the steps at
     which ``min_count`` qualifying events have occurred within ``window_s`` and/or one
-    life (``same_life``)."""
+    life (``same_life``). ``times`` (one per hit), when given, are the clock for
+    ``window_s`` instead of the steps' game time (``window_on`` "event")."""
     k = int(cfg.get("min_count", 1))
     win = cfg.get("window_s")
     same_life = bool(cfg.get("same_life", False))
@@ -116,8 +160,10 @@ def _count_passes(s: Stream, hits: list[int], cfg: Mapping[str, Any]) -> list[in
         if lo < 0:
             continue
         t0 = hits[lo]
-        if win is not None and s.time(t) - s.time(t0) > float(win):
-            continue
+        if win is not None:
+            span = (times[n] - times[lo]) if times is not None else (s.time(t) - s.time(t0))
+            if span > float(win):
+                continue
         if same_life and (s.life_id(t0) is None or s.life_id(t0) != s.life_id(t)):
             continue
         out.append(t)
@@ -126,16 +172,26 @@ def _count_passes(s: Stream, hits: list[int], cfg: Mapping[str, Any]) -> list[in
 
 def _agent_event_steps(s: Stream, types: Any, cfg: Mapping[str, Any], *,
                        need_live_target: bool = False) -> list[int]:
+    on = cfg.get("window_on", "step")
+    if on not in ("step", "event"):
+        raise ValueError(f"window_on must be 'step' or 'event', not {on!r}")
     hits: list[int] = []
+    times: list[float] = []
     for t in range(1, len(s)):
         for e in s.events(t, types, source=AGENT):
             if need_live_target and e.get("target") is not None:
                 a = s.actor(t - 1, e.get("target"))
                 if a is not None and a.get("alive") is False:
                     continue
-            if _passes_filters(s, t, e, cfg):
-                hits.append(t)
-    return _count_passes(s, hits, cfg)
+            if not _passes_filters(s, t, e, cfg):
+                continue
+            if on == "event":
+                gt = _detail_num(e, "gtime")
+                if gt is None:
+                    continue
+                times.append(gt)
+            hits.append(t)
+    return _count_passes(s, hits, cfg, times if on == "event" else None)
 
 
 # ================================================================== combinators

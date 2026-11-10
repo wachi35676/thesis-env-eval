@@ -30,6 +30,10 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, a) => {
 const WORK = path.resolve(args.work);
 const PORT = Number(args.port);
 const IDLE_S = Number(args['idle-timeout'] ?? 60);
+// Rollout 2026-11-08 (bug injection): `--bugs-obs 1` adds observation-only fields for the
+// bug oracles (hit detail hp_before and hp_after, pickup detail item_id, extra.ufa_x).
+// Without the flag every reply is exactly as before.
+const BUGS_OBS = args['bugs-obs'] === '1';
 
 register(new URL('./loader.mjs', import.meta.url), { data: { work: WORK } });
 
@@ -85,6 +89,8 @@ function instrument(r) {
     if (before === null) return;
     const dealt = Math.min(before, amount);
     if (attacker && attacker.id === AGENT_ID && victim.id !== AGENT_ID) {
+      if (BUGS_OBS) ev('hit', { source: 'self', target: actorId(victim), amount, detail: { weapon: weaponId, headshot, hp_before: before, hp_after: victim.health } });
+      else
       ev('hit', { source: 'self', target: actorId(victim), amount, detail: { weapon: weaponId, headshot } });
       ev('damage_dealt', { source: 'self', target: actorId(victim), amount: dealt, detail: { weapon: weaponId, headshot } });
     }
@@ -123,6 +129,8 @@ function instrument(r) {
   };
   r.broadcast = function (type, payload, except = null) {
     if (type === P.S2C.PICKUP && payload?.taken && payload.by === AGENT_ID) {
+      if (BUGS_OBS) ev('pickup', { source: 'self', target: 'self', amount: C.HEALTH_PACK_HEAL, detail: { kind: 'health_pack', index: payload.index, item_id: payload.index } });
+      else
       ev('pickup', { target: 'self', amount: C.HEALTH_PACK_HEAL, detail: { kind: 'health_pack', index: payload.index } });
     }
     return proto.broadcast.call(this, type, payload, except);
@@ -295,7 +303,7 @@ function observe() {
   }
   const s = agent;
   const done = roundOver || room.phase === P.PHASE.SCOREBOARD;
-  return {
+  const out = {
     tick, game_time_s: (clockMs - EPOCH) / 1000,   // the hook's virtual Date.now, which every shipped timer reads
     self: {
       pos: canonPos(lp.alive ? lp.pos : s.pos),
@@ -325,6 +333,19 @@ function observe() {
       room_clock_s: room.tickCount * ROOM_TICK_MS / 1000,
     },
   };
+  if (BUGS_OBS) {
+    out.extra.ufa_x = {
+      items: room.map.healthPacks.map((pk) => ({
+        id: pk.index, kind: 'health_pack', pos: canonPos(pk.pos),
+        available: (room.pickups?.get(pk.index)?.takenUntil ?? 0) === 0,
+        respawn_s: C.HEALTH_PACK_RESPAWN_MS / 1000,
+      })),
+      overlap: lp.alive ? COL.playerOverlapsAny(lp.pos, lp.height, lp.radius, solids) : null,
+      spawn_protected_until: s.spawnProtectedUntil,
+      clock_ms: clockMs - EPOCH,
+    };
+  }
+  return out;
 }
 
 // Raw game-frame state for a renderer (screenshot only).

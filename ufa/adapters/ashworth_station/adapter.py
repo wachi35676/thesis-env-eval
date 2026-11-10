@@ -201,11 +201,22 @@ class AshworthStationAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"casual": False, "max_steps": 0, "width": 1280, "height": 720,
-                       "boot_timeout": 120.0, "log_path": None, **(config or {})}
+                       "boot_timeout": 120.0, "log_path": None, "src_root": None, "ufa_bugs": [],
+                       **(config or {})}
         self._manifest = apply_hook.apply()
+        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
+        # game (hook-only, patched or sabotage) instead of the default working copy, which is
+        # never written by the bug tools. ``ufa_bugs`` is the single guard list. When it is
+        # non-empty it is set as window.UFA_BUGS by a CDP script that runs before any page
+        # script on every load. When it is empty nothing is injected, so the served page is
+        # byte for byte the one the hook-only build serves.
+        root = Path(self.config["src_root"]) if self.config.get("src_root") else apply_hook.WORK_SRC
+        if not (root / "index.html").exists():
+            raise RuntimeError(f"src_root has no index.html: {root}")
+        self._bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         lo, hi = PORT_BLOCK
         self._http_port = find_free_port(lo, hi)
-        handler = functools.partial(_Handler, directory=str(apply_hook.WORK_SRC))
+        handler = functools.partial(_Handler, directory=str(root))
         self._httpd = http.server.ThreadingHTTPServer(("127.0.0.1", self._http_port), handler)
         threading.Thread(target=self._httpd.serve_forever, daemon=True).start()
         cdp_port = find_free_port(self._http_port + 1, hi)
@@ -246,6 +257,9 @@ class AshworthStationAdapter(Adapter):
         self._cdp.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
         self._cdp.call("Emulation.setDeviceMetricsOverride",
                        {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
+        if self._bugs:
+            self._cdp.call("Page.addScriptToEvaluateOnNewDocument",
+                           {"source": "window.UFA_BUGS=Object.freeze(" + json.dumps(self._bugs) + ");"})
 
     def reset(self, seed: int) -> dict[str, Any]:
         cdp = self._need()
@@ -333,7 +347,9 @@ class AshworthStationAdapter(Adapter):
                  "self.hp": "authoritative", "self.weapon": "authoritative",
                  "self.ammo_mag": "authoritative", "self.ammo_reserve": "authoritative",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "authoritative"},
+                 "actors.los": "authoritative", "events": "authoritative",
+                 "extra.score": "authoritative", "extra.reload_active": "authoritative",
+                 "extra.phase": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=EYE, look=True, target_height=TARGET_HEIGHT, aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
@@ -371,6 +387,13 @@ class AshworthStationAdapter(Adapter):
             events.append(make_event(ev["type"], int(ev["frame"]), ev.get("source"), ev.get("target"),
                                      None if ev.get("amount") is None else float(ev["amount"]),
                                      ev.get("detail")))
+            if ev["type"] == "round_end" and isinstance(ev.get("detail"), dict) and "wave" in ev["detail"]:
+                # Derived (rollout 2026-11-08): the hook emits round_end when the game's own wave
+                # state goes from fighting to intermission, which needs every zombie of the wave
+                # dead. Only the agent's fire() can kill a zombie in this game (damageEnemy and
+                # killEnemy have no other caller), so the clear is the agent's own objective step.
+                events.append(make_event("objective", int(ev["frame"]), "self", None, None,
+                                         {"kind": "wave_cleared", "wave": ev["detail"]["wave"]}))
         done = gs in ("over", "won")
         reason = {"over": "death", "won": "victory"}.get(gs)
         return {
@@ -385,7 +408,13 @@ class AshworthStationAdapter(Adapter):
                      "fov_deg": float(p["fov"])},
             "actors": actors, "events": events,
             "episode": {"done": done, "reason": reason},
-            "extra": {"game_state": gs, "wave": raw["wave"], "score": raw["score"],
+            "extra": {"game_state": gs, "wave": raw["wave"],
+                      # contract 1.3 (rollout 2026-11-08): score is the game's own `score`
+                      # (index.html 2916, raised only in killEnemy), kills its stats.kills.
+                      "score": {"self": raw["score"], "kills": int(raw["kills"]), "teams": None},
+                      "score_value": raw["score"],
+                      "reload_active": bool(raw["reloading"]),
+                      "phase": {"name": raw["wave"]["state"], "index": int(raw["wave"]["num"])},
                       "kills": raw["kills"], "shots": raw["shots"], "hits": raw["hits"],
                       "train": raw["train"], "reloading": raw["reloading"],
                       "on_ground": p["onGround"], "casual": raw["casual"],

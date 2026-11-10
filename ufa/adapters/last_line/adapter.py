@@ -69,11 +69,21 @@ class LastLineAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map_id": "island", "skip_deployment": True, "disable_ai_snipers": True,
-                       "max_steps": 0, "boot_timeout": 60.0, "log_path": None, **(config or {})}
+                       "max_steps": 0, "boot_timeout": 60.0, "log_path": None, "bundle": None,
+                       "ufa_bugs": [], "port_block": None, "bug_obs": False, **(config or {})}
+        # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
+        # ``bundle`` runs another harness bundle (the patched or sabotage copy's harness.mjs);
+        # ``ufa_bugs`` is the single guard list, delivered as the environment variable UFA_BUGS
+        # that the GUARD support block reads once at start (empty: no variable is set);
+        # ``port_block`` moves the port; ``bug_obs`` adds extra.reload_active (the harness's own
+        # ``reloading`` flag, already in the raw state) for the shared AMM and FIR rules.
         self._manifest = apply_hook.apply()
-        port = find_free_port(*PORT_BLOCK)
+        bundle = Path(self.config["bundle"]) if self.config.get("bundle") else apply_hook.BUNDLE
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        env = {"UFA_BUGS": ",".join(bugs)} if bugs else None
+        port = find_free_port(*tuple(self.config.get("port_block") or PORT_BLOCK))
         self._procs = ProcessGroup(label=self.name)
-        self._proc = self._procs.start([_node(), str(apply_hook.BUNDLE), str(port)],
+        self._proc = self._procs.start([_node(), str(bundle), str(port)], env=env,
                                        cwd=str(apply_hook.WORK), log_path=self.config.get("log_path"))
         self._chan = JsonLineChannel.connect("127.0.0.1", port, timeout=float(self.config["boot_timeout"]),
                                              io_timeout=120.0, alive=lambda: self._proc.poll() is None)
@@ -122,7 +132,7 @@ class LastLineAdapter(Adapter):
         return make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "reload", "use", "next_weapon"],
-            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+            obs={**({"extra.reload_active": "authoritative"} if self.config.get("bug_obs") else {}), "self.pos": "authoritative", "self.yaw_deg": "authoritative",
                  "self.pitch_deg": "authoritative", "self.vel": "authoritative",
                  "self.hp": "authoritative", "self.armor": "authoritative",
                  "self.weapon": "authoritative", "self.ammo_mag": "authoritative",
@@ -184,6 +194,7 @@ class LastLineAdapter(Adapter):
             "actors": actors, "events": events,
             "episode": {"done": bool(raw["done"]), "reason": raw["reason"]},
             "extra": {"eye_height_now": EYE, "phase": raw["phase"], "deployment": me["dep"], "reloading": me["reloading"],
+                      **({"reload_active": bool(me["reloading"])} if self.config.get("bug_obs") else {}),
                       "kills": me["kills"], "weapon_slot": me["slot"], "map_id": ep["map_id"],
                       "map_seed": ep["map_seed"], "alive_count": ep["alive_count"], "stats": ep["stats"],
                       "safe_zone": {"center": [sz["cx"], sz["cz"]], "radius": sz["r"], "status": sz["status"],

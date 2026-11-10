@@ -1,0 +1,111 @@
+{
+ "game": "irr_chung",
+ "_note": "Every value is read from the shipped irr chung source or its shipped save. Units are game units and game seconds. Rollout 2026-11-09, rules docs/fps-expansion/ROLLOUT-RULES-2026-11-08.md section 3.",
+ "weapons": {
+  "_source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) selectweap, lines 1483 to 1492. Keys are the adapter's self.weapon (the mesh name objects/<weap>.obj)",
+  "axe": {
+   "whit": {
+    "value": 1.2,
+    "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 1483, whit=1.2"
+   }
+  },
+  "axe2": {
+   "whit": {
+    "value": 1.5,
+    "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 1484, whit=1.5"
+   }
+  },
+  "epee": {
+   "whit": {
+    "value": 0.9,
+    "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 1485, whit=0.9"
+   }
+  },
+  "marteau": {
+   "whit": {
+    "value": 1.4,
+    "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 1486, whit=1.4"
+   }
+  },
+  "masse": {
+   "whit": {
+    "value": 1.2,
+    "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 1487, whit=1.2"
+   }
+  },
+  "epee2": {
+   "whit": {
+    "value": 1.1,
+    "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 1488, whit=1.1"
+   }
+  },
+  "epee3": {
+   "whit": {
+    "value": 1.0,
+    "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 1489, whit=1.0"
+   }
+  },
+  "epee4": {
+   "whit": {
+    "value": 1.0,
+    "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 1490, whit=1.0"
+   }
+  },
+  "axe3": {
+   "whit": {
+    "value": 1.4,
+    "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 1491, whit=1.4"
+   }
+  },
+  "gun2": {
+   "whit": {
+    "value": 1.0,
+    "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 1492, whit=1.0"
+   }
+  }
+ },
+ "damage": {
+  "_source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) lines 2381 to 2393, the monster hit. typecam is 0 (first person, the canonical save) so the 50 x whit branch of line 2384 is not reached",
+  "gun_base": {
+   "value": 30.0,
+   "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 2387, monstervie -= (1.0+Rnd)*30.0*whit, taken by every gun2 hit (line 2382, weap=\"gun2\")"
+  },
+  "air_base": {
+   "value": 30.0,
+   "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 2387, the same line for a melee hit while airborne (y>ysol, line 2382)"
+  },
+  "ground_base": {
+   "value": 6.0,
+   "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 2392, monstervie -= (1.0+Rnd)*6.0*whit, a melee hit on the ground"
+  },
+  "roll_max": {
+   "value": 2.0,
+   "source": "irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) lines 2387 and 2392, the factor (1.0+Rnd) with Rnd in [0,1), so below 2 (a unit of the shipped rule)"
+  }
+ },
+ "start": {
+  "_source": "the game's start rule: the canonical save irr_chung.ini (the shipped save with the weapon drawn, ADAPTER.md 1) read at start by irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) lines 305 to 380",
+  "yaw_deg": {
+   "value": -39.0,
+   "source": "save line 5, -39, read at irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 313 as o1=(Val+36000) Mod 360 = 321 and normalised at line 2167 to -39; canonical yaw is o1 (look vector cos o1, sin o1, line 2174); the shipped exe's reset observation reads -39.0002"
+  },
+  "yaw_deg_tol": {
+   "value": 0.5,
+   "source": "the game holds the view in whole degrees (the Mod of irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) lines 2167 and 2168 converts o1 to an integer), so a start yaw within half a degree of the rule is the same game value; the hook's look vector is printed to 5 decimals (hook.c line 382)"
+  },
+  "ammo_mag": {
+   "value": 230,
+   "source": "the shipped save's munition, read at irr_chung.bas (shipped release, D:/fps-slr/games/R61954-irr-chung/bin/irr_chung, read only; the rollout hook-only tree is a byte copy) line 380; the HUD reads Munition 230 at the reset observation of the shipped exe (ADAPTER.md section 8, 230 rounds at the start)"
+  },
+  "ammo_mag_tol": {
+   "value": 0,
+   "source": "ammunition is an integer (Munition N HUD string)"
+  }
+ },
+ "tolerances": {
+  "damage_tol": {
+   "value": 0.01,
+   "source": "the hook prints each monster's health to 2 decimals (hook.c line 393, %.2f), so an amount, a difference of two printed values, carries at most 0.01 of print rounding. This is output resolution, not game slack"
+  }
+ }
+}

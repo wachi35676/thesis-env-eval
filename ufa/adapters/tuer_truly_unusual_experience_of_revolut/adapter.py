@@ -47,6 +47,7 @@ class TuerAdapter(Adapter):
         self._prev_pos: list[float] | None = None
         self._prev_t = 0.0
         self.config: dict[str, Any] = {}
+        self.relaunches = 0     # fresh-launch resets done by reset() (ruling H17)
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -66,20 +67,35 @@ class TuerAdapter(Adapter):
         self.config = {"level": "1", "preroll": 0,   # pass 3: shipped start is the default; 1 is an opt-in diagnostic
                         "draw_every": 1000000, "max_steps": 0,
                        "connect_timeout": 60.0, "boot_timeout": 240.0, **(config or {})}
-        r = run_wsl(f"test -f {MIRROR}/ufa-overlay.jar && test -x {MIRROR}/tuer/jre/bin/java && echo ok")
-        if "ok" not in r.stdout or not OVERLAY_WORK.exists():
-            subprocess.run([sys.executable, str(HERE / "hook" / "apply.py")], check=True, timeout=900)
+        # Opt-in keys of the injected-bug rollout (2026-11-09). Absent, the launch is exactly as before.
+        #   private_root  WSL folder holding a private overlay jar and HOME (a bug build, never the default mirror)
+        #   ufa_bugs      list of armed cause ids, delivered as the environment variable UFA_BUGS
+        #   step_timeout  reply timeout of one step in seconds (default 60, as before)
+        priv = self.config.get("private_root")
+        if priv:
+            r = run_wsl(f"test -f {priv}/ufa-overlay.jar && test -d {priv}/home && test -x {MIRROR}/tuer/jre/bin/java && echo ok")
+            if "ok" not in r.stdout:
+                raise RuntimeError(f"private_root {priv} is not built (needs ufa-overlay.jar, home/ and the release mirror)")
+            jar, home = f"{priv}/ufa-overlay.jar", f"{priv}/home"
+        else:
+            r = run_wsl(f"test -f {MIRROR}/ufa-overlay.jar && test -x {MIRROR}/tuer/jre/bin/java && echo ok")
+            if "ok" not in r.stdout or not OVERLAY_WORK.exists():
+                subprocess.run([sys.executable, str(HERE / "hook" / "apply.py")], check=True, timeout=900)
+            jar, home = f"{MIRROR}/ufa-overlay.jar", f"{MIRROR}/home"
         self._procs = ProcessGroup(label=self.name)
         self._xvfb = Xvfb(int(self.config.get("display", XVFB_DISPLAY)), self._procs, width=640, height=360)
         self._xvfb.start()
         port = find_free_port(*PORT_BLOCK)
-        env = {**self._xvfb.env(), "HOME": f"{MIRROR}/home", "UFA_PORT": str(port),
+        env = {**self._xvfb.env(), "HOME": home, "UFA_PORT": str(port),
                "UFA_LEVEL": str(self.config["level"]), "UFA_PREROLL": str(int(self.config["preroll"])),
                "UFA_DRAW_EVERY": str(int(self.config["draw_every"])), "LIBGL_ALWAYS_SOFTWARE": "1",
                "ALSOFT_DRIVERS": "null"}
+        bugs = self.config.get("ufa_bugs")
+        if bugs is not None:
+            env["UFA_BUGS"] = bugs if isinstance(bugs, str) else ",".join(str(b) for b in bugs)
         argv = [f"{MIRROR}/tuer/jre/bin/java", "-server", "-Xmx256m", "-XX:MaxDirectMemorySize=128M",
-                "--add-opens=java.base/java.nio=ALL-UNNAMED", f"-Duser.home={MIRROR}/home", "-Djava.net.preferIPv4Stack=true",
-                "-cp", f"{MIRROR}/ufa-overlay.jar:{MIRROR}/tuer/tuer.jar", MAIN]
+                "--add-opens=java.base/java.nio=ALL-UNNAMED", f"-Duser.home={home}", "-Djava.net.preferIPv4Stack=true",
+                "-cp", f"{jar}:{MIRROR}/tuer/tuer.jar", MAIN]
         DEV.mkdir(parents=True, exist_ok=True)
         proc = self._procs.start(argv, wsl=True, env=env, cwd=f"{MIRROR}/tuer",
                                  log_path=self.config.get("log_path", DEV / "game.log"))
@@ -96,6 +112,27 @@ class TuerAdapter(Adapter):
                                            alive=lambda: proc.poll() is None)
 
     def reset(self, seed: int) -> dict[str, Any]:
+        obs = self._reset_once(seed)
+        # Fresh-launch reset (delegated ruling 2026-11-05 item 8, applied 2026-11-09 under ruling H17).
+        # The shipped restart path can collect an item during the level load when the previous episode
+        # ended beside it (the ammunition box carry-over, pass 3 diag4.py), so the episode would start
+        # with that inventory and without that item. A fresh launch never does this. With the shipped
+        # start (preroll 0), any pickup on the reset observation therefore means the in-process reset did
+        # not give the fresh-launch state, and the adapter restarts the game process and resets again,
+        # which is the fresh-launch state by construction. Config fresh_reset=False restores the old
+        # in-process behaviour, for diagnosis only.
+        if (self.config.get("fresh_reset", True) and not int(self.config.get("preroll", 0))
+                and any(e["type"] == "pickup" for e in obs["events"])):
+            cfg = dict(self.config)
+            self.close()
+            self.launch(int(seed), cfg)
+            self.relaunches += 1
+            obs = self._reset_once(seed)
+            if any(e["type"] == "pickup" for e in obs["events"]):
+                raise RuntimeError("fresh launch reset still carried a pickup")
+        return obs
+
+    def _reset_once(self, seed: int) -> dict[str, Any]:
         raw = self._call({"cmd": "reset", "seed": int(seed) & 0x7FFFFFFF}, float(self.config["boot_timeout"]))
         self._prev_pos, self._prev_t = None, 0.0
         return self._to_canonical(raw)
@@ -106,7 +143,7 @@ class TuerAdapter(Adapter):
         msg: dict[str, Any] = {"cmd": "step", "a": a}
         if action.look is not None:     # contract 1.1: applied by the hook as a rate over 8 frames
             msg["look"] = [float(action.look[0]), float(action.look[1])]
-        obs = self._to_canonical(self._call(msg, 60.0))
+        obs = self._to_canonical(self._call(msg, float(self.config.get("step_timeout", 60.0))))
         return obs, obs["events"]
 
     def close(self) -> None:

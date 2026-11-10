@@ -1,0 +1,51 @@
+{
+  "game": "nquake",
+  "_source": "KTX ff2472f with the adapter's UFA_HOOK edits (D:/fps-slr/adapters/work/R63090/ktx, copied read only into the rollout trees), the shipped qw/ktx.cfg and matchless.cfg, and the shipped map aerowalk.bsp entity lump. Every value cites its file and line.",
+  "weapons": {
+    "shotgun": {
+      "damage": [4, 8, 12, 16, 20, 24],
+      "source_damage": "src/weapons.c line 802 int bullets = 6 and line 845 FireBullets (bullets, ...), line 717 TraceAttack (4, ...), summed per target by AddMultiDamage into one T_Damage call (lines 276 to 310). The hook's event amount is take plus save of that call (src/ufa_hook.c ufa_on_damage), which equals the damage for an integer damage",
+      "ammo_index": "shells",
+      "ammo_per_shot": 1,
+      "source_ammo": "src/weapons.c line 832, ammo_shells minus 1 per W_FireShotgun. Pool name as in the adapter's extra.ammo",
+      "refire_s": 0.5,
+      "source_refire": "shipped Quake rule attack_finished + 0.5 for the shotgun (KTX W_Attack)"
+    },
+    "super_nailgun": {
+      "damage": [18],
+      "source_damage": "src/weapons.c line 1625, superspike_touch T_Damage (..., k_yawnmode ? 16 : 18), k_yawnmode 0 in the shipped qw/ktx.cfg line 26"
+    }
+  },
+  "items_bits": {
+    "_source": "include/g_consts.h lines 86 to 113",
+    "shotgun": 1,
+    "super_nailgun": 8,
+    "armor1": 8192,
+    "quad": 4194304
+  },
+  "score": {
+    "per_kill": 1,
+    "counter": "extra.frags",
+    "source": "src/client.c line 5420, attacker frags plus 1 for a normal kill (k_dmgfrags and k_midair 0 in the shipped ktx.cfg, line 25 for k_midair)"
+  },
+  "spawn": {
+    "source": "aerowalk.bsp entity lump, the six info_player_deathmatch points (an absent angle is 0). PutClientInServer copies the spot angles (src/client.c line 1933) and places the body at the spot origin plus 1 in z (line 1925)",
+    "points": [
+      {"pos": [-224, -720, 257], "yaw": 90},
+      {"pos": [-488, 624, 265], "yaw": 270},
+      {"pos": [-224, -704, 457], "yaw": 90},
+      {"pos": [-272, 24, 41], "yaw": 270},
+      {"pos": [-320, 480, 457], "yaw": 0},
+      {"pos": [160, 128, 257], "yaw": 270}
+    ]
+  },
+  "armor": {
+    "_source": "KTX items.c armor_touch, the shipped Quake values green 0.3 and 100, yellow 0.6 and 150. aerowalk holds two item_armor1 and one item_armor2"
+  },
+  "tolerances": {
+    "damage_tol": 0,
+    "yaw_tol": 0,
+    "event_lag_steps": 0,
+    "_source": "API.md section 2 strictest defaults, nothing loosened"
+  }
+}

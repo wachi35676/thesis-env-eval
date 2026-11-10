@@ -108,11 +108,15 @@ class WarsowAdapter(Adapter):
     # ---------------------------------------------------------------- lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.cfg = {"map": "wdm2", "bots": 3, "skill": 1, "connect_timeout": 90.0, "io_timeout": 60.0,
-                    "max_steps": 0, "argv_prefix": ["setarch", "x86_64", "-R"]}
+                    "max_steps": 0, "argv_prefix": ["setarch", "x86_64", "-R"],
+                    # rollout 2026-11-08: a bug build's runtime, home and log folder (default:
+                    # the adapter's own, as before) and the injected-bug guard list, delivered
+                    # as UFA_BUGS (empty = none, the default module has no reader for it)
+                    "rt": RT, "home": TOP + "/home", "logs": TOP + "/logs", "ufa_bugs": []}
         self.cfg.update(config or {})
         self._closed = False
         os.makedirs(os.path.join(WORK_WIN, "logs"), exist_ok=True)
-        run_wsl(f"mkdir -p {TOP}/home {TOP}/logs", timeout=30, check=True)
+        run_wsl(f"mkdir -p {self.cfg['home']} {self.cfg['logs']}", timeout=30, check=True)
         self._boot(seed)
 
     def _boot(self, seed: int) -> None:
@@ -123,26 +127,32 @@ class WarsowAdapter(Adapter):
         self.net_port = find_free_port(PORT_LO + self._port_i, PORT_HI, kind="udp")
         self.ctl_port = find_free_port(self.net_port + 1, PORT_HI, kind="tcp")
         cfg = CFG.format(net_port=self.net_port, skill=c["skill"], numbots=int(c["bots"]) + 1, map=c["map"])
-        run_wsl(f"cat > {RT}/basewsw/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n", timeout=30, check=True)
+        rt, logs = str(c["rt"]), str(c["logs"])
+        run_wsl(f"cat > {rt}/basewsw/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n", timeout=30, check=True)
         args = list(c.get("argv_prefix") or []) + [
             "./wsw_server.x86_64", "+set", "fs_usehomedir", "0", "+set", "fs_usedownloadsdir", "0",
             "+exec", "ufa_env.cfg", "+map", str(c["map"])]
         # Output goes to ext4 rather than down the wsl.exe pipe.
-        cmd = f"exec {' '.join(shlex.quote(a) for a in args)} > {TOP}/logs/server.log 2>&1"
-        env = {"UFA_PORT": self.ctl_port, "UFA_SEED": max(1, int(seed)), "HOME": TOP + "/home",
-               "LD_LIBRARY_PATH": RT + "/libs", "LD_PRELOAD": PRELOAD}
+        cmd = f"exec {' '.join(shlex.quote(a) for a in args)} > {logs}/server.log 2>&1"
+        env = {"UFA_PORT": self.ctl_port, "UFA_SEED": max(1, int(seed)), "HOME": str(c["home"]),
+               "LD_LIBRARY_PATH": rt + "/libs", "LD_PRELOAD": PRELOAD}
+        if rt != RT:
+            bugs = c.get("ufa_bugs") or []
+            if isinstance(bugs, str):
+                bugs = [b for b in bugs.replace(";", ",").replace(" ", ",").split(",") if b]
+            env["UFA_BUGS"] = ",".join(str(b) for b in bugs)
         self._server = ProcessGroup("warsow")
-        self._pop = self._server.start(["bash", "-c", cmd], wsl=True, cwd=RT, env=env)
+        self._pop = self._server.start(["bash", "-c", cmd], wsl=True, cwd=rt, env=env)
         deadline = time.monotonic() + float(c["connect_timeout"])
         while time.monotonic() < deadline:          # the relay accepts early, so poll inside WSL
             if self._pop.poll() is not None:
-                raise RuntimeError(f"server exited during boot; see {TOP}/logs/server.log")
+                raise RuntimeError(f"server exited during boot; see {logs}/server.log")
             r = run_wsl(f"ss -ltn 'sport = :{self.ctl_port}' | grep -c LISTEN", timeout=20)
             if r.stdout.strip().startswith("1"):
                 break
             time.sleep(0.1)
         else:
-            raise TimeoutError(f"hook never listened; see {TOP}/logs/server.log")
+            raise TimeoutError(f"hook never listened; see {logs}/server.log")
         self._ch = JsonLineChannel.connect(
             "127.0.0.1", self.ctl_port, timeout=20.0, io_timeout=float(c["io_timeout"]),
             alive=lambda: self._pop.poll() is None)
@@ -260,7 +270,15 @@ class WarsowAdapter(Adapter):
             "episode": {"done": done, "reason": reason},
             "extra": {"map": self.cfg.get("map"), "level_frame": st.get("frame"),
                       "level_time_ms": st.get("time_ms"), "match_state": st.get("match"),
-                      "eye_height_now": float(s.get("vh", EYE_HEIGHT)), "score": s.get("score")},
+                      "eye_height_now": float(s.get("vh", EYE_HEIGHT)), "score": s.get("score"),
+                      # rollout 2026-11-08, only on a runtime with bugs/apply_obs_rollout.py
+                      **({"spawn_n": int(s["spn"]), "spawn": {"yaw": s.get("spyaw")},
+                          "multifrag_count": s.get("mfc")} if "spn" in s else {}),
+                      # rollout 2026-11-09, only on a runtime with the second group of
+                      # bugs/apply_obs_rollout.py: armour item entities placed by the map
+                      **({"items": [{"id": str(i["id"]), "kind": i.get("cls"),
+                                     "pos": [float(v) for v in i["p"]], "available": bool(i.get("av"))}
+                                    for i in st["items"]]} if "items" in st else {})},
         }
 
     # ---------------------------------------------------------------- scripted aimer

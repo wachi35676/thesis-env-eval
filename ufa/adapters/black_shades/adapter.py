@@ -98,17 +98,39 @@ class BlackShadesAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"port_block": PORT_BLOCK, "display": XVFB_DISPLAY, "mission": 0,
-                       "connect_timeout": 60.0, **(config or {})}
+                       "connect_timeout": 60.0, "work_inst": f"{WORK_WSL}/inst", "ufa_bugs": [],
+                       **(config or {})}
         lo, hi = self.config["port_block"]
         port = find_free_port(lo, hi)
         self._procs = ProcessGroup(label=self.name)
         self._xvfb = Xvfb(int(self.config["display"]), self._procs, width=WIDTH, height=HEIGHT)
+        # Rollout 2026-11-08: the display is this game's own (README port/display block). A
+        # previous launch's Xvfb can still be releasing its lock when the next launch starts,
+        # so wait up to 60 s for our own lock to clear instead of failing the cell at once.
+        # A lock whose owner pid no longer exists is stale and is removed (no process is killed).
+        n = int(self.config["display"])
+        for _ in range(30):
+            try:
+                if "busy" not in run_wsl(f"f=/tmp/.X{n}-lock; if [ -e $f ]; then p=$(tr -d ' ' < $f); "
+                           f"if [ -n \"$p\" ] && [ ! -e /proc/$p ]; then rm -f $f /tmp/.X11-unix/X{n}; echo cleared; "
+                           f"else echo busy; fi; else echo free; fi", timeout=20).stdout:
+                    break
+            except Exception:
+                break
+            time.sleep(2.0)
         self._xvfb.start()
         run_wsl(f"mkdir -p {HOME_WSL}/config {HOME_WSL}/data", timeout=20)
         env = {**self._xvfb.env(), "UFA_BS_PORT": str(port), "ALSOFT_DRIVERS": "null",
                "XDG_CONFIG_HOME": f"{HOME_WSL}/config", "XDG_DATA_HOME": f"{HOME_WSL}/data",
                "LIBGL_ALWAYS_SOFTWARE": "1"}
-        proc = self._procs.start([BINARY], cwd=WORK_WSL, env=env, wsl=True,
+        # Rollout 2026-11-08 (ufa/bugs): work_inst selects the install prefix of a build
+        # (hook-only, patched or sabotage); UFA_BUGS, the single guard list, is set only
+        # when the list is not empty, so every guarded branch takes the shipped path.
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        if bugs:
+            env["UFA_BUGS"] = ",".join(bugs)
+        binary = f"{self.config['work_inst']}/bin/blackshades"
+        proc = self._procs.start([binary], cwd=WORK_WSL, env=env, wsl=True,
                                  log_path=self.config.get("log_path"))
         # The Windows side of the WSL localhost relay accepts before the game listens and
         # then drops the socket, so a cold start must wait for the listener inside WSL.
@@ -171,7 +193,7 @@ class BlackShadesAdapter(Adapter):
             actions=["move", "turn", "pitch", "fire", "crouch", "reload", "use"],
             obs={"self.pos": auth, "self.yaw_deg": auth, "self.pitch_deg": auth,
                  "self.hp": auth, "self.fov_deg": auth, "actors": auth,
-                 "actors.los": auth, "events": "derived"},
+                 "actors.los": auth, "events": "derived", "extra.reload_active": auth},
             speed="lockstep", determinism="expected", headless=False,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=WIDTH / HEIGHT,
@@ -232,6 +254,9 @@ class BlackShadesAdapter(Adapter):
                           "eye_height_now": float(s["eye"][1]) - float(s["pos"][1]),
                           "aiming": bool(s["aiming"]), "aim_amount": s["aimamount"],
                           "reloading_s": s["reloading"],
+                          # contract 1.3: the game's own reload state (Person.cpp sets
+                          # reloading = 3 when a reload starts and counts it down)
+                          "reload_active": float(s["reloading"]) > 0,
                           # Pass 3: every weapon but the player's assault rifle fires
                           # once per press (GameTick.cpp 1593-1594); the grenade throws
                           # on release and melee whacks once per press. The rifle is

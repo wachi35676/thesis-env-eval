@@ -170,11 +170,13 @@ class _CDP:
 class _Handler(http.server.SimpleHTTPRequestHandler):
     """Serves the working copy; /assets/ comes read only from the pristine tree (1.7 GB, not copied)."""
 
+    root: Path | None = None          # bug tools: a private copy to serve instead of WORK_SRC
+
     def translate_path(self, path: str) -> str:
         p = urllib.parse.unquote(path.split("?")[0]).lstrip("/")
         if p.startswith("assets/"):
             return str(apply_hook.PRISTINE / p)
-        return str(apply_hook.WORK_SRC / p)
+        return str((self.root or apply_hook.WORK_SRC) / p)
 
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store")
@@ -224,11 +226,22 @@ class TheasisAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "width": 1280, "height": 720,
-                       "boot_timeout": 180.0, "log_path": None, **(config or {})}
+                       "boot_timeout": 180.0, "log_path": None, "src_root": None, "ufa_bugs": [],
+                       **(config or {})}
         self._manifest = apply_hook.apply()
+        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
+        # working copy (its dist/ folder; assets still come read only from the pristine tree)
+        # instead of the default working copy, which the bug tools never write. ``ufa_bugs`` is the
+        # single guard list, set as window.UFA_BUGS by a CDP script before any page script, and
+        # only when non-empty, so a disarmed page is byte for byte the hook-only page.
+        root = Path(self.config["src_root"]) if self.config.get("src_root") else apply_hook.WORK_SRC
+        if not (root / "dist" / "index.html").exists():
+            raise RuntimeError(f"src_root has no dist/index.html: {root}")
+        self._bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        handler = type("_RootHandler", (_Handler,), {"root": root})
         lo, hi = PORT_BLOCK
         self._http_port = find_free_port(lo, hi)
-        self._httpd = _Server(("127.0.0.1", self._http_port), _Handler)
+        self._httpd = _Server(("127.0.0.1", self._http_port), handler)
         threading.Thread(target=self._httpd.serve_forever, daemon=True).start()
         try:
             self._start_edge()
@@ -278,6 +291,9 @@ class TheasisAdapter(Adapter):
             self._cdp.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
             self._cdp.call("Emulation.setDeviceMetricsOverride",
                            {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
+            if getattr(self, "_bugs", None):
+                self._cdp.call("Page.addScriptToEvaluateOnNewDocument",
+                               {"source": "window.UFA_BUGS=Object.freeze(" + json.dumps(self._bugs) + ");"})
         except BaseException:
             self._stop_edge()          # never leave an Edge behind on a failed start
             raise

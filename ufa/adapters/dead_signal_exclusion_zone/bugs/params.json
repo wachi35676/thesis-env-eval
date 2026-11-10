@@ -1,0 +1,18 @@
+{
+  "game": "dead_signal_exclusion_zone",
+  "_source": "Dead Signal: Exclusion Zone commit 9805c3ef, hook-only working copy D:/fps-slr/adapters/work/R26875/game/src (pristine D:/fps-slr/games/R26875-dead-signal-exclusion-zone/src); every value is copied from the shipped TypeScript file named in its section",
+  "weapons": {
+    "_source": "src/config.ts WEAPONS (rifle lines 82 to 108, pistol 109 to 135, shotgun 136 to 162): magSize, reserveMax, startReserve; tier 0 only, since upgrades need a station purchase the action contract cannot drive (ADAPTER.md section 2)",
+    "rifle":   {"mag_size": 30, "reserve_max": 210, "start_reserve": 150},
+    "pistol":  {"mag_size": 12, "reserve_max": 96,  "start_reserve": 60},
+    "shotgun": {"mag_size": 6,  "reserve_max": 42,  "start_reserve": 30}
+  },
+  "score": {"_source": "src/core/Game.ts onKill line 634 (mission.stats.kills++ once per kill); the hook copies mission.stats into extra.stats", "per_kill": 1, "counter": "extra.stats.kills"},
+  "spawn": {"_source": "src/core/Game.ts newLoadout line 146 (slots rifle and pistol, active 0) and resetMission line 160; src/player/Vitals.ts createVitals line 16 (health PLAYER.maxHealth 100, armor startPlatesInVest 2 x plateArmor 50); rifle magSize 30 and startReserve 150 from config.ts", "hp": 100, "armor": 100, "weapon": "rifle", "ammo_mag": 30, "ammo_reserve": 150},
+  "defense": {"_source": "src/config.ts MISSION.defenseDecay line 265 (progress fraction lost per second outside the zone), used in src/mission/Contracts.ts DefenseContract.update line 23", "decay_per_s": 0.004},
+  "gravity": 17,
+  "terminal_vy": -30,
+  "_gravity_source": "src/config.ts WORLD.gravity line 15; terminal velocity -30 from src/player/Player.ts update line 130 (if (this.vel.y < -30) this.vel.y = -30)",
+  "sim": {"_source": "src/config.ts SIM_DT line 7 (1/60 s); the hook steps 8 ticks per control step (adapter.py TICKS_PER_STEP, ADAPTER.md section 4)", "dt": 0.016666666666666666, "ticks_per_step": 8},
+  "tolerances": {"_source": "strictest defaults; no slack set", "damage_tol": 0, "event_lag_steps": 0}
+}

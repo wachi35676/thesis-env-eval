@@ -17,10 +17,11 @@ from __future__ import annotations
 import math
 import os
 import subprocess
+import time
 from pathlib import Path
 from typing import Any, Mapping
 
-from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities
+from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities, run_wsl
 from ufa.contract import (STEP_S, TURN_DEG, PITCH_DEG, Action, make_event, validate_obs, wrap_deg)
 
 PORT_BLOCK = (41000, 41019)
@@ -76,17 +77,38 @@ class QuestForNothingAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"render": False, "max_steps": 0, "port_block": PORT_BLOCK,
                        "display": XVFB_DISPLAY, "connect_timeout": 60.0, "log_path": None,
-                       "debug_validate": False, **(config or {})}
+                       "debug_validate": False, "work_src": WORK_WSL + "/src", "ufa_bugs": [],
+                       **(config or {})}
         memory_guard()
         self._procs = ProcessGroup(label=self.name)
         self._xvfb = Xvfb(int(self.config["display"]), self._procs, width=WIDTH, height=HEIGHT)
+        # Rollout 2026-11-08: the display is this game's own (README port/display block). A
+        # previous launch's Xvfb can still be releasing its lock when the next launch starts,
+        # so wait up to 60 s for our own lock to clear instead of failing the cell at once.
+        # A lock whose owner pid no longer exists is stale and is removed (no process is killed).
+        n = int(self.config["display"])
+        for _ in range(30):
+            try:
+                if "busy" not in run_wsl(f"f=/tmp/.X{n}-lock; if [ -e $f ]; then p=$(tr -d ' ' < $f); "
+                           f"if [ -n \"$p\" ] && [ ! -e /proc/$p ]; then rm -f $f /tmp/.X11-unix/X{n}; echo cleared; "
+                           f"else echo busy; fi; else echo free; fi", timeout=20).stdout:
+                    break
+            except Exception:
+                break
+            time.sleep(2.0)
         self._xvfb.start()
         lo, hi = self.config["port_block"]
         port = find_free_port(lo, hi)
         env = {**self._xvfb.env(), "UFA_HOOK_PORT": str(port), "SDL_VIDEO_DRIVER": "x11",
                "SDL_AUDIO_DRIVER": "dummy", "LIBGL_ALWAYS_SOFTWARE": "1",
                "LD_LIBRARY_PATH": WORK_WSL + "/lib", **self.config.get("extra_env", {})}
-        self._proc = self._procs.start(["out/qfn"], wsl=True, cwd=WORK_WSL + "/src", env=env,
+        # Rollout 2026-11-08 (ufa/bugs): the single guard list of injected causes. An empty
+        # list sets nothing, so every guarded branch takes the shipped path. work_src selects
+        # the build tree (hook-only, patched or sabotage copy).
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        if bugs:
+            env["UFA_BUGS"] = ",".join(bugs)
+        self._proc = self._procs.start(["out/qfn"], wsl=True, cwd=str(self.config["work_src"]), env=env,
                                        log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
@@ -199,7 +221,8 @@ class QuestForNothingAdapter(Adapter):
             actors.append({"id": i, "kind": "enemy_ai", "team": "monsters",
                            "pos": native_to_canonical(mx, my, mz), "hp": float(health),
                            "alive": bool(live), "hostile": True, "los": bool(los),
-                           "aim_height": round(float(height) / 2.0, 5)})
+                           "aim_height": round(float(height) / 2.0, 5),
+                           "ai_state": name})
 
         events = []
         for etype, amount, target, ev_tick in raw["ev"]:

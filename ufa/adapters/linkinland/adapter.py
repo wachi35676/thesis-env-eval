@@ -81,10 +81,24 @@ class LinkinLandAdapter(Adapter):
         diff = self.config["difficulty"]
         level = LEVELS.get(diff, diff) if isinstance(diff, str) else int(diff)
         env = {"UFA_HOOK_PORT": str(port), "UFA_MAP": str(self.config["map"]), "UFA_LEVEL": str(level)}
+        # Bug injection (rollout 2026-11-08), both keys absent by default so the default run is
+        # unchanged. ufa_bugs is the armed cause list, delivered as UFA_BUGS (comma separated) and
+        # read once by the guarded build. classes_dir runs a private bug build's classes through
+        # bugs/run_tree.sh (hook/run.sh with a private mirror) instead of the working copy's.
+        script = WORK_WSL + "/run.sh"
+        bugs = self.config.get("ufa_bugs")
+        if isinstance(bugs, (list, tuple)):
+            bugs = ",".join(str(b) for b in bugs)
+        if bugs:
+            env["UFA_BUGS"] = str(bugs)
+        if self.config.get("classes_dir"):
+            cd = str(self.config["classes_dir"])
+            env["UFA_CLASSES"] = cd if cd.startswith("/") else win_to_wsl_path(Path(cd))
+            script = win_to_wsl_path(Path(__file__).resolve().parent / "bugs" / "run_tree.sh")
         # run.sh mirrors the working copy to the WSL disk, starts Xvfb and the game, and takes
         # Xvfb down with the game: one process group, so close needs one kill.
         self._proc = self._procs.start(
-            ["bash", WORK_WSL + "/run.sh", str(int(self.config["display"])),
+            ["bash", script, str(int(self.config["display"])),
              *[str(c) for c in self.config["cheats"]]],
             wsl=True, env=env, log_path=self.config.get("log_path"), pid_timeout=60.0)
         self._ch = JsonLineChannel.connect("127.0.0.1", port,

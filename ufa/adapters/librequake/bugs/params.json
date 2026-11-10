@@ -1,0 +1,44 @@
+{
+  "game": "librequake",
+  "_source": "LibreQuake QuakeC at commit 347cb27 (D:/fps-slr/games/R00045-librequake/src/qcsrc, read only), map lq_e0m6 entity lump in id1/pak files. Every value below cites its file and line.",
+  "weapons": {
+    "shotgun": {
+      "damage": [4, 8, 12, 16, 20, 24],
+      "source_damage": "weapons.qc line 331 FireBullets (6, ...) six pellets, line 305 TraceAttack (4, ...) four damage each, summed per target by AddMultiDamage into one T_Damage call (weapons.qc 213 to 238). Legal per call values are 4 times 1 to 6 pellets on one target",
+      "ammo_index": 0,
+      "ammo_per_shot": 1,
+      "source_ammo": "weapons.qc line 328, ammo_shells minus 1 per W_FireShotgun. Index 0 of the hook's ammo list (shells, nails, rockets, cells, hook/ufa_hook.c ufa_state)",
+      "refire_s": 0.5,
+      "source_refire": "weapons.qc line 1076, attack_finished = time + 0.5 for IT_SHOTGUN"
+    },
+    "nailgun": {
+      "damage": [9],
+      "source_damage": "weapons.qc line 839, spike_touch T_Damage (other, self, self.owner, 9)",
+      "ammo_index": 1,
+      "ammo_per_shot": 1,
+      "source_ammo": "weapons.qc line 805, ammo_nails minus 1 per W_FireSpikes"
+    }
+  },
+  "items_bits": {
+    "_source": "defs.qc lines 318 to 344",
+    "shotgun": 1,
+    "nailgun": 4,
+    "axe": 4096,
+    "armor1": 8192,
+    "armor2": 16384,
+    "quad": 4194304
+  },
+  "spawn": {
+    "yaw_deg": 90,
+    "source": "lq_e0m6 entity lump, the single info_player_start, origin 0 -3584 104, angle 90. PutClientInServer sets angles = spot.angles (client.qc line 623)"
+  },
+  "armor": {
+    "_source": "items.qc lines 403 to 429, armor_touch: green 0.3 and 100, yellow 0.6 and 150. lq_e0m6 holds one item_armor2 at 1536 -1120 128",
+    "types": {"armor1": 0.3, "armor2": 0.6}
+  },
+  "tolerances": {
+    "damage_tol": 0,
+    "yaw_tol": 0,
+    "_source": "API.md section 2 strictest defaults, nothing loosened"
+  }
+}

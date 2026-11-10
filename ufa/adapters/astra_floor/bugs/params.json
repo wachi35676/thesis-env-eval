@@ -1,0 +1,19 @@
+{
+  "game": "astra_floor",
+  "_source": "Astra Floor commit 28cf7b24, hook-only working copy D:/fps-slr/adapters/work/R15350/src (pristine D:/fps-slr/games/R15350-astra-floor); every value is copied from the shipped TypeScript file named in its section",
+  "weapons": {
+    "_source": "lib/game.ts WEAPONS (lines 189 to 233) and the G18C entry (lines 235 to 245): mag; keys are the weapon names the hook reports as self.weapon",
+    "H1 SERVICE PISTOL": {"mag_size": 12}, "AR-2 ASSAULT RIFLE": {"mag_size": 30}, "SR-3 SNIPER RIFLE": {"mag_size": 5},
+    "RPG-7": {"mag_size": 1}, "G18C MACHINE PISTOL": {"mag_size": 33}
+  },
+  "score": {"_source": "lib/game.ts damageEnemy line 2476 (state.kills++ once per kill), reported as extra.kills", "per_kill": 1, "counter": "extra.kills"},
+  "spawn": {"_source": "lib/game.ts start (lines 1878 to 1905): weapon index 0 (H1 SERVICE PISTOL), ammo = mag 12, reserve 48, health 100, armor 100 (state lines 264 to 274)", "hp": 100, "armor": 100, "weapon": "H1 SERVICE PISTOL", "ammo_mag": 12, "ammo_reserve": 48},
+  "enemies": {"_source": "lib/game.ts ENEMY_SPECS lines 92 to 100 (reward per kind index) and lib/siren.ts line 5 (SIREN kind 8 reward 120); lib/hans.ts line 5 (HANS kind 7, the boss)",
+              "boss_kind": 7,
+              "reward": {"0": 65, "1": 85, "2": 130, "3": 450, "4": 110, "5": 55, "6": 160, "7": 2000, "8": 120}},
+  "waves": {"_source": "lib/game.ts nextWave lines 1969 to 1971 (basePending = 6 + wave x 3, doubled on hard, 1 on the boss wave) and lib/hans.ts line 5 (HANS.wave 7); difficulty is the adapter's default config 'normal'", "base": 6, "per_wave": 3, "boss_wave": 7, "difficulty": "normal"},
+  "gravity": 14,
+  "_gravity_source": "lib/game.ts frame line 3431 (vertical -= 14 x dt)",
+  "sim": {"_source": "lib/game.ts frame line 3380 (dt = min((now - last) / 1000, 0.05))", "dt_cap": 0.05},
+  "tolerances": {"_source": "strictest defaults; no slack set", "event_lag_steps": 0}
+}

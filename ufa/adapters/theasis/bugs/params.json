@@ -1,0 +1,17 @@
+{
+  "game": "theasis",
+  "_source": "Theasis (MIT), source D:/fps-slr/games/R00162-theasis/src/src (webpack bundles it into dist/main.js, which the adapter serves). Line numbers are of the source files named in each section",
+  "weapons": {
+    "_source": "engine.js lines 471 to 476: new Weapon(name, mesh, ammo, damage, range) for the five weapons in gunLoadout order. One hit takes the weapon's damage from the enemy (engine.js line 339). The adapter's self.weapon is the weapon's name",
+    "pistol": {"damage": 10, "ammo_start": 50, "index": 0},
+    "shotgun": {"damage": 30, "ammo_start": 25, "index": 1},
+    "ak47": {"damage": 15, "ammo_start": 25, "index": 2},
+    "rayGun": {"damage": 20, "ammo_start": 30, "index": 3},
+    "lightingGun": {"damage": 40, "ammo_start": 10, "index": 4}
+  },
+  "ammo_pickups": {"_source": "character.js lines 74 to 104 ammoUp: pistolAmmo +20 to slot 0, shotgunAmmo +10 to slot 1, akAmmo +10 to slot 2, raygunAmmo +15 to slot 3, lightninggunAmmo +5 to slot 4",
+                   "pistolAmmo": [0, 20], "shotgunAmmo": [1, 10], "akAmmo": [2, 10], "raygunAmmo": [3, 15], "lightninggunAmmo": [4, 5]},
+  "gate": {"_source": "engine.js lines 175 to 191: the village door opens (setEnabled(false)) on the first frame in which all 14 enemies that are not of class Skeleton are destroyed", "non_skeleton": 14},
+  "spawn": {"_source": "character.js line 14 (health 20) and engine.js line 472 (pistol, 50 rounds); the start weapon is slot 0, the pistol", "hp": 20, "weapon": "pistol", "ammo_mag": 50},
+  "tolerances": {"_source": "strictest defaults, no slack set", "damage_tol": 0, "event_lag_steps": 0}
+}

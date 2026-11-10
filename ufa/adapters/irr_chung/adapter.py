@@ -94,11 +94,27 @@ class IrrChungAdapter(Adapter):
         self._game: Path | None = None
         self._last: dict[str, Any] | None = None
         self._carry = [0.0, 0.0]
+        self._bugs: list[str] = []
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"connect_timeout": 240.0, "log_path": None, **(config or {})}
-        self._game = hook_apply.apply()
+        # ufa/bugs rollout (2026-11-09): "game_dir" points the adapter at a private build
+        # (a copy of the hook working copy whose irr_chung.exe was rebuilt with fbc), and
+        # "ufa_bugs" (cause ids) is delivered as the environment variable UFA_BUGS. With
+        # neither key the adapter is unchanged: it applies and uses its own working copy.
+        bugs = self.config.get("ufa_bugs") or []
+        if isinstance(bugs, str):
+            bugs = [b for b in bugs.split(",") if b]
+        self._bugs = [str(b) for b in bugs]
+        if self.config.get("game_dir"):
+            self._game = Path(self.config["game_dir"])
+            if not (self._game / "my_irr_wrapper_orig.dll").exists():
+                raise RuntimeError(f"game_dir {self._game} carries no hook proxy")
+        else:
+            if self._bugs:
+                raise RuntimeError("ufa_bugs needs a private game_dir build")
+            self._game = hook_apply.apply()
 
     def _start(self, seed: int) -> None:
         self._stop()
@@ -108,6 +124,8 @@ class IrrChungAdapter(Adapter):
         self._procs = ProcessGroup(label=self.name)
         env = {"UFA_HOOK_PORT": str(port), "UFA_HOOK_SEED": str(int(seed) & 0x7FFFFFFF),
                "UFA_HOOK_LOG": str(self._game.parent / "hook.log")}
+        if self.config.get("game_dir"):
+            env["UFA_BUGS"] = ",".join(self._bugs)     # empty arms nothing
         proc = self._proc = self._procs.start([str(self._game / "irr_chung.exe")], cwd=self._game, env=env,
                                               log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,

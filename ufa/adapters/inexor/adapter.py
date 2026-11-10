@@ -69,6 +69,9 @@ class InexorAdapter(Adapter):
                        "autorespawn": 1, "render_every": 0,
                        "width": 640, "height": 480, "connect_timeout": 120.0,
                        "max_steps": 0, "memory_guard": True, "no_aslr": True,
+                       # rollout 2026-11-08 bug keys. Defaults are the adapter's own runtime and an
+                       # empty cause list, so a launch without them is unchanged.
+                       "bin_dir": ".", "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
         if self.config["memory_guard"]:
             for _ in range(10):
@@ -80,6 +83,7 @@ class InexorAdapter(Adapter):
         self._procs = ProcessGroup(label=self.name)
         w, h = int(self.config["width"]), int(self.config["height"])
         self._xvfb = Xvfb(XVFB_DISPLAY, self._procs, width=w, height=h)
+        _wait_display_free(XVFB_DISPLAY)    # rollout 2026-11-08: the last launch's Xvfb may still be exiting
         self._xvfb.start()
         self._start_game()
 
@@ -94,11 +98,15 @@ class InexorAdapter(Adapter):
         log = self.config.get("log_path")
         slog = str(log) + ".server" if log else None
         ports = {"UFA_SERVER_PORT": str(srv_port), "UFA_ENET_PORT": str(enet_port)}
+        bugs = _bugs_str(self.config.get("ufa_bugs"))
+        if bugs:
+            ports["UFA_BUGS"] = bugs      # read once by the guarded code of both programs; absent when nothing is armed
+        bd = str(self.config.get("bin_dir") or ".")
         pre = ["setarch", "x86_64", "-R"] if self.config["no_aslr"] else []
-        self._game.start([*pre, "./inexor-core-server"], cwd=RUN_WSL, env=ports, wsl=True, log_path=slog)
+        self._game.start([*pre, f"{bd}/inexor-core-server"], cwd=RUN_WSL, env=ports, wsl=True, log_path=slog)
         env = {**self._xvfb.env(), **ports, "UFA_PORT": str(port), "LIBGL_ALWAYS_SOFTWARE": "1",
                "SDL_AUDIODRIVER": "dummy"}
-        proc = self._game.start([*pre, "./inexor-core-client"], cwd=RUN_WSL, env=env, wsl=True, log_path=log)
+        proc = self._game.start([*pre, f"{bd}/inexor-core-client"], cwd=RUN_WSL, env=env, wsl=True, log_path=log)
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
                                            io_timeout=180.0, alive=lambda: proc.poll() is None)
@@ -179,7 +187,8 @@ class InexorAdapter(Adapter):
                  "self.ammo_mag": "authoritative", "self.ammo_reserve": "absent",
                  "self.crouched": "absent", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "authoritative",
-                 "events": "authoritative"},
+                 "events": "authoritative",
+                 **({"extra.items": "authoritative"} if self.config.get("claim_items") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=w / h, look=True, target_height=TARGET_HEIGHT,
@@ -248,6 +257,10 @@ class InexorAdapter(Adapter):
             "episode": {"done": done, "reason": "intermission" if done else None},
             "extra": {"map": raw["map"], "mode": raw["mode"], "timeleft_ms": raw["timeleft_ms"],
                       "server_game_ms": raw["server_gamemillis"], "rng_probe": raw.get("rng"), "sync_misses": raw.get("sync_misses"), "eye_height_now": eh,
+                      **({"items": [{"id": int(it["id"]), "kind": str(it["kind"]),
+                                     "pos": [float(it["o"][0]), -float(it["o"][1]), float(it["o"][2])],
+                                     "available": bool(it["sp"]), "respawn_s": None}
+                                    for it in raw["items"]]} if "items" in raw else {}),
                       "frags": p["frags"], "deaths": p["deaths"], "cn": p["cn"],
                       "ammo_all": p["ammo_all"], "armourtype": p["armourtype"],
                       "quad_ms": p["quad"], "totaldamage": p["totaldamage"],
@@ -286,3 +299,31 @@ def _ppm_to_png(src: Path, dst: Path) -> None:
 
 
 ADAPTER_CLASS = InexorAdapter
+
+
+def _bugs_str(v: Any) -> str:
+    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    if not v:
+        return ""
+    if isinstance(v, str):
+        return v
+    return ",".join(str(x) for x in v)
+
+
+def _wait_display_free(display: int, timeout_s: float = 30.0) -> None:
+    """Wait while this adapter's own display lock is held by an Xvfb that is still exiting
+    (rollout 2026-11-08: back to back launches in one leg raced the previous close). A harness
+    wait only. It never removes a lock and never kills a process; Xvfb.start still refuses a
+    display that stays busy."""
+    import time
+    from ufa.base import run_wsl
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout_s:
+        # a lock whose Xvfb is gone (killed without cleanup) is stale: only this adapter uses this
+        # display number, so its stale lock and socket are removed; a live Xvfb is never touched
+        r = run_wsl(f"f=/tmp/.X{display}-lock; if [ -e $f ]; then p=$(tr -d ' ' < $f); "
+                    f"if kill -0 $p 2>/dev/null; then echo busy; else rm -f $f /tmp/.X11-unix/X{display}; echo stale; fi; "
+                    f"else echo free; fi", timeout=20)
+        if "busy" not in str(r.stdout):
+            return
+        time.sleep(1.0)

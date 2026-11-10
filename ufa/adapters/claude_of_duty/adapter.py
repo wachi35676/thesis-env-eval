@@ -75,7 +75,12 @@ class ClaudeOfDutyAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_episode_s": 600.0, "quality": "low", "width": 640, "height": 360,
                        "connect_timeout": 90.0, "node": "node", **(config or {})}
-        dist = apply_work_copy()
+        # Rollout 2026-11-08 bug injection keys. Absent, the launch is exactly the default one.
+        #   src_root  a private source tree whose built dist/ is served instead of the work copy
+        #   ufa_bugs  the armed cause ids, delivered as window.UFA_BUGS before any game script
+        #   bug_obs   adds the observation-only fields the armed set needs (extra.score,
+        #             extra.reload_active, event detail att_dist, gtime and head)
+        dist = Path(self.config["src_root"]) / "dist" if self.config.get("src_root") else apply_work_copy()
         lo, hi = PORT_BLOCK
         ctl = find_free_port(lo, hi)
         http = find_free_port(ctl + 1, hi)
@@ -83,7 +88,9 @@ class ClaudeOfDutyAdapter(Adapter):
         proc = self._procs.start(
             [self.config["node"], str(HOOK_DIR / "driver.mjs"), f"--port={ctl}", f"--http-port={http}",
              f"--dist={dist}", f"--playwright={PLAYWRIGHT}", f"--q={self.config['quality']}",
-             f"--w={int(self.config['width'])}", f"--h={int(self.config['height'])}"],
+             f"--w={int(self.config['width'])}", f"--h={int(self.config['height'])}"]
+            + ([f"--ufa-bugs={','.join(str(b) for b in self.config['ufa_bugs'])}"] if self.config.get("ufa_bugs") else [])
+            + (["--bug-obs=1"] if self.config.get("bug_obs") else []),
             cwd=str(HOOK_DIR), log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", ctl, timeout=float(self.config["connect_timeout"]),
                                            io_timeout=300.0, alive=lambda: proc.poll() is None)
@@ -139,7 +146,9 @@ class ClaudeOfDutyAdapter(Adapter):
                  "self.crouched": "authoritative", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "authoritative",
                  "events": "authoritative",
-                 "episode": "derived"},
+                 "episode": "derived",
+                 **({"extra.score": "authoritative", "extra.reload_active": "authoritative"}
+                    if self.config.get("bug_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, look=True, target_height=TARGET_HEIGHT, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 360)),
@@ -225,6 +234,14 @@ class ClaudeOfDutyAdapter(Adapter):
                       "enemies_alive": n_alive, "engine_frame": int(st["frame"]), "eye_height_now": float(st["eye"]) if st.get("eye") is not None else None,
                       "frames_per_step": FRAMES_PER_STEP, "step_s": STEP_S},
         }
+        if self.config.get("bug_obs"):
+            # the game's only kill ledger is the HUD match score (ui/index.js line 201)
+            obs["extra"]["score"] = {"self": int(st["score_us"]) if st.get("score_us") is not None else None,
+                                     "kills": None, "teams": None}
+            # unrounded engine clock: the 6 decimal rounding above makes a rate computed from two
+            # steps (health regeneration, 34 per s) differ from the game's own by about 1e-5
+            obs["game_time_s"] = game_t
+            obs["extra"]["reload_active"] = bool(st.get("reloading"))
         return obs
 
 

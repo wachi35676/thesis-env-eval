@@ -77,12 +77,22 @@ class ArenaAdapter(Adapter):
             gb = _free_gb()
             if gb is not None and gb < 4.0:
                 raise RuntimeError(f"memory guard: only {gb:.1f} GB free, refusing to start")
-        work = apply_work.apply()
+        # Rollout 2026-11-08 (bug injection): ``src_root`` names a private game tree used in
+        # place of the adapter's working copy, ``ufa_bugs`` is the armed cause list delivered
+        # as the environment variable UFA_BUGS (read once at module load by the guard), and
+        # ``bugs_obs`` turns on the hook's observation-only additions for the bug oracles.
+        # With none of these keys the launch is exactly as before.
+        work = Path(self.config["src_root"]) if self.config.get("src_root") else apply_work.apply()
         port = find_free_port(*PORT_BLOCK)
         self._procs = ProcessGroup(label=self.name)
-        proc = self._procs.start(
-            [NODE, str(HOOK), "--work", str(work), "--port", str(port), "--idle-timeout", "60"],
-            cwd=str(HOOK.parent), log_path=self.config.get("log_path"))
+        argv = [NODE, str(HOOK), "--work", str(work), "--port", str(port), "--idle-timeout", "60"]
+        if self.config.get("bugs_obs"):
+            argv += ["--bugs-obs", "1"]
+        env = None
+        if self.config.get("ufa_bugs") is not None:
+            env = {"UFA_BUGS": ",".join(str(x) for x in self.config["ufa_bugs"])}
+        proc = self._procs.start(argv, cwd=str(HOOK.parent), log_path=self.config.get("log_path"),
+                                 **({"env": env} if env is not None else {}))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
                                            io_timeout=30.0, alive=lambda: proc.poll() is None)
@@ -92,10 +102,27 @@ class ArenaAdapter(Adapter):
                     if self.config.get(k) is not None}
         self._steps = 0
         self._last = self._call({"cmd": "reset", "seed": int(seed), "config": game_cfg})
+        if self.config.get("bugs_obs"):
+            self._last = self._bugs_obs(self._last)
         return self._last
+
+    @staticmethod
+    def _bugs_obs(obs: dict[str, Any]) -> dict[str, Any]:
+        """Rollout 2026-11-08, only with config ``bugs_obs``: the contract 1.3 keys the bug
+        oracles read. The bare score number becomes the 1.3 shape (old value kept as
+        ``extra.score_points``), ``reload_active`` is the shipped isReloading, and
+        ``items`` lists the health packs from the room's own pickup state."""
+        ex = obs["extra"]
+        ex["score_points"] = ex.get("score")
+        ex["score"] = {"self": ex.get("score"), "kills": ex.get("kills"), "teams": None}
+        ex["reload_active"] = bool(ex.get("reloading"))
+        ex["items"] = list((ex.get("ufa_x") or {}).get("items") or [])
+        return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         obs = self._call({"cmd": "step", "action": action.to_dict()})
+        if self.config.get("bugs_obs"):
+            obs = self._bugs_obs(obs)
         self._steps += 1
         cap = int(self.config.get("max_steps") or 0)
         if cap and self._steps >= cap and not obs["episode"]["done"]:
@@ -127,7 +154,9 @@ class ArenaAdapter(Adapter):
                  "self.hp": "authoritative", "self.weapon": "authoritative",
                  "self.ammo_mag": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "authoritative"},
+                 "actors.los": "authoritative", "events": "authoritative",
+                 **({"extra.score": "authoritative", "extra.reload_active": "authoritative",
+                     "extra.items": "authoritative"} if self.config.get("bugs_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=1.65, aspect=16 / 9, look=True, target_height=0.99,

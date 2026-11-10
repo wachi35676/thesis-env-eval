@@ -68,22 +68,37 @@ class DungeonOfQuakeAdapter(Adapter):
         self._map = str(self.config["map"])
         if self._map not in SHIPPED_MAPS:
             raise ValueError(f"map {self._map!r} is not one the release ships: {SHIPPED_MAPS}")
-        hook = win_to_wsl_path(HERE / "hook")
-        run_wsl(f"sed 's/\\r$//' {shlex.quote(hook)}/apply.sh | bash -s -- {shlex.quote(hook)} "
-                f"&& cp {shlex.quote(WORK + '/game/maps/' + self._map + '.dqm')} "
-                f"{shlex.quote(WORK + '/game/maps/_quickload.dqm')}", timeout=300)
+        # Bug injection (rollout 2026-11-08), all three keys absent by default so the default run
+        # is unchanged. ufa_bugs is the armed cause list, delivered as UFA_BUGS (comma separated)
+        # and read once by the guarded hook. game_dir and wine_prefix point at a private bug build
+        # made by bugs/build_tree.sh, which replaces the adapter's own apply step for that launch.
+        gdir = str(self.config.get("game_dir") or WORK + "/game")
+        prefix = str(self.config.get("wine_prefix") or WORK + "/wp")
+        if self.config.get("game_dir"):
+            run_wsl(f"test -f {shlex.quote(gdir + '/UFAHK.dll')} && cp {shlex.quote(gdir + '/maps/' + self._map + '.dqm')} "
+                    f"{shlex.quote(gdir + '/maps/_quickload.dqm')}", timeout=120, check=True)
+        else:
+            hook = win_to_wsl_path(HERE / "hook")
+            run_wsl(f"sed 's/\\r$//' {shlex.quote(hook)}/apply.sh | bash -s -- {shlex.quote(hook)} "
+                    f"&& cp {shlex.quote(WORK + '/game/maps/' + self._map + '.dqm')} "
+                    f"{shlex.quote(WORK + '/game/maps/_quickload.dqm')}", timeout=300)
         lo, hi = PORT_BLOCK
         port = find_free_port(lo, hi)
         self._procs = ProcessGroup(label=self.name)
         self._xvfb = Xvfb(DISPLAY, self._procs, width=int(self.config["width"]),
                           height=int(self.config["height"]))
         self._xvfb.start()
-        env = {**self._xvfb.env(), "WINEPREFIX": WORK + "/wp", "WINEARCH": "win64",
+        env = {**self._xvfb.env(), "WINEPREFIX": prefix, "WINEARCH": "win64",
                "WINEDEBUG": "-all", "WINEDLLOVERRIDES": "mscoree,mshtml=",
                "LIBGL_ALWAYS_SOFTWARE": "1", "UFA_PORT": str(port)}
         if self.config["draw"]:
             env["UFA_DRAW"] = "1"
-        proc = self._procs.start(["wine", "dq_ufa.exe"], cwd=WORK + "/game", env=env, wsl=True,
+        bugs = self.config.get("ufa_bugs")
+        if isinstance(bugs, (list, tuple)):
+            bugs = ",".join(str(b) for b in bugs)
+        if bugs:
+            env["UFA_BUGS"] = str(bugs)
+        proc = self._procs.start(["wine", "dq_ufa.exe"], cwd=gdir, env=env, wsl=True,
                                  log_path=self.config.get("log_path"))
         deadline = time.monotonic() + float(self.config["connect_timeout"])
         while time.monotonic() < deadline:

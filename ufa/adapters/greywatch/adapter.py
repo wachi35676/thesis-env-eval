@@ -96,12 +96,22 @@ class GreywatchAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "", "max_steps": 0, "width": 1280, "height": 720,
                        "render_every": 1, "boot_timeout": 240.0, "log_path": None,
-                       **(config or {})}
+                       "src_root": None, "ufa_bugs": [], **(config or {})}
         self._manifest = apply_hook.apply()
+        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private built copy (its
+        # dist/ folder) instead of the default working copy, which the bug tools never write.
+        # ``ufa_bugs`` is the single guard list, set as globalThis.UFA_BUGS by a CDP script before
+        # any page script, and only when non-empty, so a disarmed page is the hook-only page.
+        root = Path(self.config["src_root"]) if self.config.get("src_root") else apply_hook.WORK_DIST
+        if (root / "dist" / "index.html").exists():
+            root = root / "dist"
+        if not (root / "index.html").exists():
+            raise RuntimeError(f"src_root has no index.html: {root}")
+        self._bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         self.free_gb_at_launch = memory_guard()
         lo, hi = PORT_BLOCK
         self._http_port = find_free_port(lo, hi)
-        handler = functools.partial(_Handler, directory=str(apply_hook.WORK_DIST))
+        handler = functools.partial(_Handler, directory=str(root))
         self._httpd = http.server.ThreadingHTTPServer(("127.0.0.1", self._http_port), handler)
         threading.Thread(target=self._httpd.serve_forever, daemon=True).start()
         cdp_port = find_free_port(self._http_port + 1, hi)
@@ -138,6 +148,9 @@ class GreywatchAdapter(Adapter):
         self._cdp.call("Page.enable")
         self._cdp.call("Runtime.enable")
         self._cdp.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
+        if self._bugs:
+            self._cdp.call("Page.addScriptToEvaluateOnNewDocument",
+                           {"source": "globalThis.UFA_BUGS=Object.freeze(" + json.dumps(self._bugs) + ");"})
         self._cdp.call("Emulation.setDeviceMetricsOverride",
                        {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
 
@@ -216,7 +229,10 @@ class GreywatchAdapter(Adapter):
                  "self.hp": "authoritative", "self.weapon": "authoritative",
                  "self.ammo_mag": "authoritative", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "authoritative",
-                 "events": "derived"},
+                 "events": "derived", "extra.reload_active": "authoritative",
+                 # extra.score is claimed only when the private hook copy that reads the game's
+                 # ScoreBook is served (config score_obs, rollout 2026-11-08 bug tools).
+                 **({"extra.score": "authoritative"} if self.config.get("score_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True, eye_height=1.55,
             look=True, target_height=0.9,
@@ -268,7 +284,13 @@ class GreywatchAdapter(Adapter):
                       "eye_height_now": float(raw["eye"][1]) - float(raw["pos"][1]), "reloading": raw["reloading"],
                       "mag_size": raw["mag"], "floor_y": raw["floorY"],
                       "in_vehicle": bool(raw["seat"]), "frames_rendered": raw["rendered"],
-                      "render_errors": raw["renderErrors"], "render_error": raw["renderError"]},
+                      "render_errors": raw["renderErrors"], "render_error": raw["renderError"],
+                      # rollout 2026-11-08: the private hook copy adds the agent's own score row
+                      # (the game's ScoreBook, observation only); contract 1.3 shape when present.
+                      **({"score": {"self": raw["score"]["points"], "kills": int(raw["score"]["kills"]),
+                                    "teams": None}, "score_deaths": raw["score"]["deaths"]}
+                         if isinstance(raw.get("score"), dict) else {}),
+                      "reload_active": bool(raw["reloading"])},
         }
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:

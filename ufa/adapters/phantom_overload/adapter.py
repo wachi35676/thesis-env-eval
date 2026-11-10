@@ -58,6 +58,8 @@ class PhantomOverloadAdapter(Adapter):
         self._eye_height: float | None = None
         self._world = 3
         self.config: dict[str, Any] = {}
+        self.armed: list[str] = []
+        self.game_dir: Path | None = None
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -65,11 +67,33 @@ class PhantomOverloadAdapter(Adapter):
                        "world": 3, "resolution": "960x540", "log_path": None,
                        **(config or {})}
         self._world = int(self.config["world"])
-        hook = hook_apply.apply()
+        # Build selection for the bug tools (ufa/bugs, rollout 2026-11-08): config "tree" names a
+        # private game copy (hook-only, patched or sabotage) that already carries this hook.
+        # Without it the default working copy is used exactly as before. The armed list,
+        # config "ufa_bugs", is delivered as the environment variable UFA_BUGS, read once at
+        # start by the guarded copy's Globals autoload. Empty means every guard stays shut.
+        tree = self.config.get("tree")
+        if tree:
+            if self.config["render"]:
+                raise RuntimeError("config 'tree' is for the headless run only")
+            game_dir = Path(str(tree))
+            hk = game_dir / "ufa_hook.gd"
+            if not hk.exists() or hk.read_bytes() != hook_apply.HOOK_SRC.read_bytes():
+                raise RuntimeError(f"build tree {game_dir} lacks the current ufa_hook.gd")
+        else:
+            hook_apply.apply()
+            game_dir = hook_apply.GAME
+        self.game_dir = game_dir
+        bugs = self.config.get("ufa_bugs") or []
+        if isinstance(bugs, str):
+            bugs = [b for b in bugs.split(",") if b]
+        self.armed = [str(b) for b in bugs]
         port = find_free_port(*PORT_BLOCK)
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         log = self.config["log_path"] or str(LOG_DIR / f"godot-{int(time.time())}-{os.getpid()}.log")
         env = {"UFA_PORT": str(port), "UFA_WORLD": str(self._world)}
+        if tree:
+            env["UFA_BUGS"] = ",".join(self.armed)
         self._procs = ProcessGroup(label=self.name)
         if self.config["render"]:
             hook_apply.mirror()
@@ -84,7 +108,7 @@ class PhantomOverloadAdapter(Adapter):
                     "--resolution", f"{w}x{h}", "-s", "res://ufa_hook.gd"]
             self._proc = self._procs.start(argv, wsl=True, env=env, log_path=log)
         else:
-            argv = [str(GODOT_WIN), "--headless", "--path", str(hook_apply.GAME),
+            argv = [str(GODOT_WIN), "--headless", "--path", str(game_dir),
                     "--fixed-fps", "60", "--audio-driver", "Dummy", "-s", "res://ufa_hook.gd"]
             self._proc = self._procs.start(argv, cwd=str(hook_apply.WORK), env=env, log_path=log)
         proc = self._proc
@@ -210,8 +234,11 @@ class PhantomOverloadAdapter(Adapter):
             n_fired = int(p["shots"]) - int(pp["shots"])
             for rec in log:
                 if rec.get("fired"):
+                    # ray_target: the phantom the gun's own RayCast3D reported at the press,
+                    # read by the hook in the same tick and before Gun.fire() (rollout 2026-11-08)
                     events.append(make_event("weapon_fired", int(rec["tick"]), source="self",
-                                             amount=1.0, detail={"weapon": "gun"}))
+                                             amount=1.0, detail={"weapon": "gun",
+                                                                 "ray_target": rec.get("target") or None}))
                 if rec.get("kill"):
                     tgt = rec.get("target") or None
                     events.append(make_event("hit", int(rec["tick"]), source="self", target=tgt))
@@ -259,6 +286,10 @@ class PhantomOverloadAdapter(Adapter):
                       "pickups": [{"id": k["id"], "pos": _c(k["pos"]), "ammo": k["ammo"]}
                                   for k in raw.get("pickups_world", [])],
                       "physics_frames": raw.get("physics_frames"),
+                      # every Gun.fire() call the hook made this step, fired or refused by the
+                      # gun's own cooldown or empty magazine: [tick, fired, ray target id or None]
+                      "presses": [[int(r["tick"]), bool(r.get("fired")), r.get("target") or None]
+                                  for r in (raw.get("shot_log", []) or []) if not reset],
                       "game_time_source": "Player.time_count (sum of engine physics delta, reset-relative)"},
         }
         if self.config.get("debug_validate"):

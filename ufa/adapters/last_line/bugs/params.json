@@ -1,0 +1,17 @@
+{
+  "game": "last_line",
+  "_source": "Last Line commit 85c923dd, hook-only working copy D:/fps-slr/adapters/work/R49685/src (pristine D:/fps-slr/games/R49685-last-line/src); every value is copied from the shipped TypeScript file named in its section",
+  "weapons": {
+    "_source": "src/config/weapons.ts WEAPONS (rifle lines 17 to 29, smg 30 to 42, shotgun 43 to 55, sniper 56 to 69): magazineSize, and refire_s = 60 / roundsPerMinute as src/game/systems/CombatSystem.ts fire line 183 adds it to the cooldown (a unit conversion)",
+    "rifle":   {"mag_size": 45, "refire_s": 0.1},
+    "smg":     {"mag_size": 48, "refire_s": 0.07317073170731707},
+    "shotgun": {"mag_size": 9,  "refire_s": 0.6666666666666666},
+    "sniper":  {"mag_size": 8,  "refire_s": 1.4285714285714286}
+  },
+  "score": {"_source": "src/game/systems/DamageSystem.ts applyDamage line 79 (source.kills += 1 once per kill); the harness reports the player's kills as extra.kills", "per_kill": 1, "counter": "extra.kills"},
+  "gravity": 18,
+  "_gravity_source": "src/game/systems/MovementSystem.ts line 35 (GRAVITY = 18), used in moveVertically line 186",
+  "sim": {"_source": "src/game/simulationTiming.ts lines 1 and 2 (SIMULATION_TICK_RATE 30, SIMULATION_STEP_SECONDS = 1 / 30); the harness steps 4 ticks per control step (ADAPTER.md section 4)", "dt": 0.03333333333333333, "ticks_per_step": 4},
+  "map": {"_source": "src/config/map.ts lines 213 and 214 (MAP_SIZE 2400, MAP_HALF_SIZE = MAP_SIZE / 2) and src/game/rules/actorGeometry.ts line 3 (ACTOR_RADIUS 0.42); MovementSystem.moveAxis clamps to MAP_HALF_SIZE - ACTOR_RADIUS (island map, the adapter's default map_id)", "half_size": 1200, "actor_radius": 0.42},
+  "tolerances": {"_source": "strictest defaults; no slack set", "fire_margin": 1.0, "event_lag_steps": 0}
+}

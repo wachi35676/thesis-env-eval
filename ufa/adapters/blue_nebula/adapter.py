@@ -97,7 +97,11 @@ class BlueNebulaAdapter(Adapter):
                        # "reconnect" (default, reset fix 2026-11-05): a reset after a played episode
                        # leaves the local game and starts a new one, as launch does. "inprocess" is
                        # the earlier reset (two map changes), kept only as a named diagnostic.
-                       "reset_mode": "reconnect", **(config or {})}
+                       "reset_mode": "reconnect",
+                       # rollout 2026-11-08 bug keys. Defaults are the adapter's own runtime and an
+                       # empty cause list, so a launch without them is unchanged.
+                       "binary": BINARY, "home_dir": HOME_DIR, "ufa_bugs": [], "claim_items": False,
+                       **(config or {})}
         _memory_guard()
         lo, hi = PORT_BLOCK
         port = find_free_port(lo, hi)
@@ -105,7 +109,9 @@ class BlueNebulaAdapter(Adapter):
         w, h = int(self.config["width"]), int(self.config["height"])
         self._xvfb = Xvfb(XVFB_DISPLAY, self._procs, width=w, height=h)
         self._xvfb.start()
-        run_wsl(f"mkdir -p {HOME_DIR}", timeout=20)
+        _wait_display_free(XVFB_DISPLAY)
+        home = str(self.config["home_dir"])
+        run_wsl(f"mkdir -p {home}", timeout=20)
         # waitmode, specmode and intermmode 0 turn off SpecTV, a viewing mode whose camera draws from
         # the shared RNG. servermaster "" stops any master server contact (config/version.cfg sets one).
         # sv_demoautorec 0 stops the demo recorder, the one path that reads the wall clock in play
@@ -116,9 +122,12 @@ class BlueNebulaAdapter(Adapter):
         env = {**self._xvfb.env(), "SDL_AUDIODRIVER": "dummy", "UFA_PORT": str(port),
                "UFA_FRAMES": str(int(self.config["frames_per_step"])),
                "LIBGL_ALWAYS_SOFTWARE": "1"}
+        bugs = _bugs_str(self.config.get("ufa_bugs"))
+        if bugs:
+            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is armed
         log = self.config.get("log_path")
         proc = self._procs.start(
-            ["setarch", "x86_64", "-R", BINARY, f"-h{HOME_DIR}", "-df0", f"-dw{w}", f"-dh{h}", f"-x{init}"],
+            ["setarch", "x86_64", "-R", str(self.config["binary"]), f"-h{home}", "-df0", f"-dw{w}", f"-dh{h}", f"-x{init}"],
             cwd=GAME_DIR, env=env, wsl=True, log_path=log)
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
@@ -228,7 +237,8 @@ class BlueNebulaAdapter(Adapter):
                  "self.weapon": "authoritative", "self.ammo_mag": "authoritative",
                  "self.crouched": "authoritative", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "authoritative",
-                 "events": "authoritative"},
+                 "events": "authoritative",
+                 **({"extra.items": "authoritative"} if self.config.get("claim_items") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=1.75, look=True, target_height=TARGET_HEIGHT_M, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
@@ -332,7 +342,12 @@ class BlueNebulaAdapter(Adapter):
                       "fire_needs_release": bool(0 <= int(p["weap"]) < len(FULLAUTO)
                                                  and not FULLAUTO[int(p["weap"])]), "eye_height_m": float(p["height"]) / UNITS_PER_M,
                       "eye_height_now": float(p["height"]) / UNITS_PER_M,
-                      "hfov_deg": raw.get("curfov"), "state": p["state"], "step": raw.get("step")},
+                      "hfov_deg": raw.get("curfov"), "state": p["state"], "step": raw.get("step"),
+                      # rollout 2026-11-08, present only with the private rollout hook build
+                      **({"spawn_protect_s": float(raw["protect"]) / 1000.0} if "protect" in raw else {}),
+                      **({"items": [{"id": int(it["i"]), "kind": str(it["w"]), "pos": self._pos(it["o"]),
+                                     "available": bool(it["s"]), "respawn_s": None}
+                                    for it in raw["items"]]} if "items" in raw else {})},
         }
 
     # ------------------------------------------------------------------ optional
@@ -353,3 +368,28 @@ class BlueNebulaAdapter(Adapter):
 
 
 ADAPTER_CLASS = BlueNebulaAdapter
+
+
+def _bugs_str(v: Any) -> str:
+    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    if not v:
+        return ""
+    if isinstance(v, str):
+        return v
+    return ",".join(str(x) for x in v)
+
+
+def _wait_display_free(display: int, timeout_s: float = 30.0) -> None:
+    """Wait while this adapter's own display lock is held by an Xvfb that is still exiting
+    (rollout 2026-11-08). A harness wait only. It never kills a process. A stale lock of this adapter's own display, whose
+    process is dead, is removed."""
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout_s:
+        # a lock whose Xvfb is gone (killed without cleanup) is stale: only this adapter uses this
+        # display number, so its stale lock and socket are removed; a live Xvfb is never touched
+        r = run_wsl(f"f=/tmp/.X{display}-lock; if [ -e $f ]; then p=$(tr -d ' ' < $f); "
+                    f"if kill -0 $p 2>/dev/null; then echo busy; else rm -f $f /tmp/.X11-unix/X{display}; echo stale; fi; "
+                    f"else echo free; fi", timeout=20)
+        if "busy" not in str(r.stdout):
+            return
+        time.sleep(1.0)

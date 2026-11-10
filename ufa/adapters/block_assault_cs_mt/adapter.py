@@ -59,18 +59,34 @@ class BlockAssaultAdapter(Adapter):
                     timeout=900)
         if "prep ok" not in r.stdout:
             raise RuntimeError(f"prep_run failed: {r.stdout[-500:]} {r.stderr[-500:]}")
+        # Armed-set rollout 2026-11-08 (bugs/ARMED-SET-2026-11-08.md), opt-in. config "game_tree"
+        # is the WSL path of an armed-set copy (holding games/block_assault), config "ufa_bugs" the
+        # armed ids, written to server.conf as the setting ufa_bugs. The copy runs from its own
+        # Linux cache. With neither key the default working copy and cache run exactly as before.
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        cache_env: dict[str, str] = {}
+        if self.config.get("game_tree"):
+            tree = str(self.config["game_tree"]).rstrip("/")
+            cache = "/tmp/ufa_R64391/cache-" + tree.split("/")[-1]
+            r = run_wsl(f"bash {HOOK_DIR}/../bugs/ba_cache.sh {tree} {cache} {RUN_DIR} "
+                        f"'{','.join(bugs)}'", timeout=900)
+            if "cache ok" not in r.stdout:
+                raise RuntimeError(f"ba_cache failed: {r.stdout[-500:]} {r.stderr[-500:]}")
+            cache_env = {"UFA_CACHE": cache}
+        elif bugs:
+            raise RuntimeError("ufa_bugs needs an armed-set game tree (config key 'game_tree')")
         self._procs = ProcessGroup(label=self.name)
         try:
             self._xvfb = Xvfb(DISPLAY, self._procs, width=960, height=540)
             self._xvfb.start()
             server = self._procs.start(["bash", f"{HOOK_DIR}/run_server.sh", RUN_DIR], wsl=True,
-                                       env={"DISPLAY": f":{DISPLAY}"})
+                                       env={"DISPLAY": f":{DISPLAY}", **cache_env})
             self._ch = JsonLineChannel.connect("127.0.0.1", hook, timeout=120.0, io_timeout=30.0,
                                                alive=lambda: server.poll() is None)
             # the hook binds while mods load; it only answers once the server loop runs
             self._ch.request({"cmd": "status"}, timeout=300.0)
             self._procs.start(["bash", f"{HOOK_DIR}/run_client.sh", RUN_DIR, str(udp)], wsl=True,
-                              env=self._xvfb.env())
+                              env={**self._xvfb.env(), **cache_env})
             self._wait_playable(float(self.config["ready_timeout"]))
             # point the X pointer at the client window so keyboard focus (PointerRoot) lands on it
             self._call({"cmd": "xdo", "lines": ["mousemove 480 270"]})

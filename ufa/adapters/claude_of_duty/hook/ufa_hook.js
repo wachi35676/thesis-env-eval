@@ -13,6 +13,10 @@
   const peek = (id) => ctx.peek(id);
 
   const FRAMES_PER_STEP = 8;
+  // Rollout 2026-11-08: observation-only fields for the armed set, on only when the
+  // driver was started with --bug-obs=1. Off, every reply is exactly as before.
+  const BUG_OBS = window.__UFA_BUG_OBS__ === true;
+  const lastKillHead = new Map();     // agent id -> the player's killing round was a headshot
   const DEG = 180 / Math.PI;
 
   // ---- render gate: gameplay never needs a draw, only the screenshot does ----
@@ -77,6 +81,24 @@
       fall = d < 22 ? 1 : Math.max(0.45, 1 - (d - 22) * 0.0125);
     }
     const amt = raw * fall;
+    if (BUG_OBS) {
+      // att_dist: the falloff distance exactly as the game's ai/index.js _falloff computes it
+      // (player position plus 1.35 m to the impact point, three.js distanceTo), gtime: the
+      // engine clock at the hit. Both read only; nothing in the game is touched.
+      let attDist = null;
+      if (e.point) {
+        const pp = player.position;
+        const ax = pp.x - e.point.x, ay = (pp.y + 1.35) - e.point.y, az = pp.z - e.point.z;
+        attDist = Math.sqrt(ax * ax + ay * ay + az * az);
+      }
+      const gtime = ctx.time.elapsed;
+      if (e.killed && id) lastKillHead.set(id, !!e.headshot);
+      pending.push({ type: 'hit', tick, source: 'self', target: id, amount: amt,
+        detail: { headshot: !!e.headshot, raw_damage: raw, killed: !!e.killed, att_dist: attDist, gtime } });
+      pending.push({ type: 'damage_dealt', tick, source: 'self', target: id, amount: amt,
+        detail: { headshot: !!e.headshot, raw_damage: raw, killed: !!e.killed, att_dist: attDist, gtime } });
+      return;
+    }
     pending.push({ type: 'hit', tick, source: 'self', target: id, amount: amt,
       detail: { headshot: !!e.headshot, raw_damage: raw, killed: !!e.killed } });
     pending.push({ type: 'damage_dealt', tick, source: 'self', target: id, amount: amt,
@@ -111,6 +133,7 @@
       const mine = lastHitByPlayer.get(ev.target) === true;
       ev.source = mine ? 'self' : null;
       ev.detail.credited_to_self = mine;
+      if (BUG_OBS) ev.detail.head = mine && lastKillHead.get(ev.target) === true;
     }
   }
   ctx.events.on('damage:taken', (e) => {
@@ -202,7 +225,9 @@
     }
     resolveKills();
     const ev = pending.splice(0, pending.length);
+    const extraObs = BUG_OBS ? { score_us: peek('ui')?.state?.scoreUs ?? null } : {};
     return {
+      ...extraObs,
       frame: engine.time.frame, tick, elapsed: engine.time.elapsed, eye: player.eyeHeight,
       pos: [m.position.x, m.position.y, m.position.z],
       vel: m.velocity ? [m.velocity.x, m.velocity.y, m.velocity.z] : null,

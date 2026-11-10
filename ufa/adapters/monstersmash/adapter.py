@@ -26,6 +26,11 @@ FOV_DEG = 70.0          # gluPerspective(70.0f, ...) in Init.cpp
 HP_MAX = 100.0
 # Torso centre above a monster's pos (its feet). Measured, see ADAPTER.md "Contract 1.1 pass".
 TARGET_HEIGHT = 30.0
+# The six pickups, name, kind and the point DrawEntities draws them at (Entity.cpp 108 to 196,
+# game frame). Each respawns 30 s after it is taken (entitytimer, Entity.cpp 95 to 106).
+ITEMS = [("health1", "health", (544.0, -6.0, -768.0)), ("health2", "health", (0.0, -6.0, 1344.0)),
+         ("health3", "health", (2080.0, 260.0, -768.0)), ("ammo1", "ammo", (600.0, 260.0, -1120.0)),
+         ("ammo2", "ammo", (1000.0, -6.0, 1344.0)), ("ammo3", "ammo", (2080.0, 260.0, 128.0))]
 
 
 def _pt(x: float, y: float, z: float) -> list[float]:
@@ -63,17 +68,34 @@ class MonsterSmashAdapter(Adapter):
             self._env["UFA_ZERO_HEAP"] = "1"
         if cfg.get("pitch_clamp"):
             self._env["UFA_PITCH_CLAMP"] = repr(float(cfg["pitch_clamp"]))
+        # Bug injection (rollout 2026-11-08), both keys absent by default so the default run is
+        # unchanged. ufa_bugs is the armed cause list, delivered as UFA_BUGS (comma separated) and
+        # read once by the guarded build. bin_dir points at a private bug build's directory that
+        # holds its own ms_headless (ufa/adapters/monstersmash/bugs/build_tree.sh).
+        bugs = cfg.get("ufa_bugs")
+        if isinstance(bugs, (list, tuple)):
+            bugs = ",".join(str(b) for b in bugs)
+        if bugs:
+            self._env["UFA_BUGS"] = str(bugs)
         d = win_to_wsl_path(WORK)
-        r = run_wsl(f"test -x {d}/build/ms_headless && echo ok", timeout=30)
-        if "ok" not in r.stdout:
-            run_wsl(f"bash {win_to_wsl_path(HOOK)}/apply.sh", timeout=600, check=True)
+        if cfg.get("bin_dir"):
+            bdir = str(cfg["bin_dir"])
+            bdir = bdir if bdir.startswith("/") else win_to_wsl_path(Path(bdir))
+            r = run_wsl(f"test -x {bdir}/ms_headless && echo ok", timeout=30)
+            if "ok" not in r.stdout:
+                raise RuntimeError(f"bin_dir {bdir} has no ms_headless; run bugs/build_tree.sh on its tree")
+        else:
+            bdir = f"{d}/build"
+            r = run_wsl(f"test -x {bdir}/ms_headless && echo ok", timeout=30)
+            if "ok" not in r.stdout:
+                run_wsl(f"bash {win_to_wsl_path(HOOK)}/apply.sh", timeout=600, check=True)
         port = int(cfg.get("port") or find_free_port(*PORT_BLOCK))
         # /mnt/d is slow under load and each episode reloads the map and models, so run from an
         # ext4 mirror. Menu art and map textures are left out: the headless binary never decodes
         # them. close() removes the mirror.
         self._mirror = f"/tmp/ms_r62549_{port}"
         m = self._mirror
-        run_wsl(f"rm -rf {m} && mkdir -p {m}/data && cp {d}/build/ms_headless {m}/ && "
+        run_wsl(f"rm -rf {m} && mkdir -p {m}/data && cp {bdir}/ms_headless {m}/ && "
                 f"cp -r {d}/data/maps {d}/data/models {d}/data/MonsterSmash.ini {m}/data/",
                 timeout=180, check=True)
         self._procs = ProcessGroup("monstersmash")
@@ -142,7 +164,7 @@ class MonsterSmashAdapter(Adapter):
             actions=["move", "turn", "pitch", "fire", "jump"],
             obs={"self.pos": auth, "self.yaw_deg": auth, "self.pitch_deg": auth, "self.hp": auth,
                  "self.ammo_mag": auth, "self.fov_deg": auth, "actors": auth, "actors.los": auth,
-                 "events": auth},
+                 "events": auth, "extra.items": auth, "extra.score": auth},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=4.0 / 3.0, look=True, target_height=TARGET_HEIGHT,
@@ -220,6 +242,13 @@ class MonsterSmashAdapter(Adapter):
                       "pickups_taken": dict(zip(("health1", "health2", "health3", "ammo1", "ammo2", "ammo3"),
                                                 map(bool, st["pick"]))),
                       "monster_deaths": [a[6] for a in st["actors"]],
+                      # contract 1.3 (rollout 2026-11-08): the six packs of Entity.cpp
+                      # DrawEntities in its order, available while the game draws them
+                      # (pickedup false), and the frag counter as the score
+                      "items": [{"id": n, "kind": k, "pos": _pt(*xyz), "available": not bool(p),
+                                 "respawn_s": 30.0}
+                                for (n, k, xyz), p in zip(ITEMS, st["pick"])],
+                      "score": {"self": int(st["frags"]), "kills": None, "teams": None},
                       # hit box height range above pos, live monsters only (target_height check)
                       "monster_box_z_rel": [b for b, a in zip(st["bby"], st["actors"]) if a[4]]},
         }

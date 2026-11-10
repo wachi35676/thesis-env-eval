@@ -220,18 +220,30 @@ class IronsightAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "width": 1280, "height": 720, "boot_timeout": 300.0,
                        "angle": "d3d11", "reload_on_reset": True, "log_path": None, **(config or {})}
-        self._manifest = apply_hook.apply()
+        # Rollout 2026-11-08 (bug injection): ``src_root`` names a private hooked tree whose
+        # ``dist`` is served instead of the adapter's own working copy, and ``ufa_bugs`` is the
+        # armed cause list delivered as ``window.UFA_BUGS`` before any game script runs.
+        # With neither key the launch is exactly as before.
+        src_root = self.config.get("src_root")
+        if src_root:
+            self._manifest = {"src_root": str(src_root)}
+            dist = Path(src_root) / "dist"
+            if not (dist / "index.html").exists():
+                raise RuntimeError(f"no built dist under {src_root}")
+        else:
+            self._manifest = apply_hook.apply()
+            dist = apply_hook.DIST
         _memory_guard()
         lo, hi = PORT_BLOCK
         self._http_port = find_free_port(lo, hi)
-        handler = functools.partial(_Handler, directory=str(apply_hook.DIST))
+        handler = functools.partial(_Handler, directory=str(dist))
         self._httpd = http.server.ThreadingHTTPServer(("127.0.0.1", self._http_port), handler)
         threading.Thread(target=self._httpd.serve_forever, daemon=True).start()
         cdp_port = find_free_port(self._http_port + 1, hi)
         edge = next((p for p in EDGE_CANDIDATES if Path(p).exists()), None)
         if edge is None:
             raise RuntimeError("msedge.exe not found")
-        profile = apply_hook.WORK / f"profile-{cdp_port}"
+        profile = (Path(src_root).parent / f"profile-{cdp_port}") if src_root else apply_hook.WORK / f"profile-{cdp_port}"
         profile.mkdir(parents=True, exist_ok=True)
         w, h = int(self.config["width"]), int(self.config["height"])
         argv = [edge, "--headless=new", f"--remote-debugging-port={cdp_port}",
@@ -264,6 +276,10 @@ class IronsightAdapter(Adapter):
         self._cdp = _CDP(page_ws)
         self._cdp.call("Page.enable")
         self._cdp.call("Runtime.enable")
+        if "ufa_bugs" in self.config and self.config["ufa_bugs"] is not None:
+            armed = [str(x) for x in self.config["ufa_bugs"]]
+            self._cdp.call("Page.addScriptToEvaluateOnNewDocument",
+                           {"source": f"window.UFA_BUGS = {json.dumps(armed)};"})
         self._cdp.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
         self._cdp.call("Emulation.setDeviceMetricsOverride",
                        {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
@@ -360,7 +376,9 @@ class IronsightAdapter(Adapter):
                  "self.ammo_mag": "authoritative", "self.ammo_reserve": "authoritative",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "authoritative",
-                 "events.pickup": "derived"},
+                 "events.pickup": "derived",
+                 **({"extra.score": "authoritative", "extra.reload_active": "authoritative"}
+                    if self.config.get("bugs_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=1.6, aspect=self._aspect, look=True,
@@ -403,7 +421,7 @@ class IronsightAdapter(Adapter):
                              None if e.get("amount") is None else float(e["amount"]), e.get("detail"))
                   for e in raw["events"] if e["type"] in EVENT_TYPES]
         done = bool(raw["ended"]) or raw["match"]["phase"] == "Ended"
-        return {
+        obs = {
             "tick": tick, "game_time_s": float(raw.get("simTime", tick / FPS)),
             "self": {"pos": [float(x3), float(-z3), float(y3)],
                      "yaw_deg": wrap_deg(90.0 + math.degrees(p["yaw"])),
@@ -420,6 +438,20 @@ class IronsightAdapter(Adapter):
                       "stamina": p["stamina"], "suppression": p["suppression"],
                       "eye_height": p["eye"], "eye_height_now": float(p["eye"]), "reloading": w.get("reloading"), "map": "Harbour Reach"},
         }
+        if self.config.get("bugs_obs"):
+            obs = self._bugs_obs(raw, obs)
+        return obs
+
+    def _bugs_obs(self, raw: dict[str, Any], obs: dict[str, Any]) -> dict[str, Any]:
+        """Rollout 2026-11-08, only with config ``bugs_obs``: contract 1.3 keys and the
+        private hook variant's observation additions (``ufa_x``) for the bug oracles."""
+        x = raw.get("ufa_x") or {}
+        sc = x.get("score") or {}
+        obs["extra"]["score"] = {"self": sc.get("score"), "kills": sc.get("kills"), "teams": None}
+        obs["extra"]["reload_active"] = None if raw.get("weapon") is None else bool(raw["weapon"].get("reloading"))
+        obs["extra"]["ufa_x"] = x
+        obs["extra"]["hp_raw"] = float(raw["player"]["hp"])
+        return obs
 
     # ------------------------------------------------------------------ optional
     def screenshot(self, path: str | os.PathLike[str]) -> bool:

@@ -34,6 +34,7 @@ TOP = "/root/ufa-N0035"
 RT = f"{TOP}/rt"                         # runtime assembled by hook/build_runtime.sh
 
 BTN_ATTACK, BTN_ACTIVATE = 1, 2          # hook button bits
+WEAPON_RELOADING = 4                     # weaponstate_t, src/shared/bg_public.h line 331 (rollout 2026-11-08)
 PMF_DUCKED = 1
 TEAM_ALIENS, TEAM_HUMANS = 1, 2
 TEAMS = {TEAM_ALIENS: "aliens", TEAM_HUMANS: "humans"}
@@ -116,13 +117,18 @@ class UnvanquishedAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.cfg = {"map": "plat23", "team": "humans", "bots": 4, "sv_fps": 52, "kticks": 7,
                     "connect_timeout": 240.0, "io_timeout": 240.0, "max_steps": 0,
-                    "spawn_steps": 300, "aslr_off": True, "server_args": []}
+                    "spawn_steps": 300, "aslr_off": True, "server_args": [],
+                    # rollout 2026-11-08: a bug build's runtime and home (default: the
+                    # adapter's own, as before) and the injected-bug guard list, delivered as
+                    # UFA_BUGS (empty = none, the default runtime has no reader for it)
+                    "rt": RT, "home": f"{TOP}/home", "ufa_bugs": []}
         self.cfg.update(config or {})
         self._closed = False
-        r = run_wsl(f"test -x {RT}/bin/sgame-native-exe && test -x {RT}/bin/daemonded && echo ok",
+        rt = str(self.cfg["rt"])
+        r = run_wsl(f"test -x {rt}/bin/sgame-native-exe && test -x {rt}/bin/daemonded && echo ok",
                     timeout=30)
         if "ok" not in r.stdout:
-            raise RuntimeError(f"runtime missing under {RT}: run hook/build_runtime.sh")
+            raise RuntimeError(f"runtime missing under {rt}: run hook/build_runtime.sh")
         self._boot(seed)
 
     def _boot(self, seed: int) -> None:
@@ -135,9 +141,10 @@ class UnvanquishedAdapter(Adapter):
         os.makedirs(logs, exist_ok=True)
         self._log = os.path.join(logs, f"server-{int(time.time() * 1000)}.log")
         frame = 1000 // int(c["sv_fps"])
+        rt = str(c["rt"])
         argv = (["setarch", "x86_64", "-R"] if c.get("aslr_off", True) else []) + [
-            f"{RT}/bin/daemonded", "-libpath", f"{RT}/bin", "-pakpath", f"{RT}/pkg",
-            "-homepath", f"{TOP}/home",
+            f"{rt}/bin/daemonded", "-libpath", f"{rt}/bin", "-pakpath", f"{rt}/pkg",
+            "-homepath", str(c["home"]),
             "-set", "vm.sgame.type", "2", "-set", "vm.timeout", "3600",
             "-set", "net_ip", "127.0.0.1", "-set", "net_port", str(self.net_port),
             "-set", "net_enabled", "1", "-set", "sv_networkScope", "1",
@@ -149,7 +156,16 @@ class UnvanquishedAdapter(Adapter):
             "+set", "common.fixedFrameTime", str(frame), "+set", "demo.timedemo", "1",
             "+set", "thesis_go", "1"]
         t0 = time.monotonic()
-        self._pop = self._procs.start(argv, wsl=True, cwd=f"{RT}/bin", log_path=self._log)
+        bugs = c.get("ufa_bugs") or []
+        if isinstance(bugs, str):
+            bugs = [b for b in bugs.replace(";", ",").replace(" ", ",").split(",") if b]
+        kw = {}
+        if rt != RT:
+            # The engine gives the sgame VM an empty environment, so the guard list goes in the
+            # cvar ufa_bugs ("," = none). The default runtime gets no such argument.
+            i = argv.index("+devmap")
+            argv[i:i] = ["-set", "ufa_bugs", ",".join(str(b) for b in bugs) or ","]
+        self._pop = self._procs.start(argv, wsl=True, cwd=f"{rt}/bin", log_path=self._log, **kw)
         self._wait_listen(float(c["connect_timeout"]))
         self._ch = JsonLineChannel.connect(
             "127.0.0.1", self.ctl_port, timeout=30.0, io_timeout=float(c["io_timeout"]),
@@ -265,6 +281,8 @@ class UnvanquishedAdapter(Adapter):
         for e in st.get("ev") or []:
             kind = e.get("e")
             info = {k: e.get(k) for k in ("kind", "rel", "mod") if k in e}
+            # rollout 2026-11-09, only on a runtime with group 2 of bugs/apply_obs_rollout.py
+            info.update({k: e[k] for k in ("perp", "pgd", "base", "raw", "pbf") if k in e})
             if kind == "out":
                 enemy = e.get("rel") == "enemy"
                 info["friendly_fire"] = not enemy and e.get("rel") == "team"
@@ -373,10 +391,23 @@ class UnvanquishedAdapter(Adapter):
                       "rays": src.get("rays"), "wstate": src.get("wstate"),
                       "spawned": bool(ag.get("spawned")),
                       "view_rebases": src.get("rebases"),
+                      **self._rollout_extra(src),
                       "buildables": [dict(id=b["id"], c=b["c"], team=TEAMS.get(b["team"]),
                                           pos=b["pos"], hp=b["hp"])
                                      for b in st.get("buildables") or []]},
         }
+
+    @staticmethod
+    def _rollout_extra(src: Mapping[str, Any]) -> dict[str, Any]:
+        """rollout 2026-11-08: fields of a runtime whose hook carries the observation
+        additions of bugs/apply_obs_rollout.py. Nothing is added on any other runtime."""
+        if "rfn" not in src:
+            return {}
+        return {"reload_active": src.get("wstate") == WEAPON_RELOADING,
+                "refill_n": int(src["rfn"]),
+                "refill": {"ammo": src.get("rfammo"), "clips": src.get("rfclips"),
+                           "max_ammo": src.get("rfmaxammo"), "max_clips": src.get("rfmaxclips")},
+                "spawn_n": int(src.get("spn", 0)), "spawn": {"yaw": src.get("spyaw")}}
 
     # ---------------------------------------------------------------- scripted aimer
     @staticmethod

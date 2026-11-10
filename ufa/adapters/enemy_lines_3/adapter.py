@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
-from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities
+from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities, run_wsl
 from ufa.contract import Action, make_event, validate_obs, wrap_deg, STEP_S
 
 PORT_BLOCK = (40440, 40460)
@@ -109,19 +109,39 @@ class EnemyLines3Adapter(Adapter):
         self.config = {"width": 480, "height": 360, "difficulty": "easy", "render": False,
                        "settle_steps": 20, "max_steps": 0, "port_block": PORT_BLOCK,
                        "display": XVFB_DISPLAY, "connect_timeout": 60.0, "log_path": None,
-                       "debug_validate": False, **(config or {})}
+                       "debug_validate": False, "work_src": WORK_WSL + "/src", "ufa_bugs": [],
+                       **(config or {})}
         memory_guard()
         w, h = int(self.config["width"]), int(self.config["height"])
         self._procs = ProcessGroup(label=self.name)
         self._xvfb = Xvfb(int(self.config["display"]), self._procs, width=w, height=h)
+        # Rollout 2026-11-08: the display is this game's own (README port/display block). A
+        # previous launch's Xvfb can still be releasing its lock when the next launch starts,
+        # so wait up to 60 s for our own lock to clear instead of failing the cell at once.
+        # A lock whose owner pid no longer exists is stale and is removed (no process is killed).
+        n = int(self.config["display"])
+        for _ in range(30):
+            try:
+                if "busy" not in run_wsl(f"f=/tmp/.X{n}-lock; if [ -e $f ]; then p=$(tr -d ' ' < $f); "
+                           f"if [ -n \"$p\" ] && [ ! -e /proc/$p ]; then rm -f $f /tmp/.X11-unix/X{n}; echo cleared; "
+                           f"else echo busy; fi; else echo free; fi", timeout=20).stdout:
+                    break
+            except Exception:
+                break
+            time.sleep(2.0)
         self._xvfb.start()
         lo, hi = self.config["port_block"]
         port = find_free_port(lo, hi)
         env = {**self._xvfb.env(), "UFA_HOOK_PORT": str(port),
                "LD_LIBRARY_PATH": WORK_WSL + "/deps/usr/lib/x86_64-linux-gnu"}
+        # Rollout 2026-11-08 (ufa/bugs): the single guard list of injected causes. An empty
+        # list sets nothing, so every guarded branch takes the shipped path.
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        if bugs:
+            env["UFA_BUGS"] = ",".join(bugs)
         self._proc = self._procs.start(
             ["./enemylines3", "-width", str(w), "-height", str(h), "-offline", "-noaudio"],
-            wsl=True, cwd=WORK_WSL + "/src", env=env, log_path=self.config.get("log_path"))
+            wsl=True, cwd=str(self.config["work_src"]), env=env, log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
                                            io_timeout=60.0,
@@ -291,6 +311,7 @@ class EnemyLines3Adapter(Adapter):
                       "score": int(raw["score"]), "laser_max": int(raw["laser_max"]),
                       "jetpack": int(raw["jet"]), "jetpack_max": int(raw["jet_max"]),
                       "supercharge": SUPERCHARGE.get(int(raw["sc"]), str(raw["sc"])),
+                      "supercharge_code": int(raw["sc"]),
                       "game_state": int(raw["state"]), "items": items,
                       "eye_height_now": EYE_HEIGHT, "level_clock_ms": int(raw["gticks"])},
         }

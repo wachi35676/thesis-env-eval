@@ -205,11 +205,26 @@ class TurfWarTaipeiAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "width": 1280, "height": 720, "boot_timeout": 240.0, "deploy_attempts": 4,
-                       "size": "squad", "map": None, "log_path": None, **(config or {})}
+                       "size": "squad", "map": None, "log_path": None, "src_root": None, "hook_path": None,
+                       "ufa_bugs": [], "ammo_source": "client", **(config or {})}
         apply_hook.apply()
+        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private built copy (its
+        # dist-ufa folder or the folder itself) instead of the default working copy, which the bug
+        # tools never write. ``hook_path`` injects a private copy of the hook (observation-only
+        # additions) instead of hook/ufa_hook.js. ``ufa_bugs`` is the single guard list, set as
+        # globalThis.UFA_BUGS by a CDP script before any page script, and only when non-empty, so
+        # a disarmed page is the hook-only page byte for byte. ``ammo_source`` "server" reports the
+        # agent's magazine, reserve and reload from the host's own soldier record (the private hook
+        # supplies it) instead of the client prediction.
+        root = Path(self.config["src_root"]) if self.config.get("src_root") else apply_hook.DIST
+        if (root / "dist-ufa" / "index.html").exists():
+            root = root / "dist-ufa"
+        if not (root / "index.html").exists():
+            raise RuntimeError(f"src_root has no index.html: {root}")
+        self._bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         lo, hi = PORT_BLOCK
         self._http_port = find_free_port(lo, hi)
-        handler = functools.partial(_Handler, directory=str(apply_hook.DIST))
+        handler = functools.partial(_Handler, directory=str(root))
         self._httpd = http.server.ThreadingHTTPServer(("127.0.0.1", self._http_port), handler)
         threading.Thread(target=self._httpd.serve_forever, daemon=True).start()
         cdp_port = find_free_port(self._http_port + 1, hi)
@@ -249,7 +264,11 @@ class TurfWarTaipeiAdapter(Adapter):
         self._cdp.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
         self._cdp.call("Emulation.setDeviceMetricsOverride",
                        {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
-        hook = (HERE / "hook" / "ufa_hook.js").read_text(encoding="utf-8")
+        hp = Path(self.config["hook_path"]) if self.config.get("hook_path") else HERE / "hook" / "ufa_hook.js"
+        if self._bugs:
+            self._cdp.call("Page.addScriptToEvaluateOnNewDocument",
+                           {"source": "globalThis.UFA_BUGS=Object.freeze(" + json.dumps(self._bugs) + ");"})
+        hook = hp.read_text(encoding="utf-8")
         self._cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": hook})
 
     def reset(self, seed: int) -> dict[str, Any]:
@@ -341,7 +360,9 @@ class TurfWarTaipeiAdapter(Adapter):
                  "self.hp": "authoritative", "self.weapon": "authoritative",
                  "self.ammo_mag": "authoritative", "self.ammo_reserve": "authoritative",
                  "self.crouched": "authoritative", "self.fov_deg": "authoritative",
-                 "actors": "authoritative", "actors.los": "authoritative", "events": "derived"},
+                 "actors": "authoritative", "actors.los": "authoritative", "events": "derived",
+                 "extra.score": "authoritative", "extra.phase": "authoritative",
+                 "extra.reload_active": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=1.62, look=True, target_height=1.2, aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
@@ -378,6 +399,11 @@ class TurfWarTaipeiAdapter(Adapter):
                 continue
             events.append(make_event(ev["type"], fr, ev.get("source"), ev.get("target"),
                                      None if ev.get("amount") is None else float(ev["amount"]), ev.get("detail")))
+        srv = raw.get("srv") if isinstance(raw.get("srv"), dict) else None
+        if self.config.get("ammo_source") == "server" and srv is not None:
+            mag, res, reloading = srv["ammo"], srv["reserve"], bool(srv["reloadLeft"] > 0)
+        else:
+            mag, res, reloading = raw["ammo"], raw["reserve"], bool(raw["reloading"])
         done, reason = False, None
         if not me["alive"]:
             done, reason = True, "death"
@@ -392,19 +418,31 @@ class TurfWarTaipeiAdapter(Adapter):
                      "pitch_deg": math.degrees(p["pitch"]),
                      "vel": [float(vx), float(-vz), float(vy)],
                      "hp": float(max(0.0, me["hp"])), "hp_max": HP_MAX, "armor": None,
-                     "weapon": raw["weapon"], "ammo_mag": int(raw["ammo"]),
-                     "ammo_reserve": int(raw["reserve"]), "alive": bool(me["alive"]),
+                     "weapon": raw["weapon"], "ammo_mag": int(mag), "ammo_reserve": int(res),
+                     "alive": bool(me["alive"]),
                      "crouched": bool(p["crouch"] > 0.5), "fov_deg": float(raw["fov"])},
             "actors": actors, "events": events,
             "episode": {"done": done, "reason": reason},
             "extra": {"eye_height_now": float(p["eye"]), "team": f"t{my_team}", "map": st["map"], "mode": st["mode"],
-                      "round": st["round"], "round_phase": st["roundPhase"], "phase": st["phase"],
+                      "round": st["round"], "round_phase": st["roundPhase"], "match_phase": st["phase"],
+                      # contract 1.3 (rollout 2026-11-08): phase is the host's round phase and round number,
+                      # score the host's own soldier score and kill counters, reload_active the reload state.
+                      "phase": {"name": st["roundPhase"], "index": int(st["round"])},
+                      "score": {"self": None if srv is None else srv["score"], "kills": int(me["kills"]),
+                                "teams": None},
+                      "reload_active": reloading,
                       "scores": st["scores"], "round_time_left_s": float(max(0.0, st["phaseLeft"])),
                       "money": me["money"], "kills": raw["stats"]["kills"], "headshots": raw["stats"]["headshots"],
                       "shots": raw["stats"]["shots"], "hits": raw["stats"]["hits"],
                       "damage_dealt": raw["stats"]["dmg"], "reloading": raw["reloading"],
                       "ads": float(p["ads"]), "on_ground": p["grounded"], "sprint": p["sprint"],
-                      "slot": raw["slot"], "melee": raw["melee"], "fire_needs_release": not raw["auto"]},
+                      "slot": raw["slot"], "melee": raw["melee"], "fire_needs_release": not raw["auto"],
+                      **({"srv": srv} if srv is not None else {}),
+                      # rollout 2026-11-08: the host's own fire gate for the agent (sim.ts fireShot
+                      # line 254: no shot while reloadLeft or switchLeft exceed 0.12 s) and a
+                      # semi-automatic weapon needing a fresh press. Null without the private hook.
+                      "fire_ready": (None if srv is None else bool(srv["reloadLeft"] <= 0.12
+                                     and srv["switchLeft"] <= 0.12 and raw["auto"]))},
         }
 
     # ------------------------------------------------------------------ optional

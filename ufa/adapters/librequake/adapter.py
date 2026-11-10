@@ -115,9 +115,13 @@ class LibreQuakeAdapter(Adapter):
                     "HOME": win_to_wsl_path(WORK)})
         if self.config["render"]:
             env["UFA_RENDER"] = "1"
-        data = win_to_wsl_path(DATA)
+        # Injected-bug builds (ufa/adapters/librequake/bugs, rollout 2026-11-08): config
+        # "data_dir" (a WSL path) and "game" select a build's own data directory and its mod
+        # directory holding the rebuilt progs.dat. Absent, the launch is exactly as before.
+        data = str(self.config["data_dir"]) if self.config.get("data_dir") else win_to_wsl_path(DATA)
+        game_args = ["-game", str(self.config["game"])] if self.config.get("game") else []
         proc = self._procs.start(
-            [win_to_wsl_path(BINARY), "-basedir", data, "-nosound", "-nocdaudio", "-nojoy", "-nolan",
+            [win_to_wsl_path(BINARY), "-basedir", data, *game_args, "-nosound", "-nocdaudio", "-nojoy", "-nolan",
              "-window", "-width", str(VID_W), "-height", str(VID_H)],
             wsl=True, env=env, cwd=data, log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
@@ -125,6 +129,17 @@ class LibreQuakeAdapter(Adapter):
                                            io_timeout=120.0, alive=lambda: proc.poll() is None)
         for cmd in SETUP:
             self._raw("C " + cmd)
+        if self.config.get("bugs_bits") is not None:
+            # the UFA_BUGS guard list, delivered as a bit mask on the engine's own spare cvar
+            # scratch1 (pr_edict.c, registered for mods, unread by the LibreQuake QuakeC); the
+            # QuakeC reads it once per map load in worldspawn. Sent before the first map load.
+            bits = self.config["bugs_bits"]
+            mask = 0
+            for cid in self.config.get("ufa_bugs") or []:
+                if cid not in bits:
+                    raise RuntimeError(f"no guard bit for armed id {cid!r}")
+                mask |= 1 << int(bits[cid])
+            self._raw(f"C scratch1 {mask}")
         self._raw(f"C skill {int(self.config['skill'])}")
         # The first map after launch goes through the full connect path, every later one
         # through a disconnect first. Burn the first so that all real episodes share one path.

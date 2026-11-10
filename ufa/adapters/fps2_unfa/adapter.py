@@ -56,19 +56,32 @@ class Fps2UnfaAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"render": False, "max_steps": 0, "connect_timeout": 60.0,
-                       "resolution": "1280x720", "log_path": None, **(config or {})}
+                       "resolution": "1280x720", "log_path": None, "game_root": None,
+                       "ufa_bugs": [], **(config or {})}
         hook = hook_apply.apply()
         port = find_free_port(*PORT_BLOCK)
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         log = self.config["log_path"] or str(LOG_DIR / f"godot-{int(time.time())}-{os.getpid()}.log")
-        argv = [str(GODOT), "--path", str(hook_apply.GAME), "--no-window", "--fixed-fps", "60",
+        # bug injection (rollout 2026-11-08): ``game_root`` selects the source tree of a
+        # build (hook-only, patched or sabotage copy). Default is the adapter's own copy.
+        game = Path(self.config["game_root"]) if self.config.get("game_root") else hook_apply.GAME
+        if not (game / "project.godot").exists():
+            raise FileNotFoundError(f"no project.godot under game_root {game}")
+        bugs = self.config.get("ufa_bugs") or []
+        if isinstance(bugs, str):
+            bugs = [b for b in bugs.split(",") if b]
+        argv = [str(GODOT), "--path", str(game), "--no-window", "--fixed-fps", "60",
                 "--resolution", str(self.config["resolution"])]
         if not self.config["render"]:
             argv.append("--disable-render-loop")
         argv += ["-s", str(hook)]
         self._procs = ProcessGroup(label=self.name)
+        # UFA_BUGS is always set (empty when nothing is armed), so an inherited value can
+        # never arm a cause. The unpatched game never reads it.
         self._proc = self._procs.start(argv, cwd=str(hook_apply.WORK),
-                                       env={"UFA_PORT": str(port)}, log_path=log)
+                                       env={"UFA_PORT": str(port),
+                                            "UFA_BUGS": ",".join(str(b) for b in bugs)},
+                                       log_path=log)
         proc = self._proc
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),

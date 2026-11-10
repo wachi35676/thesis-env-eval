@@ -57,6 +57,13 @@ await context.addInitScript(() => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 });
+// Rollout 2026-11-08 bug injection (absent by default, then nothing below runs).
+// --ufa-bugs=<id,id> sets window.UFA_BUGS before any game script, the one guard list
+// every guarded block reads once at module load. --bug-obs=1 turns on the hook's
+// observation-only fields that the armed set's gates and oracles read.
+const UFA_BUGS = typeof args['ufa-bugs'] === 'string' && args['ufa-bugs'] ? args['ufa-bugs'].split(',') : null;
+const BUG_OBS = args['bug-obs'] === '1';
+if (UFA_BUGS) await context.addInitScript((ids) => { window.UFA_BUGS = ids; }, UFA_BUGS);
 const page = await context.newPage();
 const consoleErrors = [];
 page.on('pageerror', (e) => { consoleErrors.push(String(e)); log('pageerror', String(e).slice(0, 300)); });
@@ -66,6 +73,7 @@ async function reset(seed) {
   const t0 = Date.now();
   await page.goto(url, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction(() => window.__READY__ === true && !!window.__ENGINE__, null, { timeout: 180000 });
+  if (BUG_OBS) await page.evaluate(() => { window.__UFA_BUG_OBS__ = true; });
   await page.evaluate(HOOK);
   const r = await page.evaluate((s) => window.__UFA__.resetEpisode(s), seed);
   r.boot_ms = Date.now() - t0;

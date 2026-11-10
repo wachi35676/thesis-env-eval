@@ -75,7 +75,11 @@ class AssaultCubeAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "ac_complex", "mode": 8, "bots": 3, "skill": "medium",
                        "render": False, "width": 640, "height": 480, "connect_timeout": 90.0,
-                       "max_steps": 0, "memory_guard": True, **(config or {})}
+                       "max_steps": 0, "memory_guard": True,
+                       # rollout 2026-11-08 bug keys. Defaults are the adapter's own runtime and an
+                       # empty cause list, so a launch without them is unchanged.
+                       "binary": BINARY, "ufa_bugs": [], "claim_items": False,
+                       **(config or {})}
         if self.config["memory_guard"]:
             for _ in range(10):
                 if _free_gb() >= 6.0:
@@ -86,11 +90,15 @@ class AssaultCubeAdapter(Adapter):
         self._procs = ProcessGroup(label=self.name)
         w, h = int(self.config["width"]), int(self.config["height"])
         self._xvfb = Xvfb(XVFB_DISPLAY, self._procs, width=w, height=h)
+        _wait_display_free(XVFB_DISPLAY)
         self._xvfb.start()
         port = find_free_port(*PORT_BLOCK)
         env = {**self._xvfb.env(), "UFA_PORT": str(port), "LIBGL_ALWAYS_SOFTWARE": "1",
                "ALSOFT_DRIVERS": "null", "SDL_AUDIODRIVER": "dummy"}
-        proc = self._procs.start([BINARY, f"--home={HOME_DIR}", "--init", "-t0", f"-w{w}", f"-h{h}"],
+        bugs = _bugs_str(self.config.get("ufa_bugs"))
+        if bugs:
+            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is armed
+        proc = self._procs.start([str(self.config["binary"]), f"--home={HOME_DIR}", "--init", "-t0", f"-w{w}", f"-h{h}"],
                                  cwd=WORK_WSL, env=env, wsl=True,
                                  log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
@@ -157,7 +165,8 @@ class AssaultCubeAdapter(Adapter):
                  "self.weapon": "authoritative", "self.ammo_mag": "authoritative",
                  "self.ammo_reserve": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "authoritative"},
+                 "actors.los": "authoritative", "events": "authoritative",
+                 **({"extra.items": "authoritative"} if self.config.get("claim_items") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=STAND_EYE, aspect=w / h, look=True, target_height=TARGET_HEIGHT,
@@ -226,6 +235,10 @@ class AssaultCubeAdapter(Adapter):
                       "shots": p["shots"], "onfloor": bool(p["onfloor"]), "fov_h_deg": raw["fovh"],
                       "fire_needs_release": bool(p.get("needs_release", 0)),
                       "eye_pos_ac": p["o"], "yaw_ac": p["yaw"], "eye_height_now": float(p["eyeheight"]),
+                      **({"items": [{"id": int(it["id"]), "kind": str(it["kind"]),
+                                     "pos": [float(it["o"][0]), -float(it["o"][1]), float(it["o"][2])],
+                                     "available": bool(it["sp"]), "respawn_s": None}
+                                    for it in raw["items"]]} if "items" in raw else {}),
                       "units": "assaultcube units (pos = feet; actor pos = feet)"},
         }
 
@@ -270,3 +283,29 @@ def _ppm_to_png(src: Path, dst: Path) -> None:
 
 
 ADAPTER_CLASS = AssaultCubeAdapter
+
+
+def _bugs_str(v: Any) -> str:
+    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    if not v:
+        return ""
+    if isinstance(v, str):
+        return v
+    return ",".join(str(x) for x in v)
+
+
+def _wait_display_free(display: int, timeout_s: float = 30.0) -> None:
+    """Wait while this adapter's own display lock is held by an Xvfb that is still exiting
+    (rollout 2026-11-08). A harness wait only. It never kills a process. A stale lock of this adapter's own display, whose
+    process is dead, is removed."""
+    from ufa.base import run_wsl
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout_s:
+        # a lock whose Xvfb is gone (killed without cleanup) is stale: only this adapter uses this
+        # display number, so its stale lock and socket are removed; a live Xvfb is never touched
+        r = run_wsl(f"f=/tmp/.X{display}-lock; if [ -e $f ]; then p=$(tr -d ' ' < $f); "
+                    f"if kill -0 $p 2>/dev/null; then echo busy; else rm -f $f /tmp/.X11-unix/X{display}; echo stale; fi; "
+                    f"else echo free; fi", timeout=20)
+        if "busy" not in str(r.stdout):
+            return
+        time.sleep(1.0)

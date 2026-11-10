@@ -48,15 +48,31 @@ class ForestChungAdapter(Adapter):
 
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"channel": "msedge", "boot_timeout": 240.0, "node": "node",
-                       "log_path": str(WORK / "driver.log"), **(config or {})}
+                       "log_path": str(WORK / "driver.log"), "site_root": None, "driver_path": None,
+                       "ufa_bugs": [], **(config or {})}
         site = _ensure_site()
+        # Bug tools (ufa/bugs, rollout 2026-11-08). ``site_root`` serves a private copy of the game
+        # (hook-only, patched or sabotage) instead of the default working copy, which the bug tools
+        # never write. ``driver_path`` runs a private copy of the driver, which accepts ``--bugs`` and
+        # sets window.UFA_BUGS by an init script before any game script, only when the list is
+        # non-empty. ``ufa_bugs`` is that single guard list.
+        if self.config.get("site_root"):
+            site = Path(self.config["site_root"])
+            if not (site / "forest_chung.html").exists():
+                raise RuntimeError(f"site_root has no forest_chung.html: {site}")
+        driver = Path(self.config["driver_path"]) if self.config.get("driver_path") else HERE / "hook" / "driver.mjs"
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        if bugs and not self.config.get("driver_path"):
+            raise RuntimeError("ufa_bugs needs driver_path (the default driver does not deliver the guard list)")
         lo, hi = PORT_BLOCK
         port = find_free_port(lo, hi)
         http_port = find_free_port(port + 1, hi)
         self._procs = ProcessGroup(label=self.name)
-        argv = [self.config["node"], str(HERE / "hook" / "driver.mjs"),
+        argv = [self.config["node"], str(driver),
                 "--port", str(port), "--http-port", str(http_port), "--site", str(site),
                 "--playwright", str(PLAYWRIGHT), "--channel", str(self.config["channel"])]
+        if bugs:
+            argv += ["--bugs", ",".join(bugs)]
         proc = self._procs.start(argv, cwd=WORK, log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port, timeout=float(self.config["boot_timeout"]),
                                            io_timeout=120.0, alive=lambda: proc.poll() is None)

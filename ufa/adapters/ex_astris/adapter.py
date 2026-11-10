@@ -113,10 +113,24 @@ class ExAstrisAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"warmup_steps": 120, "connect_timeout": 90.0, "render_all": False, "render": False,
-                       "max_steps": 0, **(config or {})}
+                       "max_steps": 0, "work_src": WORK_SRC, "ufa_bugs": [], **(config or {})}
         self._log_dir.mkdir(parents=True, exist_ok=True)
         self._procs = ProcessGroup(label=self.name)
         self._xvfb = Xvfb(XVFB_DISPLAY, self._procs)
+        # Rollout 2026-11-08: the display is this game's own (README port/display block). A
+        # previous launch's Xvfb can still be releasing its lock when the next launch starts,
+        # so wait up to 60 s for our own lock to clear instead of failing the cell at once.
+        # A lock whose owner pid no longer exists is stale and is removed (no process is killed).
+        for _ in range(30):
+            try:
+                if "busy" not in run_wsl(f"f=/tmp/.X{XVFB_DISPLAY}-lock; if [ -e $f ]; then p=$(tr -d ' ' < $f); "
+                           f"if [ -n \"$p\" ] && [ ! -e /proc/$p ]; then rm -f $f /tmp/.X11-unix/X{XVFB_DISPLAY}; echo cleared; "
+                           f"else echo busy; fi; else echo free; fi",
+                                         timeout=20).stdout:
+                    break
+            except Exception:
+                break
+            time.sleep(2.0)
         self._xvfb.start()
         self._start_game(seed)
 
@@ -128,24 +142,30 @@ class ExAstrisAdapter(Adapter):
         game_port = find_free_port(lo, hi)
         srv_ctrl = find_free_port(game_port + 1, hi)
         cli_ctrl = find_free_port(srv_ctrl + 1, hi)
-        libs = f"{WORK_SRC}"
+        # Rollout 2026-11-08 (ufa/bugs): work_src selects the run directory of a build (hook-only,
+        # patched or sabotage); UFA_BUGS, the single guard list, goes to both processes and is
+        # set only when the list is not empty, so every guarded branch takes the shipped path.
+        work = str(self.config.get("work_src") or WORK_SRC)
+        libs = work
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        benv = {"UFA_BUGS": ",".join(bugs)} if bugs else {}
         senv = {"LD_LIBRARY_PATH": libs, "UFA_SEED": str(self._seed),
-                "UFA_SERVER_PORT": str(game_port), "UFA_SERVER_CTRL_PORT": str(srv_ctrl)}
-        srv_pop = self._procs.start(["./barcodeserver"], cwd=WORK_SRC, env=senv, wsl=True,
+                "UFA_SERVER_PORT": str(game_port), "UFA_SERVER_CTRL_PORT": str(srv_ctrl), **benv}
+        srv_pop = self._procs.start(["./barcodeserver"], cwd=work, env=senv, wsl=True,
                                     log_path=(self._log_dir / "server.log") if self.config.get("server_log") else None)
         timeout = float(self.config["connect_timeout"])
         self._srv = JsonLineChannel.connect("127.0.0.1", srv_ctrl, timeout=timeout, io_timeout=120.0,
                                             alive=lambda: srv_pop.poll() is None)
         cenv = {"LD_LIBRARY_PATH": libs, "UFA_SEED": str(self._seed), **self._xvfb.env(),
                 "UFA_SERVER_ADDR": "127.0.0.1", "UFA_SERVER_PORT": str(game_port),
-                "UFA_CLIENT_CTRL_PORT": str(cli_ctrl), "SDL_AUDIODRIVER": "dummy"}
+                "UFA_CLIENT_CTRL_PORT": str(cli_ctrl), "SDL_AUDIODRIVER": "dummy", **benv}
         if self.config.get("render_all"):
             cenv["UFA_RENDER_ALL"] = "1"
         if self.config.get("present_all"):      # old behaviour, kept to measure its cost
             cenv["UFA_PRESENT_ALL"] = "1"
         if self.config.get("profile"):          # adds per-section timings to the raw client reply
             cenv["UFA_PROFILE"] = "1"
-        cli_pop = self._procs.start(["./barcodegame"], cwd=WORK_SRC, env=cenv, wsl=True,
+        cli_pop = self._procs.start(["./barcodegame"], cwd=work, env=cenv, wsl=True,
                                     log_path=(self._log_dir / "client.log") if self.config.get("client_log") else None)
         self._cli = JsonLineChannel.connect("127.0.0.1", cli_ctrl, timeout=timeout, io_timeout=120.0,
                                             alive=lambda: cli_pop.poll() is None)
@@ -254,7 +274,8 @@ class ExAstrisAdapter(Adapter):
                  "self.pitch_deg": "authoritative", "self.vel": "authoritative",
                  "self.hp": "authoritative", "self.ammo_mag": "authoritative",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "derived"},
+                 "actors.los": "authoritative", "events": "derived",
+                 "extra.reload_active": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=1280 / 720, look=True, target_height=TARGET_HEIGHT,
@@ -345,6 +366,7 @@ class ExAstrisAdapter(Adapter):
                       "server_ai": srv.get("ai"), "server_players": srv.get("players"),
                       "pickups": raw.get("pickups"), "perks": p.get("perks"),
                       "reloading": p.get("reloading"), "shots_total": raw.get("shots"),
+                      "reload_active": (bool(p.get("reloading")) if p.get("reloading") is not None else None),
                       "seed": self._seed, "frozen": p.get("frozen"),
                       "eye_height_now": EYE_HEIGHT,
                       "client_clock_s": raw.get("clock"), "server_clock_s": srv.get("clock"),

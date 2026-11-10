@@ -1,0 +1,84 @@
+{
+ "game": "et_legacy",
+ "_note": "Rollout 2026-11-08. Every value is read from the shipped game module source of ET: Legacy 2.86.2 as the adapter builds it (D:/fps-slr/adapters/work/R48712/bugs/rollout-2026-11-08/hook/src/game), or is a unit conversion of those, or is read from the hook (ROLLOUT-RULES-2026-11-08 section 3). Units are game units, health points and game seconds.",
+ "weapons": {
+  "_source": "src/game/bg_misc.c weapon table, columns maxClip and reloadTime (ms): WP_LUGER line 163 (8, 1500), WP_MP40 line 164 (30, 2400), WP_COLT line 168 (8, 1500), WP_THOMPSON line 169 (30, 2400). The medic spawns with the MP40 (clip 30, reserve 0, bg_classes.c line 75) and the Luger (clip 8, reserve 24, line 78). Colt and Thompson are listed because a dropped enemy weapon can be picked up",
+  "luger": {
+   "mag_size": 8,
+   "reload_s": 1.5
+  },
+  "mp40": {
+   "mag_size": 30,
+   "reload_s": 2.4
+  },
+  "colt": {
+   "mag_size": 8,
+   "reload_s": 1.5
+  },
+  "thompson": {
+   "mag_size": 30,
+   "reload_s": 2.4
+  }
+ },
+ "revive": {
+  "partial_frac": {
+   "value": 0.5,
+   "source": "src/game/g_weapon.c ReviveEntity lines 356 to 363, healamt = (int)(STAT_MAX_HEALTH * 0.5) without SK_MEDIC_FULL_REVIVE, STAT_MAX_HEALTH with it"
+  }
+ },
+ "regen": {
+  "_source": "src/game/g_active.c ClientTimerActions lines 895 to 945: once each 1000 ms below STAT_MAX_HEALTH, medic only, +2 when health > max / 1.11 (capped at max), else +3 (capped at (int)(max / 1.1)); the timer pauses at the maximum",
+  "medic_class": {
+   "value": 1,
+   "source": "src/game/bg_public.h line 664, PC_MEDIC 1"
+  },
+  "hi_div": {
+   "value": 1.11,
+   "source": "g_active.c line 921"
+  },
+  "hi_per_tick": {
+   "value": 2,
+   "source": "g_active.c line 923"
+  },
+  "lo_per_tick": {
+   "value": 3,
+   "source": "g_active.c line 932"
+  },
+  "lo_cap_div": {
+   "value": 1.1,
+   "source": "g_active.c lines 933 and 935"
+  }
+ },
+ "overheal": {
+  "per_s": {
+   "value": 1,
+   "source": "src/game/g_active.c ClientTimerActions lines 940 to 943, health above STAT_MAX_HEALTH falls by 1 each 1000 ms"
+  }
+ },
+ "tolerances": {
+  "_source": "derived from the hook, not from data, fixed 2026-11-08 before any run",
+  "yaw_tol": {
+   "value": 2.061,
+   "source": "thesis_ctl.c TB look follow-up (lines 1286 to 1300 of the hook copy): the hook re-bases on a game-set view only when it differs from the last commanded view by more than |dyaw| / kticks + 2 deg, so a respawn view may end up |dyaw| + 2 deg from the spawn angle. Plus the print resolution of the two values compared, 0.05 deg for ang (%.1f) and 0.005 deg for spyaw (%.2f), plus half a short angle step 360 / 65536 / 2 = 0.0055 deg (ANGLE2SHORT). Sum 2.0605, written 2.061"
+  }
+ },
+ "dmg": {
+  "_source": "ET-DMG-01 (R-b, rule E1 via ruling H13), 2026-11-09",
+  "mp40_damage": {
+   "value": 18,
+   "source": "src/game/bg_misc.c line 164, WP_MP40 damage column"
+  },
+  "mod_mp40": {
+   "value": 8,
+   "source": "src/game/bg_public.h line 1065, MOD_MP40 is the ninth entry of meansOfDeath_t from MOD_UNKNOWN = 0"
+  },
+  "min_perp": {
+   "value": 320,
+   "source": "src/game/g_cvars.c line 433, g_speed default 320, the meaning of OpenArena's R-b 320 (rulings D3 and E1)"
+  },
+  "factor": {
+   "value": 2,
+   "source": "ruling E3, damage factor 2 for an R damage cause"
+  }
+ }
+}

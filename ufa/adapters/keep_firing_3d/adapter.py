@@ -80,17 +80,33 @@ class KeepFiring3DAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         cfg = dict(config or {})
         self._nographics = bool(cfg.get("nographics", False))
-        apply_mod = _load_apply()
-        exe = apply_mod.ensure()
+        bugs = [str(b) for b in (cfg.get("ufa_bugs") or [])]
+        tree = cfg.get("tree")
+        if tree:
+            # armed-set build copy (bugs/build_tree.py), rollout 2026-11-08. The default runtime
+            # below is used, and left untouched, whenever no tree is given.
+            tree_p = Path(str(tree))
+            exe = tree_p / "game" / "Keep Firing 3D" / "Keep Firing 3D.exe"
+            if not exe.exists():
+                raise RuntimeError(f"tree {tree_p} is not built (run bugs/build_tree.py)")
+            log = tree_p / "player.log"
+        else:
+            if bugs:
+                raise RuntimeError("ufa_bugs needs a patched tree (config key 'tree')")
+            apply_mod = _load_apply()
+            exe = apply_mod.ensure()
+            log = Path(apply_mod.WORK) / "player.log"
         _memory_guard()
         port = find_free_port(*PORT_BLOCK)
-        log = Path(apply_mod.WORK) / "player.log"
         argv = [str(exe), "-batchmode", "-logFile", str(log), "-screen-width", str(SHOT_SIZE[0]),
                 "-screen-height", str(SHOT_SIZE[1])]
         if self._nographics:
             argv.append("-nographics")
         self._procs = ProcessGroup(label=self.name)
-        pop = self._procs.start(argv, cwd=str(exe.parent), env={"UFA_PORT": str(port)})
+        env = {"UFA_PORT": str(port)}
+        if tree:
+            env["UFA_BUGS"] = ",".join(bugs)      # read once by UfaBugs; empty means nothing armed
+        pop = self._procs.start(argv, cwd=str(exe.parent), env=env)
         self._ch = JsonLineChannel.connect("127.0.0.1", port, timeout=float(cfg.get("connect_timeout", 90)),
                                            io_timeout=float(cfg.get("io_timeout", 120)),
                                            alive=lambda: pop.poll() is None)

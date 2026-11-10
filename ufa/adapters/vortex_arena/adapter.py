@@ -52,8 +52,16 @@ class VortexArenaAdapter(Adapter):
                        "connect_timeout": 240.0, "max_steps": 0, "log_path": None,
                        "debug_validate": False, "extra_args": [], "window": False,
                        # pass 3: opt-in diagnostic only. Default False keeps the shipped respawn view snap.
-                       "zero_view_at_mark": False, **(config or {})}
-        if not (hook_apply.GAME / EXE_NAME).exists() or not (hook_apply.BUILD / "VortexArena.csproj").exists():
+                       "zero_view_at_mark": False,
+                       # bug rollout 2026-11-08 (observation and delivery only, defaults keep the shipped runtime):
+                       # game_dir selects a private build copy, ufa_bugs is the armed list delivered as UFA_BUGS,
+                       # bugs_obs claims the rollout extension's contract 1.3 key extra.score.
+                       "game_dir": None, "ufa_bugs": [], "bugs_obs": False, **(config or {})}
+        game_dir = Path(self.config["game_dir"]) if self.config.get("game_dir") else hook_apply.GAME
+        if self.config.get("game_dir"):
+            if not (game_dir / EXE_NAME).exists():
+                raise RuntimeError(f"no {EXE_NAME} in game_dir {game_dir}")
+        elif not (hook_apply.GAME / EXE_NAME).exists() or not (hook_apply.BUILD / "VortexArena.csproj").exists():
             hook_apply.apply()
         lo, hi = PORT_BLOCK
         ufa_port = find_free_port(lo, hi)
@@ -61,16 +69,19 @@ class VortexArenaAdapter(Adapter):
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         log = self.config["log_path"] or str(LOG_DIR / f"game-{int(time.time())}-{os.getpid()}.log")
         env = {"UFA_PORT": str(ufa_port)}
+        armed = [str(x) for x in (self.config.get("ufa_bugs") or [])]
+        if armed or self.config.get("game_dir"):
+            env["UFA_BUGS"] = ",".join(armed)   # always set on a rollout copy, so an inherited value never arms
         mode = (["--windowed", "--resolution", "1280x720", "--position", "-3000,-3000"] if self.config["window"]
                 else ["--headless"])
-        argv = [str(hook_apply.GAME / EXE_NAME), *mode, "--fixed-fps", "72", "--audio-driver", "Dummy",
+        argv = [str(game_dir / EXE_NAME), *mode, "--fixed-fps", "72", "--audio-driver", "Dummy",
                 "--host", str(self.config["map"]), "--gametype", str(self.config["gametype"]),
                 "--bots", str(int(self.config["bots"])), "--port", str(game_port),
                 "--cvar", "cl_autopause", "0", "--no-save-config"]
         for kv in self.config["extra_args"]:
             argv += list(kv)
         self._procs = ProcessGroup(label=self.name)
-        self._proc = self._procs.start(argv, cwd=str(hook_apply.GAME), env=env, log_path=log)
+        self._proc = self._procs.start(argv, cwd=str(game_dir), env=env, log_path=log)
         proc = self._proc
         self._ch = JsonLineChannel.connect("127.0.0.1", ufa_port, timeout=float(self.config["connect_timeout"]),
                                            io_timeout=180.0, alive=lambda: proc.poll() is None)
@@ -155,7 +166,8 @@ class VortexArenaAdapter(Adapter):
                  "self.vel": "authoritative", "self.hp": "authoritative", "self.armor": "authoritative",
                  "self.weapon": "authoritative", "self.ammo_reserve": "authoritative", "self.ammo_mag": "absent",
                  "self.alive": "authoritative", "self.crouched": "authoritative", "self.fov_deg": "derived",
-                 "actors": "authoritative", "actors.los": "authoritative", "events": "derived"},
+                 "actors": "authoritative", "actors.los": "authoritative", "events": "derived",
+                 **({"extra.score": "authoritative"} if self.config.get("bugs_obs") else {})},
             speed="lockstep", determinism="none", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=self._eye_height if self._eye_height is not None else 35.0,

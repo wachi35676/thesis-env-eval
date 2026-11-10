@@ -70,19 +70,28 @@ class SauerbratenAdapter(Adapter):
         self.config = {"map": "complex", "mode": 0, "bots": 3, "skill": 60,
                        "autorespawn": 0, "render_every": 0,
                        "width": 640, "height": 480, "connect_timeout": 90.0,
-                       "max_steps": 0, "memory_guard": True, **(config or {})}
+                       "max_steps": 0, "memory_guard": True,
+                       # rollout 2026-11-08 bug keys. Defaults are the adapter's own runtime and an
+                       # empty cause list, so a launch without them is unchanged.
+                       "binary": BINARY, "home_dir": HOME_WSL, "ufa_bugs": [], "claim_items": False,
+                       **(config or {})}
         if self.config["memory_guard"]:
             _memguard()
         self._procs = ProcessGroup(label=self.name)
         w, h = int(self.config["width"]), int(self.config["height"])
         self._xvfb = Xvfb(XVFB_DISPLAY, self._procs, width=w, height=h)
+        _wait_display_free(XVFB_DISPLAY)    # rollout 2026-11-08: the last launch's Xvfb may still be exiting
         self._xvfb.start()
         port = find_free_port(*PORT_BLOCK)
         env = {**self._xvfb.env(), "UFA_PORT": str(port), "LIBGL_ALWAYS_SOFTWARE": "1",
                "SDL_AUDIODRIVER": "dummy"}
+        bugs = _bugs_str(self.config.get("ufa_bugs"))
+        if bugs:
+            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is armed
         log = self.config.get("log_path")
-        argv = [BINARY, f"-q{HOME_WSL}", "-glog.txt", f"-w{w}", f"-h{h}", "-t0"]
-        proc = self._procs.start(["bash", "-c", f"mkdir -p {HOME_WSL} && exec \"$@\"", "x", *argv],
+        home = str(self.config["home_dir"])
+        argv = [str(self.config["binary"]), f"-q{home}", "-glog.txt", f"-w{w}", f"-h{h}", "-t0"]
+        proc = self._procs.start(["bash", "-c", f"mkdir -p {home} && exec \"$@\"", "x", *argv],
                                  cwd=WORK_WSL, env=env, wsl=True, log_path=log)
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
@@ -153,7 +162,8 @@ class SauerbratenAdapter(Adapter):
                  "self.ammo_mag": "authoritative", "self.ammo_reserve": "absent",
                  "self.crouched": "absent", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "authoritative",
-                 "events": "authoritative"},
+                 "events": "authoritative",
+                 **({"extra.items": "authoritative"} if self.config.get("claim_items") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=w / h, look=True, target_height=TARGET_HEIGHT,
@@ -235,6 +245,10 @@ class SauerbratenAdapter(Adapter):
                       "totalshots": p["totalshots"], "physstate": p["physstate"],
                       "eye_pos_sauer": p["o"], "yaw_sauer": p["yaw"], "fovx": raw["fovx"],
                       "eye_height_now": eh,
+                      **({"items": [{"id": int(it["id"]), "kind": str(it["kind"]),
+                                     "pos": [float(it["o"][0]), -float(it["o"][1]), float(it["o"][2])],
+                                     "available": bool(it["sp"]), "respawn_s": None}
+                                    for it in raw["items"]]} if "items" in raw else {}),
                       "units": "sauerbraten world units (pos = feet)"},
         }
 
@@ -253,6 +267,15 @@ class SauerbratenAdapter(Adapter):
         return out.exists()
 
 
+def _bugs_str(v: Any) -> str:
+    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    if not v:
+        return ""
+    if isinstance(v, str):
+        return v
+    return ",".join(str(x) for x in v)
+
+
 def _ppm_to_png(src: Path, dst: Path) -> None:
     data = src.read_bytes()
     parts = data.split(b"\n", 3)
@@ -268,3 +291,22 @@ def _ppm_to_png(src: Path, dst: Path) -> None:
 
 
 ADAPTER_CLASS = SauerbratenAdapter
+
+
+def _wait_display_free(display: int, timeout_s: float = 30.0) -> None:
+    """Wait while this adapter's own display lock is held by an Xvfb that is still exiting
+    (rollout 2026-11-08: back to back launches in one leg raced the previous close). A harness
+    wait only. It never removes a lock and never kills a process; Xvfb.start still refuses a
+    display that stays busy."""
+    import time
+    from ufa.base import run_wsl
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout_s:
+        # a lock whose Xvfb is gone (killed without cleanup) is stale: only this adapter uses this
+        # display number, so its stale lock and socket are removed; a live Xvfb is never touched
+        r = run_wsl(f"f=/tmp/.X{display}-lock; if [ -e $f ]; then p=$(tr -d ' ' < $f); "
+                    f"if kill -0 $p 2>/dev/null; then echo busy; else rm -f $f /tmp/.X11-unix/X{display}; echo stale; fi; "
+                    f"else echo free; fi", timeout=20)
+        if "busy" not in str(r.stdout):
+            return
+        time.sleep(1.0)

@@ -72,7 +72,11 @@ class NQuakeAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.cfg = dict(config or {})
         self.seed = seed
-        r = run_wsl(f"test -x {BUILD}/data/mvdsv && test -f {BUILD}/data/qw/qwprogs.so && echo ok", timeout=30)
+        # Injected-bug builds (ufa/adapters/nquake/bugs, rollout 2026-11-08): config "data_root" (a WSL
+        # path) selects a build's own data directory, and "ufa_bugs" is the UFA_BUGS guard list,
+        # delivered as that environment variable. Absent, the launch is exactly as before.
+        self.data = str(self.cfg.get("data_root") or f"{BUILD}/data")
+        r = run_wsl(f"test -x {self.data}/mvdsv && test -f {self.data}/qw/qwprogs.so && echo ok", timeout=30)
         if "ok" not in r.stdout:
             raise RuntimeError("working copy missing, run hook/apply.py apply")
         self.reset(seed)
@@ -102,10 +106,18 @@ class NQuakeAdapter(Adapter):
         # COM_InitArgv keeps only 50 arguments, so the fixed settings live in a server.cfg (see CONFIG).
         cfg = CONFIG.format(deathmatch=int(self.cfg.get("deathmatch", 3)), timelimit=int(self.cfg.get("timelimit", 0)),
                             fraglimit=int(self.cfg.get("fraglimit", 0)), skill=int(self.cfg.get("skill", 5)))
-        run_wsl(f"cat > {BUILD}/data/qw/server.cfg <<'EOF'\n{cfg}\nEOF", timeout=30, check=True)
-        argv = ["setarch", "x86_64", "-R", f"{BUILD}/data/mvdsv", "-basedir", f"{BUILD}/data",
+        if self.cfg.get("ufa_bugs") is not None:
+            env["UFA_BUGS"] = ",".join(str(x) for x in self.cfg["ufa_bugs"])
+        # Ruling H20 (2), 2026-11-10: config "item_list" (default off) asks a KTX hook that has the
+        # observation only item list (bugs/make_h20.py) for it. Off, or on a module without the list,
+        # the launch and every observation are exactly as before.
+        if self.cfg.get("item_list"):
+            env["UFA_ITEMS"] = "1"
+        data = getattr(self, "data", f"{BUILD}/data")
+        run_wsl(f"cat > {data}/qw/server.cfg <<'EOF'\n{cfg}\nEOF", timeout=30, check=True)
+        argv = ["setarch", "x86_64", "-R", f"{data}/mvdsv", "-basedir", f"{data}",
                 "-port", str(self.port + 1), "+set", "k_random_seed", str(k_seed), "+map", m]
-        self.group.start(argv, wsl=True, env=env, log_path=self.cfg.get("log_path"), cwd=f"{BUILD}/data")
+        self.group.start(argv, wsl=True, env=env, log_path=self.cfg.get("log_path"), cwd=data)
         pop = self.group._entries[-1]["popen"]
         deadline = time.monotonic() + float(self.cfg.get("connect_timeout", 90))
         last: Exception | None = None
@@ -179,17 +191,33 @@ class NQuakeAdapter(Adapter):
                         "alive": bool(a["alive"]), "hostile": True, "los": bool(a["los"])} for a in r["actors"]]
         # The hook names the agent "agent"; the contract's id for the agent is "self".
         sid = lambda x: "self" if x == "agent" else (x or None)
-        o["events"] = [make_event(e["type"], int(e["tick"]), sid(e["source"]), sid(e["target"]),
+        il = bool(self.cfg.get("item_list"))
+        # H20 (2): with the list on, the agent's pickup names the item's entity number in its target
+        tid = lambda e: (int(e["target"]) if il and e["type"] == "pickup" and str(e["target"]).isdigit()
+                         else sid(e["target"]))
+        o["events"] = [make_event(e["type"], int(e["tick"]), sid(e["source"]), tid(e),
                                   float(e["amount"]), e["detail"]) for e in r["events"]]
         if r["done"]:
             o["events"].append(make_event("round_end", int(r["tick"]), detail=r["reason"]))
             o["episode"] = {"done": True, "reason": r["reason"]}
         o["extra"] = {"map": r["map"], "agent_name": r.get("name", ""), "eye_height_now": float(s["eye"]), "frags": s["frags"],
                       "ammo": {k: s[k] for k in ("shells", "nails", "rockets", "cells")},
-                      "items": s["items"], "armor_type": s["armortype"], "on_ground": bool(s["ground"]),
+                      **({"items": self.item_rows(r), "item_bits": s["items"]} if il else {"items": s["items"]}),
+                      "armor_type": s["armortype"], "on_ground": bool(s["ground"]),
                       "water_level": s["water"], "actor_frags": {a["id"]: a["frags"] for a in r["actors"]}}
         self.last = o
         return o
+
+    @staticmethod
+    def item_rows(r: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """Ruling H20 (2): the KTX hook's item list as contract 1.3 ``extra.items`` rows. id is the
+        entity number, kind the classname, available the hook's av flag (solid is SOLID_TRIGGER).
+        respawn_s is null: the interval is a constant in each touch function of items.c, so it
+        comes from params ``items.<kind>.respawn_s``. While the list is on the player's own item
+        bit field moves to ``extra.item_bits``."""
+        return [{"id": int(x["id"]), "kind": str(x.get("c") or ""),
+                 "pos": [float(v) for v in x["pos"]], "available": bool(x.get("av")), "respawn_s": None}
+                for x in r.get("it") or [] if isinstance(x, dict)]
 
     def capabilities(self) -> dict[str, Any]:
         return make_capabilities(
@@ -200,7 +228,8 @@ class NQuakeAdapter(Adapter):
                  "self.armor": "authoritative", "self.weapon": "authoritative", "self.ammo_mag": "absent",
                  "self.ammo_reserve": "authoritative", "self.alive": "authoritative", "self.crouched": "absent",
                  "self.fov_deg": "derived", "actors": "authoritative", "actors.los": "authoritative",
-                 "events": "authoritative", "game_time_s": "authoritative"},
+                 "events": "authoritative", "game_time_s": "authoritative",
+                 **({"extra.items": "authoritative"} if self.cfg.get("item_list") else {})},
             speed="lockstep", determinism="expected", headless=True, units="game_units", units_per_m=32.0,
             fov_deg=True, los=True, eye_height=EYE, aspect=ASPECT, look=True, target_height=TARGET_H,
             notes="Lockstep inside the server, 10 frames of 1/75 s per step. Reset relaunches the server. "

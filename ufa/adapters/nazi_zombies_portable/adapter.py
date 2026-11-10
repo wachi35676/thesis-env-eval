@@ -132,9 +132,37 @@ class NazizombiesPortableAdapter(Adapter):
         self._log = Path(self.config.get("log_path") or WORK / "logs" / f"server-{self._port}.log")
         self._log.parent.mkdir(parents=True, exist_ok=True)
         self._log.write_bytes(b"")
+        self._log_pos = 0
+        self._log_rest = b""
+        # Injected-bug builds (ufa/adapters/nazi_zombies_portable/bugs, rollout 2026-11-08), every key
+        # optional, absent the launch is exactly as before:
+        #   game_root   a WSL basedir holding the build's own game directory and manifest
+        #   manifest    the manifest file name inside game_root (BASEGAME nzp, only qwprogs.dat differs)
+        #   bugs_masks  {cause id: [guard cvar, bit]}: the UFA_BUGS list (config ufa_bugs) is delivered
+        #               as the frozen Stage 3 guard masks, every listed cvar set on the command line
+        #   nzpi        true: the server's stdout is line buffered (coreutils stdbuf) and each
+        #               observation carries the instrument's NZPI console lines that arrived since
+        #               the previous one in extra.nzpi
+        game = str(self.config.get("game_root") or game)
+        manifest = str(self.config.get("manifest") or "nzp.fmf")
+        cvars: list[str] = []
+        masks = self.config.get("bugs_masks")
+        if masks is not None:
+            vals = {cv: 0 for cv, _ in masks.values()}
+            for cid in self.config.get("ufa_bugs") or []:
+                if cid not in masks:
+                    raise RuntimeError(f"no guard bit for armed id {cid!r}")
+                cv, bit = masks[cid]
+                vals[cv] |= 1 << int(bit)
+            for cv in sorted(vals):
+                cvars += ["+set", cv, str(vals[cv])]
+        for cv, val in self.config.get("extra_cvars") or []:
+            # selftest only: the frozen sabotage masks (nzp_sabotage*) on the sabotage build
+            cvars += ["+set", str(cv), str(val)]
+        prefix = ["stdbuf", "-oL"] if self.config.get("nzpi") else []
         proc = self._procs.start(
-            [win_to_wsl_path(BINARY), "-basedir", game, "-manifest", game + "/nzp.fmf", "-nohome", "-nostdin",
-             "+set", "sv_public", "-1", "+set", "sv_port", str(self._port + 1)],
+            [*prefix, win_to_wsl_path(BINARY), "-basedir", game, "-manifest", game + "/" + manifest, "-nohome",
+             "-nostdin", "+set", "sv_public", "-1", "+set", "sv_port", str(self._port + 1), *cvars],
             wsl=True, env=env, cwd=win_to_wsl_path(BINARY.parent), log_path=self._log)
         self._ch = JsonLineChannel.connect("127.0.0.1", self._port,
                                            timeout=float(self.config["connect_timeout"]),
@@ -161,12 +189,32 @@ class NazizombiesPortableAdapter(Adapter):
         obs["events"].insert(0, make_event("round_start", 0, None, "self", None,
                                            {"map": raw.get("map"), "seed": int(seed),
                                             "round": (raw.get("g") or {}).get("rounds")}))
+        if self.config.get("nzpi"):
+            obs["extra"]["nzpi"] = self._tail_nzpi()
         return obs
+
+    def _tail_nzpi(self) -> list[str]:
+        """The complete NZPI lines appended to the server log since the last call. A line the
+        relay has not delivered yet arrives with a later observation (lag disclosed in the
+        rollout record); the gates and oracles order lines by the instrument's own tick."""
+        try:
+            with open(self._log, "rb") as f:
+                f.seek(self._log_pos)
+                data = f.read()
+        except OSError:
+            return []
+        self._log_pos += len(data)
+        data = self._log_rest + data
+        lines = data.split(b"\n")
+        self._log_rest = lines.pop()
+        return [ln.decode("latin1").rstrip("\r") for ln in lines if ln.startswith(b"NZPI ")]
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         raw = self._raw("STEP " + self._encode(action))
         self._steps += 1
         obs = self._to_canonical(raw)
+        if self.config.get("nzpi"):
+            obs["extra"]["nzpi"] = self._tail_nzpi()
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "max_steps"}

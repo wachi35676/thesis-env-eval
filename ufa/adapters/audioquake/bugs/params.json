@@ -1,0 +1,39 @@
+{
+  "game": "audioquake",
+  "_source": "AudioQuake repository commit 21346cca, src/giants/zq-repo/qc (qw, qwsp and agrip trees), the QuakeC that zqcc compiles byte identical to the shipped data/oq/qwprogs.dat (COMPILERS.md section 3), and the shipped map oq/maps/agdm01.bsp entity lump. Line numbers are of qc/qw files.",
+  "weapons": {
+    "shotgun": {
+      "damage": [4, 8, 12, 16, 20, 24],
+      "source_damage": "weapons.qc line 356 FireBullets (6, ...), line 330 TraceAttack (4, ...), summed per target into one T_Damage call by ApplyMultiDamage (line 226)",
+      "ammo_index": 0,
+      "ammo_per_shot": 1,
+      "source_ammo": "weapons.qc line 353, ammo_shells minus 1 per W_FireShotgun. Index 0 of the hook's ammo list (shells, nails, rockets, cells)"
+    },
+    "nailgun": {
+      "damage": [9],
+      "source_damage": "weapons.qc line 848, spike_touch T_Damage (other, self, self.owner, 9)",
+      "ammo_index": 1,
+      "ammo_per_shot": 1
+    }
+  },
+  "items_bits": {
+    "_source": "qw/defs.qc, the standard Quake item bits",
+    "shotgun": 1,
+    "nailgun": 4,
+    "armor1": 8192,
+    "quad": 4194304
+  },
+  "spawn": {
+    "source": "agdm01.bsp entity lump, the three info_player_deathmatch points (angles 180, 90, 0). PutClientInServer copies the spot angles (client.qc line 567) and AGRIP keeps any of -90, 90, 0, 180 and -180 (client.qc lines 573 to 577), the body at the spot origin plus 1 in z (line 566)",
+    "points": [
+      {"pos": [1624, -704, -31], "yaw": 180},
+      {"pos": [0, -1640, -31], "yaw": 90},
+      {"pos": [-1624, 128, -31], "yaw": 0}
+    ]
+  },
+  "tolerances": {
+    "damage_tol": 0,
+    "yaw_tol": 0,
+    "_source": "API.md section 2 strictest defaults, nothing loosened"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "game": "ballpoint_breach",
+  "_source": "BALLPOINT BREACH commit 96290df, hook-only working copy D:/fps-slr/adapters/work/R52200/src (pristine D:/fps-slr/games/R52200-ballpoint-breach/src); every value is copied from the shipped TypeScript file named in its section",
+  "weapons": {
+    "_source": "src/combat/weaponDefinitions.ts WEAPON_DEFINITIONS magazineSize (rifle line 13, shotgun 31, revolver 51, sniper 69); the katana has no magazine",
+    "rifle": {"mag_size": 30}, "shotgun": {"mag_size": 6}, "revolver": {"mag_size": 6}, "sniper": {"mag_size": 5}
+  },
+  "spawn": {"_source": "src/player/PlayerController.ts lines 30 and 31 (maxHealth 100, health = maxHealth); src/combat/WeaponSystem.ts reset line 352 (initial weapon rifle) and lines 385 and 386 (magazine = magazineSize, reserve = initialReserve); rifle magazineSize 30 and initialReserve 150 from weaponDefinitions.ts lines 13 and 14", "hp": 100, "weapon": "rifle", "ammo_mag": 30, "ammo_reserve": 150},
+  "supply": {"_source": "src/game/SupplySystem.ts update line 66 (pickup when the body position is within 1.15 of the point, squared distance); respawn times are each point's own respawnSeconds from the level data (src/level/ArenaBuilder.ts line 1218), read per point from the observation", "reach": 1.15},
+  "combo": {"_source": "src/game/GameState.ts awardKill line 26 (combo = min(8, combo + 1)) and update line 13 (reset to 0 when the 2.4 s timer runs out)", "cap": 8},
+  "gravity": 25,
+  "_gravity_source": "src/player/PlayerController.ts line 20 (CAPSULE gravity 25), used in src/physics/PhysicsWorld.ts moveCapsule line 43",
+  "sim": {"_source": "the hook calls the game's updatePlaying(1/60) 8 times per control step (ADAPTER.md section 4), and PlayerController.update receives that real delta", "dt": 0.016666666666666666, "frames_per_step": 8},
+  "tolerances": {"_source": "strictest defaults; no slack set", "damage_tol": 0, "event_lag_steps": 0}
+}

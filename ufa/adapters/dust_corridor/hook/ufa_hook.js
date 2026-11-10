@@ -32,6 +32,12 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
+  // Rollout 2026-11-08: observation-only fields for the armed set, on only when the driver
+  // was started with --bug-obs 1. Off, every reply is exactly as before.
+  const BUG_OBS = window.__UFA_BUG_OBS__ === true;
+  let bugShotOrigin = null;     // origin of the player's round being resolved
+  let bugHit = null;            // the last player round hit on a character: target, att_dist, gtime
+
   let events = [];
   let tick = 0;
   let wasAlive = true;
@@ -88,6 +94,57 @@
     // Event taps, chained in front of the game's own callbacks.
     wrap(game.weapon, 'onFire', () => ev('weapon_fired', 'self', null, null,
       { weapon: game.weapon.spec.name }));
+    if (BUG_OBS) {
+      // read only: the player round's origin (shot.origin, Combat.fireBullet) and, per character
+      // hit by it, the target, the distance from that origin to the hit point (the same
+      // expression the guarded blocks use) and the engine clock game.time
+      // The soldiers are built at the first match start, after init, so the character class is
+      // wrapped on the first player round, from the combat system's own character list.
+      const wrapProto = (list) => {
+        const aiChar = (list || []).find((c) => c && c !== game.playerTarget && typeof c.applyDamage === 'function');
+        const proto = aiChar ? Object.getPrototypeOf(aiChar) : null;
+        if (!proto || proto.__ufaBugObs) return;
+        const ad = proto.applyDamage;
+        proto.__ufaBugObs = true;
+        proto.applyDamage = function (amount, info) {
+          if (bugShotOrigin && info && info.source === game.player && this.alive) {
+            bugHit = { target: String(this.id), att_dist: info.point ? info.point.distanceTo(bugShotOrigin) : null,
+              gtime: game.time };
+          }
+          return ad.apply(this, arguments);
+        };
+      };
+      const fb = game.combat.fireBullet;
+      game.combat.fireBullet = function (shot) {
+        const prev = bugShotOrigin;
+        bugShotOrigin = shot && shot.firstPerson && shot.origin ? shot.origin.clone() : null;
+        if (bugShotOrigin) wrapProto(this.characters);
+        try { return fb.apply(this, arguments); } finally { bugShotOrigin = prev; }
+      };
+      // Fall damage reaches Player.applyDamage directly (game/Player.js line 366) and passes no
+      // callback the hook taps, so without this a shipped fall would read as health lost with no
+      // event. Reported as damage_taken with kind 'fall' when the game will apply it.
+      const pad = game.player.applyDamage;
+      game.player.applyDamage = function (amount, source, kind) {
+        if (kind === 'fall' && this.alive && !(this.spawnProtect > 0)) {
+          ev('damage_taken', null, 'self', amount ?? null,
+            { kind: 'fall', self_damage: false, friendly_fire: false, hazard: true });
+        }
+        return pad.apply(this, arguments);
+      };
+      wrap(game.combat, 'onHitConfirm', (info) => {
+        const h = bugHit; bugHit = null;
+        const d = { zone: info?.zone ?? null, target_id: h ? h.target : null,
+          att_dist: h ? h.att_dist : null, gtime: h ? h.gtime : null };
+        ev('hit', 'self', h ? h.target : null, info?.damage ?? null, { ...d });
+        ev('damage_dealt', 'self', h ? h.target : null, info?.damage ?? null, { ...d, killed: !!info?.killed });
+      });
+      wrap(game.combat, 'onKill', (owner, victim, zone) => {
+        if (owner === game.playerTarget || owner === game.player) {
+          ev('kill', 'self', charId(victim), null, { zone: zone ?? null, head: zone === 'head' });
+        }
+      });
+    } else {
     wrap(game.combat, 'onHitConfirm', (info) => {
       ev('hit', 'self', null, info?.damage ?? null, { zone: info?.zone ?? null });
       ev('damage_dealt', 'self', null, info?.damage ?? null,
@@ -98,6 +155,7 @@
         ev('kill', 'self', charId(victim), null, { zone: zone ?? null });
       }
     });
+    }
     wrap(game.playerTarget, 'onDamaged', (amount, info) => {
       const srcId = charId(info?.source);
       const selfHit = srcId === 'self';
@@ -205,7 +263,8 @@
           inp.keys.set('Space', false); inp.keys.set('KeyR', false); inp.keys.set('KeyB', false);
         }
       }
-      if (p.alive && !wasAlive) ev('respawn', null, 'self');
+      if (p.alive && !wasAlive) ev('respawn', null, 'self', null,
+        BUG_OBS ? { timer_left: game.respawnTimer } : null);
       wasAlive = p.alive;
     }
     return obs();
@@ -264,6 +323,8 @@
         fire_needs_release: !!gren.blocksWeapon,
         eye: cv(p.eye), eye_height_now: p.eye.y - p.controller.position.y,
         stance_blend: p.stanceBlend, map: 'Suq Al-Rimal (procedural, WORLD_SEED fixed)',
+        ...(BUG_OBS ? { score: { self: m.players.get(0)?.kills ?? null, kills: null, teams: { ...m.scores } }, reload_active: !!w.reloading,
+          spawn_protect_s: p.spawnProtect } : {}),
       },
     };
   }

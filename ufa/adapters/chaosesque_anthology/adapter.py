@@ -93,6 +93,21 @@ class ChaosEsqueAdapter(Adapter):
         lo, hi = self.config.get("port_block", PORT_BLOCK)
         port = find_free_port(lo, hi)
         run_wsl(f"rm -rf {USERDIR}; mkdir -p {USERDIR}", timeout=30)
+        # Bug injection (rollout 2026-11-08): ``progs_dir`` names a WSL directory whose
+        # progs.dat (a QuakeC build of the armed-set copy) is placed in the user game
+        # directory, where DarkPlaces loads it before the paks. Absent, the shipped progs run.
+        self.progs_sha256 = None
+        if self.config.get("progs_dir"):
+            pd = str(self.config["progs_dir"]).rstrip("/")
+            r = run_wsl(f"mkdir -p {USERDIR}/data && cp {pd}/progs.dat {USERDIR}/data/progs.dat && "
+                        f"sha256sum {USERDIR}/data/progs.dat", timeout=60)
+            self.progs_sha256 = (r.stdout.split() or [None])[0]
+            if not self.progs_sha256:
+                raise RuntimeError(f"progs_dir has no progs.dat: {pd}")
+        # The single guard list UFA_BUGS reaches the QuakeC as the cvar ufa_bugs, set once on
+        # the command line and only when something is armed (an empty list adds nothing).
+        bugs = [str(x) for x in (self.config.get("ufa_bugs") or [])]
+        bug_args = ["+set", "ufa_bugs", ",".join(bugs)] if bugs else []
         self._procs = ProcessGroup(label=self.name)
         self._xvfb = Xvfb(int(self.config.get("display", XVFB_DISPLAY)), self._procs,
                           width=VID_W, height=VID_H)
@@ -106,7 +121,7 @@ class ChaosEsqueAdapter(Adapter):
         argv = [BINARY, "-xonotic", "-basedir", GAME, "-userdir", USERDIR, "-nosound",
                 "-nocdaudio", "-window", "-width", str(VID_W), "-height", str(VID_H),
                 "+set", "vid_fullscreen", "0", "+set", "port", str(GAME_UDP_PORT),
-                "+maxplayers", str(int(self.config["maxplayers"]))]
+                "+maxplayers", str(int(self.config["maxplayers"])), *bug_args]
         if self.config.get("aslr_off", True):
             argv = ["setarch", "x86_64", "-R", *argv]
         argv = [*self.config.get("wrap", []), *argv]
@@ -206,7 +221,7 @@ class ChaosEsqueAdapter(Adapter):
             obs={"self.pos": A, "self.yaw_deg": A, "self.pitch_deg": A, "self.vel": A,
                  "self.hp": A, "self.hp_max": A, "self.armor": A, "self.weapon": A,
                  "self.ammo_mag": A, "self.ammo_reserve": A, "self.alive": A, "self.crouched": A,
-                 "self.fov_deg": A, "actors": A, "actors.los": A, "events": "derived"},
+                 "self.fov_deg": A, "actors": A, "actors.los": A, "events": "derived", "extra.score": A},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
             eye_height=35.0, aspect=VID_W / VID_H, look=True, target_height=TARGET_HEIGHT,
@@ -296,6 +311,8 @@ class ChaosEsqueAdapter(Adapter):
                       "edicts": raw.get("edicts"),
                       "eye_height_now": None if s is None else s.get("view_ofs"),
                       "frags": None if s is None else s.get("frags"),
+                      # contract 1.3: the game's own frag counter, as the scoreboard keeps it
+                      "score": {"self": None if s is None else s.get("frags"), "kills": None, "teams": None},
                       "items": None if s is None else s.get("items"),
                       "weapon_id": None if s is None else s.get("wid"),
                       "switch_weapon_id": None if s is None else s.get("swid"),

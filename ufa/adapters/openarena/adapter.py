@@ -75,6 +75,25 @@ MODS = {0: "unknown", 1: "shotgun", 2: "gauntlet", 3: "machinegun", 4: "grenade"
         27: "juiced", 28: "grapple"}
 DMG_KINDS = {0: "enemy", 1: "team", 2: "corpse", 3: "object"}
 
+
+def _attach_obs_2026_11_07(evs: list[dict[str, Any]], ag: Mapping[str, Any]) -> None:
+    """2026-11-07 (rulings E1 to E3), additive. Only a runtime built with
+    ``hook/apply_obs_2026_11_07.py`` sends ``dmg_perp`` (one value per ``dmg_recs`` entry,
+    the target's speed across the agent's view at the damage tap, floor, u/s, -1 when not a
+    client), and only the separate measurement build sends ``meas_perp`` (pairs: the
+    helper's value at the Bullet_Fire site, -1 when not set, and its exact value at the
+    damage tap). A runtime without those keys, such as the live training runtime, gets
+    exactly the old events."""
+    perp = ag.get("dmg_perp")
+    if isinstance(perp, list) and len(perp) == len(evs):
+        for e, v in zip(evs, perp):
+            e["detail"]["perp_v"] = None if v < 0 else float(v)
+    meas = ag.get("meas_perp")
+    if isinstance(meas, list) and len(meas) == len(evs):
+        for e, (bf, gd) in zip(evs, meas):
+            e["detail"]["perp_bf"] = None if bf < 0 else float(bf)
+            e["detail"]["perp_gd"] = None if gd < 0 else float(gd)
+
 WEAPONS = {0: "none", 1: "gauntlet", 2: "machinegun", 3: "shotgun", 4: "grenade_launcher",
            5: "rocket_launcher", 6: "lightning", 7: "railgun", 8: "plasmagun", 9: "bfg",
            10: "grappling_hook", 11: "nailgun", 12: "prox_launcher", 13: "chaingun"}
@@ -329,10 +348,12 @@ class OpenArenaAdapter(Adapter):
             # Contract 1.3 hook: one event per G_Damage call by the agent, with the target
             # client (null when not a client), the amount (health plus armour taken), the
             # means of death and the target kind. Only kind "enemy" is agent combat credit.
+            n0 = len(ev)
             for tgt, amt, mod, kind in ag["dmg_recs"]:
                 ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, target=(tgt if tgt >= 0 else None),
                                      amount=float(amt),
                                      detail={"kind": DMG_KINDS.get(kind, str(kind)), "mod": MODS.get(mod, mod)}))
+            _attach_obs_2026_11_07(ev[n0:], ag)
         else:
             if ag.get("dmg_out"):
                 ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag["dmg_out"]),
@@ -445,7 +466,10 @@ class OpenArenaAdapter(Adapter):
                       "acc_shots": src.get("acc_shots"), "items_up": st.get("items_up"),
                       # C1 (2026-11-07, DECISION-LOG ruling C1): the game's own respawn latch,
                       # ps.pm_flags & PMF_RESPAWNED at the step end, as the hook reports it ("pmf")
-                      "respawn_latch": bool(int(src["pmf"]) & PMF_RESPAWNED) if "pmf" in src else None},
+                      "respawn_latch": bool(int(src["pmf"]) & PMF_RESPAWNED) if "pmf" in src else None,
+                      # 2026-11-07 (ruling E2): only when the runtime sends "exc", so a runtime
+                      # without it (the live training runtime) gives exactly the old keys
+                      **({"awards": {"excellent": int(src["exc"])}} if "exc" in src else {})},
         }
 
     def _items_now(self, st: dict[str, Any]) -> list[dict[str, Any]]:

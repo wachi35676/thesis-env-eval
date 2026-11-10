@@ -206,14 +206,19 @@ class SandstormClaGoAdapter(Adapter):
                        "log_path": None, "mode": "comp", "team": "CT", "diff": "normal",
                        "size": 5, "skip_freeze": False, "end_on_death": True, "src_root": None,
                        "ufa_bugs": [], **(config or {})}
-        self._manifest = apply_hook.apply()
+        # ``hook_variant`` (2026-11-07, rulings E4 and E5): absent or None is the default hook
+        # (ufa_hook.js in the hook-only copy ``src``), exactly as before. "gates" serves
+        # ufa_hook_gates.js from its own hook-only copy ``src-gates``, so it never touches ``src``.
+        variant = self.config.get("hook_variant")
+        self._manifest = apply_hook.apply(variant) if variant else apply_hook.apply()
         # Bug tools (ufa/bugs, contract 1.3): ``src_root`` selects the served copy of the game
         # (hook-only by default, else a patched or sabotage copy that the patch controller wrote
         # from the hook-only copy); ``ufa_bugs`` is the single guard list, delivered to the page
         # as ``window.UFA_BUGS`` through the URL before the game boots. Empty means nothing armed.
-        root = Path(self.config["src_root"]) if self.config.get("src_root") else apply_hook.WORK_SRC
-        if root.resolve() != apply_hook.WORK_SRC.resolve():
-            apply_hook.sync_page(root)
+        hook_only = apply_hook.work_src(variant)
+        root = Path(self.config["src_root"]) if self.config.get("src_root") else hook_only
+        if root.resolve() != hook_only.resolve():
+            apply_hook.sync_page(root, variant)
         bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         for b in bugs:
             if not b or "," in b or "&" in b or "#" in b:

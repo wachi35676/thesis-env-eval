@@ -69,7 +69,12 @@ class DustCorridorAdapter(Adapter):
         self.config = {"channel": "msedge", "width": 1280, "height": 720,
                        "boot_timeout": 240.0, "node": "node",
                        "log_path": str(WORK / "driver.log"), **(config or {})}
-        dist = ensure_work_copy()
+        # Rollout 2026-11-08 bug injection keys. Absent, the launch is exactly the default one.
+        #   src_root  a private source tree whose built dist/ is served instead of the work copy
+        #   ufa_bugs  the armed cause ids, delivered as window.UFA_BUGS before any game script
+        #   bug_obs   adds the observation-only fields the armed set needs (extra.score,
+        #             extra.reload_active, damage target, att_dist, gtime, kill head, respawn timer)
+        dist = Path(self.config["src_root"]) / "dist" if self.config.get("src_root") else ensure_work_copy()
         lo, hi = PORT_BLOCK
         port = find_free_port(lo, hi)
         http_port = find_free_port(port + 1, hi)
@@ -79,6 +84,10 @@ class DustCorridorAdapter(Adapter):
                 "--playwright", str(PRISTINE / "node_modules" / "playwright-core"),
                 "--channel", str(self.config["channel"]),
                 "--width", str(self.config["width"]), "--height", str(self.config["height"])]
+        if self.config.get("ufa_bugs"):
+            argv += ["--ufa-bugs", ",".join(str(b) for b in self.config["ufa_bugs"])]
+        if self.config.get("bug_obs"):
+            argv += ["--bug-obs", "1"]
         proc = self._procs.start(argv, cwd=WORK, log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["boot_timeout"]),
@@ -116,7 +125,9 @@ class DustCorridorAdapter(Adapter):
                  "self.crouched": "authoritative", "self.fov_deg": "authoritative",
                  "self.armor": "absent",
                  "actors": "authoritative", "actors.los": "authoritative",
-                 "events": "authoritative"},
+                 "events": "authoritative",
+                 **({"extra.score": "authoritative", "extra.reload_active": "authoritative"}
+                    if self.config.get("bug_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=float(self._info.get("eyeHeight") or 1.62), aspect=aspect,

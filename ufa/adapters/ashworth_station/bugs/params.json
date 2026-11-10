@@ -1,0 +1,20 @@
+{
+  "game": "ashworth_station",
+  "_source": "Ashworth Station commit 1c4ccbd0, pristine D:/fps-slr/games/R41865-ashworth-station/src/index.html (sha256 f5d36530...). Line numbers below are of that pristine file. The adapter runs the normal difficulty (casual false, adapter config) with a fresh browser profile, so no NG+ badge is set (loadSave, index.html 2925)",
+  "weapons": {
+    "_source": "index.html 2863 to 2878 WDEF table (mag, reserve, maxReserve, reload). Weapon keys are the adapter's self.weapon strings (curWeapon)",
+    "pistol":  {"mag_size": 15, "reserve": 120, "max_reserve": 180, "reload_s": 1.35},
+    "smg":     {"mag_size": 32, "reserve": 280, "max_reserve": 400, "reload_s": 1.85},
+    "shotgun": {"mag_size": 6,  "reserve": 48,  "max_reserve": 80,  "reload_s": 2.6}
+  },
+  "score": {"_source": "index.html 2586 killEnemy, stats.kills++ once per kill. extra.score.kills is stats.kills", "per_kill": 1, "counter": "kills"},
+  "zombie_points": {"_source": "index.html 2489 to 2493 spawnZombie cfg pts, and 2586 score += e.pts * (head ? 1.5 : 1)",
+                    "walker": 100, "runner": 150, "crawler": 180, "brute": 400, "conductor": 1500, "head_factor": 1.5},
+  "restock": {"_source": "index.html 3510 to 3513 wave clear branch of updateWaves, reserve = min(maxReserve, reserve + Math.round(mag * 0.7)) for every weapon (badge[3] false)", "mag_factor": 0.7},
+  "regen": {"_source": "index.html 3328 to 3330 updatePlayer, normal difficulty: 4 hp per s after 10 s without damage, capped at regenCap 70", "per_s": 4, "cap": 70, "delay_s": 10},
+  "bounds": {"_source": "index.html 3254 to 3255 and 3289 to 3290 player clamp x in [-PLAT+0.42, PLAT-0.42] with PLAT 6.5 (line 1437), z3 in [Z_MIN+3, Z_MAX-3] with Z_MIN -42 and Z_MAX 42 (line 1436); canonical (x, y, z) = (x3, -z3, player.y) so y in [-39, 39]; player.y never below gy 0 (lines 3241 and 3246) and the ceiling is CEIL 4.6 (line 1439). The two x limits are the IEEE doubles of -6.5+0.42 and 6.5-0.42 as the game computes them",
+             "min": [-6.08, -39.0, 0.0], "max": [6.08, 39.0, 4.6], "floor_z": 0.0},
+  "phases": {"_source": "index.html 3404 startWave (waveNum++ once per wave start). extra.phase is {name wave.state, index waveNum}", "max_index_step": 1},
+  "intermission_s": {"value": 9, "source": "index.html 3516 wave.state='intermission'; wave.t=9 after a cleared wave"},
+  "tolerances": {"_source": "strictest defaults, no slack set", "damage_tol": 0, "event_lag_steps": 0}
+}

@@ -50,7 +50,8 @@ class TwoSlowaAdapter(Adapter):
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"mode": "survival", "area": 1, "arcade_level": 1,
-                       "connect_timeout": 90.0, "log_path": None, **(config or {})}
+                       "connect_timeout": 90.0, "log_path": None, "work_run": RUN_DIR, "ufa_bugs": [],
+                       **(config or {})}
         self._ensure_build()
         self._stop_own_display()
         self._procs = ProcessGroup(label=self.name)
@@ -59,8 +60,14 @@ class TwoSlowaAdapter(Adapter):
         port = find_free_port(*PORT_BLOCK)
         env = {**xv.env(), "UFA_HOOK": "1", "UFA_PORT": str(port), "LC_ALL": "C",
                "FNA_PLATFORM_BACKEND": "SDL2", "SDL_AUDIODRIVER": "dummy",
-               "LIBGL_ALWAYS_SOFTWARE": "1", "LD_LIBRARY_PATH": RUN_DIR}
-        proc = self._procs.start(["mono", "game.exe"], cwd=RUN_DIR, env=env, wsl=True,
+               "LIBGL_ALWAYS_SOFTWARE": "1", "LD_LIBRARY_PATH": str(self.config["work_run"])}
+        # Rollout 2026-11-08 (ufa/bugs): work_run selects the run folder of a build (hook-only,
+        # patched or sabotage); UFA_BUGS, the single guard list, is set only when the list is
+        # not empty, so every guarded branch takes the shipped path.
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        if bugs:
+            env["UFA_BUGS"] = ",".join(bugs)
+        proc = self._procs.start(["mono", "game.exe"], cwd=str(self.config["work_run"]), env=env, wsl=True,
                                  log_path=self.config["log_path"])
         deadline = time.monotonic() + float(self.config["connect_timeout"])
         while True:      # the Windows relay accepts early, so wait for the real listener first

@@ -51,11 +51,23 @@ class SandboxUrsinaAdapter(Adapter):
                                 capture_output=True, text=True).returncode
             if rc != 0:
                 raise RuntimeError("memory guard: not enough free memory to start the game")
-        if not (WORK_GAME / "main.py").exists():
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        env = None
+        game_dir = WORK_GAME
+        if self.config.get("game_dir"):
+            # armed-set copy of the game tree (bugs/make_trees.py), rollout 2026-11-08. The default
+            # working copy below is used, and left untouched, whenever no game_dir is given.
+            game_dir = Path(str(self.config["game_dir"]))
+            if not (game_dir / "main.py").exists():
+                raise RuntimeError(f"game_dir {game_dir} has no main.py (run bugs/make_trees.py)")
+            env = {"UFA_BUGS": ",".join(bugs)}
+        elif bugs:
+            raise RuntimeError("ufa_bugs needs an armed-set game tree (config key 'game_dir')")
+        if game_dir == WORK_GAME and not (WORK_GAME / "main.py").exists():
             sys.path.insert(0, str(HERE / "hook"))
             import apply as _apply  # type: ignore
             _apply.apply()
-        shutil.copy2(HERE / "hook" / "driver.py", WORK_GAME / "ufa_driver.py")
+        shutil.copy2(HERE / "hook" / "driver.py", game_dir / "ufa_driver.py")
         lo, hi = self.config["port_block"]
         port = find_free_port(lo, hi)
         self._procs = ProcessGroup(label=self.name)
@@ -63,7 +75,7 @@ class SandboxUrsinaAdapter(Adapter):
                 "--size", str(self.config["size"])]
         if self.config.get("render"):
             argv.append("--render")
-        proc = self._procs.start(argv, cwd=WORK_GAME, log_path=self.config.get("log_path"))
+        proc = self._procs.start(argv, cwd=game_dir, env=env, log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port, timeout=float(self.config["connect_timeout"]),
                                            io_timeout=120.0, alive=lambda: proc.poll() is None)
 

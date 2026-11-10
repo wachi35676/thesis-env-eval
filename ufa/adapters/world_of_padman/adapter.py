@@ -42,6 +42,8 @@ VHOME = TOP + "/vhome"
 
 BUTTON_ATTACK, BUTTON_USE_HOLDABLE = 1, 4
 PMF_DUCKED = 1
+PMF_RESPAWNED = 512                      # bg_public.h line 206, the respawn latch
+DMG_KINDS = {0: "enemy", 1: "team", 2: "corpse"}   # rollout 2026-11-08 hook record kinds
 MOVES = {0: (0, 0), 1: (127, 0), 2: (-127, 0), 3: (0, -127), 4: (0, 127)}
 TEAMS = {0: "free", 1: "red", 2: "blue", 3: "spectator"}
 UNITS_PER_M = 32.0                       # 56 unit tall body read as 1.75 m (approximate)
@@ -128,6 +130,9 @@ class WorldOfPadmanAdapter(Adapter):
         self._boot_seed: int | None = None
         self._fresh = False
         self._items: list[dict[str, Any]] = []
+        self._v13 = False
+        self._item_rows: list[dict[str, Any]] = []
+        self._item_kind: dict[Any, Any] = {}
         self._last: dict[str, Any] = {}
         self.ctl_port = 0
         self.net_port = 0
@@ -141,7 +146,10 @@ class WorldOfPadmanAdapter(Adapter):
                     # Pass 3: shipped respawn (own fire/use press, or g_forcerespawn 20 s) is the
                     # default; auto_respawn=True is an opt-in diagnostic (hook presses attack while dead).
                     "auto_respawn": False,
-                    "argv_prefix": ["setarch", "x86_64", "-R"]}
+                    "argv_prefix": ["setarch", "x86_64", "-R"],
+                    # rollout 2026-11-08: a bug build's runtime (default: the adapter's own),
+                    # and the injected-bug guard list, delivered as UFA_BUGS (empty = none)
+                    "rt": RT, "home": HOME, "ufa_bugs": []}
         self.cfg.update(config or {})
         self._closed = False
         c = self.cfg
@@ -149,7 +157,8 @@ class WorldOfPadmanAdapter(Adapter):
         cfg = CFG.format(autorespawn=1 if c.get("auto_respawn") else 0,
                          **{k: c[k] for k in ("sv_fps", "fixedtime", "gametype", "pointlimit",
                                               "timelimit", "kticks")})
-        run_wsl(f"mkdir -p {HOME}/wop; cat > {HOME}/wop/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n",
+        home = str(c["home"])
+        run_wsl(f"mkdir -p {home}/wop; cat > {home}/wop/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n",
                 timeout=30, check=True)
         if not c.get("skip_memory_guard"):
             memory_guard()
@@ -158,19 +167,29 @@ class WorldOfPadmanAdapter(Adapter):
     def _boot(self, seed: int) -> None:
         c = self.cfg
         self._stop_server()
-        self.ctl_port = find_free_port(PORT_LO, PORT_HI, kind="tcp")
+        # config "port_lo" starts the search higher inside the block (rollout 2026-11-08)
+        lo = max(PORT_LO, min(int(c.get("port_lo") or PORT_LO), PORT_HI - 4))
+        self.ctl_port = find_free_port(lo, PORT_HI, kind="tcp")
         self.net_port = find_free_port(self.ctl_port + 1, PORT_HI, kind="udp")
         self._log = os.path.join(WORK_WIN, "logs", "server.log")
         with open(self._log, "w", encoding="ascii"):
             pass                                  # the log of the last boot only
-        argv = list(c.get("argv_prefix") or []) + [f"{RT}/wopded.x86_64",
-                "+set", "fs_basepath", RT, "+set", "fs_homepath", HOME, "+set", "dedicated", "1",
+        rt, home = str(c["rt"]), str(c["home"])
+        argv = list(c.get("argv_prefix") or []) + [f"{rt}/wopded.x86_64",
+                "+set", "fs_basepath", rt, "+set", "fs_homepath", home, "+set", "dedicated", "1",
                 "+set", "net_ip", "127.0.0.1", "+set", "net_port", str(self.net_port),
                 "+set", "thesis_port", str(self.ctl_port),
                 "+set", "thesis_seed", str(max(1, int(seed))),
                 "+exec", "ufa_env.cfg", "+devmap", str(c["map"])]
         self._server = ProcessGroup("wop")
-        self._pop = self._server.start(argv, wsl=True, cwd=RT, log_path=self._log)
+        # The single guard list of the injected-bug builds (ufa/bugs/API.md 4), read once by
+        # the game module at G_InitGame. Empty on every run that arms nothing, and the
+        # default runtime has no reader for it.
+        bugs = c.get("ufa_bugs") or []
+        if isinstance(bugs, str):
+            bugs = [b for b in bugs.replace(";", ",").replace(" ", ",").split(",") if b]
+        env = {"UFA_BUGS": ",".join(str(b) for b in bugs)}
+        self._pop = self._server.start(argv, wsl=True, cwd=rt, log_path=self._log, env=env)
         self._ch = JsonLineChannel.connect(
             "127.0.0.1", self.ctl_port, timeout=float(c["connect_timeout"]),
             io_timeout=float(c["io_timeout"]), alive=lambda: self._pop.poll() is None)
@@ -183,6 +202,15 @@ class WorldOfPadmanAdapter(Adapter):
         else:
             raise RuntimeError("agent never spawned; see " + self._log)
         self._items = self._line("ITEMS").get("items", [])
+        # rollout 2026-11-08: a runtime whose hook carries the observation additions of
+        # bugs/apply_obs_rollout.py lists each item's entity number. Only then are the
+        # contract 1.3 shapes and the per call records used, so the default runtime gives
+        # exactly the old observation.
+        self._v13 = bool(self._items) and all("ent" in it for it in self._items)
+        self._item_rows = [{"id": int(it["ent"]) if "ent" in it else n, "kind": it.get("class"),
+                            "pos": [float(v) for v in it.get("pos") or (0.0, 0.0, 0.0)],
+                            "respawn_s": None} for n, it in enumerate(self._items)]
+        self._item_kind = {r["id"]: r["kind"] for r in self._item_rows}
         for i in range(int(c["bots"])):
             st = self._line(f"CMD addbot {BOT_NAMES[i % len(BOT_NAMES)]} {int(c['bot_skill'])}")
         for _ in range(int(c["bot_settle_steps"])):
@@ -260,7 +288,8 @@ class WorldOfPadmanAdapter(Adapter):
         self._last = st
         evs = [make_event(EV_ROUND_START, 0, detail={"seed": int(seed), "map": self.cfg["map"]})]
         obs = self._to_canonical(st, evs)
-        obs["extra"]["items"] = self._items
+        if not self._v13:
+            obs["extra"]["items"] = self._items
         return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -283,10 +312,17 @@ class WorldOfPadmanAdapter(Adapter):
         if ag.get("hits"):
             ev.append(make_event(EV_HIT, t, source=SELF, target=ag.get("hit_target"),
                                  amount=float(ag["hits"]), detail={"mod": ag.get("hit_mod")}))
-        if ag.get("dmg_out"):
+        if "dmg_recs" in ag:
+            # rollout 2026-11-08 hook: one event per G_Damage call by the agent on another
+            # client, amount = health plus armour taken, kind enemy, team or corpse.
+            for tgt, amt, mod, kind in ag["dmg_recs"]:
+                ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, target=tgt, amount=float(amt),
+                                     detail={"kind": DMG_KINDS.get(kind, str(kind)), "mod": mod,
+                                             **({"friendly_fire": True} if kind == 1 else {})}))
+        elif ag.get("dmg_out"):
             ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, target=ag.get("hit_target"),
                                  amount=float(ag["dmg_out"]), detail={"mod": ag.get("hit_mod")}))
-        if ag.get("dmg_team"):
+        if ag.get("dmg_team") and "dmg_recs" not in ag:
             ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag["dmg_team"]),
                                  detail={"friendly_fire": True}))
         if ag.get("dmg_in"):
@@ -296,7 +332,11 @@ class WorldOfPadmanAdapter(Adapter):
                                  amount=float(ag["dmg_in"]),
                                  detail={"mod": ag.get("dmg_mod"), "self_damage": sd,
                                          "hazard": not actor, "self_amount": ag.get("dmg_self")}))
-        if ag.get("d_kills"):
+        if "kill_recs" in ag:          # rollout 2026-11-08 hook: one event per enemy killed
+            for victim, mod in ag["kill_recs"]:
+                ev.append(make_event(EV_KILL, t, source=SELF, target=victim, amount=1.0,
+                                     detail={"kind": "enemy", "mod": mod}))
+        elif ag.get("d_kills"):
             ev.append(make_event(EV_KILL, t, source=SELF, target=ag.get("last_victim"),
                                  amount=float(ag["d_kills"]), detail={"mod": ag.get("last_mod")}))
         if ag.get("d_deaths"):
@@ -306,7 +346,15 @@ class WorldOfPadmanAdapter(Adapter):
                                  amount=float(ag["d_deaths"]),
                                  detail={"mod": ag.get("last_mod"), "suicide": bool(ag.get("d_suicides")),
                                          "hazard": not actor}))
-        if ag.get("d_pickups"):
+        if "pick_recs" in ag:
+            # rollout 2026-11-08 hook: every client's pickup, [client, item entity]. The taker
+            # is the source ("self" for the agent, else the client number), the item the target.
+            for taker, ent in ag["pick_recs"]:
+                kind = self._item_kind.get(ent)
+                ev.append(make_event(EV_PICKUP, t, source=SELF if taker == cn else taker, target=ent,
+                                     amount=1.0, detail={"kind": kind, "item_id": ent,
+                                                         "listed": kind is not None}))
+        elif ag.get("d_pickups"):
             ev.append(make_event(EV_PICKUP, t, target=SELF, amount=float(ag["d_pickups"])))
         if "pos" in ag:
             alive = bool(ag.get("alive"))
@@ -362,13 +410,31 @@ class WorldOfPadmanAdapter(Adapter):
             "episode": {"done": done, "reason": reason},
             "extra": {"map": self.cfg.get("map"), "team": TEAMS.get(my_team), "server_time_ms": st.get("time"),
                       "eye_height_now": float(src["vh"]) if "vh" in src else EYE_HEIGHT,
-                      "score": src.get("score"), "kills": src.get("kills"),
+                      "score": ({"self": src.get("score"), "kills": None, "teams": None}
+                                if self._v13 else src.get("score")),
+                      "kills": src.get("kills"),
                       "deaths": src.get("deaths"), "rays": src.get("rays"),
                       "onground": bool(src.get("ground")), "weapons_mask": src.get("weapons"),
                       "weapon_state": src.get("wstate"), "powerups_mask": src.get("powerups"),
                       "holdable": src.get("holdable"), "acc_hits": src.get("acc_hits"),
-                      "acc_shots": src.get("acc_shots"), "items_up": st.get("items_up")},
+                      "acc_shots": src.get("acc_shots"), "items_up": st.get("items_up"),
+                      # rollout 2026-11-08, only on a runtime with the observation additions
+                      **({"items": self._items_now(st),
+                          "respawn_latch": bool(int(src["pmf"]) & PMF_RESPAWNED) if "pmf" in src else None,
+                          "awards": {"excellent": int(src["exc"]) if "exc" in src else None}}
+                         if self._v13 else {})},
         }
+
+    def _items_now(self, st: dict[str, Any]) -> list[dict[str, Any]]:
+        """extra.items (contract 1.3): every listed item, available from the game's own
+        SVF_NOCLIENT flag as the hook reads it each step (items_up, same order as ITEMS)."""
+        up = st.get("items_up") or ""
+        rows = []
+        for n, r in enumerate(self._item_rows):
+            row = dict(r)
+            row["available"] = (up[n] == "1") if n < len(up) else None
+            rows.append(row)
+        return rows
 
     # ---------------------------------------------------------------- scripted aimer
     @staticmethod

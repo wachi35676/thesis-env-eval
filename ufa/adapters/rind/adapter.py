@@ -20,9 +20,11 @@ from __future__ import annotations
 import math
 import os
 import subprocess
+from pathlib import Path
 from typing import Any, Mapping
 
-from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities
+from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities,
+                      win_to_wsl_path)
 from ufa.contract import Action, make_event, validate_obs, STEP_S
 
 PORT_BLOCK = (41080, 41099)
@@ -90,7 +92,20 @@ class RindAdapter(Adapter):
         env = {**self._xvfb.env(), "UFA_HOOK_PORT": str(port), "HOME": WORK_WSL + "/home",
                "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json",
                "LP_NUM_THREADS": str(int(self.config["lp_threads"]))}
-        argv = [*self.config["exec_prefix"], "./Rind"]   # exec_prefix: for strace in dev checks
+        # Bug injection (rollout 2026-11-08), both keys absent by default so the default run is
+        # unchanged. ufa_bugs is the armed cause list, delivered as UFA_BUGS (comma separated) and
+        # read once by the guarded build. bin_path runs a private bug build's binary
+        # (ufa/adapters/rind/bugs/build_tree.sh) from the same working folder.
+        bugs = self.config.get("ufa_bugs")
+        if isinstance(bugs, (list, tuple)):
+            bugs = ",".join(str(b) for b in bugs)
+        if bugs:
+            env["UFA_BUGS"] = str(bugs)
+        exe = "./Rind"
+        if self.config.get("bin_path"):
+            bp = str(self.config["bin_path"])
+            exe = bp if bp.startswith("/") else win_to_wsl_path(Path(bp))
+        argv = [*self.config["exec_prefix"], exe]   # exec_prefix: for strace in dev checks
         self._proc = self._procs.start(argv, wsl=True, cwd=WORK_WSL + "/bin", env=env,
                                        log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,

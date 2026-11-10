@@ -83,7 +83,18 @@ class PotatoKillerAdapter(Adapter):
             env["UFA_DETERMINISTIC_TIEBREAK"] = "1"
         if self.config.get("reset_weapon_timer"):
             env["UFA_RESET_WEAPON_TIMER"] = "1"
-        self._proc = self._procs.start([VENV_PY, "ufa_hook.py"], wsl=True, cwd=WORK_WSL + "/src",
+        # Armed-set rollout 2026-11-08 (bugs/ARMED-SET-2026-11-08.md). config "game_dir" names a
+        # private armed-set copy of the working tree (a WSL path), config "ufa_bugs" the armed
+        # cause ids, delivered as the environment variable UFA_BUGS. With neither key the default
+        # working copy runs exactly as before and UFA_BUGS is not set.
+        cwd = WORK_WSL + "/src"
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
+        if self.config.get("game_dir"):
+            cwd = str(self.config["game_dir"])
+            env["UFA_BUGS"] = ",".join(bugs)
+        elif bugs:
+            raise RuntimeError("ufa_bugs needs an armed-set game tree (config key 'game_dir')")
+        self._proc = self._procs.start([VENV_PY, "ufa_hook.py"], wsl=True, cwd=cwd,
                                        env=env, log_path=self.config.get("log_path"))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
@@ -166,7 +177,9 @@ class PotatoKillerAdapter(Adapter):
         if self._ch is None:
             raise RuntimeError("adapter not launched")
         self._ch.sock.sendall((line + "\n").encode("ascii"))
-        reply = self._ch.recv(60.0)
+        # config "reply_timeout" (seconds, default 60 as before): the armed-set runs of 2026-11-09 saw
+        # a first reset take over 60 s of wall time on a loaded host. Wall time only, no game effect.
+        reply = self._ch.recv(float(self.config.get("reply_timeout") or 60.0))
         if "error" in reply:
             raise RuntimeError(f"game error: {reply['error']}")
         return reply

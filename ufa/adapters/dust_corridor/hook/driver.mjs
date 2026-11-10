@@ -57,10 +57,16 @@ await page.route('**/*', (route) => {
   log('blocked external request', u.slice(0, 200));
   return route.abort();
 });
+// Rollout 2026-11-08 bug injection (absent by default, then nothing below runs).
+// --ufa-bugs <id,id> sets window.UFA_BUGS before any game script, the one guard list every
+// guarded block reads once at module load. --bug-obs 1 turns on the hook's observation-only
+// fields that the armed set's gates and oracles read.
+if (args['ufa-bugs']) await page.addInitScript((ids) => { window.UFA_BUGS = ids; }, String(args['ufa-bugs']).split(','));
 page.on('console', (m) => { if (m.type() === 'error') log('console.error', m.text().slice(0, 300)); });
 page.on('pageerror', (e) => log('pageerror', String(e).slice(0, 300)));
 await page.goto(`http://127.0.0.1:${HTTP_PORT}/index.html${args.query ? "?" + args.query : ""}`);
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 180000 });
+if (args['bug-obs'] === '1') await page.evaluate(() => { window.__UFA_BUG_OBS__ = true; });
 await page.evaluate(HOOK);
 const info = await page.evaluate(() => window.__ufa.init());
 log('hook ready', JSON.stringify(info));

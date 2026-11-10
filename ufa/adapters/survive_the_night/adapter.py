@@ -63,15 +63,25 @@ class SurviveTheNightAdapter(Adapter):
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
-        self.config = {"max_steps": 0, "connect_timeout": 60.0, "memory_guard": True, **(config or {})}
+        self.config = {"max_steps": 0, "connect_timeout": 60.0, "memory_guard": True, "work_root": None,
+                       "ufa_bugs": [], "port_block": None, "bug_obs": False, **(config or {})}
+        # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
+        # ``work_root`` gives the hook another copy of server/ and shared/ (the patched or sabotage
+        # copy); ``ufa_bugs`` is the single guard list, delivered as the environment variable
+        # UFA_BUGS (empty: no variable); ``port_block`` moves the port; ``bug_obs`` adds
+        # extra.reload_active (the hook's own ``reloading`` flag) for the shared AMM gate.
+        bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         if self.config["memory_guard"]:
             _memory_guard()
         work = apply_work.apply()
-        port = find_free_port(*PORT_BLOCK)
+        if self.config.get("work_root"):
+            work = Path(self.config["work_root"])
+        port = find_free_port(*tuple(self.config.get("port_block") or PORT_BLOCK))
         self._procs = ProcessGroup(label=self.name)
         proc = self._procs.start(
             [NODE, str(HOOK), "--work", str(work), "--port", str(port), "--idle-timeout", "90"],
-            cwd=str(HOOK.parent), log_path=self.config.get("log_path"))
+            cwd=str(HOOK.parent), log_path=self.config.get("log_path"),
+            env=({"UFA_BUGS": ",".join(bugs)} if bugs else None))
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
                                            io_timeout=60.0, alive=lambda: proc.poll() is None)
@@ -81,10 +91,17 @@ class SurviveTheNightAdapter(Adapter):
                     if self.config.get(k) is not None}
         self._steps = 0
         self._last = self._call({"cmd": "reset", "seed": int(seed), "config": game_cfg})
+        self._bug_obs(self._last)
         return self._last
+
+    def _bug_obs(self, obs: dict[str, Any]) -> None:
+        if self.config.get("bug_obs"):
+            ex = obs.setdefault("extra", {})
+            ex["reload_active"] = bool(ex.get("reloading"))
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         obs = self._call({"cmd": "step", "action": action.to_dict()})
+        self._bug_obs(obs)
         self._steps += 1
         cap = int(self.config.get("max_steps") or 0)
         if cap and self._steps >= cap and not obs["episode"]["done"]:
@@ -114,7 +131,7 @@ class SurviveTheNightAdapter(Adapter):
         return make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use", "next_weapon"],
-            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+            obs={**({"extra.reload_active": "authoritative"} if self.config.get("bug_obs") else {}), "self.pos": "authoritative", "self.yaw_deg": "authoritative",
                  "self.pitch_deg": "authoritative", "self.vel": "authoritative",
                  "self.hp": "authoritative", "self.armor": "authoritative",
                  "self.weapon": "authoritative", "self.ammo_mag": "authoritative",

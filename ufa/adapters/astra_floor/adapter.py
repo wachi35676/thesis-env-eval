@@ -220,22 +220,31 @@ class AstraFloorAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"difficulty": "normal", "buy": [], "max_steps": 0, "width": 960, "height": 540,
                        "boot_timeout": 240.0, "gl": "swiftshader", "log_dir": str(WORK / "logs"),
+                       "src_root": None, "ufa_bugs": [], "port_block": None, "bug_obs": False,
                        **(config or {})}
+        # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
+        # ``src_root`` serves another copy of the game tree (the patched or sabotage copy) with the
+        # game's own dev server; ``ufa_bugs`` is the single guard list, delivered as the page URL
+        # parameter ``ufa_bugs`` that the GUARD support block reads once per page load (empty: the
+        # URL is unchanged); ``port_block`` moves the ports; ``bug_obs`` adds extra.reload_active
+        # (the hook's own ``reloading`` flag) for the shared AMM gate.
+        src_root = Path(self.config["src_root"]) if self.config.get("src_root") else WORK_SRC
+        self._bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         rc = apply_hook.run("apply", WORK_SRC)
         if rc != 0:
             raise RuntimeError("could not apply the guarded hook to the working copy")
         self._mem_at_launch = memory_guard()
         log_dir = Path(self.config["log_dir"])
         log_dir.mkdir(parents=True, exist_ok=True)
-        lo, hi = PORT_BLOCK
+        lo, hi = tuple(self.config.get("port_block") or PORT_BLOCK)
         self._procs = ProcessGroup(label=self.name)
         # 1. the game's own dev server (vinext on Vite), inside the port block
         self._http_port = find_free_port(lo, hi)
         node = next((p for p in NODE_CANDIDATES if Path(p).exists()), "node")
-        cli = WORK_SRC / "node_modules" / "vinext" / "dist" / "cli.js"
+        cli = src_root / "node_modules" / "vinext" / "dist" / "cli.js"
         srv = self._procs.start([node, str(cli), "dev", "--port", str(self._http_port),
                                  "--hostname", "127.0.0.1"],
-                                cwd=WORK_SRC, env={"UFA_INSPECTOR_PORT": "0", "BROWSER": "none",
+                                cwd=src_root, env={"UFA_INSPECTOR_PORT": "0", "BROWSER": "none",
                                                    "WRANGLER_SEND_METRICS": "false"},
                                 log_path=log_dir / f"vinext-{self._http_port}.log")
         deadline = time.monotonic() + 180
@@ -297,6 +306,8 @@ class AstraFloorAdapter(Adapter):
         cdp = self._need()
         self._nav += 1
         qs = f"?seed={int(seed) & 0xFFFFFFFF}&n={self._nav}"
+        if getattr(self, "_bugs", None):
+            qs += "&ufa_bugs=" + ",".join(self._bugs)
         cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{self._http_port}/{qs}"})
         deadline = time.monotonic() + float(self.config["boot_timeout"])
         while True:
@@ -365,7 +376,7 @@ class AstraFloorAdapter(Adapter):
         return make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "reload", "use", "next_weapon"],
-            obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
+            obs={**({"extra.reload_active": "authoritative"} if self.config.get("bug_obs") else {}), "self.pos": "authoritative", "self.yaw_deg": "authoritative",
                  "self.pitch_deg": "authoritative", "self.vel": "authoritative",
                  "self.hp": "authoritative", "self.armor": "authoritative",
                  "self.weapon": "authoritative",
@@ -435,7 +446,8 @@ class AstraFloorAdapter(Adapter):
                       "remaining": raw["remaining"], "pending": raw["pending"],
                       "stamina": raw["stamina"], "grenades": raw["grenades"],
                       "medical_kits": raw["medicalKits"], "owned": raw["owned"],
-                      "reloading": raw["reloading"], "eye_height_now": float(raw["eye_y"]) - float(y3),
+                      "reloading": raw["reloading"],
+                      **({"reload_active": bool(raw["reloading"])} if self.config.get("bug_obs") else {}), "eye_height_now": float(raw["eye_y"]) - float(y3),
                       "fire_needs_release": bool(raw.get("fireNeedsRelease")),
                       "page_errors": raw["errors"]},
         }

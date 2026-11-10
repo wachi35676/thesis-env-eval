@@ -37,6 +37,13 @@ TICK_S = 1.0 / 60.0
 LOG_DIR = Path(r"D:\fps-slr\adapters\work\R48774\logs")
 TARGET_HEIGHT = 0.57         # robot origin to the centre of its wide upper collision cylinder (Robot.tscn)
 KILL_CREDIT_TICKS = 300      # a robot that falls within 5 s of a player ball hit is a player kill
+OBSX_SRC = Path(__file__).resolve().parent / "hook" / "ufa_hook_obsx.gd"
+
+
+def _sync_file(src: Path, dst: Path) -> None:
+    """Copy ``src`` to ``dst`` when the bytes differ (hook files in a bug tool game copy)."""
+    if not dst.exists() or dst.read_bytes() != src.read_bytes():
+        dst.write_bytes(src.read_bytes())
 
 
 def _c(v: list[float]) -> list[float]:
@@ -60,6 +67,8 @@ class GodotSmallFpsAdapter(Adapter):
         self._frame0: int | None = None
         self._last_hit_tick: dict[str, int] = {}
         self.config: dict[str, Any] = {}
+        self.armed: list[str] = []
+        self._game_dir: Path | None = None
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -67,8 +76,26 @@ class GodotSmallFpsAdapter(Adapter):
         self._resets = 0
         self.config = {"render": False, "fresh_reset": True, "max_steps": 0, "connect_timeout": 90.0,
                        "pace_realtime": False, "vclock": True, "resolution": "960x540", "log_path": None,
+                       "tree": None, "obsx": False, "ufa_bugs": [],
                        **(config or {})}
-        hook_apply.apply()
+        # Bug tools (ufa/bugs, rollout 2026-11-08): config "tree" runs a private game copy
+        # (hook-only, patched or sabotage) instead of the default working copy, and "obsx"
+        # runs the read-only observation extension hook/ufa_hook_obsx.gd. With neither set
+        # the launch is exactly the adapter's default and the default copy is the only one
+        # touched (by hook_apply.apply, as before).
+        if self.config.get("tree"):
+            game_dir = Path(self.config["tree"])
+            if not (game_dir / "project.godot").exists():
+                raise RuntimeError(f"config tree {game_dir} is not a Godot project")
+            _sync_file(hook_apply.HOOK_SRC, game_dir / "ufa_hook.gd")
+        else:
+            hook_apply.apply()
+            game_dir = hook_apply.GAME
+        hook_script = "res://ufa_hook.gd"
+        if self.config.get("obsx"):
+            _sync_file(OBSX_SRC, game_dir / "ufa_hook_obsx.gd")
+            hook_script = "res://ufa_hook_obsx.gd"
+        self._game_dir = game_dir
         port = find_free_port(*PORT_BLOCK)
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         log = self.config["log_path"] or str(LOG_DIR / f"godot-{int(time.time())}-{os.getpid()}.log")
@@ -79,20 +106,26 @@ class GodotSmallFpsAdapter(Adapter):
             env["UFA_VCLOCK"] = "1"      # robot dart timer on the engine's physics clock
         if self.config["pace_realtime"]:
             env["UFA_PACE_US"] = str(int(round(TICK_S * 1e6)))
+        bugs = self.config.get("ufa_bugs") or []
+        if isinstance(bugs, str):
+            bugs = [b for b in bugs.split(",") if b]
+        self.armed = [str(b) for b in bugs]
+        if self.armed:
+            env["UFA_BUGS"] = ",".join(self.armed)   # read once at start by the guarded copy (Audio.gd)
         self._procs = ProcessGroup(label=self.name)
         if self.config["render"]:
             xv = Xvfb(XVFB_DISPLAY, self._procs)
             xv.start()
             env.update(xv.env())
             w, h = str(self.config["resolution"]).split("x")
-            argv = [win_to_wsl_path(GODOT_LINUX), "--path", win_to_wsl_path(hook_apply.GAME),
+            argv = [win_to_wsl_path(GODOT_LINUX), "--path", win_to_wsl_path(game_dir),
                     "--fixed-fps", "60", "--rendering-driver", "opengl3",
-                    "--resolution", f"{w}x{h}", "-s", "res://ufa_hook.gd"]
+                    "--resolution", f"{w}x{h}", "-s", hook_script]
             self._proc = self._procs.start(argv, wsl=True, env=env, log_path=log)
         else:
-            argv = [str(GODOT_WIN), "--headless", "--path", str(hook_apply.GAME),
-                    "--fixed-fps", "60", "-s", "res://ufa_hook.gd"]
-            self._proc = self._procs.start(argv, cwd=str(hook_apply.WORK), env=env, log_path=log)
+            argv = [str(GODOT_WIN), "--headless", "--path", str(game_dir),
+                    "--fixed-fps", "60", "-s", hook_script]
+            self._proc = self._procs.start(argv, cwd=str(game_dir.parent), env=env, log_path=log)
         proc = self._proc
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
                                            timeout=float(self.config["connect_timeout"]),
@@ -295,6 +328,9 @@ class GodotSmallFpsAdapter(Adapter):
                       "balls_live": raw.get("balls_live"),
                       "physics_frames": raw.get("physics_frames")},
         }
+        if "ufa_x" in raw:
+            # obsx (bug tools only): read-only game state from hook/ufa_hook_obsx.gd
+            obs["extra"]["gsf"] = raw["ufa_x"]
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)
             if probs:

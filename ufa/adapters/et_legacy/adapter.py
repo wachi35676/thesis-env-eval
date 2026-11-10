@@ -34,6 +34,7 @@ WORK_WIN = r"D:\fps-slr\adapters\work\R48712"
 RT = "/root/ufa-R48712/rt"               # runtime assembled by hook/build_runtime.sh
 
 BUTTON_ATTACK, BUTTON_ACTIVATE = 1, 64
+WEAPON_RELOADING = 9                     # weaponstate_t, src/game/bg_public.h (rollout 2026-11-08)
 WBUTTON_RELOAD = 8
 F_NEXTWEP, F_CROUCHHOLD, F_LOOKRATE = 0x04, 0x08, 0x10   # hook TB_F_* flag bits
 PMF_DUCKED = 1
@@ -129,7 +130,12 @@ class EtLegacyAdapter(Adapter):
                     "det_shim": True, "wrap": None, "exact_rate": 1,
                     # pass 3: opt-in diagnostic only. Off = shipped input, the policy's own
                     # jump takes a dead body to limbo; on = the hook presses it every dead step.
-                    "respawn_jump": False}
+                    "respawn_jump": False,
+                    # rollout 2026-11-08: a bug build's runtime and home (default: the
+                    # adapter's own runtime for both, as before), and the injected-bug guard
+                    # list, delivered as UFA_BUGS (empty = none, the default runtime has no
+                    # reader for it)
+                    "rt": RT, "home": None, "ufa_bugs": []}
         self.cfg.update(config or {})
         self._closed = False       # a relaunch must be closable again
         c = self.cfg
@@ -138,16 +144,19 @@ class EtLegacyAdapter(Adapter):
         logs = os.path.join(WORK_WIN, "logs")
         os.makedirs(logs, exist_ok=True)
         self._log = os.path.join(logs, f"server-{int(time.time())}.log")
-        cfg = CFG.format(omni=1 if c["bots"] else 0, rt=RT, gametype=int(c["gametype"]))
-        run_wsl(f"cat > {RT}/legacy/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n", timeout=30, check=True)
+        rt = str(c["rt"])
+        home = str(c["home"] or rt)
+        cfg = CFG.format(omni=1 if c["bots"] else 0, rt=rt, gametype=int(c["gametype"]))
+        run_wsl(f"mkdir -p {home}/legacy; cat > {home}/legacy/ufa_env.cfg <<'UFAEOF'\n{cfg}UFAEOF\n",
+                timeout=30, check=True)
         fixedtime = int(1000 / int(c["sv_fps"]))
         wrap = c["wrap"]
         if wrap is None:      # same seed, same world across launches, see ADAPTER.md section 4
             wrap = ["setarch", "x86_64", "-R"]
             if c["det_shim"]:
-                wrap = ["env", f"LD_PRELOAD={RT}/det_shim.so", f"UFA_SEED={int(seed)}", *wrap]
-        argv = [*wrap, f"{RT}/etlded.x86_64",
-                "+set", "fs_basepath", RT, "+set", "fs_homepath", RT,
+                wrap = ["env", f"LD_PRELOAD={rt}/det_shim.so", f"UFA_SEED={int(seed)}", *wrap]
+        argv = [*wrap, f"{rt}/etlded.x86_64",
+                "+set", "fs_basepath", rt, "+set", "fs_homepath", home,
                 "+set", "dedicated", "1", "+set", "net_ip", "127.0.0.1",
                 "+set", "net_port", str(self.net_port), "+set", "fs_game", "legacy",
                 "+set", "com_hunkMegs", "256", "+set", "sv_fps", str(c["sv_fps"]),
@@ -159,7 +168,11 @@ class EtLegacyAdapter(Adapter):
                 "+set", "thesis_respawn_jump", "1" if c["respawn_jump"] else "0",
                 "+set", "thesis_seed", str(max(1, int(seed))),
                 "+exec", "ufa_env.cfg", "+map", str(c["map"])]
-        self._pop = self._procs.start(argv, wsl=True, cwd=RT, log_path=self._log)
+        bugs = c.get("ufa_bugs") or []
+        if isinstance(bugs, str):
+            bugs = [b for b in bugs.replace(";", ",").replace(" ", ",").split(",") if b]
+        kw = {"env": {"UFA_BUGS": ",".join(str(b) for b in bugs)}} if rt != RT else {}
+        self._pop = self._procs.start(argv, wsl=True, cwd=rt, log_path=self._log, **kw)
         self._ch = JsonLineChannel.connect(
             "127.0.0.1", self.ctl_port, timeout=float(c["connect_timeout"]),
             io_timeout=float(c["io_timeout"]), alive=lambda: self._pop.poll() is None)
@@ -367,8 +380,33 @@ class EtLegacyAdapter(Adapter):
                       "viewheight": src.get("vh"), "eye_height_now": src.get("vh", EYE_HEIGHT),
                       "team_hits": ag.get("h_team", 0), "team_kills_step": ag.get("d_tk", 0),
                       "self_kills_step": ag.get("d_sk", 0), "onground": bool(src.get("onground")),
-                      "objectives": st.get("objectives"), "obj_cs": st.get("obj_cs")},
+                      "objectives": st.get("objectives"), "obj_cs": st.get("obj_cs"),
+                      **self._rollout_extra(src)},
         }
+
+    @staticmethod
+    def _rollout_extra(src: Mapping[str, Any]) -> dict[str, Any]:
+        """rollout 2026-11-08: fields of a runtime whose hook carries the observation
+        additions of bugs/apply_obs_rollout.py. Nothing is added on any other runtime."""
+        if "wstate" not in src:
+            return {}
+        cap = {}
+        if "cpn" in src:   # rollout 2026-11-09: bugs/apply_obs_capture.py (spawn flag captures)
+            cap = {"capture_n": int(src["cpn"]),
+                   "capture": {"own_on": src.get("cpown"), "own_n": src.get("cpownn"),
+                               "opp_on": src.get("cpopp"), "opp_n": src.get("cpoppn")}}
+        if "dc" in src:    # rollout 2026-11-09: bugs/apply_obs_dmgcall.py (ET-DMG-01 damage calls)
+            cap["dmg_calls"] = [{"dmg_in": r[0], "take": r[1], "target": r[2], "mod": r[3], "perp_v": r[4],
+                                 "alive_before": bool(r[5]), "perp_gd": r[6], "perp_bf": r[7]}
+                                for r in src["dc"] if isinstance(r, list) and len(r) >= 8]
+        return {**cap, "reload_active": int(src["wstate"]) == WEAPON_RELOADING,
+                "weaponstate": int(src["wstate"]),
+                "revive_n": int(src.get("rvn", 0)),
+                "revive": {"target": src.get("rvtgt"), "hp": src.get("rvhp"),
+                           "hp_max_before": src.get("rvmax0"), "full_skill": bool(src.get("rvfull"))},
+                "spawn_n": int(src.get("spn", 0)),
+                "spawn": {"yaw": src.get("spyaw"), "revived": bool(src.get("sprev"))},
+                "heal_in": int(src.get("heal", 0))}
 
     # ---------------------------------------------------------------- screenshot
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
