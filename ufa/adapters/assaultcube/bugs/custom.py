@@ -12,12 +12,19 @@
   a step where the agent is alive at both ends, takes no pickup and starts with armour above 0,
   if any ``damage_taken`` event naming it has ra of at least 1 by that rule, the armour must
   fall. This never fires on a hit the rule lets through without a loss.
+* ``AC_LAT_GATE`` (gate, added 2026-11-12 under ruling H36 (1)). The shared ``LAT`` gate in mode
+  ``armor_absorb`` with one addition. Armour above 0 on the first observed step of a life (step 0
+  of the stream, or a step where the agent is alive and was dead at the step before) also counts
+  as an armour gain at that step. The shipped spawn state is armour 0 (entity.h lines 325 to 362,
+  params ``spawn``), so armour on the first step of a life can only come from a pickup in that
+  life, landing in the spawn frame before the first observation. The shared ``LAT`` gate is left
+  untouched.
 
 Authoritative state only, game time only, the trigger body from the game's own events.
 """
 from __future__ import annotations
 
-from ufa.bugs import AGENT, Firing, register_oracle
+from ufa.bugs import AGENT, Firing, register_gate, register_oracle
 from ufa.bugs.stream import get_path, num
 
 
@@ -77,5 +84,32 @@ def oracle_lat(s, P, cfg: dict) -> list[Firing]:
     return out
 
 
+def gate_ac_lat(s, P, cfg: dict) -> list[int]:
+    def arm(t):
+        return num(s.me(t).get("armor"))
+
+    gains = []
+    for t in range(len(s)):
+        a = arm(t)
+        if a is None or not s.alive(t):
+            continue
+        if t == 0 or not s.alive(t - 1):
+            if a > 0:
+                gains.append(t)
+            continue
+        a0 = arm(t - 1)
+        if a0 is not None and a > a0:
+            gains.append(t)
+    out = []
+    for t in range(1, len(s)):
+        a0 = arm(t - 1)
+        if a0 is None or a0 <= 0 or not s.events(t, "damage_taken", target=AGENT):
+            continue
+        if any(g < t and s.life_id(g) == s.life_id(t - 1) for g in gains):
+            out.append(t)
+    return out
+
+
+register_gate("AC_LAT_GATE", gate_ac_lat, replace=True)
 register_oracle("AC_KIL_RULE", oracle_kil_rule, replace=True)
 register_oracle("AC_LAT", oracle_lat, replace=True)
