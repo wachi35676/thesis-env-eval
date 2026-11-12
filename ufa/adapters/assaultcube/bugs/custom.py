@@ -18,7 +18,10 @@
   as an armour gain at that step. The shipped spawn state is armour 0 (entity.h lines 325 to 362,
   params ``spawn``), so armour on the first step of a life can only come from a pickup in that
   life, landing in the spawn frame before the first observation. The shared ``LAT`` gate is left
-  untouched.
+  untouched. Premise, added 2026-11-12 after review g P2-8 (comment only, no logic change). The
+  spawn state is armour 0 in mode 8, the mode the adapter plays (adapter.py line 76). The survivor
+  modes (``m_lms``, modes 3, 4 and 20, protocol.h line 174) give armour 100 at spawn (entity.h
+  line 361), and in those modes this gate would credit armour that no pickup gave.
 
 Authoritative state only, game time only, the trigger body from the game's own events.
 """
