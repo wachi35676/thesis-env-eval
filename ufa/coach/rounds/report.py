@@ -147,6 +147,8 @@ def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str,
         lines.append(f"Verdict under rules 1: **{r1['verdict']}**. Verdict under rules 3: **{r3['verdict']}**.{acc3}"
                      " Rules 3 differs from rules 1 in two places, both changed after the census numbers were seen "
                      "(H43 and H44).")
+    if game in D.RESULT_NOTES:
+        lines.append(f"Beside this result (section 25): {D.RESULT_NOTES[game]}.")
     if ev.get("provisional"):
         lines.append("Provisional, a playability failure of the shipped game. Not counted as accepted.")
     comp = ev["completeness"]

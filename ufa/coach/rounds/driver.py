@@ -62,7 +62,9 @@ REGISTRATION = DOCS / "ROUNDS-REGISTRATION.md"
 SEED_LEDGER = DOCS / "SEED-LEDGER.md"
 LAUNCH_SETTINGS = DOCS / "LAUNCH-SETTINGS.json"
 #: The auditor's file as handed over on 2026-11-14 (LAUNCH-SETTINGS-NOTE.md). plan and name refuse another.
-LAUNCH_SETTINGS_SHA256 = "304dd16a651b6840dc2a8a8fa130c0cd4b35c45127c09aaafc3d12d9a69e9fec"
+#: Section 25. The merged file of 2026-11-14 (the three waiting games joined). The handed over file was
+#: 304dd16a651b6840dc2a8a8fa130c0cd4b35c45127c09aaafc3d12d9a69e9fec.
+LAUNCH_SETTINGS_SHA256 = "c325e89d6d799f29a6db3a6f83aff5e35c75c551476d9da826d300421147e743"
 DECISION_LOG = REPO / "docs" / "fps-expansion" / "DECISION-LOG.md"
 #: Kinds a launch key may have (the auditor's names and the registration's first sorting).
 OK_KINDS = {"game_setting", "machine", "capability_claim", "build_path", "setting", "path"}
@@ -230,6 +232,24 @@ def settings_problems(path: Path | None = None) -> list[str]:
     return []
 
 
+REPO_TOKEN = "repo:"
+
+
+def repo_token(root: str) -> str:
+    """Section 25. A root inside this repository (the main working tree or any worktree of it) is kept
+    as ``repo:<relative path>``, so the plan is the same in every tree and the file hashed is the one the
+    tree in use actually serves. Any other root is spelled by ``H.canon``."""
+    c = H.canon(root)
+    for base in {H.canon(main_repo()), H.canon(REPO)}:
+        if c.lower().startswith(base.lower() + "/"):
+            return REPO_TOKEN + c[len(base) + 1:]
+    return c
+
+
+def resolve(path: str) -> str:
+    return str(REPO / path[len(REPO_TOKEN):]) if str(path).startswith(REPO_TOKEN) else path
+
+
 def settings_row(settings: Mapping[str, Any], game: str) -> dict[str, Any] | None:
     """One game's row of LAUNCH-SETTINGS.json (LAUNCH-SETTINGS-NOTE.md) in the driver's own terms.
     It also reads the simpler test form (``hook_only_tree`` or ``hook_only_trees``, ``waits``)."""
@@ -238,9 +258,11 @@ def settings_row(settings: Mapping[str, Any], game: str) -> dict[str, Any] | Non
         return None
     trees = []
     for t in (g.get("hook_tree") or {}).get("trees") or []:
-        trees.append({"label": "hook only root", "path": H.canon(t["root"]), "recorded_sha256": t.get("sha256"),
-                      "recorded_kind": t.get("kind"), "recorded_files": t.get("files"),
-                      "exists_on_record": t.get("exists")})
+        row = {"label": "hook only root", "path": repo_token(t["root"]), "recorded_sha256": t.get("sha256"),
+               "recorded_kind": t.get("kind"), "recorded_files": t.get("files"), "exists_on_record": t.get("exists")}
+        if t.get("lf_sha256"):
+            row["recorded_lf_sha256"] = t["lf_sha256"]
+        trees.append(row)
     if isinstance(g.get("hook_only_tree"), str):
         trees.append({"label": "hook only tree", "path": H.canon(g["hook_only_tree"])})
     for t in g.get("hook_only_trees") or []:
@@ -507,7 +529,7 @@ def game_pins_now(game: str, pin: Mapping[str, Any], hasher=H.hash_any) -> dict[
     out = {"adapter": adapter_check(game, pin.get("adapter_census_pin")), "trees": []}
     skip = pin.get("runtime_files") or []
     for t in pin.get("trees", []):
-        hv = hasher(t["path"], skip) if skip else hasher(t["path"])
+        hv = hasher(resolve(t["path"]), skip) if skip else hasher(resolve(t["path"]))
         out["trees"].append({"label": t["label"], "path": t["path"], "sha256": (hv or {}).get("sha256")})
     return out
 
@@ -583,17 +605,20 @@ def launch_check(game: str, gp: Mapping[str, Any], *, hasher=H.hash_any, scanner
         why.append(f"adapter.py: {ac['why']}")
     trees = []
     for t in gp.get("hook_only_trees") or []:
-        hv = hasher(t["path"], gp.get("runtime_files") or []) if gp.get("runtime_files") else hasher(t["path"])
+        rp = resolve(t["path"])
+        hv = hasher(rp, gp.get("runtime_files") or []) if gp.get("runtime_files") else hasher(rp)
         if hv is None:
             why.append(f"hook only tree {t['path']} is missing")
             trees.append({"label": t["label"], "path": t["path"], "sha256": None})
             continue
         rec = t.get("recorded_sha256")
+        if rec and hv.get("sha256") == t.get("recorded_lf_sha256") and str(t["path"]).startswith(REPO_TOKEN):
+            rec = hv.get("sha256")     # section 25: a repository file checked out with LF ends, same content
         if rec and rec != hv.get("sha256"):
             why.append(f"hook only tree {t['path']} hashes {hv.get('sha256')}, the record says {rec}")
         if not rec:
             why.append(f"hook only tree {t['path']} has no hash on record in the launch settings (H47)")
-        scan = scanner(t["path"], MARKERS)
+        scan = scanner(rp, MARKERS)
         hits = {k: v[:5] for k, v in (scan or {}).get("hits", {}).items() if v}
         refuse = {k: v for k, v in hits.items() if k in REFUSE_MARKERS}
         if scan is None:
@@ -658,6 +683,45 @@ def eol_report(root: Path = REPO) -> dict[str, Any]:
             "crlf_in_this_tree": sum(1 for v in here.values() if v == "w/crlf")}
 
 
+def smoke_carries(sr: Mapping[str, Any], game: str, plan: Mapping[str, Any], root: Path = REPO) -> list[str]:
+    """Section 25.4. A passed smoke from commit A counts at HEAD when HEAD is A, or when HEAD descends
+    from A and (1) every file of the measurement path other than the settings file, the plans and the
+    adapter pins is byte identical between A and HEAD, (2) this game's adapter folder is byte identical,
+    (3) this game's row of the settings file and of the plan is equal in content between A and HEAD.
+    Returns the reasons it does not carry, empty when it does."""
+    a = sr.get("commit")
+    if not a:
+        return ["the smoke record names no commit"]
+    if a == head_commit(root):
+        return []
+    if git("merge-base", "--is-ancestor", a, "HEAD", cwd=root).returncode != 0:
+        return [f"HEAD does not descend from {a}"]
+    skip = {rel(LAUNCH_SETTINGS), rel(ADAPTER_PINS), rel(plan_path(0)), rel(plan_path(1))}
+    files = [f for f in list(REGISTERED_PINS) + DRIVER_FILES + EVALUATOR_FILES + BUGS_MODULE_FILES
+             if f not in DOC_PIN_KEYS and f not in skip]
+    files.append(f"ufa/adapters/{game}")
+    d = git("diff", "--name-only", a, "HEAD", "--", *files, cwd=root)
+    if d.returncode != 0:
+        return [f"git diff failed: {d.stderr.strip()[:200]}"]
+    if d.stdout.strip():
+        return [f"measurement path files differ: {d.stdout.split()[:5]}"]
+    bad = []
+    old_s = git("show", f"{a}:{rel(LAUNCH_SETTINGS)}", cwd=root)
+    try:
+        if old_s.returncode != 0 or settings_row(json.loads(old_s.stdout), game) != settings_row(
+                json.loads(LAUNCH_SETTINGS.read_text(encoding="utf-8")), game):
+            bad.append("the game's row of the settings file changed")
+    except ValueError:
+        bad.append("the settings file at the smoke's commit does not parse")
+    old_p = git("show", f"{a}:{rel(plan_path(plan['round']))}", cwd=root)
+    try:
+        if old_p.returncode != 0 or (json.loads(old_p.stdout).get("games") or {}).get(game) != plan["games"].get(game):
+            bad.append("the game's row of the plan changed")
+    except ValueError:
+        bad.append("the plan at the smoke's commit does not parse")
+    return bad
+
+
 def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
                verify: Callable[[int], dict[str, Any]] | None = None, write: bool = True,
                tree_check: Callable[[], list[str]] | None = None, smoke_required: bool = True,
@@ -697,8 +761,11 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
             else:
                 if not sr.get("passed"):
                     why.append(f"its smoke failed ({sr.get('error')}), fix it or set it waiting (P0-1)")
-                elif sr.get("commit") != head_commit():
-                    why.append("its smoke ran from another commit than this name step (P0-1)")
+                else:
+                    carry = smoke_carries(sr, g, plan)
+                    if carry:
+                        why.append(f"its smoke ran from commit {sr.get('commit')} and does not carry to this one "
+                                   f"(section 25.4): {carry[0]}")
                 pin["smoke"] = {k: sr.get(k) for k in ("at", "attempt", "passed", "steps_answered", "commit",
                                                        "build_identity_exposed", "state_changes", "episodes")}
                 # closure N1: what the game itself wrote during its no op smoke, per folder
@@ -966,6 +1033,48 @@ class GameCrash(RuntimeError):
     """The adapter reported a crash or an abnormal end of the shipped game (P1-3)."""
 
 
+class InstrumentFault(RuntimeError):
+    """Section 25. A per game stream condition of the auditor's clearance did not hold."""
+
+
+def _extra(obs: Any) -> Mapping[str, Any]:
+    e = (obs or {}).get("extra") if isinstance(obs, dict) else None
+    return e if isinstance(e, dict) else {}
+
+
+def _check_openfire(obs: Any) -> list[str]:
+    e = _extra(obs)
+    bad = []
+    if e.get("bugs_armed", None) != []:
+        bad.append(f"extra.bugs_armed is {e.get('bugs_armed', 'absent')!r}, not an empty list")
+    if e.get("bug_events") not in (None, []):
+        bad.append(f"extra.bug_events is not empty ({len(e.get('bug_events') or [])} entries)")
+    return bad
+
+
+def _check_turf_war_taipei(obs: Any) -> list[str]:
+    return ["extra.srv is present"] if "srv" in _extra(obs) else []
+
+
+#: Section 25. Conditions of the auditor's clearance of 2026-11-14, checked on every observation.
+STREAM_CHECKS: dict[str, Callable[[Any], list[str]]] = {
+    "openfire": _check_openfire,
+    "turf_war_taipei": _check_turf_war_taipei,
+}
+
+#: Section 25. Roots a game must not write during its smoke. A write there fails the smoke and the game
+#: waits (the base data of Nazi Zombies Portable, which the hook only root reaches by a link).
+SMOKE_NO_WRITE: dict[str, tuple[str, ...]] = {
+    "nazi_zombies_portable": ("D:/fps-slr/adapters/work/N0305/game/nzp",),
+}
+
+#: Section 25. Printed beside the game's result by the report.
+RESULT_NOTES: dict[str, str] = {
+    "turf_war_taipei": "launched with the default hook on the hook only tree, so its observation differs from the "
+                       "census run (ammo from the client, no own score, no fire_ready, no extra.srv)",
+}
+
+
 #: P1-3. Episode end reasons that report an abnormal end of the game, not an episode outcome.
 #: Read from the 59 adapters at the registration commit: irr_chung ends an episode with
 #: "game_crash" and an "error" event with source "game" when its process dies.
@@ -1011,7 +1120,9 @@ class RecordingLayer:
     ``reset``, ``step``, ``last_applied`` and ``counters``, all forwarded unchanged. It also keeps
     the error events of the game, which decide P1-3."""
 
-    def __init__(self, layer: Any, writer: StreamWriter, beat: Callable[[int], None] | None = None) -> None:
+    def __init__(self, layer: Any, writer: StreamWriter, beat: Callable[[int], None] | None = None,
+                 check: Callable[[Any], list[str]] | None = None) -> None:
+        self._check = check
         self._layer = layer
         self._w = writer
         self._prev: Any = None
@@ -1034,6 +1145,10 @@ class RecordingLayer:
         hits = oracle_key_hits(obs)
         if hits:
             raise OracleKeyInStream(f"the observation carries oracle observation key names {hits}")
+        if self._check is not None:
+            bad = self._check(obs)
+            if bad:
+                raise InstrumentFault(f"step {self._t}: " + "; ".join(bad))
 
     def _errors(self, ev: Any) -> None:
         for e in ev or []:
@@ -1163,6 +1278,8 @@ def failure_kind(exc: BaseException, phase: str) -> str:
         return "memory"
     if isinstance(exc, GameCrash):
         return "game"
+    if isinstance(exc, InstrumentFault):
+        return "instrument"
     t = (type(exc).__name__ + " " + str(exc)).lower()
     if isinstance(exc, (TimeoutError, socket.timeout)) or "timed out" in t or "timeout" in t:
         return "timeout"
@@ -1189,7 +1306,7 @@ def state_folders(gp: Mapping[str, Any]) -> list[dict[str, Any]]:
     app_userdata and the like) are covered, and every home, prefix and log folder its config names."""
     out = []
     for t in gp.get("hook_only_trees") or []:
-        out.append({"path": t["path"], "why": "hook only root, the folders the tree hash skips included",
+        out.append({"path": resolve(t["path"]), "why": "hook only root, the folders the tree hash skips included",
                     "on_change": "void"})
     cfg = gp.get("launch_config") or {}
     for k in STATE_KEYS_VOID + STATE_KEYS_REPORT:
@@ -1469,7 +1586,7 @@ class GameRun:
             upm = float(upm) if isinstance(upm, (int, float)) and upm > 0 else 1.0
             geo = AimMacro().configure(caps)
             rep = adapter_report(adapter)
-            bad = report_problems(rep, [t["path"] for t in self.gp.get("hook_only_trees") or []])
+            bad = report_problems(rep, [resolve(t["path"]) for t in self.gp.get("hook_only_trees") or []])
             if bad:
                 raise Refused(f"build identity refused: {bad}")
             extra_bugs = check_bugs_modules() if self.bugs_guard else []
@@ -1523,7 +1640,8 @@ class GameRun:
                               "ep_seed": ep_seed, "launch_seed": launch_seed, "launch_id": launch_id,
                               "attempt": attempt, "layer_version": self.plan["humanlike_layer"],
                               "units_per_m": upm, "step_cap": self.max_steps, "pinsheet_sha256": self.sheet_sha})
-        proxy = RecordingLayer(layer, w, beat=lambda t: self.beat(cell=cid, step=t, attempt=attempt))
+        proxy = RecordingLayer(layer, w, beat=lambda t: self.beat(cell=cid, step=t, attempt=attempt),
+                               check=STREAM_CHECKS.get(self.game))
         try:
             r = A.run_episode(proxy, body, ep_seed, self.max_steps, geo, upm, tp)
             proxy.finish()
@@ -1848,7 +1966,7 @@ def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path |
     dev_group = S.dev_groups(GAMES[game].G)[0]
     ep_seeds = [S.episode_seed(dev_group, 0), S.episode_seed(dev_group, 1)]
     launch_seed = S.launch_seed_episode(ep_seeds[0])
-    trees = [t["path"] for t in gp.get("hook_only_trees") or []]
+    trees = [resolve(t["path"]) for t in gp.get("hook_only_trees") or []]
     gr.beat(phase="smoke_start", attempt=attempt)
     res: dict[str, Any] = {"game": game, "round": rnd, "attempt": attempt, "at": now(), "dev_group": dev_group,
                            "ep_seeds": ep_seeds, "launch_seed": launch_seed, "steps_asked_per_episode": steps,
@@ -1874,7 +1992,8 @@ def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path |
         inner = getattr(layer, "inner", None)
         for k, ep_seed in enumerate(ep_seeds):
             w = StreamWriter(scratch, {"game": game, "smoke": True, "ep_seed": ep_seed})
-            proxy = RecordingLayer(layer, w, beat=lambda t, k=k: gr.beat(phase="smoke", episode=k, step=t))
+            proxy = RecordingLayer(layer, w, beat=lambda t, k=k: gr.beat(phase="smoke", episode=k, step=t),
+                                   check=STREAM_CHECKS.get(game))
             try:
                 r = A.run_episode(proxy, NoOpBody(), ep_seed, int(steps), geo, upm, None)
                 proxy.finish()
@@ -1911,6 +2030,11 @@ def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path |
     res["state_changes"] = manifest_changes(res["state_before"], res["state_after"], gr.folders)
     res["written_by_game"] = volatile_from_smoke(res["state_changes"])
     res["trees_unchanged"] = res["trees_before"] == res["trees_after"]
+    nw = [c for c in res["state_changes"] if H.canon(c["path"]) in SMOKE_NO_WRITE.get(game, ())
+          and (c.get("changed") or c.get("added") or c.get("removed"))]
+    if nw:
+        res["error"] = res["error"] or (f"the game wrote in a root it must not write (section 25), "
+                                        f"{[(c['path'], (c.get('changed') or []) + (c.get('added') or [])) for c in nw]}")
     res["passed"] = bool(res["launched"] and res["first_observation"] and len(res["episodes"]) == 2
                          and all(e["steps"] >= 1 and not e["crash"] for e in res["episodes"])
                          and res["clean_exit"] and res["trees_unchanged"] and not res["error"])
