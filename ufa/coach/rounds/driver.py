@@ -1,0 +1,2326 @@
+"""The coach v3 round driver (ROUNDS-REGISTRATION.md section 17, as committed in 235d8688).
+
+    python -m ufa.coach.rounds.driver plan          --round 0
+    python -m ufa.coach.rounds.driver verify-seeds  --round 0
+    python -m ufa.coach.rounds.driver name          --round 0
+    python -m ufa.coach.rounds.driver pins          --round 0
+    python -m ufa.coach.rounds.driver run           --round 0 --game alien_arena
+    python -m ufa.coach.rounds.driver report        --round 0
+    python -m ufa.coach.rounds.driver status        --round 0
+    python -m ufa.coach.rounds.driver dry-run       --round 0
+    python -m ufa.coach.rounds.driver replay-proof  --from-round 0 --games ...
+
+Only ``run`` starts a game. Every other command starts no game process, so the OpenFire first
+look gate (which counts ``ufa.coach.rounds`` with ``run`` as a game job) tells them apart by the
+subcommand.
+
+What it never does (section 17.1). It edits and monkey patches no pinned file. It calls
+``acceptance.run_episode`` unchanged and never ``acceptance.run_game``. It imports nothing from
+``ufa.bugs`` itself and opens no file under a bugs folder: the launch settings of every game come
+only from ``docs/fps-expansion/coach-v3/LAUNCH-SETTINGS.json``, written by the non blind auditor and
+pinned by hash in the plan, and the adapter census pins from ``rounds/ADAPTER-PINS.json``. It arms
+nothing, removes nothing from a config itself and refuses a config with a bug or oracle key. It
+commits nothing and writes nothing inside a game tree or an adapter folder. It never decides a
+rerun from an episode's numbers.
+
+One fact the brief did not foresee. ``ufa.coach.acceptance`` (pinned) imports ``ufa.bugs.stream``
+for two file name helpers, which loads the ``ufa.bugs`` package and the five modules its
+``__init__`` names. That set is fixed (``BUGS_MODULES_VIA_ACCEPTANCE``), no further ``ufa.bugs``
+module is ever loaded, and ``check_bugs_modules`` proves it after every launch.
+
+Line ends. The repository has ``core.autocrlf=true`` and no ``.gitattributes``, so a pinned file may
+be checked out with CRLF or LF. Every pin comparison of a text file is made on the content with CRLF
+turned to LF, the pin may be the LF or the CRLF hash of that content, and the raw and the
+normalised hash are both recorded.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import datetime as _dt
+import gzip
+import importlib
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+from . import hashing as H
+from . import seeds as S
+from .games import (GAMES, MEASURED, NEEDS_SCREEN, ONE_LAUNCH_PER_EPISODE, TRIGGER15, cheapest_first,
+                    development_refusal)
+
+REPO = H.REPO
+DOCS = REPO / "docs" / "fps-expansion" / "coach-v3"
+REGISTRATION = DOCS / "ROUNDS-REGISTRATION.md"
+SEED_LEDGER = DOCS / "SEED-LEDGER.md"
+LAUNCH_SETTINGS = DOCS / "LAUNCH-SETTINGS.json"
+#: The auditor's file as handed over on 2026-11-14 (LAUNCH-SETTINGS-NOTE.md). plan and name refuse another.
+LAUNCH_SETTINGS_SHA256 = "304dd16a651b6840dc2a8a8fa130c0cd4b35c45127c09aaafc3d12d9a69e9fec"
+DECISION_LOG = REPO / "docs" / "fps-expansion" / "DECISION-LOG.md"
+#: Kinds a launch key may have (the auditor's names and the registration's first sorting).
+OK_KINDS = {"game_setting", "machine", "capability_claim", "build_path", "setting", "path"}
+#: Only these markers refuse a tree (guarded patch blocks). The guard list name alone is reported.
+REFUSE_MARKERS = ("UFA-BUG ", "UFA-SAB ")
+ROUNDS_DOCS = DOCS / "rounds"
+ADAPTER_PINS = ROUNDS_DOCS / "ADAPTER-PINS.json"
+REGISTRATION_COMMIT = "235d86889709d7dd4e68c1c6bb7490b9d0484fb1"
+#: Section 7 rule 1. No launch config and no stream field name may be one of these.
+ORACLE_KEYS = ("bugs_obs", "bug_obs", "ufa_bugs", "bugs_bits", "bugs_masks", "bug_numbers")
+OUT_ROOT = Path(os.environ.get("UFA_ROUNDS_OUT", "D:/fps-slr/coach-v3"))
+ADAPTERS = REPO / "ufa" / "adapters"
+FPS_SLR = Path("D:/fps-slr")
+MARKERS = (b"UFA-BUG ", b"UFA-SAB ", b"UFA_BUGS")
+
+STEP_CAP = 1000
+EPISODES = 3
+RANDOM_REF = "ufa.coach.coach:RandomBody"
+COACH_V2_REF = "ufa.coach.coach_v2:GenericCoachV2"
+
+#: Section 10. Each value may be the hash of the LF or of the CRLF form of the file (see the
+#: module note and REGISTRATION-COMMIT-HASHES.md). A difference of content is refused.
+REGISTERED_PINS = {
+    "ufa/coach/acceptance_rules.json": "9b274e2fe488c86f955ca73a101a6b9631968e677ce03f2c4e6710b1557af8ac",
+    "ufa/coach/acceptance_rules_v3.json": "2094f8ddd11b7af518b0e79f7a8cb122833d3bfd78542da4d9ef06848aaf2a16",
+    "ufa/coach/acceptance.py": "91ff34e062cedc45654dd18b2427af1b57f0ba73eb336a1f39f5c4d13d2c017a",
+    "ufa/coach/acceptance_v2.py": "471533c2acae57c1721e4a53697c55cb43c4a58f43c1e33114012e92f5694522",
+    "ufa/coach/coach_v2.py": "2bb9c4fc1e4ad8001151cfe19cf5d0144703ba10c9c20621835c5724b01c99dd",
+    "ufa/coach/coach.py": "94008cfbeba556b79b769c599fcf4d23f884722ba9a302a440bb8bab22fdb81d",
+    "ufa/humanlike.py": "2fd97117df9058139a2d8d1765302f349e51ef2bbefb682defc99d85a3bd96c5",
+    "ufa/humanlike_v1_1.py": "f27433bf4fe425074c12b0a464d47d5113eaf7384f880a6c22324424fee47ac1",
+    "ufa/aim.py": "4db29cf7e8b6b8580742976fd40a839711dfbbc752346033283e2e3a86ed4390",
+    "docs/fps-expansion/coach-review-2026-11-14/SYNTHESIS.md":
+        "bfeb952e8412d8fc9ce5406533381dfa28efff0bd31945f950b4ab3ef2885914",
+    "docs/fps-expansion/coach-v3/PLAN-REVIEW-2026-11-14.md":
+        "91f9a0c36d0a38aebe9c9a7c7a736ffa347df2790e435d92ef02c965cbb300e7",
+}
+#: Section 10, recorded as state only. In the Round 0 worktree these files do not exist at all.
+STATE_ONLY = ["ufa/adapter_fixes.py", "ufa/coach/walkable_denominators_v3.json", "ufa/coach/coach_v3.py",
+              "ufa/coach/acceptance_v3.py"]
+#: Closure N4. The measurement path. A change of one of these with a recorded cell makes the game VOID.
+DRIVER_FILES = ["ufa/coach/rounds/__init__.py", "ufa/coach/rounds/games.py", "ufa/coach/rounds/seeds.py",
+                "ufa/coach/rounds/hashing.py", "ufa/coach/rounds/driver.py"]
+#: Closure N4. Hashed at every launch and reported when they differ from the pin sheet, never VOID.
+REPORTED_CODE = ["ufa/coach/rounds/extract.py", "ufa/coach/rounds/supervisor.py", "ufa/coach/rounds/report.py",
+                 "ufa/tests/test_rounds.py", "ufa/tests/test_rounds_tools.py"]
+#: The registered documents, hashed and reported, never VOID (they are not on the measurement path).
+DOC_PIN_KEYS = ["docs/fps-expansion/coach-review-2026-11-14/SYNTHESIS.md",
+                "docs/fps-expansion/coach-v3/PLAN-REVIEW-2026-11-14.md"]
+EVALUATOR_FILES = ["ufa/coach/rounds/evaluate3.py"]
+
+ROUNDS = {
+    0: {"layer": "1.0", "coach": COACH_V2_REF, "coach_file": "ufa/coach/coach_v2.py", "games": "all 59"},
+    1: {"layer": "1.1", "coach": COACH_V2_REF, "coach_file": "ufa/coach/coach_v2.py",
+        "games": "the 15 trigger fault games"},
+}
+#: ``import ufa.coach.acceptance`` loads exactly these ufa.bugs modules (via ufa.bugs.stream).
+BUGS_MODULES_VIA_ACCEPTANCE = frozenset({"ufa.bugs", "ufa.bugs.gates", "ufa.bugs.oracles", "ufa.bugs.params",
+                                         "ufa.bugs.spec", "ufa.bugs.stream"})
+#: Ruling 2 of 2026-11-14 (the amendment appended to the registration). The source files of those six
+#: modules are hashed in the pin sheet, so a change to any of them stops a game like any other pin.
+BUGS_MODULE_FILES = ["ufa/bugs/__init__.py", "ufa/bugs/gates.py", "ufa/bugs/oracles.py", "ufa/bugs/params.py",
+                     "ufa/bugs/spec.py", "ufa/bugs/stream.py"]
+
+EXIT_OK, EXIT_REFUSED, EXIT_PIN, EXIT_MEMORY, EXIT_STOPPED, EXIT_DEFECT, EXIT_BUSY = 0, 2, 3, 4, 5, 6, 7
+#: Section 24.6. A game failed at launch before any step was answered (the circuit breaker counts these).
+EXIT_LAUNCH = 8
+
+
+class Refused(SystemExit):
+    def __init__(self, msg: str, code: int = EXIT_REFUSED) -> None:
+        super().__init__(code)
+        self.msg = msg
+
+    def __str__(self) -> str:
+        return self.msg
+
+
+class MemoryRefusal(RuntimeError):
+    pass
+
+
+class StopRequested(Exception):
+    pass
+
+
+def now() -> str:
+    return _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=5))).isoformat(timespec="seconds")
+
+
+def rel(p: str | Path) -> str:
+    try:
+        return Path(p).resolve().relative_to(REPO).as_posix()
+    except ValueError:
+        return str(p).replace("\\", "/")
+
+
+def write_json_atomic(path: Path, obj: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, indent=1, default=str) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+# ====================================================================== line end aware hashes
+def text_hashes(path: Path) -> dict[str, Any] | None:
+    """raw, LF and CRLF hashes of a text file's content (CRLF turned to LF first)."""
+    if not path.exists():
+        return None
+    raw = path.read_bytes()
+    lf = raw.replace(b"\r\n", b"\n")
+    return {"raw": H.sha256_bytes(raw), "lf": H.sha256_bytes(lf), "crlf": H.sha256_bytes(lf.replace(b"\n", b"\r\n"))}
+
+
+def pin_matches(h: Mapping[str, Any] | None, pin: str | None) -> bool:
+    return bool(h) and pin is not None and pin in (h["lf"], h["crlf"])
+
+
+def norm_sha(relpath: str, root: Path = REPO) -> str | None:
+    """The normalised (LF) hash, the value every pin comparison uses."""
+    h = text_hashes(root / relpath)
+    return None if h is None else h["lf"]
+
+
+def round_docs(rnd: int) -> Path:
+    return ROUNDS_DOCS / f"round{rnd}"
+
+
+def plan_path(rnd: int) -> Path:
+    return round_docs(rnd) / "plan.json"
+
+
+def pinsheet_path(rnd: int) -> Path:
+    return round_docs(rnd) / "PIN-SHEET.json"
+
+
+def predictions_path(rnd: int) -> Path:
+    return round_docs(rnd) / "PREDICTIONS.json"
+
+
+def verification_path(rnd: int) -> Path:
+    return round_docs(rnd) / "SEED-VERIFICATION.json"
+
+
+def out_dir(rnd: int, game: str | None = None, root: Path | None = None) -> Path:
+    d = (root or OUT_ROOT) / f"round{rnd}"
+    return d / game if game else d
+
+
+# ====================================================================== launch settings
+def load_settings(path: Path | None = None) -> dict[str, Any]:
+    p = path or LAUNCH_SETTINGS
+    if not p.exists():
+        raise Refused(f"no launch settings file {rel(p)} (written by the non blind auditor, section 4)")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def settings_problems(path: Path | None = None) -> list[str]:
+    """The settings file must be the one handed over (its sha256, raw or with LF line ends)."""
+    h = text_hashes(path or LAUNCH_SETTINGS)
+    if h is None:
+        return [f"{rel(path or LAUNCH_SETTINGS)} does not exist"]
+    if LAUNCH_SETTINGS_SHA256 not in (h["raw"], h["lf"], h["crlf"]):
+        return [f"{rel(path or LAUNCH_SETTINGS)} hashes {h['raw']}, the handed over file is {LAUNCH_SETTINGS_SHA256}"]
+    return []
+
+
+def settings_row(settings: Mapping[str, Any], game: str) -> dict[str, Any] | None:
+    """One game's row of LAUNCH-SETTINGS.json (LAUNCH-SETTINGS-NOTE.md) in the driver's own terms.
+    It also reads the simpler test form (``hook_only_tree`` or ``hook_only_trees``, ``waits``)."""
+    g = (settings.get("games") or {}).get(game)
+    if g is None:
+        return None
+    trees = []
+    for t in (g.get("hook_tree") or {}).get("trees") or []:
+        trees.append({"label": "hook only root", "path": H.canon(t["root"]), "recorded_sha256": t.get("sha256"),
+                      "recorded_kind": t.get("kind"), "recorded_files": t.get("files"),
+                      "exists_on_record": t.get("exists")})
+    if isinstance(g.get("hook_only_tree"), str):
+        trees.append({"label": "hook only tree", "path": H.canon(g["hook_only_tree"])})
+    for t in g.get("hook_only_trees") or []:
+        p = t if isinstance(t, str) else t.get("path")
+        if p:
+            trees.append({"label": "hook only tree", "path": H.canon(p),
+                          "recorded_sha256": t.get("sha256") if isinstance(t, dict) else None})
+    waits = list(g.get("waits") or []) + list(g.get("wait_reasons") or [])
+    for t in (g.get("hook_tree") or {}).get("trees") or []:
+        if t.get("only_top_level_entries"):
+            waits.append(f"the recorded hash of {t['root']} covers only the entries {t['only_top_level_entries']}, "
+                         "so the driver's whole root hash cannot reproduce it")
+    st = str(g.get("status") or "ready").lower()
+    if st != "ready":
+        waits.append(f"the auditor's status is {g.get('status')!r}")
+    if "census_build_config_reproduced" in g and g["census_build_config_reproduced"] is not True:
+        waits.append("census_build_config_reproduced is not true")
+    cs = g.get("census_settings") or {}
+    ht = g.get("hook_tree") or {}
+    return {"launch_config": dict(g.get("launch_config") or {}), "trees": trees,
+            "key_kinds": dict(g.get("key_kinds") or {}),
+            "map": cs.get("map", g.get("map")), "opponents": cs.get("opponents", g.get("opponents")),
+            "mode": cs.get("mode", g.get("mode")), "map_check_on_record": g.get("map_check"),
+            "removed_key_count": g.get("removed_key_count"), "machine_keys": g.get("machine_keys") or [],
+            "tree_source": {k: ht.get(k) for k in ("source", "build_paths", "shared_with_patched_build", "location")},
+            "census_build_config_sha256": g.get("census_build_config_sha256"),
+            "runtime_files": list(g.get("runtime_files") or []), "waits": waits}
+
+
+def config_problems(cfg: Mapping[str, Any], kinds: Mapping[str, str] | None = None) -> list[str]:
+    """Section 17.4 step 5 and test 14. A config may not hold adapter_fixes, an armed list, an
+    oracle observation key, or a key whose kind is not a game setting, machine or path key."""
+    bad = []
+    for k in cfg:
+        if k == "adapter_fixes":
+            bad.append("the config holds adapter_fixes")
+        elif k in ORACLE_KEYS:
+            bad.append(f"the config holds the bug or oracle observation key {k}")
+        elif kinds is not None and kinds and kinds.get(k) not in OK_KINDS:
+            bad.append(f"the config key {k} has kind {kinds.get(k)!r}, which is not a confirmed kind")
+    return bad
+
+
+def load_adapter_pins(path: Path = ADAPTER_PINS) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"games": {}}
+
+
+# ====================================================================== plan
+def make_plan(rnd: int, *, extra_games: list[str] | None = None, settings: Mapping[str, Any] | None = None,
+              settings_path: Path | None = None, adapter_pins: Mapping[str, Any] | None = None,
+              bodies: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    if rnd not in ROUNDS:
+        raise Refused(f"round {rnd} has no plan in this registration (Rounds 2 and 3 carry their own)")
+    R = ROUNDS[rnd]
+    sp = settings_path or LAUNCH_SETTINGS
+    if settings is None:
+        bad = settings_problems(sp)
+        if bad:
+            raise Refused("plan refused: " + "; ".join(bad))
+    st = settings if settings is not None else load_settings(sp)
+    ap = adapter_pins if adapter_pins is not None else load_adapter_pins()
+    games = list(MEASURED) if rnd == 0 else list(TRIGGER15) + [g for g in (extra_games or []) if g not in TRIGGER15]
+    for g in games:
+        if g not in MEASURED:
+            raise Refused(f"{g} is not one of the 59 games")
+    per_game = {}
+    for g in cheapest_first(games):
+        sd = S.game_seeds(g, rnd)
+        row = settings_row(st, g)
+        waits = []
+        if row is None:
+            waits.append("not in the launch settings file")
+            row = {"launch_config": {}, "trees": [], "key_kinds": {}, "runtime_files": [], "waits": []}
+        waits += row["waits"] + config_problems(row["launch_config"], row["key_kinds"])
+        if not row["trees"]:
+            waits.append("the launch settings name no hook only tree")
+        pin = ((ap.get("games") or {}).get(g) or {}).get("census_pin")
+        if pin is None:
+            waits.append("no census pin of adapter.py in ADAPTER-PINS.json")
+        per_game[g] = {"G": sd["G"], "groups": sd["groups"], "episode_seeds": sd["episode_seeds"],
+                       "launch_mode": "episode" if g in ONE_LAUNCH_PER_EPISODE else "body",
+                       "launch_seeds": sd["launch_seeds"], "family": GAMES[g].family,
+                       "needs_screen": NEEDS_SCREEN.get(g), "launch_config": row["launch_config"],
+                       "key_kinds": row["key_kinds"], "map": row.get("map"), "opponents": row.get("opponents"),
+                       "mode": row.get("mode"), "hook_only_trees": row["trees"],
+                       "map_check_on_record": row.get("map_check_on_record"),
+                       "removed_key_count": row.get("removed_key_count"),
+                       "tree_source": row.get("tree_source"),
+                       "census_build_config_sha256": row.get("census_build_config_sha256"),
+                       "runtime_files": row["runtime_files"], "adapter_census_pin": pin, "waits": waits}
+    return {
+        "round": rnd, "kind": "confirmation",
+        "registration": rel(REGISTRATION), "registration_lf_sha256": norm_sha(rel(REGISTRATION)),
+        "registration_commit": REGISTRATION_COMMIT,
+        "launch_settings": rel(sp), "launch_settings_lf_sha256": (text_hashes(sp) or {}).get("lf"),
+        "adapter_pins": rel(ADAPTER_PINS), "adapter_pins_lf_sha256": (text_hashes(ADAPTER_PINS) or {}).get("lf"),
+        "humanlike_layer": R["layer"],
+        "coach": {"ref": R["coach"], "file": R["coach_file"], "sha256": REGISTERED_PINS[R["coach_file"]]},
+        "random": {"ref": RANDOM_REF, "file": "ufa/coach/coach.py", "sha256": REGISTERED_PINS["ufa/coach/coach.py"]},
+        "bodies": bodies or [{"name": "coach", "ref": R["coach"], "coach": True},
+                             {"name": "random", "ref": RANDOM_REF, "coach": False}],
+        "adapter_fixes": "off", "denominators": "none",
+        "step_cap": STEP_CAP, "episodes_per_group": EPISODES,
+        "predictions": rel(predictions_path(rnd)),
+        "games_rule": R["games"] + (f", plus {extra_games} whose replay proof failed" if extra_games else ""),
+        "order": "cheapest first by the minutes of play of section 15 (section 17.10)",
+        "games": per_game,
+        "waiting": {g: v["waits"] for g, v in per_game.items() if v["waits"]},
+    }
+
+
+def validate_plan(plan: Mapping[str, Any]) -> None:
+    """Section 17.3. A plan with no layer version, or one not in LAYERS, is refused, and so are
+    adapter fixes other than off and denominators other than none in Rounds 0 and 1."""
+    from ...humanlike_v1_1 import LAYERS
+    v = plan.get("humanlike_layer")
+    if not isinstance(v, str) or not v:
+        raise Refused("the plan names no human-like layer version")
+    if v not in LAYERS:
+        raise Refused(f"the plan names layer version {v!r}, which is not a key of LAYERS {sorted(LAYERS)}")
+    rnd = plan.get("round")
+    if rnd in (0, 1):
+        if plan.get("adapter_fixes") != "off":
+            raise Refused(f"round {rnd} needs adapter fixes off, the plan says {plan.get('adapter_fixes')!r}")
+        if plan.get("denominators") != "none":
+            raise Refused(f"round {rnd} needs denominators none, the plan says {plan.get('denominators')!r}")
+        if v != ROUNDS[rnd]["layer"]:
+            raise Refused(f"round {rnd} registers layer {ROUNDS[rnd]['layer']}, the plan says {v}")
+        if plan.get("kind") != "confirmation":
+            raise Refused(f"round {rnd} has confirmation runs only")
+    if plan.get("step_cap") != STEP_CAP or plan.get("episodes_per_group") != EPISODES:
+        raise Refused("the plan's step cap or episodes per group differ from the registration")
+    names = [b["name"] for b in plan.get("bodies") or []]
+    if len(names) != len(set(names)) or "random" not in names:
+        raise Refused(f"the plan's bodies are not valid: {names}")
+    for g, gp in (plan.get("games") or {}).items():
+        sd = S.game_seeds(g, rnd)
+        if gp["groups"] != sd["groups"] or gp["launch_seeds"] != sd["launch_seeds"]:
+            raise Refused(f"{g}: the plan's seeds differ from the block scheme")
+        bad = config_problems(gp.get("launch_config") or {})
+        if bad and not gp.get("waits"):
+            raise Refused(f"{g}: {bad}")
+        if plan.get("kind") == "development":
+            why = development_refusal(g)
+            if why:
+                raise Refused(why)
+
+
+def load_plan(rnd: int, path: Path | None = None) -> dict[str, Any]:
+    p = path or plan_path(rnd)
+    if not p.exists():
+        raise Refused(f"no plan file {rel(p)}, run plan --round {rnd} first")
+    plan = json.loads(p.read_text(encoding="utf-8"))
+    validate_plan(plan)
+    return plan
+
+
+# ====================================================================== the source tree
+def git(*args: str, cwd: Path = REPO) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=120)
+
+
+def source_tree_problems(root: Path = REPO) -> list[str]:
+    """Section 17.1 item 7. Rounds 0 and 1 run from a clean git worktree made from the registration
+    commit or a later named commit that adds only the driver, never from the main working tree. A
+    linked worktree has a ``.git`` file, the main working tree a ``.git`` directory."""
+    bad = []
+    g = root / ".git"
+    if not g.exists():
+        return [f"{root} is not a git checkout"]
+    if g.is_dir():
+        bad.append("this is the main working tree, Rounds 0 and 1 run from a clean git worktree")
+    r = git("status", "--porcelain", "--untracked-files=all", "--", "ufa", cwd=root)
+    if r.returncode != 0:
+        bad.append(f"git status failed: {r.stderr.strip()[:200]}")
+    elif r.stdout.strip():
+        lines = r.stdout.strip().splitlines()
+        bad.append(f"git status shows {len(lines)} changed or untracked files under ufa, first {lines[:5]}")
+    a = git("merge-base", "--is-ancestor", REGISTRATION_COMMIT, "HEAD", cwd=root)
+    if a.returncode != 0:
+        bad.append(f"HEAD does not descend from the registration commit {REGISTRATION_COMMIT[:8]}")
+    else:
+        d = git("diff", "--name-only", REGISTRATION_COMMIT, "HEAD", "--", "ufa", cwd=root)
+        extra = [x for x in d.stdout.split() if x and not x.startswith(("ufa/coach/rounds/", "ufa/tests/test_rounds"))]
+        if extra:
+            bad.append(f"commits after the registration change files beyond the driver: {extra[:8]}")
+    return bad
+
+
+def head_commit(root: Path = REPO) -> str | None:
+    r = git("rev-parse", "HEAD", cwd=root)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+# ====================================================================== pins
+def adapter_check(game: str, pin: str | None, root: Path = REPO) -> dict[str, Any]:
+    """Section 10 and 17.6. The content must equal the census pin under LF or CRLF line ends. A
+    difference of line ends alone is accepted, a difference of content always refused."""
+    h = text_hashes(root / "ufa" / "adapters" / game / "adapter.py")
+    if h is None:
+        return {"ok": False, "why": "adapter.py missing"}
+    out = dict(h, census_pin=pin, ok=pin_matches(h, pin))
+    out["pin_form"] = "LF" if pin == h["lf"] else "CRLF" if pin == h["crlf"] else None
+    out["why"] = None if out["ok"] else ("no census pin" if pin is None else
+                                         "adapter.py differs in content from its census pin")
+    return out
+
+
+def current_pins(plan: Mapping[str, Any], rnd: int, root: Path = REPO) -> dict[str, Any]:
+    """Closure N4. The normalised hash of every file on the measurement path: the driver, games, seeds,
+    hashing, evaluator, the acceptance, coach, layer and aim files, the rules files, the six ufa.bugs
+    modules the acceptance module loads, the settings, the adapter pins and the plan. A difference with
+    a recorded cell makes the game VOID. The adapters and hook only trees are checked per game."""
+    files = [f for f in REGISTERED_PINS if f not in DOC_PIN_KEYS] + DRIVER_FILES + EVALUATOR_FILES + BUGS_MODULE_FILES
+    out: dict[str, Any] = {}
+    for f in files:
+        h = text_hashes(root / f)
+        out[f] = None if h is None else h["lf"]
+    for name, p in (("plan", plan_path(rnd)), ("launch_settings", LAUNCH_SETTINGS), ("adapter_pins", ADAPTER_PINS)):
+        h = text_hashes(p)
+        out[name] = None if h is None else h["lf"]
+    return out
+
+
+def reported_pins(rnd: int, root: Path = REPO) -> dict[str, Any]:
+    """Closure N4. Hashed at every launch and reported when they differ, never VOID. The supervisor, the
+    report, the extract, the tests, the registered documents, the round's records of predictions, seed
+    verification and dispositions, the registration, and the state only files."""
+    out: dict[str, Any] = {}
+    for f in REPORTED_CODE + DOC_PIN_KEYS + STATE_ONLY:
+        h = text_hashes(root / f)
+        out[f] = None if h is None else h["lf"]
+    for name, p in (("predictions", predictions_path(rnd)), ("seed_dispositions", dispositions_path(rnd)),
+                    ("seed_verification", verification_path(rnd)), ("registration", REGISTRATION)):
+        h = text_hashes(p)
+        out[name] = None if h is None else h["lf"]
+    return out
+
+
+def reported_differences(sheet: Mapping[str, Any] | None, rnd: int) -> list[str]:
+    if not sheet:
+        return []
+    cur = reported_pins(rnd)
+    return [f"{k}: {cur.get(k)} against pinned {v}" for k, v in (sheet.get("reported_files") or {}).items()
+            if cur.get(k) != v]
+
+
+def raw_hashes(root: Path = REPO) -> dict[str, Any]:
+    return {f: (text_hashes(root / f) or {}).get("raw")
+            for f in list(REGISTERED_PINS) + DRIVER_FILES + EVALUATOR_FILES + BUGS_MODULE_FILES + REPORTED_CODE}
+
+
+def registered_pin_problems(root: Path = REPO) -> list[str]:
+    bad = []
+    for f, pin in REGISTERED_PINS.items():
+        h = text_hashes(root / f)
+        if not pin_matches(h, pin):
+            bad.append(f"{f}: content hashes LF {None if h is None else h['lf']}, CRLF "
+                       f"{None if h is None else h['crlf']}, section 10 pins {pin}")
+    return bad
+
+
+def game_pins_now(game: str, pin: Mapping[str, Any], hasher=H.hash_any) -> dict[str, Any]:
+    out = {"adapter": adapter_check(game, pin.get("adapter_census_pin")), "trees": []}
+    skip = pin.get("runtime_files") or []
+    for t in pin.get("trees", []):
+        hv = hasher(t["path"], skip) if skip else hasher(t["path"])
+        out["trees"].append({"label": t["label"], "path": t["path"], "sha256": (hv or {}).get("sha256")})
+    return out
+
+
+def compare_game_pins(pin: Mapping[str, Any], nowp: Mapping[str, Any]) -> list[str]:
+    bad = []
+    if not nowp["adapter"].get("ok"):
+        bad.append(f"adapter.py: {nowp['adapter'].get('why')}")
+    pa = {t["path"]: t.get("sha256") for t in pin.get("trees", [])}
+    for t in nowp.get("trees", []):
+        if pa.get(t["path"]) is None or pa.get(t["path"]) != t["sha256"]:
+            bad.append(f"hook only tree {t['label']} {t['path']} {t['sha256']} against pinned {pa.get(t['path'])}")
+    return bad
+
+
+def check_pins(sheet: Mapping[str, Any], plan: Mapping[str, Any], rnd: int, game: str | None = None,
+               hasher=H.hash_any) -> list[str]:
+    """Section 17.6. Recompute and compare. Returns the mismatches, never rewrites a hash."""
+    bad = []
+    cur = current_pins(plan, rnd)
+    for k, v in (sheet.get("files") or {}).items():
+        if cur.get(k) != v:
+            bad.append(f"{k}: {cur.get(k)} against pinned {v}")
+    if game is not None:
+        gp = (sheet.get("games") or {}).get(game)
+        if gp is None:
+            bad.append(f"{game} is not in the pin sheet (it waits or was not named)")
+        else:
+            bad += compare_game_pins(gp, game_pins_now(game, gp, hasher))
+    return bad
+
+
+_FIND_SRC = (
+    "def find(root, stem, cap):\n"
+    " import os\n"
+    " n = 0\n"
+    " for dp, dn, fn in os.walk(root):\n"
+    "  dn[:] = [d for d in dn if d not in ('.git', 'node_modules')]\n"
+    "  for f in fn:\n"
+    "   n += 1\n"
+    "   if n > cap:\n"
+    "    return None\n"
+    "   if f.lower().startswith(stem.lower() + '.') or f.lower() == stem.lower():\n"
+    "    return os.path.join(dp, f)\n"
+    " return ''\n")
+
+
+def find_map(trees: list[Mapping[str, Any]], map_name: Any, cap: int = 400000) -> dict[str, Any]:
+    """Whether a file named after the census map lies in a hook only tree. Read only. A tree that is a
+    single file (a server binary) cannot show it, which is recorded and does not make the game wait."""
+    stem = Path(str(map_name).replace("res://", "")).stem
+    ns: dict[str, Any] = {}
+    exec(_FIND_SRC, ns)                                          # noqa: S102, the helper source above
+    dirs = [t for t in trees if t.get("kind") == "tree"]
+    if not dirs:
+        return {"map": map_name, "found": None, "checkable": False,
+                "note": "the hook only build is a single file, the map lies outside it"}
+    for t in dirs:
+        c = H.canon(t["path"])
+        r = H._guest("find", _FIND_SRC, [c, stem, cap], timeout=600) if H.is_guest(c) else ns["find"](c, stem, cap)
+        if r:
+            return {"map": map_name, "found": str(r).replace(chr(92), "/"), "checkable": True}
+    return {"map": map_name, "found": None, "checkable": True}
+
+
+def launch_check(game: str, gp: Mapping[str, Any], *, hasher=H.hash_any, scanner=H.scan_any,
+                 finder=find_map) -> tuple[dict, list]:
+    """Section 4, the launch check, for one game. No game is started. Returns the pin row and the
+    reasons the game waits (empty when it may run)."""
+    why = list(gp.get("waits") or [])
+    ac = adapter_check(game, gp.get("adapter_census_pin"))
+    if not ac["ok"]:
+        why.append(f"adapter.py: {ac['why']}")
+    trees = []
+    for t in gp.get("hook_only_trees") or []:
+        hv = hasher(t["path"], gp.get("runtime_files") or []) if gp.get("runtime_files") else hasher(t["path"])
+        if hv is None:
+            why.append(f"hook only tree {t['path']} is missing")
+            trees.append({"label": t["label"], "path": t["path"], "sha256": None})
+            continue
+        rec = t.get("recorded_sha256")
+        if rec and rec != hv.get("sha256"):
+            why.append(f"hook only tree {t['path']} hashes {hv.get('sha256')}, the record says {rec}")
+        if not rec:
+            why.append(f"hook only tree {t['path']} has no hash on record in the launch settings (H47)")
+        scan = scanner(t["path"], MARKERS)
+        hits = {k: v[:5] for k, v in (scan or {}).get("hits", {}).items() if v}
+        refuse = {k: v for k, v in hits.items() if k in REFUSE_MARKERS}
+        if scan is None:
+            why.append(f"the marker scan of {t['path']} could not run")
+        elif refuse:
+            why.append(f"hook only tree {t['path']} holds guarded patch markers {refuse}, refused")
+        trees.append({"label": t["label"], "path": t["path"], "kind": hv.get("kind"), "sha256": hv.get("sha256"),
+                      "recorded_sha256": rec, "files": hv.get("files"), "marker_hits": hits})
+    if not trees:
+        why.append("no hook only tree is named")
+    why += config_problems(gp.get("launch_config") or {}, gp.get("key_kinds"))
+    mapcheck = None
+    if gp.get("map") and trees and gp.get("map_check_on_record"):
+        mapcheck = {"on_record": gp["map_check_on_record"], "own_search": finder(trees, gp["map"])}
+    elif gp.get("map") and trees:
+        mapcheck = finder(trees, gp["map"])
+        if mapcheck.get("checkable") and not mapcheck.get("found"):
+            why.append(f"the census map {gp['map']!r} is not found as a file in the hook only tree (cannot serve)")
+    pin = {"map_check": mapcheck, "adapter": ac, "adapter_census_pin": gp.get("adapter_census_pin"), "trees": trees,
+           "launch_config": gp.get("launch_config"), "key_kinds": gp.get("key_kinds"), "map": gp.get("map"),
+           "opponents": gp.get("opponents"), "mode": gp.get("mode"), "runtime_files": gp.get("runtime_files") or [],
+           "removed_key_count": gp.get("removed_key_count"), "tree_source": gp.get("tree_source"),
+           "census_build_config_sha256": gp.get("census_build_config_sha256")}
+    return pin, why
+
+
+def plan_rebuild_problems(rnd: int, plan: Mapping[str, Any]) -> list[str]:
+    """P1-12. The plan on disk must equal the plan built again from the settings file, field for
+    field, apart from nothing."""
+    try:
+        extra = [g for g in plan.get("games", {}) if g not in (MEASURED if rnd == 0 else TRIGGER15)]
+        fresh = make_plan(rnd, extra_games=extra)
+    except Refused as e:
+        return [f"the plan cannot be built again: {e}"]
+    if json.loads(json.dumps(fresh, default=str)) != json.loads(json.dumps(plan, default=str)):
+        diff = sorted(k for k in set(fresh) | set(plan) if fresh.get(k) != plan.get(k))
+        gd = sorted(g for g in set(fresh.get("games", {})) | set(plan.get("games", {}))
+                    if (fresh.get("games") or {}).get(g) != (plan.get("games") or {}).get(g))
+        return [f"the plan on disk differs from the plan built again from the settings, keys {diff}, games {gd[:8]}"]
+    return []
+
+
+def eol_report(root: Path = REPO) -> dict[str, Any]:
+    """P0-1 (b). The line end form of every tracked adapter file outside the bugs folders, in this tree
+    and in the main working tree. No content is read beyond ``git ls-files --eol``."""
+    def rows(r: Path) -> dict[str, str]:
+        out = {}
+        g = git("ls-files", "--eol", "--", "ufa/adapters", cwd=r)
+        for line in g.stdout.splitlines():
+            parts = line.split(None, 3)
+            if len(parts) < 4:
+                continue
+            path = parts[3].strip()
+            if "/bugs/" in path:
+                continue
+            out[path] = parts[1]
+        return out
+    here = rows(root)
+    main = rows(main_repo(root)) if main_repo(root) != root else here
+    diff = sorted(p for p in here if main.get(p) != here[p])
+    return {"files": len(here), "differ_from_main_tree": len(diff), "first_differences": diff[:40],
+            "crlf_in_this_tree": sum(1 for v in here.values() if v == "w/crlf")}
+
+
+def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
+               verify: Callable[[int], dict[str, Any]] | None = None, write: bool = True,
+               tree_check: Callable[[], list[str]] | None = None, smoke_required: bool = True,
+               smoke_root: Path | None = None) -> dict[str, Any]:
+    """Section 17.2 ``name``. Checks the clean worktree and every pin, re-runs the seed verification,
+    runs the launch check for every game, writes the pin sheet and the seed ledger, and lists every
+    game that waits with its reason. Starts no game."""
+    plan = load_plan(rnd)
+    problems = list((tree_check or source_tree_problems)())
+    problems += registered_pin_problems()
+    if pinsheet_path(rnd).exists():
+        problems.append(f"a pin sheet already exists ({rel(pinsheet_path(rnd))}), name runs once per round (P1-1)")
+    if out_dir(rnd).exists() and any(out_dir(rnd).glob("*/episodes.json")):
+        problems.append(f"the round folder {out_dir(rnd)} already holds game records (P1-1)")
+    problems += plan_rebuild_problems(rnd, plan)
+    if not predictions_path(rnd).exists():
+        problems.append(f"no prediction file {rel(predictions_path(rnd))} (section 13, owed item 4)")
+    if plan.get("registration_lf_sha256") != norm_sha(rel(REGISTRATION)):
+        problems.append("the registration changed since the plan was written, write the plan again")
+    if plan.get("launch_settings_lf_sha256") != (text_hashes(LAUNCH_SETTINGS) or {}).get("lf"):
+        problems.append("the launch settings file changed since the plan was written, write the plan again")
+    problems += settings_problems()
+    if not DECISION_LOG.exists() or "H47" not in DECISION_LOG.read_text(encoding="utf-8", errors="replace"):
+        problems.append("the orchestrator note on where the hook only trees live (H47) is not in DECISION-LOG.md")
+    if problems:
+        raise Refused("name refused:\n  " + "\n  ".join(problems))
+    ver = (verify or (lambda r: verify_seeds(r)))(rnd)
+    if not ver.get("clean"):
+        raise Refused(f"name refused: the seed verification is not clean: {ver.get('summary')}")
+    games, waiting = {}, {}
+    for g, gp in plan["games"].items():
+        pin, why = launch_check(g, gp, hasher=hasher, scanner=scanner)
+        if smoke_required and not why:
+            sr = latest_smoke(rnd, g, smoke_root)
+            if sr is None:
+                why.append("no smoke of this game from the worktree (section 23, P0-1)")
+            else:
+                if not sr.get("passed"):
+                    why.append(f"its smoke failed ({sr.get('error')}), fix it or set it waiting (P0-1)")
+                elif sr.get("commit") != head_commit():
+                    why.append("its smoke ran from another commit than this name step (P0-1)")
+                pin["smoke"] = {k: sr.get(k) for k in ("at", "attempt", "passed", "steps_answered", "commit",
+                                                       "build_identity_exposed", "state_changes", "episodes")}
+                # closure N1: what the game itself wrote during its no op smoke, per folder
+                pin["written_by_game"] = sr.get("written_by_game") or {}
+        if why:
+            waiting[g] = {"waits": why, **pin}
+        else:
+            games[g] = pin
+    changed = [g for g, w in waiting.items() if not plan["games"][g].get("waits")
+               and any("the record says" in x for x in w["waits"])]
+    if changed:
+        # P0-1 (b). A hook only root whose raw tree hash differs from its record refuses the round.
+        raise Refused(f"name refused: the hook only root of {changed} hashes differently from its record")
+    sheet = {"round": rnd, "written": now(), "registration": rel(REGISTRATION), "commit": head_commit(),
+             "files": current_pins(plan, rnd), "reported_files": reported_pins(rnd), "raw_hashes": raw_hashes(),
+             "tree_rule": H.TREE_RULE,
+             "out_root": str(OUT_ROOT), "eol": eol_report(), "games": games, "waiting": waiting,
+             "note": "Committed before the round's first episode. A game under waiting is not run. A mismatch "
+                     "stops a game and is reported. It is never repaired by writing a new hash."}
+    if write:
+        write_json_atomic(pinsheet_path(rnd), sheet)
+        if games:
+            append_ledger(rnd, plan, games)
+    return sheet
+
+
+def append_ledger(rnd: int, plan: Mapping[str, Any], games: Mapping[str, Any], path: Path = SEED_LEDGER) -> None:
+    lines = []
+    if not path.exists():
+        lines += ["# Seed ledger of the coach v3 rounds", "",
+                  "Written by `python -m ufa.coach.rounds.driver name`. One section per round, with the date and "
+                  "every confirmation group it uses. The ledger sits outside the bug records.", ""]
+    lines += [f"## Round {rnd}, named {now()}", "", "| game | G | groups | launch seeds |", "|---|---|---|---|"]
+    for g, gp in plan["games"].items():
+        if g not in games:
+            continue
+        ls = gp["launch_seeds"]
+        lsd = f"{ls[0]}" if len(ls) == 1 else f"{ls[0]} to {ls[-1]}, one per episode"
+        lines.append(f"| {g} | {gp['G']} | {gp['groups'][0]} to {gp['groups'][-1]} | {lsd} |")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n\n")
+
+
+# ====================================================================== seed verification
+def allowed_for(rnd: int) -> list[Path]:
+    """Section 5.3 item 4, named in advance. The registration, its draft (the same table), the
+    files generated from them (the whole ``rounds`` folder of plans, pin sheets, verification and dry run
+    outputs), the driver and its tests, the ledger, the driver record and the round's own output folder."""
+    return [REGISTRATION, DOCS / "ROUNDS-REGISTRATION-DRAFT.md", ROUNDS_DOCS,
+            REPO / "docs" / "critique" / "ROUND-DRIVER-REVIEW-2026-11-14.md",      # the review of this plan
+            REPO / "docs" / "fps-expansion" / "coach-v3" / "PLAN-REVIEW-2026-11-14.md",
+            SEED_LEDGER, DOCS / "ROUND-DRIVER-RECORD.md", REPO / "ufa" / "coach" / "rounds",
+            REPO / "ufa" / "tests" / "test_rounds.py", REPO / "ufa" / "tests" / "test_rounds_tools.py",
+            out_dir(rnd)]
+
+
+def main_repo(root: Path = REPO) -> Path:
+    """The main working tree of this checkout (itself, or the tree a linked worktree belongs to)."""
+    r = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=root)
+    if r.returncode != 0 or not r.stdout.strip():
+        return root
+    return Path(r.stdout.strip()).resolve().parent
+
+
+def dispositions_path(rnd: int) -> Path:
+    return round_docs(rnd) / "SEED-HIT-DISPOSITIONS.json"
+
+
+def load_dispositions(rnd: int) -> dict[str, Any] | None:
+    p = dispositions_path(rnd)
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def _span_ok(h: Mapping[str, Any]) -> bool:
+    """A stored span hit still counts under the census span rule (at most SPAN_MAX_WIDTH wide)."""
+    w = str(h.get("where"))
+    if not w.startswith("span "):
+        return True
+    try:
+        a, b = (int(x) for x in w[5:].split(" to "))
+    except ValueError:
+        return True
+    return a < b <= a + S.SPAN_MAX_WIDTH
+
+
+def amended_result(hits: list[dict[str, Any]], red: Mapping[str, Any], distinct: bool, rnd: int,
+                   file_sha=None) -> dict[str, Any]:
+    """Section 5.3 as amended on 2026-11-14 (ROUNDS-REGISTRATION.md, the appended amendment)."""
+    allowed = [str(x.resolve()).lower() for x in allowed_for(rnd)]
+    main = main_repo()
+    if main != REPO:
+        allowed += [str((main / x.relative_to(REPO)).resolve()).lower() for x in allowed_for(rnd)
+                    if str(x).startswith(str(REPO))]
+
+    def is_allowed(f: str) -> bool:
+        f = str(Path(f).resolve()).lower()
+        return any(f == a or f.startswith(a.rstrip("/\\") + os.sep) for a in allowed)
+    hits = [h for h in hits if not is_allowed(h["file"])]       # files named as allowed after the search
+    cls = S.classify(hits)                                   # wide spans are listed, never dropped (P1-9 1)
+    j = S.judge(cls, load_dispositions(rnd), file_sha=file_sha)
+    clean = j["clean"] and distinct and all(r["ok"] for r in red.values())
+    summary = (f"{j['structured']} structured hits, {j['seed_word']} seed word hits of which "
+               f"{len(j['undisposed'])} have no disposition and {len(j['doubtful'])} a doubtful one, "
+               f"{j['other_text_hits']} other text hits counted per file and value, "
+               f"{sum(not r['ok'] for r in red.values())} games whose seed reduction fails, planned numbers "
+               f"distinct {distinct}")
+    return {"rule": "section 5.3 as amended on 2026-11-14", "clean": clean, "summary": summary,
+            "structured_hits": cls["structured"], "seed_word_hits": cls["seed_word"],
+            "wide_span_hits": cls["wide_spans"],
+            "other_text_hits_per_file_and_value": cls["other_counts"], "judgement": j,
+            "dispositions": rel(dispositions_path(rnd)),
+            "dispositions_sha256": H.sha256_file(dispositions_path(rnd)) if dispositions_path(rnd).exists() else None}
+
+
+def _write_verification(rnd: int, out: Mapping[str, Any]) -> None:
+    write_json_atomic(verification_path(rnd), out)
+    verification_path(rnd).with_suffix(".json.sha256").write_text(
+        H.sha256_file(verification_path(rnd)) + "  SEED-VERIFICATION.json\n", encoding="utf-8")
+
+
+def verify_seeds(rnd: int, *, roots: list[Path] | None = None, write: bool = True,
+                 log: Callable[[str], None] | None = None, games: list[str] | None = None) -> dict[str, Any]:
+    """Section 5.3 as amended. Reads files only. ``games`` defaults to the plan's games."""
+    if games is None:
+        games = list(load_plan(rnd)["games"])
+    planned = S.planned_numbers(games, rnd)
+    main = main_repo()
+    roots = roots or list(dict.fromkeys([REPO, main, FPS_SLR]))
+    log = log or (lambda m: print(time.strftime("%H:%M:%S"), m, flush=True))
+    log(f"verify-seeds round {rnd}: {len(planned)} planned numbers over {len(games)} games")
+    allowed = allowed_for(rnd)
+    if main != REPO:                       # the same files in the main working tree are allowed too
+        allowed += [main / a.relative_to(REPO) for a in allowed if str(a).startswith(str(REPO))]
+    res = S.search(planned, [r for r in roots if r.exists()], allowed, log=log)
+    red = {g: S.reduction_check(g, rnd, S.adapter_reductions(g, ADAPTERS)) for g in games}
+    n_planned = sum(len(S.game_seeds(g, rnd)[k]) for g in games for k in ("groups", "episode_seeds", "launch_seeds"))
+    distinct = len(planned) == n_planned
+    am = amended_result(res["hits"], red, distinct, rnd)
+    out = {"round": rnd, "written": now(), "plan_lf_sha256": (text_hashes(plan_path(rnd)) or {}).get("lf"),
+           "roots": [str(r) for r in roots], "allowed": [rel(a) for a in allowed_for(rnd)],
+           "planned": {"count": len(planned), "games": len(games), "all_distinct": distinct,
+                       "numbers": {str(k): v for k, v in sorted(planned.items())}},
+           "search": {"stats": res["stats"], "allowed_files_with_hits": res["allowed_files_with_hits"]},
+           "seed_reductions": red, **am,
+           "method": "whole numbers 300000 to 3699999 matched in every text file (by extension, no NUL byte "
+                     "in the first 8 KiB, at most 64 MiB), in every file name, spans 'A to B' at most "
+                     f"{S.SPAN_MAX_WIDTH} wide (the census rule), and the group and seed fields of JSON rows read "
+                     "as numbers. Gzip files are matched by name, and read only when the name says cache, rows, "
+                     "census, manifest, ledger or plan. Directories .git, node_modules and __pycache__ are not "
+                     "read. No line text is stored."}
+    if write:
+        _write_verification(rnd, out)
+    log(f"verify-seeds round {rnd}: clean {am['clean']}. {am['summary']}")
+    return out
+
+
+def reclassify_seeds(rnd: int, *, write: bool = True) -> dict[str, Any]:
+    """Apply the amended rule to a stored search output without searching again (the stored output
+    keeps every hit with its file, line, value and kind, and no line text)."""
+    old = json.loads(verification_path(rnd).read_text(encoding="utf-8"))
+    hits = (old.get("search") or {}).get("hits")
+    if hits is None:
+        hits = (list(old.get("structured_hits") or []) + list(old.get("seed_word_hits") or [])
+                + list(old.get("wide_span_hits") or []))
+        other = old.get("other_text_hits_per_file_and_value") or {}
+        hits += [{"file": f, "number": int(v), "where": "text", "near_seed_words": False}
+                 for f, vals in other.items() for v, n in vals.items() for _ in range(n)]
+    am = amended_result(hits, old["seed_reductions"], old["planned"]["all_distinct"], rnd)
+    out = {k: v for k, v in old.items() if k not in ("clean", "summary", "structured_hits", "seed_word_hits",
+                                                      "other_text_hits_per_file_and_value", "judgement",
+                                                      "wide_span_hits",
+                                                      "dispositions", "dispositions_sha256", "rule")}
+    out["search"] = {k: v for k, v in (old.get("search") or {}).items() if k != "hits"}
+    out.update(am, reclassified=now(), method=str(old.get("method", "")) + " Reclassified under the amended "
+               "rule from the stored hits, spans wider than the census limit dropped.")
+    if write:
+        _write_verification(rnd, out)
+    return out
+
+
+# ====================================================================== machine checks
+def _ps_json(script: str) -> Any:
+    """The parsed JSON a PowerShell query prints, or the marker QUERY_FAILED when it fails."""
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                             capture_output=True, text=True, timeout=120,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return QUERY_FAILED
+    if out.returncode != 0:
+        return QUERY_FAILED
+    t = out.stdout.strip()
+    try:
+        return json.loads(t) if t else []
+    except ValueError:
+        return QUERY_FAILED
+
+
+QUERY_FAILED = object()
+
+
+def processes(names: tuple[str, ...] = ("python.exe", "wsl.exe")) -> list[dict[str, Any]] | None:
+    """The processes of these names, or None when the query failed (callers fail closed, P1-7)."""
+    flt = " or ".join(f"Name='{n}'" for n in names)
+    rows = _ps_json(f"Get-CimInstance Win32_Process -Filter \"{flt}\" | Select-Object ProcessId,Name,CommandLine,"
+                    "@{n='Created';e={$_.CreationDate.ToString('o')}} | ConvertTo-Json -Compress")
+    if rows is QUERY_FAILED:
+        return None
+    return [rows] if isinstance(rows, dict) else list(rows or [])
+
+
+def mix_fleet_running(procs: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    """The OpenFire first look fleet by identity (the rule of mixtest/auto_supervisor.py). None when
+    the process list is unknown, which every caller treats as busy."""
+    if procs is None:
+        return None
+    out = []
+    for p in procs:
+        cmd = str(p.get("CommandLine") or "")
+        if "mix_fleet.py" in cmd and " run" in cmd and "--smoke-arm" not in cmd:
+            out.append({"pid": p.get("ProcessId"), "created": p.get("Created")})
+    return out
+
+
+def wsl_holder(procs: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """WSL session holders by identity (CLAUDE.md 14.16): wsl.exe holding Ubuntu with tail -f /dev/null."""
+    return [{"pid": p.get("ProcessId"), "created": p.get("Created")} for p in procs or []
+            if str(p.get("Name")).lower() == "wsl.exe" and "-d ubuntu" in str(p.get("CommandLine")).lower()
+            and "tail -f /dev/null" in str(p.get("CommandLine"))]
+
+
+def machine_problems(game: str, procs: list[dict[str, Any]] | None) -> list[str]:
+    """Busy reasons for a game job. A failed process query is busy (fails closed)."""
+    if procs is None:
+        return ["the process query failed, so the machine state is unknown and the job does not start"]
+    bad = []
+    if mix_fleet_running(procs):
+        bad.append("the OpenFire first look fleet is running, a round game may not run beside it")
+    if GAMES[game].family == "WSL" and not wsl_holder(procs):
+        bad.append("no WSL session holder is alive (CLAUDE.md 14.16), start one first")
+    return bad
+
+
+# ====================================================================== the environment
+#: P1-4. The only UFA_* variables a launch may see. Any other one refuses the launch.
+ALLOWED_UFA_ENV = frozenset({"UFA_ROUNDS_OUT"})
+
+
+def env_record() -> dict[str, Any]:
+    return {k: v for k, v in sorted(os.environ.items())
+            if k.startswith("UFA_") or k in ("PYTHONPATH", "WSLENV", "PYTHONHASHSEED")}
+
+
+def env_problems() -> list[str]:
+    bad = sorted(k for k in os.environ if k.startswith("UFA_") and k not in ALLOWED_UFA_ENV)
+    return [f"environment variable {k} is set, only {sorted(ALLOWED_UFA_ENV)} may be" for k in bad]
+
+
+# ====================================================================== the recording layer
+class OracleKeyInStream(Exception):
+    pass
+
+
+class GameCrash(RuntimeError):
+    """The adapter reported a crash or an abnormal end of the shipped game (P1-3)."""
+
+
+#: P1-3. Episode end reasons that report an abnormal end of the game, not an episode outcome.
+#: Read from the 59 adapters at the registration commit: irr_chung ends an episode with
+#: "game_crash" and an "error" event with source "game" when its process dies.
+CRASH_REASONS = frozenset({"game_crash", "game_exit", "crash", "process_exit", "error"})
+
+
+def oracle_key_hits(obj: Any, depth: int = 0) -> list[str]:
+    """Field names of an observation that are oracle observation key names (section 7 rule 1). A
+    secondary tripwire only. The guard is the launch config check (P1-11)."""
+    if depth > 3 or not isinstance(obj, dict):
+        return []
+    out = [k for k in obj if k in ORACLE_KEYS]
+    for k, v in obj.items():
+        if isinstance(v, dict):
+            out += [f"{k}.{x}" for x in oracle_key_hits(v, depth + 1)]
+    return out
+
+
+class StreamWriter:
+    """One gzip JSON line file per episode. Line 1 is the metadata, then one row per step with the
+    observation the body acted on, the action it chose, the action the layer applied and the
+    events of the step, then the final observation."""
+
+    def __init__(self, path: Path, meta: Mapping[str, Any]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = path
+        self.f = gzip.open(path, "wt", encoding="utf-8")
+        self.f.write(json.dumps({"meta": dict(meta)}, default=str) + "\n")
+        self.n = 0
+
+    def row(self, obj: Mapping[str, Any]) -> None:
+        self.f.write(json.dumps(obj, default=str) + "\n")
+        self.n += 1
+
+    def close(self) -> None:
+        if self.f is not None:
+            self.f.close()
+            self.f = None
+
+
+class RecordingLayer:
+    """Delegates to the real layer and records the stream. ``acceptance.run_episode`` reads only
+    ``reset``, ``step``, ``last_applied`` and ``counters``, all forwarded unchanged. It also keeps
+    the error events of the game, which decide P1-3."""
+
+    def __init__(self, layer: Any, writer: StreamWriter, beat: Callable[[int], None] | None = None) -> None:
+        self._layer = layer
+        self._w = writer
+        self._prev: Any = None
+        self._t = 0
+        self._beat = beat
+        self.error_events: list[Any] = []
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._layer, name)
+
+    @property
+    def last_applied(self) -> Any:
+        return self._layer.last_applied
+
+    @property
+    def counters(self) -> Any:
+        return getattr(self._layer, "counters", {})
+
+    def _guard(self, obs: Any) -> None:
+        hits = oracle_key_hits(obs)
+        if hits:
+            raise OracleKeyInStream(f"the observation carries oracle observation key names {hits}")
+
+    def _errors(self, ev: Any) -> None:
+        for e in ev or []:
+            if isinstance(e, dict) and e.get("type") == "error":
+                self.error_events.append({"tick": e.get("tick"), "source": e.get("source"),
+                                          "detail": str(e.get("detail"))[:200]})
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        obs = self._layer.reset(seed)
+        self._guard(obs)
+        self._errors((obs or {}).get("events"))
+        self._w.row({"t": 0, "reset_seed": seed, "reset_obs": obs})
+        self._prev, self._t = obs, 0
+        return obs
+
+    def step(self, action: Any) -> Any:
+        nobs, ev = self._layer.step(action)
+        self._guard(nobs)
+        self._errors(ev)
+        applied = self._layer.last_applied
+        self._t += 1
+        self._w.row({"t": self._t, "obs": self._prev, "act": action.to_dict(),
+                     "applied": applied.to_dict() if applied is not None else None, "events": ev})
+        self._prev = nobs
+        if self._beat and self._t % 50 == 0:
+            self._beat(self._t)
+        return nobs, ev
+
+    def finish(self) -> None:
+        self._w.row({"t": self._t, "final_obs": self._prev})
+
+
+def crash_report(r: Mapping[str, Any], errors: list[Any], inner: Any) -> str | None:
+    """Why an episode is an abnormal end of the game, told from what the adapter reports and from
+    the game process, never from the episode's numbers. None for a normal end."""
+    if str(r.get("done_reason") or "") in CRASH_REASONS:
+        return f"the adapter ended the episode with reason {r.get('done_reason')!r}"
+    game_err = [e for e in errors if str(e.get("source")) == "game"]
+    if game_err:
+        return f"the adapter reported {len(game_err)} error event(s) from the game, first {game_err[0]}"
+    for a in ("_proc", "_pop", "proc", "_process"):
+        p = getattr(inner, a, None)
+        poll = getattr(p, "poll", None)
+        if callable(poll):
+            try:
+                rc = poll()
+            except Exception:                                    # noqa: BLE001
+                rc = None
+            if rc is not None:
+                return f"the game process {a} has exited with code {rc}"
+    return None
+
+
+# ====================================================================== bodies
+def make_body(ref: str, caps: Any, seed: int, *, coach: bool) -> Any:
+    """``acceptance_v2.make_body_v2`` for the registered bodies, unchanged."""
+    if (ref == COACH_V2_REF and coach) or (ref == RANDOM_REF and not coach):
+        from ..acceptance_v2 import make_body_v2
+        return make_body_v2("coach" if coach else "random", caps, seed)
+    mod, cls = ref.split(":")
+    C = getattr(importlib.import_module(mod), cls)
+    return C(caps, seed=seed, keep_trace=True) if coach else C(caps, seed=seed)
+
+
+def import_measuring_code(plan: Mapping[str, Any]) -> None:
+    """P2-2. Import every module that measures before the provenance list is taken, so the list of
+    the first launch is complete and equal between the bodies."""
+    from .. import acceptance, acceptance_v2  # noqa: F401
+    for b in plan.get("bodies") or []:
+        importlib.import_module(str(b["ref"]).split(":")[0])
+    from . import evaluate3  # noqa: F401
+
+
+def check_bugs_modules() -> list[str]:
+    """ufa.bugs modules loaded beyond the fixed set the pinned acceptance module pulls in."""
+    return sorted(m for m in sys.modules if (m == "ufa.bugs" or m.startswith("ufa.bugs."))
+                  and m not in BUGS_MODULES_VIA_ACCEPTANCE)
+
+
+ADAPTER_REPORT_ATTRS = ("_manifest", "build_info", "progs_sha256", "_game", "_work", "game_dir", "_site", "armed",
+                        "_bugs")
+
+
+def adapter_report(inner: Any) -> dict[str, Any]:
+    out = {}
+    for a in ADAPTER_REPORT_ATTRS:
+        if hasattr(inner, a):
+            v = getattr(inner, a)
+            try:
+                json.dumps(v, default=str)
+                out[a] = v if isinstance(v, (dict, list, int, float, bool, type(None))) else str(v)
+            except Exception:                                    # noqa: BLE001
+                out[a] = repr(v)[:200]
+    return out
+
+
+def report_problems(report: Mapping[str, Any], trees: list[str]) -> list[str]:
+    """Section 17.4 step 7, where the adapter exposes a build identity. A reported path must equal
+    a named hook only root or lie inside one (a parent of a root is refused, P1-2). Nothing may be
+    armed. An adapter that exposes nothing passes here, and the tree hashes are the real guard."""
+    bad = []
+    roots = [H.canon(t).lower() for t in trees]
+
+    def inside(c: str) -> bool:
+        return any(c == r or c.startswith(r + "/") for r in roots)
+    for k in ("_game", "_work", "game_dir", "_site"):
+        v = report.get(k)
+        if isinstance(v, str) and ("/" in v or "\\" in v):
+            if roots and not inside(H.canon(v).lower()):
+                bad.append(f"the adapter reports {k} {v}, outside the named hook only trees")
+    m = report.get("_manifest")
+    if isinstance(m, dict):
+        for v in m.values():
+            if isinstance(v, str) and ("/" in v or "\\" in v):
+                if roots and not inside(H.canon(v).lower()):
+                    bad.append(f"the adapter reports {v}, outside the named hook only trees")
+    for k in ("armed", "_bugs"):
+        if report.get(k):
+            bad.append(f"the adapter reports {k} {report[k]}")
+    return bad
+
+
+# ====================================================================== failure kinds
+def failure_kind(exc: BaseException, phase: str) -> str:
+    """Told from the exception and the phase only, never from an episode's numbers."""
+    if isinstance(exc, MemoryRefusal):
+        return "memory"
+    if isinstance(exc, GameCrash):
+        return "game"
+    t = (type(exc).__name__ + " " + str(exc)).lower()
+    if isinstance(exc, (TimeoutError, socket.timeout)) or "timed out" in t or "timeout" in t:
+        return "timeout"
+    if phase == "launch":
+        return "launch"
+    if isinstance(exc, (ConnectionError, EOFError, BrokenPipeError)) or any(
+            w in t for w in ("exited", "died", "not running", "connection", "closed", "no reply", "eof",
+                             "crash", "game error", "process")):
+        return "game"
+    return "driver"
+
+
+# ====================================================================== state folder manifests (P1-10)
+#: Config keys whose folders the adapter hands to the game (homes, prefixes). A change there between
+#: launches can carry state from one body to the other, so it makes the game VOID.
+STATE_KEYS_VOID = ("home", "home_dir", "wine_prefix")
+#: Config keys that name logs. A change is reported and does not void.
+STATE_KEYS_REPORT = ("logs", "log_path", "log_dir")
+
+
+def state_folders(gp: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The folders a game gets only a manifest for (path, size and modified time, hashed). Each hook
+    only root again in full, so that the folders the tree rule skips (.cache, .godot, xdg,
+    app_userdata and the like) are covered, and every home, prefix and log folder its config names."""
+    out = []
+    for t in gp.get("hook_only_trees") or []:
+        out.append({"path": t["path"], "why": "hook only root, the folders the tree hash skips included",
+                    "on_change": "void"})
+    cfg = gp.get("launch_config") or {}
+    for k in STATE_KEYS_VOID + STATE_KEYS_REPORT:
+        v = cfg.get(k)
+        if isinstance(v, str) and ("/" in v or "\\" in v):
+            p = H.canon(v)
+            if k == "log_path":
+                p = p.rsplit("/", 1)[0]
+            out.append({"path": p, "why": f"config key {k}", "on_change": "void" if k in STATE_KEYS_VOID else
+                        "report"})
+    return out
+
+
+def manifests(folders: list[dict[str, Any]], skip_dirs: tuple[str, ...] = ("logs", "log")) -> dict[str, Any]:
+    """A manifest per folder, path, size and modified time of every file. Log folders inside a hook root
+    are left out, a game writes them on every run."""
+    out = {}
+    for f in folders:
+        sd = skip_dirs if f["on_change"] == "void" else ()
+        out[f["path"]] = H.manifest_any(f["path"], sd)
+    return out
+
+
+def manifest_changes(before: Mapping[str, Any], after: Mapping[str, Any],
+                     folders: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Per folder, the paths changed, added and removed (closure N1). No file content is read."""
+    kind = {f["path"]: f["on_change"] for f in folders}
+    out = []
+    for p, b in before.items():
+        a = after.get(p)
+        if (b or {}).get("sha256") == (a or {}).get("sha256"):
+            continue
+        d = H.manifest_diff(b, a)
+        out.append({"path": p, "on_change": kind.get(p, "report"), **d})
+    return out
+
+
+def volatile_from_smoke(changes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Closure N1. The files and folders a game itself wrote or changed during its no op smoke, per
+    folder. A folder counts as written by the game when a file directly in it was written, the root
+    itself excepted, so that a file at the top of a root covers only itself."""
+    out: dict[str, Any] = {}
+    for c in changes or []:
+        paths = list(c.get("changed") or []) + list(c.get("added") or []) + list(c.get("removed") or [])
+        dirs = sorted({x.rsplit("/", 1)[0] for x in paths if "/" in x})
+        out[c["path"]] = {"files": sorted(paths), "dirs": dirs}
+    return out
+
+
+def is_volatile(path: str, vol: Mapping[str, Any] | None) -> bool:
+    if not vol:
+        return False
+    if path in (vol.get("files") or []):
+        return True
+    return any(path == d or path.startswith(d + "/") for d in vol.get("dirs") or [])
+
+
+# ====================================================================== the game run
+class GameRun:
+    """Everything one ``run --round N --game G`` does. Resumable at cell granularity. A cell is one
+    body, group and episode (section 9; the pair rule of 23.4 is withdrawn in 24.3)."""
+
+    def __init__(self, rnd: int, game: str, plan: Mapping[str, Any], sheet: Mapping[str, Any] | None, *,
+                 out_root: Path | None = None, adapter_factory: Callable[[], Any] | None = None,
+                 memory: Callable[..., dict[str, Any]] | None = None, log: Callable[[str], None] | None = None,
+                 check_machine: bool = True, hasher=H.hash_any, max_steps: int | None = None,
+                 bugs_guard: bool = True, manifester=None) -> None:
+        if game not in plan["games"]:
+            raise Refused(f"{game} is not in the round {rnd} plan")
+        self.rnd, self.game, self.plan, self.sheet = rnd, game, plan, sheet
+        self.gp = plan["games"][game]
+        if self.gp.get("waits"):
+            raise Refused(f"{game} waits and is not run: {self.gp['waits']}")
+        if sheet is not None and game in (sheet.get("waiting") or {}):
+            raise Refused(f"{game} waits in the pin sheet and is not run: {sheet['waiting'][game].get('waits')}")
+        if plan.get("kind") == "development":
+            why = development_refusal(game)
+            if why:
+                raise Refused(why)
+        self.bodies = list(plan["bodies"])
+        self.dir = out_dir(rnd, game, out_root)
+        self.round_dir = out_dir(rnd, None, out_root)
+        self.adapter_factory = adapter_factory
+        self.memory = memory
+        self.log = log or (lambda m: print(time.strftime("%H:%M:%S"), f"[r{rnd}/{game}]", m, flush=True))
+        self.check_machine = check_machine
+        self.bugs_guard = bugs_guard          # off only in tests that share a process with ufa.bugs tests
+        self.hasher = hasher
+        self.manifester = manifester or manifests
+        self.max_steps = max_steps or plan["step_cap"]
+        self.ep_path = self.dir / "episodes.json"
+        self.att_path = self.dir / "attempts.jsonl"
+        self.sheet_sha = sheet.get("_sha256") if isinstance(sheet, dict) else None
+        self.folders = state_folders(self.gp)
+
+    # ---------------------------------------------------------------- files
+    def load(self) -> dict[str, Any]:
+        if self.ep_path.exists():
+            return json.loads(self.ep_path.read_text(encoding="utf-8"))
+        return {"game": self.game, "round": self.rnd,
+                "plan_lf_sha256": (text_hashes(plan_path(self.rnd)) or {}).get("lf"),
+                "pinsheet_sha256": self.sheet_sha,
+                "rules_sha256": norm_sha("ufa/coach/acceptance_rules.json"),
+                "rules3_sha256": norm_sha("ufa/coach/acceptance_rules_v3.json"),
+                "coach": self.plan["coach"], "random": self.plan["random"], "bodies": self.bodies,
+                "coach_sha256": self.plan["coach"]["sha256"], "coach_version": None,
+                "humanlike_layer": self.plan["humanlike_layer"], "groups": self.gp["groups"],
+                "launch_mode": self.gp["launch_mode"], "launch_config": self.gp["launch_config"],
+                "state_folders": self.folders,
+                "episodes": [], "superseded": [], "launches": [], "missing": [], "playability_failures": [],
+                "state_changes": []}
+
+    def save(self, rec: Mapping[str, Any]) -> None:
+        write_json_atomic(self.ep_path, rec)
+
+    def attempts(self) -> list[dict[str, Any]]:
+        if not self.att_path.exists():
+            return []
+        return [json.loads(l) for l in self.att_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+    def add_attempt(self, row: Mapping[str, Any]) -> None:
+        self.att_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.att_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(dict(row), default=str) + "\n")
+
+    def ledger(self, row: Mapping[str, Any]) -> None:
+        """P2-8. A round level line for every launch, outside the game folder."""
+        self.round_dir.mkdir(parents=True, exist_ok=True)
+        with open(self.round_dir / "LAUNCH-LEDGER.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"game": self.game, **dict(row)}, default=str) + "\n")
+
+    def ledger_rows(self) -> list[dict[str, Any]]:
+        p = self.round_dir / "LAUNCH-LEDGER.jsonl"
+        if not p.exists():
+            return []
+        return [r for r in (json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip())
+                if r.get("game") == self.game]
+
+    def beat(self, **kw: Any) -> None:
+        write_json_atomic(self.dir / "heartbeat.json", {"at": now(), "t": time.time(), "pid": os.getpid(), **kw})
+
+    def stop_requested(self, body_boundary: bool) -> str | None:
+        """STOP ends the run at the next cell. STOP-AT-BODY, which turn taking uses, ends it only where
+        one body's run of cells ends, so turn taking never splits a body's launch (P1-5)."""
+        if (self.round_dir / "STOP").exists() or (self.dir / "STOP").exists():
+            return "STOP file"
+        if body_boundary and (self.round_dir / "STOP-AT-BODY").exists():
+            return "STOP-AT-BODY file at a body boundary"
+        return None
+
+    # ---------------------------------------------------------------- cells
+    def cells(self) -> list[tuple[str, int, int]]:
+        return [(b["name"], g, k) for b in self.bodies for g in self.gp["groups"] for k in range(EPISODES)]
+
+    def body_spec(self, name: str) -> Mapping[str, Any]:
+        return next(b for b in self.bodies if b["name"] == name)
+
+    @staticmethod
+    def cell_id(c: tuple[str, int, int]) -> str:
+        return f"{c[0]}_g{c[1]}_e{c[2]}"
+
+    @staticmethod
+    def ep_seed(c: tuple[str, int, int]) -> int:
+        return S.episode_seed(c[1], c[2])
+
+    def launch_seed(self, c: tuple[str, int, int]) -> int:
+        if self.gp["launch_mode"] == "episode":
+            return S.launch_seed_episode(self.ep_seed(c))
+        return S.launch_seed_body(self.gp["groups"][0])
+
+    def failures(self, c: tuple[str, int, int]) -> list[dict[str, Any]]:
+        """Failed attempts of this cell, one body, group and episode (section 9, closure N3)."""
+        cid = self.cell_id(c)
+        return [a for a in self.attempts() if a.get("cell") == cid and a.get("result") == "failed"]
+
+    def recover_inflight(self, rec: dict[str, Any]) -> None:
+        """A cell in flight when the process died is a failed attempt (machine fault)."""
+        p = self.dir / "inflight.json"
+        if not p.exists():
+            return
+        inf = json.loads(p.read_text(encoding="utf-8"))
+        done = {(e["arm"], e["group"], e["episode"]) for e in rec["episodes"]}
+        c = (inf["body"], inf["group"], inf["episode"])
+        if c not in done:
+            self.add_attempt({"cell": self.cell_id(c), "attempt": inf.get("attempt"), "result": "failed",
+                              "kind": "interrupted", "error": "the process ended while the cell was in flight",
+                              "at": now(), "launch_id": inf.get("launch_id")})
+            self.set_aside(c, inf.get("attempt"))
+        p.unlink(missing_ok=True)
+
+    def set_aside(self, c: tuple[str, int, int], attempt: Any) -> None:
+        """A failed attempt's files move to attempts/ and are never deleted."""
+        cid = self.cell_id(c)
+        dest = self.dir / "attempts" / f"{cid}-a{attempt}"
+        for sub in ("streams", "traces"):
+            d = self.dir / sub
+            for f in (d.glob(f"{cid}.*") if d.exists() else []):
+                dest.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(f), str(dest / f.name))
+
+    def pending(self, rec: Mapping[str, Any]) -> list[tuple[str, int, int]]:
+        done = {(e["arm"], e["group"], e["episode"]) for e in rec["episodes"]}
+        missing = {tuple(m["cell_t"]) for m in rec.get("missing", [])}
+        return [c for c in self.cells() if c not in done and c not in missing]
+
+    def mark_missing_if_spent(self, rec: dict[str, Any], c: tuple[str, int, int]) -> bool:
+        """Two failed attempts make the cell missing (section 9). The other body's cell stands."""
+        fails = self.failures(c)
+        if len(fails) < 2:
+            return False
+        if any(tuple(m["cell_t"]) == tuple(c) for m in rec.get("missing", [])):
+            return True
+        kinds = [f.get("kind") for f in fails]
+        row = {"cell": self.cell_id(c), "cell_t": list(c), "failures": kinds, "at": now()}
+        if all(k == "game" for k in kinds[:2]):
+            row["playability_failure"] = True
+            rec.setdefault("playability_failures", []).append(row["cell"])
+        rec.setdefault("missing", []).append(row)
+        self.save(rec)
+        self.log(f"{row['cell']} missing after two failed attempts {kinds}")
+        return True
+
+    # ---------------------------------------------------------------- one launch
+    def _adapter(self) -> Any:
+        if self.adapter_factory is not None:
+            return self.adapter_factory()
+        from ...registry import load_adapter_class
+        return load_adapter_class(str(ADAPTERS / self.game / "adapter.py"))()
+
+    def _memory(self) -> dict[str, Any]:
+        if self.memory is not None:
+            return self.memory()
+        from ...pilot.memcheck import wait_for_memory
+        return wait_for_memory(log=self.log)
+
+    def preflight(self) -> dict[str, Any]:
+        """Everything that is checked before a game process exists. A refusal here starts no process,
+        so it is never an attempt of a cell (section 23, P1-14)."""
+        bad = env_problems()
+        if bad:
+            raise Refused("launch refused: " + "; ".join(bad))
+        cfg = dict(self.gp["launch_config"])
+        bad = config_problems(cfg, self.gp.get("key_kinds"))
+        if bad:
+            raise Refused(f"launch config refused: {bad}")
+        mem = self._memory()
+        self.log(f"memory gate {mem}")
+        if not mem.get("passed"):
+            raise MemoryRefusal(f"memory gate refused before any game process: {mem}")
+        return mem
+
+    def launch(self, rec: dict[str, Any], launch_seed: int, launch_id: str,
+               mem: Mapping[str, Any] | None = None) -> tuple[Any, Any, Any, float]:
+        from ...aim import AimMacro
+        from ...humanlike_v1_1 import LAYERS, make_layer
+        if mem is None:
+            mem = self.preflight()
+        cfg = dict(self.gp["launch_config"])
+        version = self.plan["humanlike_layer"]
+        import_measuring_code(self.plan)
+        adapter = self._adapter()
+        layer = make_layer(adapter, {"humanlike_layer": version}, aim_seed=launch_seed)
+        if type(layer) is not LAYERS[version]:
+            raise Refused(f"make_layer gave {type(layer).__name__}, not exactly LAYERS[{version!r}]")
+        t0 = time.time()
+        try:
+            layer.launch(launch_seed, cfg)
+            caps = layer.capabilities()
+            if "adapter_fixes" in caps:
+                raise Refused(f"the capabilities carry an adapter_fixes mark {caps['adapter_fixes']}")
+            hl = caps.get("humanlike_layer") or {}
+            if version == "1.1" and hl.get("version") != "1.1":
+                raise Refused(f"layer version 1.1 asked, the capabilities report {hl.get('version')!r}")
+            if version == "1.0" and "version" in hl:
+                raise Refused(f"layer version 1.0 asked, the capabilities report version {hl.get('version')!r}")
+            upm = caps.get("units_per_m")
+            upm = float(upm) if isinstance(upm, (int, float)) and upm > 0 else 1.0
+            geo = AimMacro().configure(caps)
+            rep = adapter_report(adapter)
+            bad = report_problems(rep, [t["path"] for t in self.gp.get("hook_only_trees") or []])
+            if bad:
+                raise Refused(f"build identity refused: {bad}")
+            extra_bugs = check_bugs_modules() if self.bugs_guard else []
+            if extra_bugs:
+                raise Refused(f"ufa.bugs modules loaded beyond the fixed set: {extra_bugs}")
+            inner_caps = adapter.capabilities() if hasattr(adapter, "capabilities") else None
+            code = H.imported_code()
+            lr = {"launch_id": launch_id, "at": now(), "launch_seed": launch_seed, "config": cfg,
+                  "wall_s": round(time.time() - t0, 1), "memory": dict(mem), "layer_class": type(layer).__name__,
+                  "layer_version": version, "capabilities": caps, "inner_capabilities": inner_caps,
+                  "units_per_m": upm, "units_per_m_declared": caps.get("units_per_m"),
+                  "humanlike_active": getattr(layer, "supported", None),
+                  "humanlike_reason": getattr(layer, "reason", None), "adapter_report": rep,
+                  "build_identity_exposed": bool(rep), "build_pin": ((self.sheet or {}).get("games") or {}).get(self.game),
+                  "pinsheet_sha256": self.sheet_sha, "environment": env_record(),
+                  "reported_differences": reported_differences(self.sheet, self.rnd),
+                  "reported_code": {f: (text_hashes(REPO / f) or {}).get("lf") for f in REPORTED_CODE},
+                  "imported_code": code, "imported_code_sha256": H.provenance_digest(code),
+                  "ufa_bugs_modules_loaded": sorted(m for m in sys.modules if m.startswith("ufa.bugs")),
+                  "python": sys.version.split()[0], "pid": os.getpid(), "commit": head_commit()}
+            write_json_atomic(self.dir / "launches" / f"{launch_id}.json", lr)
+            rec["launches"].append({k: lr[k] for k in ("launch_id", "at", "launch_seed", "wall_s", "layer_class",
+                                                       "layer_version", "units_per_m", "humanlike_active",
+                                                       "imported_code_sha256", "build_identity_exposed")})
+            return layer, caps, geo, upm
+        except BaseException:
+            try:
+                layer.close()
+            except Exception:                                    # noqa: BLE001
+                pass
+            raise
+
+    # ---------------------------------------------------------------- one episode
+    def play(self, rec: dict[str, Any], layer: Any, caps: Any, geo: Any, upm: float,
+             c: tuple[str, int, int], launch_id: str, launch_seed: int, attempt: int,
+             position: int) -> dict[str, Any]:
+        from .. import acceptance as A
+        body_name, g, k = c
+        cid = self.cell_id(c)
+        ep_seed = self.ep_seed(c)
+        spec = self.body_spec(body_name)
+        coach = bool(spec["coach"])
+        body = make_body(spec["ref"], caps, ep_seed, coach=coach)
+        if coach and rec.get("coach_version") is None:
+            rec["coach_version"] = getattr(sys.modules.get(type(body).__module__), "COACH_VERSION", None)
+        sp = self.dir / "streams" / f"{cid}.jsonl.gz"
+        tp = self.dir / "traces" / f"{cid}.jsonl.gz" if coach else None
+        if tp is not None:
+            tp.parent.mkdir(parents=True, exist_ok=True)
+        w = StreamWriter(sp, {"game": self.game, "round": self.rnd, "body": body_name, "group": g, "episode": k,
+                              "ep_seed": ep_seed, "launch_seed": launch_seed, "launch_id": launch_id,
+                              "attempt": attempt, "layer_version": self.plan["humanlike_layer"],
+                              "units_per_m": upm, "step_cap": self.max_steps, "pinsheet_sha256": self.sheet_sha})
+        proxy = RecordingLayer(layer, w, beat=lambda t: self.beat(cell=cid, step=t, attempt=attempt))
+        try:
+            r = A.run_episode(proxy, body, ep_seed, self.max_steps, geo, upm, tp)
+            proxy.finish()
+        finally:
+            w.close()
+        why = crash_report(r, proxy.error_events, getattr(layer, "inner", None))
+        if why:
+            raise GameCrash(why)
+        r.update(arm=body_name, body=body_name, group=g, episode=k, launch_seed=launch_seed, launch_id=launch_id,
+                 attempt=attempt, position_in_launch=position, pinsheet_sha256=self.sheet_sha,
+                 error_events=proxy.error_events, stream=sp.relative_to(self.dir).as_posix(), stream_rows=w.n,
+                 stream_sha256=H.sha256_file(sp), trace=(tp.relative_to(self.dir).as_posix() if tp else None),
+                 trace_sha256=(H.sha256_file(tp) if tp and tp.exists() else None))
+        return r
+
+    # ---------------------------------------------------------------- the game
+    def run(self) -> dict[str, Any]:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        lock = self.dir / "run.lock.json"
+        if lock.exists():
+            try:
+                lk = json.loads(lock.read_text(encoding="utf-8"))
+            except ValueError:
+                lk = {}
+            if lk.get("pid") and lk["pid"] != os.getpid() and _pid_alive(int(lk["pid"])):
+                raise Refused(f"another run of this game is alive, pid {lk['pid']}", EXIT_BUSY)
+        write_json_atomic(lock, {"pid": os.getpid(), "at": now()})
+        try:
+            return self._run()
+        finally:
+            lock.unlink(missing_ok=True)
+
+    def _fail(self, rec: dict[str, Any], c: tuple[str, int, int], attempt: int, e: BaseException, phase: str,
+              launch_id: Any) -> str:
+        kind = failure_kind(e, phase)
+        self.add_attempt({"cell": self.cell_id(c), "attempt": attempt, "result": "failed",
+                          "kind": kind, "phase": phase, "error": f"{type(e).__name__}: {e}",
+                          "trace": traceback.format_exc()[-2000:], "at": now(), "launch_id": launch_id})
+        self.log(f"{self.cell_id(c)} {phase} failed ({kind}): {type(e).__name__}: {e}")
+        return kind
+
+    def _void(self, rec: dict[str, Any], why: str) -> None:
+        """P1-8. Sticky. A game with at least one recorded cell and a changed pin is VOID for good."""
+        if rec["episodes"] or rec.get("superseded"):
+            if not rec.get("void"):
+                rec["void"] = why
+
+    def _pins(self, rec: dict[str, Any], where: str) -> None:
+        if self.sheet is None:
+            return
+        bad = check_pins(self.sheet, self.plan, self.rnd, self.game, self.hasher)
+        if bad:
+            rec.setdefault("pin_failures", []).append({"at": now(), "where": where, "mismatches": bad})
+            self._void(rec, f"a pin differed {where} a run (section 6, VOID): {bad[:3]}")
+            if where == "after":
+                rec["pins_after_ok"] = False
+            self.save(rec)
+            raise Refused(f"pins differ {where} the game: " + "; ".join(bad), EXIT_PIN)
+
+    def _state(self, rec: dict[str, Any], where: str) -> None:
+        """P1-10 and closure N1. Manifests of the state folders, compared with the last reading, per path.
+        A path the game itself wrote during its smoke (``written_by_game`` in the pin sheet) is recorded
+        and reported. Any other change in a hook root, home or prefix makes the game VOID. A log folder
+        change is reported."""
+        now_m = self.manifester(self.folders)
+        last_p = self.dir / "state-manifest-last.json"
+        last = json.loads(last_p.read_text(encoding="utf-8")) if last_p.exists() else None
+        vol = (((self.sheet or {}).get("games") or {}).get(self.game) or {}).get("written_by_game") or {}
+        if last is not None:
+            for ch in manifest_changes(last, now_m, self.folders):
+                paths = ch.get("changed", []) + ch.get("added", []) + ch.get("removed", [])
+                own = [x for x in paths if is_volatile(x, vol.get(ch["path"]))]
+                other = [x for x in paths if x not in own]
+                rec.setdefault("state_changes", []).append(
+                    {"at": now(), "where": where, "folder": ch["path"], "on_change": ch["on_change"],
+                     "written_by_game_itself": own, "other": other})
+                if other and ch["on_change"] == "void":
+                    self._void(rec, f"files in {ch['path']} the game did not write in its smoke changed {where} "
+                                    f"(closure N1): {other[:5]}")
+        write_json_atomic(last_p, now_m)
+
+    def _run(self) -> dict[str, Any]:
+        rec = self.load()
+        if rec.get("void"):
+            raise Refused(f"{self.game} is VOID for this coach version and is not run again: {rec['void']}", EXIT_PIN)
+        if not self.ep_path.exists() and self.ledger_rows():
+            raise Refused("the launch ledger names launches of this game but its folder holds no record (P2-8)",
+                          EXIT_PIN)
+        cur_plan = (text_hashes(plan_path(self.rnd)) or {}).get("lf")
+        if rec.get("plan_lf_sha256") and cur_plan and rec["plan_lf_sha256"] != cur_plan:
+            raise Refused("the plan changed since this game's record began", EXIT_PIN)
+        if rec.get("pinsheet_sha256") and self.sheet_sha and rec["pinsheet_sha256"] != self.sheet_sha:
+            self._void(rec, "the pin sheet changed since this game's record began (P1-1)")
+            self.save(rec)
+            raise Refused("the pin sheet changed since this game's record began", EXIT_PIN)
+        self._pins(rec, "before")
+        if self.check_machine:
+            bad = machine_problems(self.game, processes())
+            if bad:
+                raise Refused("; ".join(bad), EXIT_BUSY)
+        self.recover_inflight(rec)
+        self.save(rec)
+        for c in list(self.pending(rec)):
+            self.mark_missing_if_spent(rec, c)
+        todo = self.pending(rec)
+        layer = caps = geo = None
+        upm = 1.0
+        cur_key: Any = None
+        cur_launch: Any = None
+        position = 0
+        last_body: Any = None
+        try:
+            while todo:
+                c = todo[0]
+                stop = self.stop_requested(body_boundary=(c[0] != last_body))
+                if stop:
+                    raise StopRequested(stop)
+                ls = self.launch_seed(c)
+                key = (c[0], ls) if self.gp["launch_mode"] == "body" else (self.cell_id(c), ls)
+                attempt = len(self.failures(c)) + 1
+                if layer is None or key != cur_key:
+                    if layer is not None:
+                        self._close(layer)
+                        layer = None
+                    launch_id = f"{c[0]}-{ls}-{time.strftime('%Y%m%dT%H%M%S')}"
+                    self.beat(phase="launch", cell=self.cell_id(c))
+                    try:
+                        mem = self.preflight()
+                    except MemoryRefusal as e:
+                        # no game process exists, so this is not an attempt (section 23, P1-14)
+                        self.add_attempt({"cell": self.cell_id(c), "result": "not_an_attempt",
+                                          "kind": "memory_before_launch", "error": str(e), "at": now()})
+                        rec["stopped"] = {"at": now(), "why": "memory guard refusal before launch"}
+                        self.save(rec)
+                        return rec
+                    self._state(rec, "before a launch")
+                    self.add_attempt({"cell": self.cell_id(c), "attempt": attempt,
+                                      "result": "launch_started", "launch_id": launch_id, "at": now()})
+                    self.ledger({"launch_id": launch_id, "at": now(), "body": c[0], "launch_seed": ls,
+                                 "pinsheet_sha256": self.sheet_sha})
+                    try:
+                        layer, caps, geo, upm = self.launch(rec, ls, launch_id, mem=mem)
+                        cur_key, cur_launch, position = key, launch_id, 0
+                    except (Refused, KeyboardInterrupt):
+                        raise
+                    except BaseException as e:                   # noqa: BLE001
+                        kind = self._fail(rec, c, attempt, e, "launch", launch_id)
+                        layer = None
+                        self.mark_missing_if_spent(rec, c)
+                        self.save(rec)
+                        if kind == "launch" and not rec["episodes"]:
+                            # the breaker of section 24: a game that has never answered a step stops after one
+                            # failed launch, so the supervisor can trip before a second attempt elsewhere
+                            rec["stopped"] = {"at": now(), "why": "launch failure before any recorded cell"}
+                            self.save(rec)
+                            return rec
+                        todo = self.pending(rec)
+                        continue
+                write_json_atomic(self.dir / "inflight.json", {"body": c[0], "group": c[1], "episode": c[2],
+                                                               "attempt": attempt, "launch_id": cur_launch,
+                                                               "at": now()})
+                self.beat(phase="episode", cell=self.cell_id(c), attempt=attempt)
+                position += 1
+                try:
+                    r = self.play(rec, layer, caps, geo, upm, c, cur_launch, ls, attempt, position)
+                except OracleKeyInStream as e:
+                    (self.dir / "inflight.json").unlink(missing_ok=True)
+                    self.set_aside(c, attempt)
+                    raise Refused(f"{self.cell_id(c)}: {e}; the game is stopped", EXIT_DEFECT) from e
+                except KeyboardInterrupt:
+                    raise
+                except BaseException as e:                       # noqa: BLE001
+                    self._fail(rec, c, attempt, e, "episode", cur_launch)
+                    (self.dir / "inflight.json").unlink(missing_ok=True)
+                    self.set_aside(c, attempt)
+                    self._close(layer)
+                    layer, cur_key = None, None
+                    self.mark_missing_if_spent(rec, c)
+                    self.save(rec)
+                    todo = self.pending(rec)
+                    continue
+                rec["episodes"].append(r)
+                last_body = c[0]
+                self.save(rec)
+                (self.dir / "inflight.json").unlink(missing_ok=True)
+                self.add_attempt({"cell": self.cell_id(c), "attempt": attempt,
+                                  "result": "recorded", "at": now(), "launch_id": cur_launch})
+                self.log(f"{self.cell_id(c)} recorded, {r['steps']} steps, done {r['done_reason']}, {r['wall_s']} s")
+                if self.gp["launch_mode"] == "episode":
+                    self._close(layer)
+                    layer, cur_key = None, None
+                todo = self.pending(rec)
+        except StopRequested as e:
+            rec["stopped"] = {"at": now(), "why": str(e)}
+            self.save(rec)
+            self.log(f"stopped by the {e}")
+            return rec
+        finally:
+            if layer is not None:
+                self._close(layer)
+        rec.pop("stopped", None)
+        self._state(rec, "after the game")
+        self.save(rec)
+        self._pins(rec, "after")
+        rec["pins_after_ok"] = True
+        rec["evaluation"] = evaluate_game(rec)
+        rec["finished"] = now()
+        self.save(rec)
+        self.beat(phase="done")
+        return rec
+
+    def _close(self, layer: Any) -> None:
+        try:
+            layer.close()
+        except Exception as e:                                    # noqa: BLE001
+            self.log(f"close error {e!r}")
+
+
+# ====================================================================== smoke (P0-1, closure N2 and N5)
+SMOKE_STEPS = 10          # per episode, two episodes in one launch
+
+
+class NoOpBody:
+    """The smoke body. ``acceptance.run_episode`` calls ``reset`` and the body itself, nothing else."""
+
+    def __init__(self) -> None:
+        from ...contract import Action
+        self._a = Action
+        self.drops: dict[str, int] = {}
+
+    def reset(self, seed: int) -> None:
+        return None
+
+    def __call__(self, obs: Any) -> Any:
+        return self._a()
+
+
+def smoke_dir(rnd: int, game: str, root: Path | None = None) -> Path:
+    return (root or OUT_ROOT) / "smoke" / f"round{rnd}" / game
+
+
+def smoke_history(rnd: int, game: str, root: Path | None = None) -> list[dict[str, Any]]:
+    p = smoke_dir(rnd, game, root) / "smoke-history.jsonl"
+    if not p.exists():
+        return []
+    out = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                pass
+    return out
+
+
+def latest_smoke(rnd: int, game: str, root: Path | None = None) -> dict[str, Any] | None:
+    """Closure N5. The newest smoke of a game, read from its append only history."""
+    h = smoke_history(rnd, game, root)
+    if not h:
+        return None
+    f = smoke_dir(rnd, game, root) / h[-1]["record"]
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+
+
+def append_smoke_ledger(rnd: int, game: str, res: Mapping[str, Any], path: Path = SEED_LEDGER) -> None:
+    """Closure N5. One line per smoke, appended. The smoke uses a development group only."""
+    head = []
+    if not path.exists():
+        head = ["# Seed ledger of the coach v3 rounds", ""]
+    seeds = ", ".join(str(x) for x in res.get("ep_seeds") or [])
+    line = (f"- smoke of {game}, round {rnd}, attempt {res['attempt']}, {res['at']}, development group "
+            f"{res['dev_group']}, episode seeds {seeds}, launch seed {res['launch_seed']}, "
+            f"{'passed' if res.get('passed') else 'failed'}")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("\n".join(head + [line]) + "\n")
+
+
+def process_exit_state(inner: Any) -> dict[str, Any]:
+    """The poll result of every process handle the adapter keeps (None means still running)."""
+    out: dict[str, Any] = {}
+    for a in ("_proc", "_pop", "proc", "_process"):
+        p = getattr(inner, a, None)
+        poll = getattr(p, "poll", None)
+        if callable(poll):
+            try:
+                out[a] = poll()
+            except Exception as e:                               # noqa: BLE001
+                out[a] = f"poll failed: {type(e).__name__}"
+    return out
+
+
+def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path | None = None,
+               adapter_factory: Callable[[], Any] | None = None, memory=None, check_machine: bool = True,
+               hasher=H.hash_any, bugs_guard: bool = True, steps: int = SMOKE_STEPS,
+               manifester=None, ledger: Path | None = None) -> dict[str, Any]:
+    """Section 23 P0-1 and section 24 (closure N2, N5). The same launch path as ``run``: settings,
+    layer, guards, the RecordingLayer proxy and ``acceptance.run_episode``, with a no op body in place
+    of the coach and the random body. Two episodes of at most ``steps`` control steps in ONE launch,
+    on the game's first development group, so the second reset in a launch is exercised. Each episode
+    goes through ``crash_report`` and the process exit check exactly as a measured one does. The
+    stream is written to a scratch file and deleted after the checks. No acceptance row, never an
+    attempt of a cell. It records per episode the done reason and the process exit state a normal
+    short episode gives, the state manifests before and after by path, and what the game itself
+    wrote. Every smoke is a new numbered record, never an overwrite, and a ledger line (N5)."""
+    from .. import acceptance as A
+    if game not in plan["games"]:
+        raise Refused(f"{game} is not in the round {rnd} plan")
+    gp = plan["games"][game]
+    if gp.get("waits"):
+        raise Refused(f"{game} waits and is not smoked: {gp['waits']}")
+    smoke_plan = dict(plan, games={game: dict(gp)})
+    gr = GameRun(rnd, game, smoke_plan, None, out_root=out_root, adapter_factory=adapter_factory, memory=memory,
+                 check_machine=False, hasher=hasher, bugs_guard=bugs_guard, manifester=manifester)
+    if check_machine:
+        bad = machine_problems(game, processes())
+        if bad:
+            raise Refused("; ".join(bad), EXIT_BUSY)
+    d = smoke_dir(rnd, game, out_root)
+    d.mkdir(parents=True, exist_ok=True)
+    gr.dir, gr.round_dir = d, d.parent                       # nothing is written under the round folder
+    attempt = len(smoke_history(rnd, game, out_root)) + 1
+    dev_group = S.dev_groups(GAMES[game].G)[0]
+    ep_seeds = [S.episode_seed(dev_group, 0), S.episode_seed(dev_group, 1)]
+    launch_seed = S.launch_seed_episode(ep_seeds[0])
+    trees = [t["path"] for t in gp.get("hook_only_trees") or []]
+    gr.beat(phase="smoke_start", attempt=attempt)
+    res: dict[str, Any] = {"game": game, "round": rnd, "attempt": attempt, "at": now(), "dev_group": dev_group,
+                           "ep_seeds": ep_seeds, "launch_seed": launch_seed, "steps_asked_per_episode": steps,
+                           "launched": False, "first_observation": False, "steps_answered": 0,
+                           "episodes": [], "clean_exit": False, "launch_failure": False,
+                           "error": None, "commit": head_commit(), "environment": env_record(),
+                           "reported_code": {f: (text_hashes(REPO / f) or {}).get("lf") for f in REPORTED_CODE},
+                           "trees_before": {p: (hasher(p) or {}).get("sha256") for p in trees},
+                           "state_before": gr.manifester(gr.folders)}
+    rec: dict[str, Any] = {"launches": []}
+    layer = None
+    scratch = d / f"scratch-stream-{attempt}.jsonl.gz"
+    try:
+        mem = gr.preflight()
+        res["memory"] = dict(mem)
+        try:
+            layer, caps, geo, upm = gr.launch(rec, launch_seed, f"smoke-{launch_seed}", mem=mem)
+        except Exception as e:                                   # noqa: BLE001
+            res["launch_failure"] = failure_kind(e, "launch") == "launch"
+            raise
+        res["launched"] = True
+        res["build_identity_exposed"] = bool(rec["launches"][-1].get("build_identity_exposed"))
+        inner = getattr(layer, "inner", None)
+        for k, ep_seed in enumerate(ep_seeds):
+            w = StreamWriter(scratch, {"game": game, "smoke": True, "ep_seed": ep_seed})
+            proxy = RecordingLayer(layer, w, beat=lambda t, k=k: gr.beat(phase="smoke", episode=k, step=t))
+            try:
+                r = A.run_episode(proxy, NoOpBody(), ep_seed, int(steps), geo, upm, None)
+                proxy.finish()
+            finally:
+                w.close()
+            why = crash_report(r, proxy.error_events, inner)
+            ep = {"episode": k, "ep_seed": ep_seed, "steps": proxy._t, "done_reason": r.get("done_reason"),
+                  "error_events": proxy.error_events, "process_exit_state": process_exit_state(inner),
+                  "stream_rows": w.n, "crash": why}
+            res["episodes"].append(ep)
+            res["steps_answered"] += proxy._t
+            if k == 0:
+                res["first_observation"] = w.n >= 1
+            scratch.unlink(missing_ok=True)                   # the stream is discarded after the checks
+            if why:
+                raise GameCrash(why)
+    except MemoryRefusal as e:
+        res["error"] = f"memory guard refusal before launch: {e}"
+    except Refused as e:
+        res["error"] = f"refused: {e}"
+    except Exception as e:                                       # noqa: BLE001
+        res["error"] = f"{type(e).__name__}: {e}"
+    finally:
+        scratch.unlink(missing_ok=True)
+        if layer is not None:
+            try:
+                layer.close()
+                res["clean_exit"] = True
+            except Exception as e:                               # noqa: BLE001
+                res["error"] = res["error"] or f"close failed: {type(e).__name__}: {e}"
+            res["process_exit_state_after_close"] = process_exit_state(getattr(layer, "inner", None))
+    res["trees_after"] = {p: (hasher(p) or {}).get("sha256") for p in trees}
+    res["state_after"] = gr.manifester(gr.folders)
+    res["state_changes"] = manifest_changes(res["state_before"], res["state_after"], gr.folders)
+    res["written_by_game"] = volatile_from_smoke(res["state_changes"])
+    res["trees_unchanged"] = res["trees_before"] == res["trees_after"]
+    res["passed"] = bool(res["launched"] and res["first_observation"] and len(res["episodes"]) == 2
+                         and all(e["steps"] >= 1 and not e["crash"] for e in res["episodes"])
+                         and res["clean_exit"] and res["trees_unchanged"] and not res["error"])
+    name = f"smoke-{attempt:03d}.json"
+    write_json_atomic(d / name, res)
+    with open(d / "smoke-history.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps({"attempt": attempt, "at": res["at"], "record": name, "passed": res["passed"],
+                            "sha256": H.sha256_file(d / name)}) + "\n")
+    append_smoke_ledger(rnd, game, res, ledger or SEED_LEDGER)
+    (d / "heartbeat.json").unlink(missing_ok=True)
+    return res
+
+
+def smoke_status_lines(rnd: int, root: Path | None = None) -> list[str]:
+    """One line per game of the plan: the newest smoke, its attempt, steps and done reasons."""
+    plan = load_plan(rnd)
+    lines, counts = [], {"passed": 0, "failed": 0, "none": 0, "waits": 0}
+    for g, gp in plan["games"].items():
+        if gp.get("waits"):
+            counts["waits"] += 1
+            lines.append(f"{g}: waits, not smoked")
+            continue
+        sr = latest_smoke(rnd, g, root)
+        if sr is None:
+            counts["none"] += 1
+            lines.append(f"{g}: no smoke yet")
+            continue
+        counts["passed" if sr.get("passed") else "failed"] += 1
+        eps = "; ".join(f"ep{e['episode']} {e['steps']} steps done_reason {e['done_reason']}"
+                        for e in sr.get("episodes") or [])
+        lines.append(f"{g}: attempt {sr.get('attempt')} {'passed' if sr.get('passed') else 'FAILED'} "
+                     f"{sr.get('at')} {eps}" + ("" if sr.get("passed") else f" error {sr.get('error')}"))
+    br = (root or OUT_ROOT) / f"round{rnd}" / "CIRCUIT-BREAKER.md"
+    head = [f"round {rnd} smoke: {counts['passed']} passed, {counts['failed']} failed, {counts['none']} not yet, "
+            f"{counts['waits']} waiting" + (f", CIRCUIT BREAKER TRIPPED ({br})" if br.exists() else "")]
+    return head + lines
+
+
+def _pid_alive(pid: int) -> bool:
+    if sys.platform != "win32":
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+    import ctypes
+    h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)        # type: ignore[attr-defined]
+    if not h:
+        return False
+    code = ctypes.c_ulong()
+    ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))  # type: ignore[attr-defined]
+    ctypes.windll.kernel32.CloseHandle(h)                             # type: ignore[attr-defined]
+    return code.value == 259
+
+
+# ====================================================================== evaluation
+def completeness(rec: Mapping[str, Any]) -> dict[str, Any]:
+    """Section 17.7 item 5: complete only with 18 recorded episodes per body."""
+    groups = rec["groups"]
+    names = [b["name"] for b in rec.get("bodies") or [{"name": "coach"}, {"name": "random"}]]
+    per = {}
+    keys = [(e["arm"], e["group"], e["episode"]) for e in rec["episodes"]]
+    dup = len(keys) != len(set(keys))
+    extra = [k for k in keys if k[0] not in names or k[1] not in groups or not 0 <= k[2] < EPISODES]
+    for b in names:
+        have = {(e["group"], e["episode"]) for e in rec["episodes"] if e["arm"] == b}
+        per[b] = len([1 for g in groups for k in range(EPISODES) if (g, k) in have])
+    need = len(groups) * EPISODES
+    return {"per_body": per, "needed": need, "duplicates": dup, "extra_records": len(extra),
+            "complete": all(v == need for v in per.values()) and not dup and not extra}
+
+
+def evaluate_game(rec: Mapping[str, Any], denominators: str | Mapping[str, Any] = "none") -> dict[str, Any]:
+    """Both readings. The evaluator sees the bodies named coach and random (a Round 2 coach_v2 arm
+    would be evaluated by renaming it to coach in a copy)."""
+    from . import evaluate3 as E
+    comp = completeness(rec)
+    eps = [e for e in rec["episodes"] if e["arm"] in ("coach", "random")]
+    both = E.evaluate_both(eps, rec["groups"], complete=comp["complete"], denominators=denominators)
+    both["completeness"] = comp
+    both["provisional"] = bool(rec.get("playability_failures"))
+    return both
+
+
+# ====================================================================== seed sensitivity
+def _stream_rows(p: Path) -> list[dict[str, Any]]:
+    with gzip.open(p, "rt", encoding="utf-8") as f:
+        return [json.loads(l) for l in f]
+
+
+def seed_sensitivity(stream_a: Path, stream_b: Path) -> dict[str, Any]:
+    """Section 6. Two episodes with different seeds. Only the first observation is compared, because
+    later steps differ through the bodies' own actions even in a game that ignores its seed (P2-9)."""
+    ra, rb = _stream_rows(stream_a)[1:], _stream_rows(stream_b)[1:]
+
+    def first(rows: list[dict[str, Any]]) -> Any:
+        o = rows[0].get("reset_obs") or {}
+        return {k: v for k, v in o.items() if k not in ("episode", "humanlike", "perceived")}
+    fd = first(ra) != first(rb)
+    return {"first_observation_differs": fd, "sensitive": fd}
+
+
+# ====================================================================== report
+# The report lives in ``report.py`` (review P1-13), outside the pinned files.
+def _attempt_rows(rnd: int, game: str) -> list[dict[str, Any]]:
+    p = out_dir(rnd, game) / "attempts.jsonl"
+    if not p.exists():
+        return []
+    return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+# ====================================================================== status
+def status_lines(rnd: int) -> list[str]:
+    plan = load_plan(rnd)
+    out = []
+    for g, gp in plan["games"].items():
+        d = out_dir(rnd, g)
+        p = d / "episodes.json"
+        if not p.exists():
+            out.append(f"{g:42s} " + ("waits" if gp.get("waits") else "not started"))
+            continue
+        rec = json.loads(p.read_text(encoding="utf-8"))
+        comp = completeness(rec)
+        hb = d / "heartbeat.json"
+        age = None
+        if hb.exists():
+            try:
+                age = round(time.time() - json.loads(hb.read_text(encoding="utf-8"))["t"])
+            except (ValueError, KeyError):
+                pass
+        fails = sum(1 for a in _attempt_rows(rnd, g) if a.get("result") == "failed")
+        state = ("finished, " + rec["evaluation"]["rules3"]["verdict"]) if rec.get("finished") else \
+            ("stopped " + rec["stopped"]["why"]) if rec.get("stopped") else "in progress"
+        per = ", ".join(f"{b} {n}/{comp['needed']}" for b, n in comp["per_body"].items())
+        out.append(f"{g:42s} {state}; {per}; missing {len(rec.get('missing', []))}; failed attempts {fails}; "
+                   f"heartbeat age {age} s")
+    return out
+
+
+# ====================================================================== dry run
+def dry_run(rnd: int, *, plan: Mapping[str, Any] | None = None, write: bool = True, machine: bool = True,
+            hasher=H.hash_any, scanner=H.scan_any, label: str = "") -> dict[str, Any]:
+    """Section 17 deliverable 7. Walks every game of the plan and checks every precondition it can
+    without launching a game: the round level files and the per game launch check."""
+    plan = plan or load_plan(rnd)
+    glob: list[str] = []
+    glob += source_tree_problems()
+    glob += registered_pin_problems()
+    if plan.get("registration_lf_sha256") != norm_sha(rel(REGISTRATION)):
+        glob.append("the registration changed since the plan was written")
+    glob += settings_problems()
+    if not DECISION_LOG.exists() or "H47" not in DECISION_LOG.read_text(encoding="utf-8", errors="replace"):
+        glob.append("the orchestrator note H47 is not in DECISION-LOG.md")
+    if not predictions_path(rnd).exists():
+        glob.append(f"the prediction file {rel(predictions_path(rnd))} does not exist (owed item 4)")
+    ver = json.loads(verification_path(rnd).read_text(encoding="utf-8")) if verification_path(rnd).exists() else None
+    if ver is None:
+        glob.append("the seed verification has not run")
+    elif not ver.get("clean"):
+        glob.append(f"the seed verification is not clean ({ver.get('summary')})")
+    if not pinsheet_path(rnd).exists():
+        glob.append("no pin sheet yet (name writes it, from the clean worktree)")
+    glob += env_problems()
+    procs = processes() if machine else []
+    if machine and procs is None:
+        glob.append("the process query failed, so the machine state is unknown (fails closed)")
+    elif machine and mix_fleet_running(procs):
+        glob.append("the OpenFire first look fleet is running now (machine state, it has priority)")
+    holder = wsl_holder(procs) if machine else []
+    smoked = sum(1 for g in plan["games"] if latest_smoke(rnd, g) is not None)
+    glob.append(f"smoke results exist for {smoked} of {len(plan['games'])} games (section 23, P0-1)")
+    rows = {}
+    from ...registry import load_adapter_class
+    for g, gp in plan["games"].items():
+        notes: list[str] = []
+        try:
+            cls = load_adapter_class(str(ADAPTERS / g / "adapter.py"))
+            notes.append(f"adapter class {cls.__name__}")
+            why: list[str] = []
+        except Exception as e:                                    # noqa: BLE001
+            why = [f"adapter does not load: {type(e).__name__}: {e}"]
+        pin, w2 = launch_check(g, gp, hasher=hasher, scanner=scanner)
+        why += w2
+        sr = latest_smoke(rnd, g)
+        if sr is not None:
+            notes.append("smoke " + ("passed" if sr.get("passed") else f"FAILED ({sr.get('error')})"))
+        else:
+            notes.append("no smoke yet")
+        if GAMES[g].family == "WSL":
+            notes.append("WSL game, needs the session holder" + ("" if holder or not machine else ", none alive now"))
+        if gp.get("needs_screen"):
+            notes.append(f"runs only when the screen is free ({gp['needs_screen']})")
+        notes.append(f"launch {gp['launch_mode']}, groups {gp['groups'][0]} to {gp['groups'][-1]}, launch seed "
+                     f"{gp['launch_seeds'][0]}" + (" and one per episode" if len(gp["launch_seeds"]) > 1 else ""))
+        rows[g] = {"G": gp["G"], "ready": not why, "blocked_by": why, "notes": notes,
+                   "trees": [{k: t.get(k) for k in ("path", "kind", "sha256")} for t in pin["trees"]],
+                   "adapter": {k: pin["adapter"].get(k) for k in ("ok", "pin_form", "why", "census_pin", "lf")}}
+    out = {"round": rnd, "written": now(), "label": label, "global_blockers": glob, "games": rows,
+           "ready": sorted(g for g, r in rows.items() if r["ready"]),
+           "blocked": sorted(g for g, r in rows.items() if not r["ready"])}
+    if write:
+        write_json_atomic(ROUNDS_DOCS / f"DRY-RUN-round{rnd}.json", out)
+        md = [f"# Dry run of Round {rnd}", "", f"Written {out['written']}. No game was launched. {label}", "",
+              "Round level blockers.", ""] + [f"- {x}" for x in glob] + [
+              "", f"Games ready {len(out['ready'])}, blocked {len(out['blocked'])}.", "",
+              "| G | game | ready | blocked by | notes |", "|---|---|---|---|---|"]
+        for g, r in sorted(rows.items(), key=lambda kv: kv[1]["G"]):
+            md.append(f"| {r['G']} | {g} | {'yes' if r['ready'] else 'no'} | {'; '.join(r['blocked_by'])} | "
+                      f"{'; '.join(r['notes'])} |")
+        (ROUNDS_DOCS / f"DRY-RUN-round{rnd}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    return out
+
+
+# ====================================================================== Round 1 replay proof
+class ReplayInner:
+    """An inner adapter that plays back the raw observations of a stored stream."""
+
+    def __init__(self, caps: Mapping[str, Any], rows: list[dict[str, Any]]) -> None:
+        self._caps, self._rows = dict(caps), rows
+        self.name, self.tier, self.engine = "replay", "T1", "replay"
+        self._i = 0
+
+    @staticmethod
+    def raw(obs: Mapping[str, Any]) -> dict[str, Any]:
+        return {k: copy.deepcopy(v) for k, v in obs.items() if k not in ("perceived", "humanlike")}
+
+    def capabilities(self) -> dict[str, Any]:
+        return dict(self._caps)
+
+    def launch(self, seed: int, config: Any = None) -> None:
+        pass
+
+    def reset(self, seed: int) -> dict[str, Any]:
+        self._i = 1
+        return self.raw(self._rows[0]["reset_obs"])
+
+    def step(self, action: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        nxt = self._rows[self._i + 1] if self._i + 1 < len(self._rows) else None
+        obs = nxt.get("obs") if nxt and "obs" in nxt else (nxt or {}).get("final_obs")
+        ev = self._rows[self._i].get("events") or []
+        self._i += 1
+        return self.raw(obs or {}), ev
+
+    def close(self) -> None:
+        pass
+
+
+def replay_episode(stream: Path, inner_caps: Mapping[str, Any], launch_seed: int) -> dict[str, Any]:
+    """Section 8.2. The recorded actions through layer 1.0 and layer 1.1 on the recorded
+    observations. The applied actions must be equal step for step."""
+    from ...contract import Action
+    from ...humanlike_v1_1 import make_layer
+    lines = _stream_rows(stream)
+    meta, rows = lines[0]["meta"], lines[1:]
+    steps = [r for r in rows if "act" in r]
+    out = {}
+    for v in ("1.0", "1.1"):
+        lay = make_layer(ReplayInner(inner_caps, rows), {"humanlike_layer": v}, aim_seed=launch_seed)
+        lay.launch(launch_seed, {})
+        lay.reset(meta["ep_seed"])
+        applied = []
+        for r in steps:
+            lay.step(Action.from_dict(r["act"]))
+            applied.append(lay.last_applied.to_dict())
+        out[v] = applied
+    recorded = [r["applied"] for r in steps]
+    first = next((i for i, (a, b) in enumerate(zip(out["1.0"], out["1.1"])) if a != b), None)
+    return {"stream": str(stream), "steps": len(steps), "equal": out["1.0"] == out["1.1"],
+            "first_difference": first, "v10_reproduces_record": out["1.0"] == recorded}
+
+
+def replay_proof(from_round: int, games: list[str], root: Path | None = None) -> dict[str, Any]:
+    res = {}
+    for g in games:
+        d = out_dir(from_round, g, root)
+        rec = json.loads((d / "episodes.json").read_text(encoding="utf-8"))
+        eps = []
+        for e in rec["episodes"]:
+            lr = json.loads((d / "launches" / f"{e['launch_id']}.json").read_text(encoding="utf-8"))
+            eps.append(replay_episode(d / e["stream"], lr["inner_capabilities"], e["launch_seed"]))
+        eq = bool(eps) and all(x["equal"] for x in eps)
+        rp = bool(eps) and all(x["v10_reproduces_record"] for x in eps)
+        res[g] = {"episodes": len(eps), "all_equal": eq, "all_reproduce_record": rp,
+                  "round0_result_stands_for_round1": eq and rp, "detail": eps}
+    return res
+
+
+# ====================================================================== run preconditions
+def load_sheet(rnd: int) -> dict[str, Any]:
+    p = pinsheet_path(rnd)
+    if not p.exists():
+        raise Refused(f"no pin sheet for round {rnd}, run name first")
+    sheet = json.loads(p.read_text(encoding="utf-8"))
+    sheet["_sha256"] = H.sha256_file(p)
+    return sheet
+
+
+def committed_unmodified(paths: list[Path], root: Path = REPO) -> list[str]:
+    """Each file must be tracked by git and equal to HEAD."""
+    bad = []
+    for p in paths:
+        r = rel(p)
+        if git("ls-files", "--error-unmatch", "--", r, cwd=root).returncode != 0:
+            bad.append(f"{r} is not committed")
+        elif git("diff", "--quiet", "HEAD", "--", r, cwd=root).returncode != 0:
+            bad.append(f"{r} differs from HEAD")
+    return bad
+
+
+def run_preconditions(rnd: int, plan: Mapping[str, Any], sheet: Mapping[str, Any], root: Path = REPO) -> list[str]:
+    """P1-1. ``run`` needs a clean worktree, the plan, the pin sheet, the predictions, the seed
+    verification and the dispositions committed and equal to HEAD, a HEAD that descends from the
+    commit the sheet names, the plan the sheet pins, and the output folder the sheet names (P2-7)."""
+    bad = list(source_tree_problems(root))
+    bad += committed_unmodified([plan_path(rnd), pinsheet_path(rnd), predictions_path(rnd), verification_path(rnd),
+                                 dispositions_path(rnd)], root)
+    c = sheet.get("commit")
+    if not c or git("merge-base", "--is-ancestor", c, "HEAD", cwd=root).returncode != 0:
+        bad.append(f"HEAD does not descend from the commit the pin sheet names ({c})")
+    if (sheet.get("files") or {}).get("plan") != (text_hashes(plan_path(rnd)) or {}).get("lf"):
+        bad.append("the plan differs from the pin sheet")
+    if sheet.get("out_root") and str(OUT_ROOT) != sheet["out_root"]:
+        bad.append(f"the output folder {OUT_ROOT} is not the one the pin sheet names ({sheet['out_root']})")
+    return bad
+
+
+# ====================================================================== CLI
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m ufa.coach.rounds.driver")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for c in ("plan", "verify-seeds", "reclassify-seeds", "name", "pins", "run", "smoke", "report", "status",
+              "dry-run", "smoke-status"):
+        p = sub.add_parser(c)
+        p.add_argument("--round", type=int, required=True)
+        if c in ("run", "smoke"):
+            p.add_argument("--game", required=True)
+        if c == "plan":
+            p.add_argument("--add-games", nargs="*", default=[])
+    rp = sub.add_parser("replay-proof")
+    rp.add_argument("--from-round", type=int, default=0)
+    rp.add_argument("--games", nargs="+", required=True)
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "plan":
+            plan = make_plan(a.round, extra_games=a.add_games)
+            validate_plan(plan)
+            write_json_atomic(plan_path(a.round), plan)
+            print(f"plan written {rel(plan_path(a.round))}, {len(plan['games'])} games, "
+                  f"{len(plan['waiting'])} wait")
+        elif a.cmd == "verify-seeds":
+            return EXIT_OK if verify_seeds(a.round)["clean"] else EXIT_REFUSED
+        elif a.cmd == "reclassify-seeds":
+            r = reclassify_seeds(a.round)
+            print(f"round {a.round}: clean {r['clean']}. {r['summary']}")
+            return EXIT_OK if r["clean"] else EXIT_REFUSED
+        elif a.cmd == "name":
+            s = name_round(a.round)
+            print(f"pin sheet written {rel(pinsheet_path(a.round))}, {len(s['games'])} games named, "
+                  f"{len(s['waiting'])} wait")
+            for g, w in s["waiting"].items():
+                print(f"  waits {g}: {'; '.join(w['waits'])}")
+        elif a.cmd == "pins":
+            plan = load_plan(a.round)
+            sheet = load_sheet(a.round)
+            bad = check_pins(sheet, plan, a.round)
+            print("pins equal the pin sheet" if not bad else "\n".join(bad))
+            return EXIT_OK if not bad else EXIT_PIN
+        elif a.cmd == "run":
+            plan = load_plan(a.round)
+            sheet = load_sheet(a.round)
+            bad = run_preconditions(a.round, plan, sheet)
+            if bad:
+                raise Refused("run refused: " + "; ".join(bad), EXIT_PIN)
+            rec = GameRun(a.round, a.game, plan, sheet).run()
+            if rec.get("stopped"):
+                why = rec["stopped"]["why"]
+                if why.startswith("launch failure"):
+                    return EXIT_LAUNCH
+                return EXIT_MEMORY if "memory" in why else EXIT_STOPPED
+        elif a.cmd == "smoke":
+            plan = load_plan(a.round)
+            bad = source_tree_problems() + settings_problems() + registered_pin_problems()
+            if bad:
+                raise Refused("smoke refused: " + "; ".join(bad))
+            r = smoke_game(a.round, a.game, plan)
+            print(json.dumps({k: r.get(k) for k in ("game", "passed", "launched", "first_observation",
+                                                    "steps_answered", "clean_exit", "trees_unchanged", "error")}))
+            if r["passed"]:
+                return EXIT_OK
+            return EXIT_LAUNCH if r.get("launch_failure") else EXIT_REFUSED
+        elif a.cmd == "smoke-status":
+            for line in smoke_status_lines(a.round):
+                print(line)
+        elif a.cmd == "report":
+            from . import report as RP
+            return RP.main(["--round", str(a.round)])
+        elif a.cmd == "status":
+            print("\n".join(status_lines(a.round)))
+        elif a.cmd == "dry-run":
+            r = dry_run(a.round)
+            print(f"ready {len(r['ready'])}, blocked {len(r['blocked'])}; round blockers {r['global_blockers']}")
+        elif a.cmd == "replay-proof":
+            r = replay_proof(a.from_round, a.games)
+            write_json_atomic(round_docs(1) / "REPLAY-PROOF.json", r)
+            print(json.dumps({g: {k: v for k, v in x.items() if k != "detail"} for g, x in r.items()}, indent=1))
+    except Refused as e:
+        print(f"REFUSED: {e}", file=sys.stderr, flush=True)
+        return e.code if isinstance(e.code, int) else EXIT_REFUSED
+    return EXIT_OK
+
+
+if __name__ == "__main__":
+    sys.exit(main())

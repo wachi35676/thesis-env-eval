@@ -1,0 +1,395 @@
+"""Supervisor of the coach v3 round games. Starts, pauses and resumes them by machine state only.
+
+Built after ``bridges/openfire/humanlike/mixtest/auto_supervisor.py`` (2026-11-14). It never reads an
+episode's numbers. It only does what a person would do by hand: it starts ``driver run`` for the
+next game through the slot tool, it writes the round's STOP file so a running game stops at its
+next cell boundary, and it removes that file once no game of the round runs.
+
+Every 60 seconds it reads free commit and free physical memory, whether the OpenFire first look
+fleet runs (by identity, the rule of the mixtest supervisor), whether that study's supervisor is
+alive and whether its STAGE1-COMPLETE.flag exists, whether another game job holds a shared slot
+in ``D:/fps-slr/locks``, and which of its own games run.
+
+  PRIORITY  The first look study has machine priority until its STAGE1-COMPLETE.flag exists.
+            Its gate counts ``ufa.coach.rounds`` with ``run`` as a game job, so the two never run
+            together. To take turns without starving either: while the flag is absent and that
+            study's supervisor is alive, this supervisor starts a game only after the first look
+            fleet has been idle for YIELD_S seconds (long enough for that supervisor's three
+            checks and its launch grace), and after each of its own games it waits YIELD_S again
+            before the next. While the fleet runs it starts nothing and pauses its own games.
+  START     no fleet, no foreign game job, free commit >= 13 GiB and free physical >= 8 GiB on 3
+            consecutive checks. One lane by default. With --max-lanes N a further lane opens only
+            when commit >= 13 + 7 k GiB and physical >= 8 + 4 k GiB for the k-th extra lane, and
+            never two games of one runtime family at once. Games that need the screen run only
+            with --allow-screen. Order is the plan's, cheapest first.
+  PAUSE     own games run and free commit < 10 GiB or free physical < 5 GiB, or the fleet runs:
+            write the STOP file. The game ends its current episode and stops cleanly.
+  CLEAR     no own game runs and the STOP file is present: remove it.
+  STALL     an own game whose heartbeat is older than STALL_S is reported at once (event STALL),
+            and killed after KILL_S, which the driver counts as a failed attempt of that cell.
+  HOLD      a game whose run exits with a refusal (pins, waits, defect) is not started again.
+  EXIT      every game finished or held, or a file SUPERVISOR-STOP in the round folder.
+
+    python -m ufa.coach.rounds.supervisor --round 0 --detach     start detached, hidden, below normal
+    python -m ufa.coach.rounds.supervisor --round 0              the loop itself
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from . import driver as D
+from .games import GAMES
+
+GiB = 1024 ** 3
+START_COMMIT, START_PHYS = 13 * GiB, 8 * GiB
+PAUSE_COMMIT, PAUSE_PHYS = 10 * GiB, 5 * GiB
+LANE_COMMIT_STEP, LANE_PHYS_STEP = 7 * GiB, 4 * GiB
+START_STREAK = 3
+PERIOD_S = 60
+YIELD_S = 600
+STALL_S = 900
+KILL_S = 2700
+FLAGS = 0x00000200 | 0x08000000 | 0x01000000 | 0x00004000     # new group, no window, breakaway, below normal
+NOWIN = 0x08000000
+SLOT_RUN = Path("D:/fps-slr/adapters/tools/slot_run.py")
+LOCKS = Path("D:/fps-slr/locks")
+MIX = D.main_repo() / "bridges" / "openfire" / "humanlike" / "mixtest"      # P2-16, the study writes there
+MIX_FLAG = MIX / "runs" / "stage1" / "STAGE1-COMPLETE.flag"
+REFUSAL_EXITS = {D.EXIT_REFUSED, D.EXIT_PIN, D.EXIT_DEFECT}
+RETRY_EXITS = {D.EXIT_OK, D.EXIT_MEMORY, D.EXIT_STOPPED, D.EXIT_BUSY}
+MAX_UNKNOWN_EXITS = 3
+#: Section 24.6. Three consecutive games failing at launch, before any step, stop the supervisor.
+BREAKER_LAUNCH_FAILURES = 3
+
+
+# ---------------------------------------------------------------- the pure decision
+def lanes_allowed(commit: float | None, phys: float | None, max_lanes: int) -> int:
+    if commit is None or phys is None or commit < START_COMMIT or phys < START_PHYS:
+        return 0
+    n = 1
+    while n < max_lanes and commit >= START_COMMIT + n * LANE_COMMIT_STEP and phys >= START_PHYS + n * LANE_PHYS_STEP:
+        n += 1
+    return n
+
+
+def decide(r: dict[str, Any], s: dict[str, Any], max_lanes: int = 1) -> tuple[str, int]:
+    """One action from one reading ``r`` and the state ``s`` (updates ``s["streak"]``).
+    r: commit, phys, fleet_running, mix_priority, fleet_idle_s, since_own_end_s, own_running, stop_file,
+       sup_stop, foreign_job, todo. Returns (action, lanes to fill), action one of exit_requested,
+       done, pause, hold, clear_stop, start, wait."""
+    if r.get("sup_stop"):
+        return "exit_requested", 0
+    if not r.get("todo") and not r.get("own_running"):
+        return "done", 0
+    low = r["commit"] is None or r["phys"] is None or r["commit"] < PAUSE_COMMIT or r["phys"] < PAUSE_PHYS
+    unknown = r.get("fleet_running") is None                    # the process query failed, fail closed (P1-7)
+    if r.get("own_running"):
+        if low:
+            s["streak"] = 0
+            return ("hold", 0) if r.get("stop_file") else ("pause", 0)
+        if r.get("fleet_running") or unknown:
+            s["streak"] = 0
+            return ("hold", 0) if r.get("body_stop_file") else ("pause_at_body", 0)
+        if r.get("stop_file") or r.get("body_stop_file"):
+            return "hold", 0
+    elif r.get("stop_file") or r.get("body_stop_file"):
+        s["streak"] = 0
+        return "clear_stop", 0
+    if unknown or r.get("fleet_running") or r.get("foreign_job"):
+        s["streak"] = 0
+        return "wait", 0
+    if r.get("mix_priority") and (r.get("fleet_idle_s", 0) < YIELD_S or r.get("since_own_end_s", 1e9) < YIELD_S):
+        s["streak"] = 0
+        return "wait", 0
+    n = lanes_allowed(r["commit"], r["phys"], max_lanes)
+    s["streak"] = s.get("streak", 0) + 1 if n else 0
+    free = n - int(r.get("own_running") or 0)
+    if s["streak"] >= START_STREAK and free > 0 and r.get("todo"):
+        return "start", free
+    return ("hold" if r.get("own_running") else "wait"), 0
+
+
+def pick(todo: list[str], running_families: set[str], n: int, allow_screen: bool, held: set[str]) -> list[str]:
+    out, fams = [], set(running_families)
+    for g in todo:
+        if len(out) >= n:
+            break
+        if g in held or (D.NEEDS_SCREEN.get(g) and not allow_screen):
+            continue
+        f = GAMES[g].family
+        if f in fams:
+            continue
+        out.append(g)
+        fams.add(f)
+    return out
+
+
+# ---------------------------------------------------------------- readings
+def memory() -> tuple[int | None, int | None]:
+    o = D._ps_json("Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory,FreeVirtualMemory | "
+                   "ConvertTo-Json -Compress")
+    try:
+        return int(o["FreeVirtualMemory"]) * 1024, int(o["FreePhysicalMemory"]) * 1024
+    except (TypeError, KeyError, ValueError):
+        return None, None
+
+
+def mix_supervisor_alive(procs: list[dict[str, Any]]) -> bool:
+    return any("auto_supervisor.py" in str(p.get("CommandLine") or "") and "mixtest" in str(p.get("CommandLine") or "")
+               for p in procs)
+
+
+def foreign_slot_jobs(own_pids: set[int]) -> list[str]:
+    out = []
+    if not LOCKS.exists():
+        return out
+    for p in LOCKS.glob("slot*.lock"):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+            pid = int(d.get("pid"))
+        except (OSError, ValueError, TypeError):
+            continue
+        if pid not in own_pids and D._pid_alive(pid) and "ufa.coach.rounds" not in str(d.get("cmd")):
+            out.append(f"{p.name} pid {pid} {str(d.get('cmd'))[:80]}")
+    return out
+
+
+class Supervisor:
+    def __init__(self, rnd: int, max_lanes: int = 1, allow_screen: bool = False, mode: str = "run") -> None:
+        if mode not in ("run", "smoke"):
+            raise SystemExit(f"unknown mode {mode}")
+        self.rnd, self.max_lanes, self.allow_screen, self.mode = rnd, max_lanes, allow_screen, mode
+        self.root = D.out_dir(rnd)
+        self.log_path = self.root / "supervisor.log"
+        self.events = self.root / "supervisor-events.jsonl"
+        self.stop_file = self.root / "STOP"
+        self.body_stop = self.root / "STOP-AT-BODY"
+        self.sup_stop = self.root / "SUPERVISOR-STOP"
+        self.state_path = self.root / "supervisor-state.json"
+        self.jobs: dict[str, dict[str, Any]] = {}
+        self.s: dict[str, Any] = {"streak": 0, "held": {}, "unknown_exits": {}, "fleet_last_seen": 0.0,
+                                  "own_last_end": 0.0, "launch_failures_in_a_row": [], "tripped": False}
+        self.breaker_path = self.root / "CIRCUIT-BREAKER.md"
+
+    def log(self, msg: str, r: dict[str, Any] | None = None, kind: str | None = None) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        mem = ""
+        if r:
+            mem = " (commit %s GiB, phys %s GiB, fleet %s, own %s)" % (
+                None if r["commit"] is None else round(r["commit"] / GiB, 2),
+                None if r["phys"] is None else round(r["phys"] / GiB, 2), r.get("fleet_running"), r.get("own_running"))
+        with open(self.log_path, "a", encoding="utf-8") as f:
+            f.write(f"{D.now()} {msg}{mem}\n")
+        if kind:
+            with open(self.events, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"at": D.now(), "event": kind, "msg": msg,
+                                    "commit": r and r["commit"], "phys": r and r["phys"]}) + "\n")
+
+    def todo(self, plan: dict[str, Any]) -> list[str]:
+        out = []
+        for g, gp in plan["games"].items():
+            if gp.get("waits") or g in self.s["held"] or g in self.jobs:
+                continue
+            if D.NEEDS_SCREEN.get(g) and not self.allow_screen:
+                continue                       # waits for a free screen, listed at the end, never started here
+            if self.mode == "smoke":
+                if not D.smoke_history(self.rnd, g):
+                    out.append(g)
+                continue
+            p = D.out_dir(self.rnd, g) / "episodes.json"
+            if p.exists() and json.loads(p.read_text(encoding="utf-8")).get("finished"):
+                continue
+            out.append(g)
+        return out
+
+    def start_game(self, g: str) -> None:
+        interp = sys.executable
+        log = self.root / g / "job.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [interp, "-B", str(SLOT_RUN), str(log), "--", interp, "-B", "-m", "ufa.coach.rounds.driver", self.mode,
+               "--round", str(self.rnd), "--game", g]
+        env = dict(os.environ, PYTHONPATH=str(D.REPO))
+        env.pop("UFA_ADAPTER_FIXES", None)
+        if GAMES[g].family == "WSL" and not D.wsl_holder():
+            hp = subprocess.Popen(["wsl.exe", "-d", "Ubuntu", "--exec", "tail", "-f", "/dev/null"],
+                                  creationflags=FLAGS, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, close_fds=True)
+            self.log(f"WSL session holder started, pid {hp.pid}", kind="holder_start")
+            time.sleep(10)
+        p = subprocess.Popen(cmd, cwd=str(D.REPO), env=env, creationflags=FLAGS, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+        self.jobs[g] = {"proc": p, "pid": p.pid, "started": time.time(), "stall_reported": False}
+        self.log(f"START {g} pid {p.pid}: {' '.join(cmd[-7:])}", kind="start")
+
+    def poll_jobs(self) -> None:
+        for g, j in list(self.jobs.items()):
+            rc = j["proc"].poll()
+            hb = (D.smoke_dir(self.rnd, g) if self.mode == "smoke" else D.out_dir(self.rnd, g)) / "heartbeat.json"
+            age = None
+            if hb.exists():
+                try:
+                    age = time.time() - max(float(json.loads(hb.read_text(encoding="utf-8"))["t"]), j["started"])
+                except (ValueError, KeyError, OSError, TypeError):
+                    pass
+            if rc is None:
+                ref = age if age is not None else time.time() - j["started"]
+                if ref > STALL_S and not j["stall_reported"]:
+                    j["stall_reported"] = True
+                    self.log(f"STALL {g}: no heartbeat for {int(ref)} s, reported at once", kind="stall")
+                    (self.root / "STALL.flag").write_text(f"{D.now()} {g} {int(ref)} s\n", encoding="utf-8")
+                if ref > KILL_S:
+                    subprocess.run(["taskkill", "/PID", str(j["pid"]), "/T", "/F"], capture_output=True,
+                                   creationflags=NOWIN)
+                    self.log(f"KILLED {g} after {int(ref)} s without a heartbeat (a machine fault for the cell)",
+                             kind="kill")
+                continue
+            del self.jobs[g]
+            self.s["own_last_end"] = time.time()
+            if rc == D.EXIT_LAUNCH:
+                # section 24.6. Held, never started again by the supervisor, and counted for the breaker
+                self.s["held"][g] = rc
+                self.s["launch_failures_in_a_row"].append(g)
+                self.log(f"LAUNCH FAILURE {g}: failed at launch before any step, held "
+                         f"({len(self.s['launch_failures_in_a_row'])} in a row)", kind="launch_failure")
+                if len(self.s["launch_failures_in_a_row"]) >= BREAKER_LAUNCH_FAILURES:
+                    self.trip()
+                continue
+            self.s["launch_failures_in_a_row"] = []
+            if rc in REFUSAL_EXITS:
+                self.s["held"][g] = rc
+                self.log(f"HELD {g}: run exited {rc} (a refusal), not started again", kind="held")
+            elif rc in RETRY_EXITS:
+                self.log(f"{g} exited {rc}", kind="exit")
+            else:
+                n = self.s["unknown_exits"][g] = self.s["unknown_exits"].get(g, 0) + 1
+                self.log(f"{g} exited {rc} ({n} unexplained)", kind="exit")
+                if n >= MAX_UNKNOWN_EXITS:
+                    self.s["held"][g] = rc
+                    self.log(f"HELD {g}: {n} unexplained exits", kind="held")
+
+    def trip(self) -> None:
+        """Section 24.6. Write the breaker report and stop starting games."""
+        gs = self.s["launch_failures_in_a_row"]
+        lines = [f"# Circuit breaker, round {self.rnd}, mode {self.mode}", "",
+                 f"Tripped at {D.now()} after {len(gs)} consecutive games failed at launch before any step.",
+                 "The supervisor started no further game and exited. Nothing was retried.", "",
+                 "| game | job log | last smoke or run record |", "|---|---|---|"]
+        for g in gs:
+            rec = (D.smoke_dir(self.rnd, g) if self.mode == "smoke" else D.out_dir(self.rnd, g))
+            err = ""
+            if self.mode == "smoke":
+                sr = D.latest_smoke(self.rnd, g) or {}
+                err = str(sr.get("error") or "")[:300]
+            lines.append(f"| {g} | {self.root / g / 'job.log'} | {rec} {err} |")
+        lines += ["", "A person reads the job logs, fixes the shared cause, and starts the supervisor again."]
+        self.breaker_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self.s["tripped"] = True
+        self.log(f"CIRCUIT BREAKER: {gs} failed at launch in a row, report {self.breaker_path}", kind="breaker")
+
+    def reading(self, plan: dict[str, Any]) -> dict[str, Any]:
+        commit, phys = memory()
+        procs = D.processes()
+        fleet = D.mix_fleet_running(procs)
+        if fleet or procs is None:
+            self.s["fleet_last_seen"] = time.time()
+        prio = (not MIX_FLAG.exists()) and (procs is None or mix_supervisor_alive(procs))
+        own = {j["pid"] for j in self.jobs.values()}
+        return {"commit": commit, "phys": phys, "fleet_running": None if procs is None else bool(fleet),
+                "mix_priority": prio, "body_stop_file": self.body_stop.exists(),
+                "fleet_idle_s": time.time() - self.s["fleet_last_seen"] if self.s["fleet_last_seen"] else 1e9,
+                "since_own_end_s": time.time() - self.s["own_last_end"] if self.s["own_last_end"] else 1e9,
+                "own_running": len(self.jobs), "stop_file": self.stop_file.exists(),
+                "sup_stop": self.sup_stop.exists(), "foreign_job": bool(foreign_slot_jobs(own)),
+                "todo": self.todo(plan)}
+
+    def loop(self) -> int:
+        plan = D.load_plan(self.rnd)
+        bad = D.env_problems()
+        if bad:
+            self.log("EXIT: " + "; ".join(bad), kind="exit")
+            return 2
+        self.log(f"supervisor start, round {self.rnd}, mode {self.mode}, max lanes {self.max_lanes}, pid {os.getpid()}",
+                 kind="supervisor_start")
+        last = None
+        while True:
+            self.poll_jobs()
+            if self.s["tripped"]:
+                self.log("EXIT: circuit breaker tripped", kind="exit")
+                return 3
+            r = self.reading(plan)
+            a, n = decide(r, self.s, self.max_lanes)
+            if a == "exit_requested":
+                self.log("EXIT: SUPERVISOR-STOP present", r, kind="exit")
+                return 0
+            if a == "done":
+                screen = [g for g in plan["games"] if D.NEEDS_SCREEN.get(g) and not self.allow_screen
+                          and not plan["games"][g].get("waits")]
+                self.log(f"EXIT: nothing left to start, held {self.s['held']}, waiting for a free screen {screen}",
+                         r, kind="done")
+                return 0
+            if a == "pause":
+                self.stop_file.write_text(f"written by the rounds supervisor at {D.now()}\n", encoding="utf-8")
+                self.log("PAUSE: STOP file written, running games stop at their next cell boundary", r, kind="pause")
+            elif a == "pause_at_body":
+                self.body_stop.write_text(f"written by the rounds supervisor at {D.now()}" + chr(10), encoding="utf-8")
+                self.log("PAUSE AT BODY: the first look fleet runs or the machine state is unknown, running games "
+                         "stop where a body's cells end", r, kind="pause_at_body")
+            elif a == "clear_stop":
+                self.stop_file.unlink(missing_ok=True)
+                self.body_stop.unlink(missing_ok=True)
+                self.log("no game runs, STOP file removed", r, kind="stop_cleared")
+            elif a == "start":
+                fams = {GAMES[g].family for g in self.jobs}
+                for g in pick(r["todo"], fams, n, self.allow_screen, set(self.s["held"])):
+                    self.start_game(g)
+                    self.log(f"RESUME: started {g}", r, kind="resume")
+            if a != last and a not in ("pause", "pause_at_body", "clear_stop", "start"):
+                self.log(f"state {a}", r)
+            last = a
+            D.write_json_atomic(self.state_path, {"at": D.now(), "action": a, "jobs": {g: j["pid"] for g, j in
+                                                                                       self.jobs.items()},
+                                                  "held": self.s["held"], "pid": os.getpid()})
+            time.sleep(PERIOD_S)
+
+
+def detach(rnd: int, max_lanes: int, allow_screen: bool, mode: str = "run") -> int:
+    root = D.out_dir(rnd)
+    root.mkdir(parents=True, exist_ok=True)
+    out = open(root / "supervisor.out", "a", encoding="utf-8")
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = 0
+    cmd = [sys.executable, "-B", "-m", "ufa.coach.rounds.supervisor", "--round", str(rnd), "--max-lanes",
+           str(max_lanes), "--mode", mode] + (["--allow-screen"] if allow_screen else [])
+    p = subprocess.Popen(cmd, cwd=str(D.REPO), env=dict(os.environ, PYTHONPATH=str(D.REPO)), stdout=out,
+                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=FLAGS, startupinfo=si,
+                         close_fds=True)
+    time.sleep(3)
+    print(json.dumps({"supervisor_pid": p.pid, "alive_after_3s": p.poll() is None}))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m ufa.coach.rounds.supervisor")
+    ap.add_argument("--round", type=int, required=True)
+    ap.add_argument("--max-lanes", type=int, default=1)
+    ap.add_argument("--allow-screen", action="store_true")
+    ap.add_argument("--detach", action="store_true")
+    ap.add_argument("--mode", choices=("run", "smoke"), default="run")
+    a = ap.parse_args(argv)
+    if not 1 <= a.max_lanes <= 3:
+        raise SystemExit("lanes are 1 to 3 (section 9)")
+    if a.detach:
+        return detach(a.round, a.max_lanes, a.allow_screen, a.mode)
+    return Supervisor(a.round, a.max_lanes, a.allow_screen, a.mode).loop()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

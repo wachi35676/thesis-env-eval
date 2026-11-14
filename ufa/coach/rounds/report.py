@@ -1,0 +1,321 @@
+"""The round report (ROUNDS-REGISTRATION.md section 11). Reads stored records only. Not pinned.
+
+Moved out of ``driver.py`` (review P1-13) so that the report can be completed during a round
+without touching a pinned file. It starts no game, plays nothing and writes only the report file.
+It checks the pins first and prints the pin sheet hash and its commit in the header.
+
+    python -m ufa.coach.rounds.report --round 0
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any, Mapping
+
+from . import driver as D
+from . import hashing as H
+from .games import GAMES, HELD_OUT, PARKED
+
+ROWS = ("fire_given_los", "discrimination_D", "aim_within_20", "kills_per_episode", "kd_ge_1_groups")
+BARS = {"fire_given_los": 0.2, "discrimination_D": 0.2, "aim_within_20": 0.5, "kills_per_episode": 0.5}
+
+
+def _f(x: Any, nd: int = 3) -> str:
+    if x is None:
+        return "n/a"
+    if isinstance(x, float):
+        return "inf" if x == math.inf else f"{x:.{nd}f}"
+    return str(x)
+
+
+def load_predictions(rnd: int) -> dict[str, Any]:
+    p = D.predictions_path(rnd)
+    if not p.exists():
+        return {}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------- companion readings (section 11 item 5)
+def companions(game_dir: Path, rec: Mapping[str, Any]) -> dict[str, Any]:
+    """Readings computed from the stored streams, never in place of a registered row. Fire counted as
+    shots (weapon_fired events per applied fire step) and coverage per life (cells per life)."""
+    out: dict[str, dict[str, Any]] = {}
+    for b in ("coach", "random"):
+        fire_steps = shots = lives = 0
+        cells_per_life: list[int] = []
+        for e in rec["episodes"]:
+            if e["arm"] != b:
+                continue
+            p = game_dir / e["stream"]
+            if not p.exists():
+                continue
+            upm = 1.0
+            cells: set = set()
+            prev_alive = None
+            with gzip.open(p, "rt", encoding="utf-8") as f:
+                for i, line in enumerate(f):
+                    r = json.loads(line)
+                    if i == 0:
+                        upm = float((r.get("meta") or {}).get("units_per_m") or 1.0) or 1.0
+                        continue
+                    if "act" in r:
+                        fire_steps += int((r.get("applied") or {}).get("fire") or 0)
+                        shots += sum(1 for ev in r.get("events") or [] if isinstance(ev, dict)
+                                     and ev.get("type") == "weapon_fired" and ev.get("source") in ("self", None))
+                    o = r.get("obs") or r.get("reset_obs") or r.get("final_obs") or {}
+                    s = o.get("self") or {}
+                    alive = s.get("alive")
+                    if prev_alive is True and alive is False:
+                        cells_per_life.append(len(cells))
+                        cells, lives = set(), lives + 1
+                    if alive and s.get("pos"):
+                        c = 4.0 * upm
+                        cells.add((math.floor(s["pos"][0] / c), math.floor(s["pos"][1] / c)))
+                    prev_alive = alive
+            cells_per_life.append(len(cells))
+            lives += 1
+        out[b] = {"shots_per_fire_step": (shots / fire_steps) if fire_steps else None, "fire_steps": fire_steps,
+                  "shots": shots, "lives": lives,
+                  "coverage_per_life": (sum(cells_per_life) / len(cells_per_life)) if cells_per_life else None}
+    out["not_computed"] = {"weapon kills only": "needs the weapon field each adapter puts in its kill events",
+                           "deaths the game's own defect caused": "needs a per game definition"}
+    return out
+
+
+def launches_per_body(rec: Mapping[str, Any]) -> dict[str, Any]:
+    by: dict[str, dict[str, Any]] = {}
+    for e in rec["episodes"]:
+        d = by.setdefault(e["arm"], {"launches": set(), "positions": []})
+        d["launches"].add(e.get("launch_id"))
+        d["positions"].append(e.get("position_in_launch"))
+    out = {b: {"launches": len(v["launches"]), "max_position": max([p for p in v["positions"] if p] or [0])}
+           for b, v in by.items()}
+    counts = {v["launches"] for v in out.values()}
+    out["bodies_differ"] = len(counts) > 1
+    return out
+
+
+def skipped_groups(ev: Mapping[str, Any]) -> dict[str, int]:
+    """Groups a sign test left out because a body had no value (neither a tie nor a loss)."""
+    out = {}
+    for k, t in ev["rows"]["coach_gt_random"]["tests"].items():
+        out[k] = 6 - (t["wins"] + t["losses"] + t["ties"])
+    return out
+
+
+def sensitivity(game_dir: Path, rec: Mapping[str, Any]) -> Any:
+    """Section 6, from the first observation of two random body episodes with different seeds."""
+    eps = [e for e in rec["episodes"] if e["arm"] == "random" and e["episode"] == 0][:2]
+    if len(eps) < 2:
+        return None
+    try:
+        return D.seed_sensitivity(game_dir / eps[0]["stream"], game_dir / eps[1]["stream"])
+    except OSError:
+        return None
+
+
+def margins(ev: Mapping[str, Any]) -> dict[str, Any]:
+    out = {}
+    for k, bar in BARS.items():
+        v = ev["rows"][k]["coach"]
+        out[k] = None if v is None else round(v - bar, 4)
+    c = ev["rows"]["coverage_ratio_vs_random"].get("ratio")
+    out["coverage_ratio_vs_random"] = None if c is None else round(c - 2.0, 4)
+    return out
+
+
+def counted(rec: Mapping[str, Any], ev: Mapping[str, Any], rules: str) -> bool:
+    """P1-8. A void or provisional game is never counted as accepted."""
+    return ev[rules]["verdict"] == "ACCEPTED" and not rec.get("void") and not ev.get("provisional")
+
+
+def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str, Any],
+                sheet_games: Mapping[str, Any] | None = None) -> str:
+    sheet_games = sheet_games or {}
+    gdir = D.out_dir(rnd, game)
+    ev = rec.get("evaluation") or D.evaluate_game(rec)
+    r1, r3 = ev["rules1"], ev["rules3"]
+    lines = [f"### {game} (G {GAMES[game].G})", ""]
+    if rec.get("void"):
+        lines.append(f"**VOID** for this coach version: {rec['void']}. No verdict. The rows are shown as they are.")
+    else:
+        acc3 = " Accepted only by the walkable share." if r3.get("accepted_only_by_walkable_share") else ""
+        lines.append(f"Verdict under rules 1: **{r1['verdict']}**. Verdict under rules 3: **{r3['verdict']}**.{acc3}"
+                     " Rules 3 differs from rules 1 in two places, both changed after the census numbers were seen "
+                     "(H43 and H44).")
+    if ev.get("provisional"):
+        lines.append("Provisional, a playability failure of the shipped game. Not counted as accepted.")
+    comp = ev["completeness"]
+    lines.append(f"Episodes per body {comp['per_body']} of {comp['needed']}, duplicates {comp.get('duplicates')}, "
+                 f"extra records {comp.get('extra_records')}.")
+    if game in HELD_OUT:
+        lines.append("Held out game (section 19).")
+    if game in PARKED:
+        lines.append("Parked game (section 19.5).")
+    lines.append("")
+    pg = (preds.get("games") or {}).get(game, {})
+    mg = margins(r1)
+    lines.append("| row | coach | random | bar | margin | rules 1 | rules 3 | prediction |")
+    lines.append("|---|---|---|---|---|---|---|---|")
+    for k in ROWS:
+        a, b = r1["rows"][k], r3["rows"][k]
+        p = pg.get(k)
+        held = "" if p is None else (f"{p}, held" if p == b["status"] else f"{p}, did not hold")
+        lines.append(f"| {k} | {_f(a['coach'])} | {_f(a['random'])} | {a['threshold']} | {_f(mg.get(k))} | "
+                     f"{a['status']} | {b['status']} | {held} |")
+    c1, c3 = r1["rows"]["coverage_ratio_vs_random"], r3["rows"]["coverage_ratio_vs_random"]
+    wr = c3["walkable_reading"]
+    wtxt = (f"walkable share {_f(wr.get('coach_share'))}" if wr["status"] != "N/A"
+            else f"walkable share N/A, {wr['reason']}")
+    p = pg.get("coverage_ratio_vs_random")
+    lines.append(f"| coverage, ratio first | {_f(c1['coach'], 1)} cells, ratio {_f(c1.get('ratio'), 2)}, {wtxt} | "
+                 f"{_f(c1['random'], 1)} | {c3['threshold']} | {_f(mg['coverage_ratio_vs_random'])} | {c1['status']} | "
+                 f"{c3['status']} ({c3['passed_by']}) | {'' if p is None else p} |")
+    j1, j3 = r1["rows"]["coach_gt_random"], r3["rows"]["coach_gt_random"]
+    sk = skipped_groups(r1)
+    for k, t in j1["tests"].items():
+        lines.append(f"| coach > random, {k} | {t['wins']} wins, {t['losses']} losses, {t['ties']} ties, "
+                     f"{sk[k]} groups left out | | p < 0.05 | | p = {t['p']:.4f} {t['status']} | | |")
+    p = pg.get("coach_gt_random")
+    lines.append(f"| joint row | | | all five | | {j1['status']} | {j3['status']} (coverage part by "
+                 f"{j3['coverage_component']['how']}, sign test alone {j3['status_sign_test_alone']}) | "
+                 f"{'' if p is None else p} |")
+    lines.append("")
+    for body in ("coach", "random"):
+        lines.append(f"Per group values, {body}. " + "; ".join(
+            f"{g}: fire {_f(v['fire_given_los'])}, D {_f(v['discrimination_D'])}, aim {_f(v['aim_within_20'])}, "
+            f"kills/ep {_f(v['kills_per_episode'])}, K/D {_f(v['kd'])}, cells {_f(v['coverage'], 1)}"
+            for g, v in r1["per_group"][body].items()))
+        lines.append("")
+    comp2 = companions(gdir, rec)
+    lines.append("Companion readings, never a registered row. " + "; ".join(
+        f"{b}: shots per fire step {_f(comp2[b]['shots_per_fire_step'])}, coverage per life "
+        f"{_f(comp2[b]['coverage_per_life'], 1)} over {comp2[b]['lives']} lives" for b in ("coach", "random"))
+        + f". Fire given a perceived enemy, coach {_f(r1['descriptive']['fire_given_perceived_coach'])}, random "
+        f"{_f(r1['descriptive']['fire_given_perceived_random'])}. Not computed: "
+        + "; ".join(f"{k} ({v})" for k, v in comp2["not_computed"].items()) + ".")
+    lines.append("")
+    lp = launches_per_body(rec)
+    lines.append("Launches per body " + ", ".join(f"{b} {v['launches']}" for b, v in lp.items() if b != "bodies_differ")
+                 + (". The two bodies had different launch histories." if lp.get("bodies_differ") else ".")
+                 + f" Seed sensitivity {sensitivity(gdir, rec)}.")
+    ends: dict[str, int] = {}
+    for e in rec["episodes"]:
+        k = f"{e['arm']} {e.get('done_reason')}"
+        ends[k] = ends.get(k, 0) + 1
+    lines.append("Episode ends " + ", ".join(f"{k} {v}" for k, v in sorted(ends.items())) + ".")
+    faults = []
+    if GAMES[game].trigger and rnd == 0:
+        faults.append("the held trigger of layer 1.0 (TRIGGER-FIX-NOTE.md)")
+    faults += list((preds.get("known_faults") or {}).get(game, []))
+    lines.append("Known faults left in on purpose: " + ("; ".join(faults) if faults else "none recorded") + ".")
+    att = D._attempt_rows(rnd, game)
+    # section 24.3. Every rerun cell individually, with the kind of each failed attempt. A fault is told
+    # from the adapter, the process and the machine, never from an episode's outcome fields.
+    fails: dict[str, list[str]] = {}
+    for a in att:
+        if a.get("result") == "failed":
+            fails.setdefault(a["cell"], []).append(f"attempt {a.get('attempt')} {a.get('kind')}")
+    missing = {m["cell"] for m in rec.get("missing", [])}
+    if fails:
+        lines.append("Cells rerun or missing, one by one: " + "; ".join(
+            f"{c} ({', '.join(k)}){' MISSING' if c in missing else ', rerun on the same seed and recorded'}"
+            for c, k in sorted(fails.items())) + ".")
+    else:
+        lines.append("No cell had a failed attempt.")
+    if rec.get("superseded"):
+        lines.append("Superseded cells, one by one: " + "; ".join(str(x) for x in rec["superseded"]) + ".")
+    own = sorted({x for c in rec.get("state_changes", []) for x in c.get("written_by_game_itself", [])})
+    other = [c for c in rec.get("state_changes", []) if c.get("other")]
+    vol = sheet_games.get(game, {}).get("written_by_game") or {}
+    lines.append("Paths the game itself wrote in its smoke (pin sheet, closure N1): "
+                 + ("; ".join(f"{f}: {len(v.get('files', []))} files in {v.get('dirs', [])}" for f, v in vol.items())
+                    or "none") + f". Changed during the round among them: {', '.join(own[:20]) or 'none'}. "
+                 f"Other state changes: {len(other)}"
+                 + ("" if not other else " (" + "; ".join(f"{c['folder']} {c['on_change']} {c['other'][:5]}"
+                                                        for c in other) + ")") + ".")
+    rd = sorted({d for l in rec.get("launches", []) for d in (l.get("reported_differences") or [])})
+    if rd:
+        lines.append("Unpinned code that differed from the pin sheet at a launch (reported, never VOID, N4): "
+                     + "; ".join(rd) + ".")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def report(rnd: int) -> str:
+    plan = D.load_plan(rnd)
+    preds = load_predictions(rnd)
+    head = [f"# Round {rnd} report", ""]
+    sheet = None
+    if D.pinsheet_path(rnd).exists():
+        sheet = json.loads(D.pinsheet_path(rnd).read_text(encoding="utf-8"))
+        bad = D.check_pins(sheet, plan, rnd)
+        head.append(f"Pin sheet sha256 `{H.sha256_file(D.pinsheet_path(rnd))}`, named at commit `{sheet.get('commit')}`."
+                    + (" Pins equal the pin sheet." if not bad else f" PINS DIFFER: {bad[:5]}"))
+    else:
+        head.append("No pin sheet. This report reads records of a round that was never named.")
+    if preds and sheet and (sheet.get("reported_files") or {}).get("predictions") != (D.text_hashes(D.predictions_path(rnd)) or {}).get("lf"):
+        head.append("The prediction file differs from its pin.")
+    head += ["", "Rules 1 is `ufa/coach/acceptance_rules.json` and rules 3 `ufa/coach/acceptance_rules_v3.json`. No "
+             "walkable denominator is pinned in this round, so the rules 3 verdict equals the rules 1 verdict in every "
+             "game and the driver asserts it. Each body is meant to run in one launch, and every game whose bodies "
+             "had different launch histories says so below.", ""]
+    rows = []
+    for g in plan["games"]:
+        p = D.out_dir(rnd, g) / "episodes.json"
+        if not p.exists():
+            rows.append((g, None, None, f"### {g}\n\nNot run." + (f" Waits: {'; '.join(plan['games'][g]['waits'])}"
+                                                                  if plan["games"][g].get("waits") else "") + "\n"))
+            continue
+        rec = json.loads(p.read_text(encoding="utf-8"))
+        ev = rec.get("evaluation") or D.evaluate_game(rec)
+        rec = dict(rec, evaluation=ev)
+        rows.append((g, rec, ev, game_report(rnd, g, rec, preds, (sheet or {}).get("games") or {})))
+
+    def tally(sel) -> str:
+        n = [r for r in rows if sel(r[0])]
+        done = [r for r in n if r[1] is not None]
+        return (f"accepted under rules 1 {sum(counted(r[1], r[2], 'rules1') for r in done)}, under rules 3 "
+                f"{sum(counted(r[1], r[2], 'rules3') for r in done)}, of them only through the walkable share "
+                f"{sum(bool(r[2]['rules3'].get('accepted_only_by_walkable_share')) for r in done)}, incomplete "
+                f"{sum(r[2]['rules3']['verdict'] == 'INCOMPLETE' for r in done)}, void "
+                f"{sum(bool(r[1].get('void')) for r in done)}, provisional {sum(bool(r[2].get('provisional')) for r in done)}, "
+                f"not run {len(n) - len(done)}, of {len(n)}")
+    head.append(f"All games: {tally(lambda g: True)}.")
+    head.append(f"The 12 held out games: {tally(lambda g: g in HELD_OUT)}.")
+    head.append(f"The other games: {tally(lambda g: g not in HELD_OUT)}.")
+    head.append(f"The parked games: {tally(lambda g: g in PARKED)}.")
+    bs = D.ROUNDS_DOCS / "BREADTH-SAMPLE.json"
+    if bs.exists():
+        names = set(json.loads(bs.read_text(encoding="utf-8")).get("games") or [])
+        head.append(f"The {len(names)} games of the breadth sample: {tally(lambda g: g in names)}.")
+    else:
+        head.append("The breadth sample counts need `rounds/BREADTH-SAMPLE.json` (a list of game names), not supplied.")
+    head.append("Void and provisional games are never counted as accepted. The census reading of 2 in 59 is a census "
+                "reading.")
+    if rnd == 1:
+        rp = D.round_docs(1) / "REPLAY-PROOF.json"
+        head.append("The 44 games Round 1 does not play stand on the replay proof " +
+                    (f"`{rp.name}`." if rp.exists() else "which has not run yet."))
+    head.append("")
+    return "\n".join(head + [r[3] for r in rows])
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m ufa.coach.rounds.report")
+    ap.add_argument("--round", type=int, required=True)
+    a = ap.parse_args(argv)
+    txt = report(a.round)
+    p = D.out_dir(a.round) / "REPORT.md"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(txt, encoding="utf-8")
+    print(txt)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
