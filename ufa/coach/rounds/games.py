@@ -116,8 +116,9 @@ HELD_OUT: frozenset[str] = frozenset({
     "ballpoint_breach", "cube_2_sauerbraten", "dungeon_of_quake", "g_2_slowa_do_ojca_dyr", "ironsight", "last_line",
     "nquake", "openfire", "quest_for_nothing", "system_hazard", "turf_war_taipei", "world_of_padman"})
 #: Section 19.5, the parked games. No development pass and no reviewer time, measured in every round.
+#: Section 26 (P1-5, student decision H50 of 2026-11-15): et_legacy leaves the list before any episode.
 PARKED: frozenset[str] = frozenset({
-    "forest_chung", "rind", "last_line", "xo_beta", "unvanquished", "monstersmash", "black_shades", "et_legacy"})
+    "forest_chung", "rind", "last_line", "xo_beta", "unvanquished", "monstersmash", "black_shades"})
 
 
 def development_refusal(slug: str) -> str | None:

@@ -305,3 +305,162 @@ def manifest_any(path: str, skip_dirs: Iterable[str] = ()) -> dict[str, Any] | N
     if is_guest(c):
         return _guest("manifest_digest", inspect.getsource(manifest_digest), [c, list(skip_dirs)])
     return manifest_digest(c, list(skip_dirs))
+
+
+def state_op(op, folders, snap_root, skip_dirs, skip_suffixes, skip_names, cap_bytes, cap_files):
+    """Section 26, P0-1. Self contained, sent to the guest like ``tree_digest``.
+
+    ``folders`` is a list of [path, mode]. Mode "all" (a home or a prefix) copies every file. Mode
+    "unpinned" (a hook only root, pinned by its tree hash) copies only the files the tree rule skips,
+    because a change anywhere else already voids the game. Directories ``.git``, ``logs`` and ``log`` are
+    never walked, as the manifests do not walk them.
+
+    op "snapshot" writes the copies and ``snapshot.json`` under ``snap_root`` and returns its hash.
+    op "restore" puts back every copied file that differs, removes every file and folder that is not in
+    the snapshot, then walks again and compares. A file that differs and has no copy is unrestorable.
+    op "diff" only compares. Returns a JSON ready dict with ``ok``."""
+    import hashlib as _h
+    import json as _j
+    import os as _os
+    import shutil as _sh
+    never = {".git", "logs", "log"}
+    sd = set(x.lower() for x in skip_dirs) - never
+    ss = tuple(x.lower() for x in skip_suffixes if x.lower() != ".log")
+    sn = set(x.lower() for x in skip_names)
+
+    def walk(root):
+        files, links, dirs = {}, {}, []
+        if _os.path.isfile(root) or _os.path.islink(root):
+            st = _os.lstat(root)
+            return {".": [st.st_size, st.st_mtime_ns]}, {}, []
+        if not _os.path.isdir(root):
+            return None, None, None
+        for dp, dn, fn in _os.walk(root, followlinks=False):
+            dn[:] = [d for d in dn if d.lower() not in never]
+            rel = _os.path.relpath(dp, root).replace(_os.sep, "/")
+            for d in dn:
+                full = _os.path.join(dp, d)
+                r = d if rel == "." else rel + "/" + d
+                if _os.path.islink(full):
+                    links[r] = _os.readlink(full)
+                else:
+                    dirs.append(r)
+            for f in fn:
+                full = _os.path.join(dp, f)
+                r = f if rel == "." else rel + "/" + f
+                try:
+                    st = _os.lstat(full)
+                except OSError:
+                    continue
+                if _os.path.islink(full):
+                    links[r] = _os.readlink(full)
+                else:
+                    files[r] = [st.st_size, st.st_mtime_ns]
+        return files, links, sorted(dirs)
+
+    def unpinned(rel):
+        parts = rel.lower().split("/")
+        return (any(p in sd for p in parts[:-1]) or parts[-1].endswith(ss) or parts[-1] in sn)
+
+    def sha(path):
+        h = _h.sha256()
+        with open(path, "rb") as fh:
+            for b in iter(lambda: fh.read(1 << 20), b""):
+                h.update(b)
+        return h.hexdigest()
+
+    meta_p = _os.path.join(snap_root, "snapshot.json")
+    if op == "snapshot":
+        if _os.path.exists(meta_p):
+            return {"ok": False, "why": "a snapshot exists already, it is never replaced"}
+        meta = {"folders": [], "cap_bytes": cap_bytes, "cap_files": cap_files}
+        total_b = total_n = 0
+        for i, (root, mode) in enumerate(folders):
+            files, links, dirs = walk(root)
+            if files is None:
+                meta["folders"].append({"path": root, "mode": mode, "missing": True})
+                continue
+            copied = {}
+            for rel, (size, _mt) in files.items():
+                if rel == "." or (mode == "unpinned" and not unpinned(rel)):
+                    continue
+                total_b += size
+                total_n += 1
+                if total_b > cap_bytes or total_n > cap_files:
+                    return {"ok": False, "why": "the files the game can write are too many or too large to "
+                                                "snapshot (%d files, %d bytes so far)" % (total_n, total_b)}
+                src = _os.path.join(root, rel)
+                dst = _os.path.join(snap_root, str(i), rel)
+                _os.makedirs(_os.path.dirname(dst), exist_ok=True)
+                _sh.copy2(src, dst)
+                copied[rel] = sha(dst)
+            meta["folders"].append({"path": root, "mode": mode, "files": files, "links": links, "dirs": dirs,
+                                    "copied": copied})
+        _os.makedirs(snap_root, exist_ok=True)
+        with open(meta_p, "w", encoding="utf-8") as fh:
+            _j.dump(meta, fh, sort_keys=True)
+        return {"ok": True, "sha256": sha(meta_p), "copied_files": total_n, "copied_bytes": total_b,
+                "folders": len(folders)}
+    if not _os.path.exists(meta_p):
+        return {"ok": False, "why": "no snapshot"}
+    with open(meta_p, encoding="utf-8") as fh:
+        meta = _j.load(fh)
+    out = {"ok": True, "sha256": sha(meta_p), "restored": [], "removed": [], "unrestorable": [], "mismatch": []}
+    for i, f in enumerate(meta["folders"]):
+        root = f["path"]
+        if f.get("missing"):
+            continue
+        files, links, dirs = walk(root)
+        if files is None:
+            out["unrestorable"].append(root + " is gone")
+            continue
+        if op == "restore":
+            for rel in sorted(set(files) - set(f["files"])):
+                _os.remove(_os.path.join(root, rel))
+                out["removed"].append(root + "/" + rel)
+            for rel in sorted(set(links) - set(f["links"])):
+                _os.remove(_os.path.join(root, rel))
+                out["removed"].append(root + "/" + rel)
+            for rel, want in f["files"].items():
+                if files.get(rel) == want:
+                    continue
+                if rel in f["copied"]:
+                    src = _os.path.join(snap_root, str(i), rel)
+                    if sha(src) != f["copied"][rel]:
+                        out["unrestorable"].append(root + "/" + rel + " (the snapshot copy changed)")
+                        continue
+                    dst = _os.path.join(root, rel)
+                    _os.makedirs(_os.path.dirname(dst) or ".", exist_ok=True)
+                    _sh.copy2(src, dst)
+                    out["restored"].append(root + "/" + rel)
+                else:
+                    out["unrestorable"].append(root + "/" + rel)
+            for rel in sorted(set(dirs) - set(f["dirs"]), key=len, reverse=True):
+                try:
+                    _os.rmdir(_os.path.join(root, rel))
+                    out["removed"].append(root + "/" + rel + "/")
+                except OSError:
+                    pass
+            files, links, dirs = walk(root)
+        for rel in sorted(set(files) | set(f["files"])):
+            if files.get(rel) != f["files"].get(rel):
+                out["mismatch"].append(root + "/" + rel)
+        for rel in sorted(set(links) | set(f["links"])):
+            if links.get(rel) != f["links"].get(rel):
+                out["mismatch"].append(root + "/" + rel + " (link)")
+        for rel in sorted(set(dirs) ^ set(f["dirs"])):
+            out["mismatch"].append(root + "/" + rel + "/")
+    out["ok"] = not out["mismatch"] and not out["unrestorable"]
+    for k in ("restored", "removed", "unrestorable", "mismatch"):
+        out[k + "_count"] = len(out[k])
+        out[k] = out[k][:200]
+    return out
+
+
+def state_any(op, folders, snap_root, cap_bytes=4 * 1024 ** 3, cap_files=200000, timeout=7200.0):
+    """``state_op`` on this machine or, for guest folders and a guest snapshot root, in the guest."""
+    args = [op, [[canon(p), m] for p, m in folders], snap_root, list(TREE_SKIP_DIRS), list(TREE_SKIP_SUFFIXES),
+            list(TREE_SKIP_NAMES), cap_bytes, cap_files]
+    if is_guest(snap_root):
+        return _guest("state_op", inspect.getsource(state_op), args, timeout=timeout)
+    return state_op(*args)
