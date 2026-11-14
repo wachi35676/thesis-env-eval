@@ -54,6 +54,39 @@ NODE_CANDIDATES = [r"C:\Program Files\nodejs\node.exe"]
 FPS = 60.0
 EYE = 1.7
 TARGET_H = 1.2   # torso centre above an enemy pos (feet): torso joint 0.93 m (0.84 at scale 0.9) plus about 0.3 m of torso mesh
+#: Handicap fix of 2026-11-15 (student decision, question 3 of
+#: STUDENT-QUESTIONS-PLAIN-2026-11-14.md, option B). OFF by default. With the launch config key
+#: ``shop_ammo`` set to True, the game's own shop item "ammo" ("Ammo Resupply", lib/game.ts
+#: buy(), 100 credits, refused by the game when the ammunition is already full or the credits
+#: are short) is bought at every between-wave shop, through the same ``config["buy"]`` path the
+#: hook already has. Nothing else changes. With the key absent or False the adapter is the
+#: Round 0 and Round 1 adapter byte for byte: same reset options, same capabilities.
+SHOP_AMMO_KEY = "shop_ammo"
+SHOP_AMMO_ITEM = "ammo"
+HANDICAP_FIXES_VERSION = "handicap-fixes-2026-11-15"
+
+
+def shop_ammo_on(config: Mapping[str, Any] | None) -> bool:
+    """True when the launch config switches the shop ammunition fix on. Only a bool is accepted."""
+    v = (config or {}).get(SHOP_AMMO_KEY, False)
+    if not isinstance(v, bool):
+        raise ValueError(f"{SHOP_AMMO_KEY} must be True or False, got {v!r}")
+    return v
+
+
+def shop_buy_list(config: Mapping[str, Any] | None) -> list[str]:
+    """The list of shop items the hook buys at each wave break, in order.
+
+    Off: exactly ``config["buy"]`` (default empty), as before. On: the ammunition refill is put
+    first, unless the caller's own list already names it, so it is never bought twice per shop
+    (the game would refuse the second one anyway, the ammunition being full).
+    """
+    buy = [str(b) for b in ((config or {}).get("buy") or [])]
+    if shop_ammo_on(config) and SHOP_AMMO_ITEM not in buy:
+        buy.insert(0, SHOP_AMMO_ITEM)
+    return buy
+
+
 ENEMY_NAMES = ["Clot", "Gorefast", "Scrake", "Freshpound", "Bloat", "Crawler", "Husk",
                "Hans Volter", "Siren"]
 
@@ -217,6 +250,7 @@ class AstraFloorAdapter(Adapter):
         self._clock0 = 0.0
         self.config: dict[str, Any] = {}
         self._fix: frozenset[str] = frozenset()
+        self._shop_ammo = False
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -228,6 +262,9 @@ class AstraFloorAdapter(Adapter):
         # publishes extra.reload_active from the hook's ``reloading`` on every step, as
         # ``bug_obs`` already does, so the default observation carries it too.
         self._fix = enabled_groups(config)
+        # Handicap fix of 2026-11-15, key ``shop_ammo`` (see SHOP_AMMO_KEY). Validated here so a
+        # bad value fails at launch, before any game process starts.
+        self._shop_ammo = shop_ammo_on(self.config)
         # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``src_root`` serves another copy of the game tree (the patched or sabotage copy) with the
         # game's own dev server; ``ufa_bugs`` is the single guard list, delivered as the page URL
@@ -334,7 +371,7 @@ class AstraFloorAdapter(Adapter):
                     pass
                 raise TimeoutError(f"game did not boot (window.__ufa missing): {err}")
             time.sleep(0.25)
-        opts = {"difficulty": self.config["difficulty"], "buy": list(self.config["buy"])}
+        opts = {"difficulty": self.config["difficulty"], "buy": shop_buy_list(self.config)}
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.reset({json.dumps(opts)}))"))
         self._steps = 0
         self._tick0 = int(raw["frame"])
@@ -400,6 +437,13 @@ class AstraFloorAdapter(Adapter):
                    "has no effect. self.pos is at the feet; the eye is 1.7 above it. The episode "
                    "ends on death or on victory after the wave 7 boss. Every reset reloads the page. "
                    "actors.los uses the game's own Raycaster against its wall meshes, eye to head."))
+        if getattr(self, "_shop_ammo", False):
+            caps["notes"] += (" Handicap fix shop_ammo is ON: at every between-wave shop the game's "
+                              "own Ammo Resupply (buy('ammo'), 100 credits) is bought before the next "
+                              "wave; the game refuses it when ammunition is full or credits are short.")
+            caps["handicap_fixes"] = {"version": HANDICAP_FIXES_VERSION,
+                                      "keys": {SHOP_AMMO_KEY: True},
+                                      "shop_buy": shop_buy_list(self.config)}
         return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals

@@ -33,6 +33,37 @@ TARGET_HEIGHT = 0.62          # the game puts a monster hit at radius / 2 (HasCo
 # player has. With 0.62 the macro's pitch term atan(1.38 / d) exceeds its 3 degree trigger
 # tolerance at every distance under 26.3 units, where it can never fire.
 AIM_TARGET_HEIGHT = EYE_HEIGHT
+# Handicap repair 2026-11-15 (student answer to plain question 2, option B), launch config key
+# "aim_eye_level", OFF by default. The aim macro (ufa/aim.py) decides the trigger on
+# hypot(yaw error, pitch error) from the eye to actor pos + target_height. This game has no
+# pitch and its hit test is two dimensional (x and z only), so any height difference between
+# the eye and the aim point is a pitch error the agent can never remove. A constant
+# target_height cannot remove it everywhere, because the eye rises up to LEVHEIGHT 6 above
+# the standing 2.0 while levitating (Player::Levitate, src/Winmain.cpp, LEVHEIGHT line 1373).
+# With the key on, every enemy actor publishes the contract's optional per actor key
+# aim_height = eye z minus the actor's pos z, so the aim point is level with the eye on every
+# step and the trigger is decided by yaw alone, as the game's own hit test is. target_height
+# in the capabilities is left alone, so the human-like layer's view test does not change.
+AIM_EYE_LEVEL_KEY = "aim_eye_level"
+_SWITCH_TRUE = {"1", "true", "on", "yes"}
+_SWITCH_FALSE = {"0", "false", "off", "no", ""}
+
+
+def parse_eye_level(config: Mapping[str, Any] | None) -> bool:
+    """The aim_eye_level switch from a launch config. Absent means off (Rounds 0 and 1)."""
+    v = (config or {}).get(AIM_EYE_LEVEL_KEY)
+    if v is None:
+        return False
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)) and v in (0, 1):
+        return bool(v)
+    st = str(v).strip().lower()
+    if st in _SWITCH_TRUE:
+        return True
+    if st in _SWITCH_FALSE:
+        return False
+    raise ValueError(f"{AIM_EYE_LEVEL_KEY}: expected a boolean switch, got {v!r}")
 
 
 class BsereneAdapter(Adapter):
@@ -47,10 +78,12 @@ class BsereneAdapter(Adapter):
         self._prev_pos: list[float] | None = None
         self.config: dict[str, Any] = {}
         self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census
+        self._eye_level = False                    # handicap repair 2026-11-15, off = Rounds 0 and 1
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self._fix = enabled_groups(config)
+        self._eye_level = parse_eye_level(config)
         self.config = {"arena": 1, "difficulty": 100, "max_steps": 0, "port_block": PORT_BLOCK,
                        "connect_timeout": 20.0, **(config or {})}
         if not EXE.exists():
@@ -135,6 +168,11 @@ class BsereneAdapter(Adapter):
                   "Turn is capped at the shipped 0.3 rad/s. look is applied as a yaw rate over the step's "
                   "eight ticks under the same cap, so a look above 2.292 deg per step is realised as 2.292. "
                   "dpitch is ignored. game_time_s is the game's own g_playTime.")
+        if self._eye_level:
+            caps[AIM_EYE_LEVEL_KEY] = {
+                "on": True, "version": "bserene-aim-eye-level-2026-11-15",
+                "basis": "no pitch and a two dimensional hit test (Projectile::HasCollidedWithMonster, "
+                         "x and z only), so enemy actors publish aim_height = eye z - pos z"}
         return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
@@ -170,6 +208,11 @@ class BsereneAdapter(Adapter):
         for e in r["events"]:
             events.append(make_event(e["type"], int(e["tick"]), e["source"] or None,
                                      e["target"] or None, e["amount"], e["detail"] or None))
+        if self._eye_level:
+            eye_z = pos[2] + EYE_HEIGHT          # what ufa/aim.py AimMacro.eye() computes here
+            for a in actors:
+                if a["hostile"]:
+                    a["aim_height"] = eye_z - a["pos"][2]
         reason = r["reason"] or None
         return {
             "tick": int(r["tick"]), "game_time_s": float(r["game_time_s"]),

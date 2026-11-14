@@ -42,6 +42,11 @@ EDGE_CANDIDATES = [
 ]
 FPS = 60.0
 STEP_TIMEOUT_S = 300.0
+# Handicap fix of 2026-11-15 (docs/fps-expansion/coach-v3/handicap-fixes/greywatch.md).
+# Launch config key ``ads_on_aim`` (default off): hold the game's own aim down sights input
+# on every step whose action carries a look, which is the aim macro driving the view.
+ADS_KEY = "ads_on_aim"
+ADS_JS = Path(__file__).resolve().parent / "hook" / "ufa_ads.js"
 
 
 class _Handler(http.server.SimpleHTTPRequestHandler):
@@ -94,6 +99,7 @@ class GreywatchAdapter(Adapter):
         self._steps = 0
         self.config: dict[str, Any] = {}
         self._fix: frozenset[str] = frozenset()
+        self._ads = False
 
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "", "max_steps": 0, "width": 1280, "height": 720,
@@ -101,6 +107,7 @@ class GreywatchAdapter(Adapter):
                        "src_root": None, "ufa_bugs": [], **(config or {})}
         # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
         self._fix = enabled_groups(config)
+        self._ads = bool((config or {}).get(ADS_KEY, False))
         self._manifest = apply_hook.apply()
         # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private built copy (its
         # dist/ folder) instead of the default working copy, which the bug tools never write.
@@ -179,6 +186,8 @@ class GreywatchAdapter(Adapter):
                "sync": bool(self.config.get("sync", True))}
         raw = json.loads(cdp.eval(f"__ufa.boot({json.dumps(opt)})",
                                   timeout=float(self.config["boot_timeout"])))
+        if self._ads:
+            self._wire_ads(cdp)
         self._steps = 0
         self._last = None
         self._last = self._to_canonical(raw)
@@ -193,6 +202,8 @@ class GreywatchAdapter(Adapter):
         a = {"move": action.move, "dyaw": dyaw, "dpitch": dpitch,
              "fire": action.fire, "jump": action.jump, "crouch": action.crouch,
              "reload": action.reload, "use": action.use, "next_weapon": action.next_weapon}
+        if self._ads:
+            a["ads"] = self.ads_wanted(action)
         # A step cannot be retried, so a rare stall is waited out, then fails loudly.
         raw = json.loads(cdp.eval(f"__ufa.step({json.dumps(a)})", timeout=STEP_TIMEOUT_S))
         self._steps += 1
@@ -247,7 +258,30 @@ class GreywatchAdapter(Adapter):
                    "render_every, see ADAPTER.md section 4. ammo_reserve is null, the game has no "
                    "reserve pool. No pickups exist. Grenades and aiming down sights are not in the "
                    "canonical action set."))
+        if self._ads:
+            caps[ADS_KEY] = True
+            caps["notes"] += (" ads_on_aim is on: the game's own aim down sights input is held on "
+                              "every step the aim macro drives the view (a non empty look), released "
+                              "while a bolt is held shut, in a vehicle and while dead. self.fov_deg "
+                              "is the live camera fov and narrows with the sight.")
         return mark_caps(caps, self._fix)
+
+    @staticmethod
+    def ads_wanted(action: Action) -> bool:
+        """``ads_on_aim``: aim down sights on a step whose action carries a look. For the
+        coach and random arms only the aim macro (``ufa/aim.py``) issues a look, the coach
+        turning with discrete turns, so this is the step where the macro has a target and is
+        turning onto it. A policy that issues looks itself (the PPO pilot, ``ufa/pilot``)
+        would aim down sights on every turn, so the key is meant for the coach rounds only."""
+        return action.look is not None
+
+    @staticmethod
+    def _wire_ads(cdp: CDP) -> None:
+        """Install the ADS wrapper of ``hook/ufa_ads.js`` on the booted page. A page whose
+        hook lacks the handles it needs fails loudly rather than running without ADS."""
+        r = cdp.eval(ADS_JS.read_text(encoding="utf-8"), timeout=10)
+        if r != "ok":
+            raise RuntimeError(f"ads_on_aim: wrapper not installed ({r!r})")
 
     def _need(self) -> CDP:
         if self._cdp is None:

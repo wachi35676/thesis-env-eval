@@ -51,6 +51,64 @@ FPS = 60.0
 STAND_EYE = 64 * 0.0254          # PHYS.standEye
 TARGET_H = 1.30                  # measured: game.aimPoint(chest) minus actor pos, standing, 9 bots, 1.29 to 1.31 m
 
+# Opt in armour purchase in the buy period (Round 2 handicap fix, student answer of 2026-11-15 to
+# plain question 3, option B, reworked by the student decision of 2026-11-15 "Buy armour only, keep
+# the pistol"). OFF unless the launch config key ``buy`` lists item ids. Only the shipped shop's
+# ARMOUR entries are accepted: ``kevlar`` (650) and ``helmet`` (kevlar plus helmet, 1000), the
+# EQUIP table of js/weapons.js lines 93 to 97 (kevlar line 94, helmet line 95), sold in the
+# buy menu at js/weapons.js line 104. Start money is 800 (js/game.js line 1038), so in the
+# first round kevlar is affordable and the helmet is not (the game itself refuses it).
+# No weapon id is accepted, so the starting pistol is never dropped or replaced (a weapon buy
+# drops the old one, js/game.js line 604; an armour buy only sets armour, game.js lines 608 and
+# 609). Any other id is refused at launch. The purchase goes through the game's own
+# ``Game.buy(player, id, true)`` (js/game.js lines 591 to 613), the call the shipped menu makes for
+# a human click or digit key (js/hud.js lines 289 to 298), so the game's own checks decide: buy
+# time and buy zone (``mode.canBuy``, game.js line 1106), money (``buyState``, game.js 577 to 590).
+# The purchase is made at the FIRST control step at which the game's own ``canBuy`` holds, before
+# that step's frames run. ``reset`` is untouched, so the reset observation is the unchanged spawn
+# state.
+ARMOUR_ITEMS = ("kevlar", "helmet")
+BUY_VERSION = "sandstorm-buy-armour-2026-11-15"
+
+
+def buy_items(config: Mapping[str, Any] | None) -> list[str]:
+    """The opt in purchase list of the launch config key ``buy``. Absent, None, False or empty
+    means no purchase, the census behaviour. Any id that is not a shipped armour item is refused,
+    weapon ids included, so the starting pistol can never be replaced."""
+    raw = (config or {}).get("buy")
+    if not raw:
+        return []
+    if isinstance(raw, str):
+        raw = [raw]
+    items = [str(b) for b in raw]
+    bad = [b for b in items if b not in ARMOUR_ITEMS]
+    if bad:
+        raise ValueError(f"buy: {bad!r} refused. Only the shipped armour items {ARMOUR_ITEMS} may be "
+                         "bought (student decision 2026-11-15: buy armour only, keep the pistol)")
+    return items
+
+
+def buy_step_expr(step_args: Mapping[str, Any], items: list[str]) -> str:
+    """One page expression for a step while the purchase is pending. If the game's own ``canBuy``
+    holds, each item is bought through ``Game.buy`` with the menu's ``ui`` flag, with the primary
+    and secondary read before and after, and then the hook's own step runs with the same action.
+    If ``canBuy`` does not hold the step is the plain hook step, and ``open`` says whether the
+    buy period can still come (alive, round not over, buy time left)."""
+    return ("(function(){var g=(window.__engine||Engine).game,P=g.player,md=g.mode,out=null,"
+            "can=!g.over&&!!(md&&md.canBuy&&md.canBuy(P));"
+            "if(can){out=[];var ids=" + json.dumps(list(items)) + ";"
+            "for(var i=0;i<ids.length;i++){var id=ids[i],m0=P.money,"
+            "s0=P.inv.secondary?P.inv.secondary.id:null,p0=P.inv.primary?P.inv.primary.id:null,"
+            "st=g.buyState(P,id),ok=g.buy(P,id,true);"
+            "out.push({id:id,ok:!!ok,state_ok:!!st.ok,money_before:m0,money_after:P.money,"
+            "secondary_before:s0,secondary_after:P.inv.secondary?P.inv.secondary.id:null,"
+            "primary_before:p0,primary_after:P.inv.primary?P.inv.primary.id:null,"
+            "armor:P.armor,helmet:!!P.helmet,phase:md.phase});}"
+            "if(HUD.buyOpen)HUD.closeBuy();}"
+            "var open=!g.over&&!!P.alive&&!!(md&&md.buyTimeLeft&&md.buyTimeLeft()>0);"
+            "var s=__ufa.step(" + json.dumps(dict(step_args)) + ");"
+            "return JSON.stringify({raw:s,buy:out,open:open});})()")
+
 
 # =================================================================== CDP over WebSocket
 
@@ -216,6 +274,9 @@ class SandstormClaGoAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self.config: dict[str, Any] = {}
         self._fix: frozenset[str] = frozenset()
+        self._buy: list[str] = []
+        self._buy_pending = False                 # from reset until the first step inside the buy period
+        self.buy_log: list[dict[str, Any]] = []   # this episode's purchases, never in the observation
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -224,6 +285,7 @@ class SandstormClaGoAdapter(Adapter):
                        "size": 5, "skip_freeze": False, "end_on_death": True, "src_root": None,
                        "ufa_bugs": [], **(config or {})}
         self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
+        self._buy = buy_items(config)          # opt in armour purchase, empty = census behaviour
         # ``hook_variant`` (2026-11-07, rulings E4 and E5): absent or None is the default hook
         # (ufa_hook.js in the hook-only copy ``src``), exactly as before. "gates" serves
         # ufa_hook_gates.js from its own hook-only copy ``src-gates``, so it never touches ``src``.
@@ -322,6 +384,9 @@ class SandstormClaGoAdapter(Adapter):
         o = {"seed": int(seed) & 0xFFFFFFFF, "mode": c["mode"], "team": c["team"], "diff": c["diff"],
              "size": int(c["size"]), "skip_freeze": bool(c["skip_freeze"]), "end_on_death": bool(c["end_on_death"])}
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.reset({json.dumps(o)}))", timeout=120))
+        if self._buy:                       # opt in: buy at the first step inside the buy period
+            self._buy_pending = True
+            self.buy_log = []
         self._steps = 0
         obs = self._to_canonical(raw)
         self._last = obs
@@ -336,7 +401,24 @@ class SandstormClaGoAdapter(Adapter):
         a = {"move": action.move, "dyaw": dyaw, "dpitch": dpitch,
              "fire": action.fire, "jump": action.jump, "crouch": action.crouch,
              "reload": action.reload, "use": action.use, "next_weapon": action.next_weapon}
-        raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.step({json.dumps(a)}))"))
+        if self._buy and self._buy_pending:
+            out = json.loads(cdp.eval(buy_step_expr(a, self._buy)))
+            raw = out["raw"]
+            if out["buy"] is not None:
+                for b in out["buy"]:
+                    if (b["secondary_after"] != b["secondary_before"]
+                            or b["primary_after"] != b["primary_before"]):
+                        raise RuntimeError("buy changed a weapon, which the student decision of "
+                                           f"2026-11-15 forbids: {b!r}")
+                    b["step"] = self._steps
+                self.buy_log = list(out["buy"])
+                self._buy_pending = False
+            elif not out["open"]:
+                self.buy_log = [{"id": i, "ok": False, "missed": True, "step": self._steps}
+                                for i in self._buy]
+                self._buy_pending = False
+        else:
+            raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.step({json.dumps(a)}))"))
         self._steps += 1
         obs = self._to_canonical(raw)
         ms = int(self.config.get("max_steps") or 0)
@@ -390,6 +472,16 @@ class SandstormClaGoAdapter(Adapter):
                    "defuse, pickup swap). Audio is disabled. Eye height is reported live in "
                    "extra.eye_height_now. All other combatants are listed every step (los marks the "
                    "visible ones, hostile marks the enemy team)."))
+        if self._buy:
+            caps["buy"] = {"version": BUY_VERSION, "items": list(self._buy),
+                           "when": ("once per episode, at the first control step at which the game's own "
+                                    "canBuy holds, before that step's frames. reset is unchanged"),
+                           "path": "Game.buy(player, id, true), the shipped buy menu's own call",
+                           "weapons": "none bought, the starting pistol is kept"}
+            caps["notes"] = caps["notes"] + (" Opt in config 'buy' " + json.dumps(self._buy) +
+                                             ": the adapter buys these armour items once per episode at the "
+                                             "first step inside the buy period, through the game's own buy "
+                                             "call under its own checks. No weapon is bought.")
         return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals

@@ -86,6 +86,62 @@ WEAPONS = {
 NO_MAGAZINE = frozenset({"knife", "kabar", "syringe", "medkit", "pliers", "ammo_pack",
                          "binoculars", "adrenaline"})
 
+#: handicap fix 2026-11-15 (student decision, ET Legacy row of question 3): the agent may
+#: choose its soldier class through the game's own class selection, the same SetTeam join a
+#: human reaches through the limbo menu or the "team r <class>" console command
+#: (src/game/g_cmds.c Cmd_Team_f line 2226, Cmd_Class_f line 2383; the hook calls SetTeam
+#: in hook/thesis_ctl.c TB_JoinTeam). Names are the game's player classes, in the order of
+#: bg_classes.c (PC_SOLDIER 0 ... PC_COVERTOPS 4). The census medic (class 1) carries one
+#: MP40 magazine and no reserve (bg_classes.c line 75); the soldier carries the MP40 with 30
+#: in the magazine and 60 in reserve (line 49, Thompson for the Allies at line 176).
+CLASS_CHOICE_KEY = "class_choice"
+PLAYER_CLASSES = {"soldier": 0, "medic": 1, "engineer": 2, "fieldops": 3, "covertops": 4}
+CLASS_CHOICE_DEFAULT = "soldier"       # what class_choice: true selects
+CENSUS_CLASS = 1                       # the launch default of agent_class, unchanged
+
+#: layer input fix 2026-11-15 (instrument review C, P0-2, the Stage 3H leak 2 pattern), launch
+#: config key "layer_inputs" (renamed from "layer_live_fov" the same night by orchestrator
+#: ruling, so one key serves every adapter; the old name is refused), OFF by default so Rounds 0 and 1 are untouched. The shipped
+#: client changes the field of view, so a constant FOV_V lets the human-like layer see more
+#: than the camera shows. Source, src/cgame/cg_view.c CG_Zoom (896-978) and CG_CalcFov
+#: (986-1200): a held scoped weapon sets cg.zoomval = Com_Clamp(zoomIn 4, zoomOut 32,
+#: cg_zoomDefaultSniper 20) = 20 (weapon table, src/game/bg_misc.c from line 158, and the
+#: cvar default at src/cgame/cg_cvars.c 351), binoculars with EF_ZOOMING set the same 20, a
+#: manned MG42 or AA gun (PERS_HWEAPON_USE, which the server sets together with
+#: EF_MG42_ACTIVE or EF_AAGUN_ACTIVE, g_cmds.c 4176-4182, g_misc.c 1218 and 1535) and a set
+#: mobile MG (type MG and SET) force 55, a mounted tank (EF_MOUNTEDTANK) forces 75, and a dead
+#: body gets the plain cg_fov 90 (CG_Zoom clears the zoom at health 0, and the overrides need
+#: a first person view, cg_view.c 2641). With the key on the adapter reports that value from
+#: the hook's own "weapon" (ps.weapon) and "eflags" (ps.eFlags) fields, which it already
+#: sends. Two client only quantities are not modelled: the 150 ms binocular zoom transition
+#: (ZOOM_TIME, cgame/cg_local.h 60) and the client side weapon selection lead
+#: (cg.weaponSelect against ps.weapon during a switch). See
+#: docs/fps-expansion/coach-v3/layer-inputs/et_legacy.md.
+LIVE_FOV_KEY = "layer_inputs"          # the one layer input switch shared by every adapter
+LAYER_INPUTS_KEY = LIVE_FOV_KEY
+OLD_LIVE_FOV_KEY = "layer_live_fov"     # first name of the switch, 2026-11-15, now refused
+CG_FOV_DEFAULT = 90.0                    # cg_fov default, src/cgame/cg_cvars.c 353
+ZOOM_SCOPED_DEG = 20.0                   # Com_Clamp(4, 32, cg_zoomDefaultSniper 20)
+HWEAPON_FOV_DEG = 55.0                   # cg_view.c CG_CalcFov, PERS_HWEAPON_USE and MG|SET
+TANK_FOV_DEG = 75.0                      # cg_view.c CG_CalcFov, EF_MOUNTEDTANK
+EF_MG42_ACTIVE, EF_AAGUN_ACTIVE = 0x20, 0x400000     # bg_public.h 731, 758
+EF_MOUNTEDTANK = 0x8000                  # EF_TAGCONNECT, bg_public.h 746-747
+EF_ZOOMING = 0x40000                     # bg_public.h 751
+#: weapon ids of type WEAPON_TYPE_SCOPED (bg_misc.c weaponTable, bg_public.h 893-895)
+SCOPED_WEAPONS = frozenset({40, 41, 42})              # garand_scope, k43_scope, fg42_scope
+#: weapon ids of type WEAPON_TYPE_MG | WEAPON_TYPE_SET (bg_public.h 900 and 905)
+SET_MG_WEAPONS = frozenset({47, 50})                  # mobile_mg42_set, mobile_browning_set
+#: Student decision of 2026-11-15 ("Stay as medic, drop this fix"): the class choice is NOT
+#: used and ET Legacy returns to the parked list. The built code above is kept, off by
+#: default, as evidence; launch refuses any ON value of class_choice while this flag is True.
+#: It is a module constant, not a config key, so no launch config can switch the fix back on.
+#: Only an offline test may lower it.
+CLASS_CHOICE_NOT_USED = True
+CLASS_CHOICE_NOT_USED_MSG = ("the ET Legacy class choice is not used, by student decision of "
+                             "2026-11-15 (\"Stay as medic, drop this fix\"): the agent stays the "
+                             "census medic and ET Legacy is parked again. See "
+                             "docs/fps-expansion/coach-v3/handicap-fixes/et_legacy.md")
+
 CFG = """set g_customConfig ""
 set sv_advert 0
 set sv_pure 0
@@ -147,6 +203,23 @@ class EtLegacyAdapter(Adapter):
                     # reader for it)
                     "rt": RT, "home": None, "ufa_bugs": []}
         self.cfg.update(config or {})
+        # handicap fix 2026-11-15, opt in key class_choice (absent = the census medic, and
+        # self.cfg is then exactly as before). See resolve_agent_class and
+        # docs/fps-expansion/coach-v3/handicap-fixes/et_legacy.md
+        if class_choice_name(config) is not None:
+            if CLASS_CHOICE_NOT_USED:
+                raise ValueError(f"{CLASS_CHOICE_KEY} refused: " + CLASS_CHOICE_NOT_USED_MSG)
+            self.cfg["agent_class"] = resolve_agent_class(config)
+        # 2026-11-15, orchestrator ruling on the auditor's note: the student's "Stay as medic"
+        # decision also covers the older launch key agent_class, so any class other than the
+        # census medic (1) is refused here, before anything starts. Lowered together with
+        # CLASS_CHOICE_NOT_USED only, so the built class choice code stays testable.
+        if CLASS_CHOICE_NOT_USED:
+            ac = self.cfg.get("agent_class", CENSUS_CLASS)
+            # only values whose argv text is exactly the census "1" pass (1.0 would send "1.0")
+            if not ((type(ac) is int and ac == CENSUS_CLASS) or ac == str(CENSUS_CLASS)):
+                raise ValueError(f"agent_class={ac!r} refused: only the census medic "
+                                 f"({CENSUS_CLASS}) is allowed. " + CLASS_CHOICE_NOT_USED_MSG)
         self._fix = enabled_groups(config)
         self._closed = False       # a relaunch must be closable again
         c = self.cfg
@@ -358,6 +431,9 @@ class EtLegacyAdapter(Adapter):
             "crouched": bool(int(src["pmf"]) & PMF_DUCKED) if "pmf" in src else None,
             "fov_deg": FOV_V,
         }
+        if live_fov_on(self.cfg):         # layer input fix 2026-11-15, off by default
+            me["fov_deg"] = fov_v_from_h(live_fov_h(src.get("weapon"), src.get("eflags"),
+                                                    bool(ag.get("alive"))))
         if fix_on(self._fix, "events") and me["weapon"] in NO_MAGAZINE:
             me["ammo_mag"] = me["ammo_reserve"] = None
         actors = []
@@ -490,7 +566,15 @@ class EtLegacyAdapter(Adapter):
 
     # ---------------------------------------------------------------- report
     def capabilities(self) -> dict[str, Any]:
-        return mark_caps(self._capabilities(), self._fix)
+        caps = mark_caps(self._capabilities(), self._fix)
+        choice = class_choice_name(self.cfg)
+        if choice is not None:    # handicap fix 2026-11-15, only stamped when switched on
+            caps[CLASS_CHOICE_KEY] = {"class": choice, "agent_class": PLAYER_CLASSES[choice],
+                                      "path": "stock SetTeam join (g_cmds.c Cmd_Team_f)"}
+        if live_fov_on(self.cfg):  # layer input fix 2026-11-15, only stamped when switched on
+            caps[LIVE_FOV_KEY] = {"source": "cg_view.c CG_Zoom and CG_CalcFov from the hook's "
+                                            "weapon and eflags", "base_fov_h_deg": CG_FOV_DEFAULT}
+        return caps
 
     def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(
@@ -516,6 +600,95 @@ class EtLegacyAdapter(Adapter):
                   "Two episodes inside one process differ, because Omni-bot keeps state over "
                   "map_restart. fov_deg is the client default cg_fov 90 at 4:3, constant; the hook "
                   "does not see zoom. Screenshot uses a spectator client on Xvfb.")
+
+
+def class_choice_name(config: Mapping[str, Any] | None) -> str | None:
+    """The class named by the opt in key ``class_choice``, or None when it is off.
+
+    Off: key absent, None, False, or one of "", "off", "no", "0", "false". On: a class name
+    of PLAYER_CLASSES (case and spaces ignored, "field ops" and "covert ops" accepted), or
+    True / "on" / "yes" / "1" / "true", which select CLASS_CHOICE_DEFAULT (the soldier).
+    Anything else raises ValueError, so a misspelt class never falls back silently.
+    """
+    v = (config or {}).get(CLASS_CHOICE_KEY)
+    if v is None or v is False:
+        return None
+    if v is True:
+        return CLASS_CHOICE_DEFAULT
+    if isinstance(v, str):
+        t = v.strip().lower().replace(" ", "").replace("_", "").replace("-", "")
+        if t in ("", "off", "no", "0", "false"):
+            return None
+        if t in ("on", "yes", "1", "true"):
+            return CLASS_CHOICE_DEFAULT
+        if t in PLAYER_CLASSES:
+            return t
+    raise ValueError(f"{CLASS_CHOICE_KEY}={v!r} is not one of {sorted(PLAYER_CLASSES)} or on/off")
+
+
+def resolve_agent_class(config: Mapping[str, Any] | None) -> int:
+    """The ``thesis_class`` value for this launch.
+
+    With ``class_choice`` off this is exactly the old behaviour: ``agent_class`` from the
+    config, or the census medic (1). With it on it is the chosen class. Giving both keys with
+    different classes raises, so two settings never disagree silently.
+    """
+    cfg = config or {}
+    choice = class_choice_name(cfg)
+    if choice is None:
+        return int(cfg.get("agent_class", CENSUS_CLASS))
+    pc = PLAYER_CLASSES[choice]
+    if "agent_class" in cfg and int(cfg["agent_class"]) != pc:
+        raise ValueError(f"agent_class={cfg['agent_class']!r} disagrees with "
+                         f"{CLASS_CHOICE_KEY}={cfg[CLASS_CHOICE_KEY]!r} (class {pc})")
+    return pc
+
+
+def live_fov_on(config: Mapping[str, Any] | None) -> bool:
+    """The layer_inputs switch. Absent, None, False, 0 or "off" means off (Rounds 0 and 1).
+
+    The switch was first named "layer_live_fov"; a config still carrying that name is refused,
+    so a stale plan can never run with the fix silently off."""
+    if OLD_LIVE_FOV_KEY in (config or {}):
+        raise ValueError(f"{OLD_LIVE_FOV_KEY!r} was renamed to {LIVE_FOV_KEY!r} on 2026-11-15 "
+                         f"(one layer input switch for every adapter); use {LIVE_FOV_KEY!r}")
+    v = (config or {}).get(LIVE_FOV_KEY)
+    if v is None or v is False:
+        return False
+    if v is True:
+        return True
+    if isinstance(v, (int, float)) and v in (0, 1):
+        return bool(v)
+    if isinstance(v, str):
+        t = v.strip().lower()
+        if t in ("", "off", "no", "0", "false"):
+            return False
+        if t in ("on", "yes", "1", "true"):
+            return True
+    raise ValueError(f"{LIVE_FOV_KEY}={v!r} is not on or off")
+
+
+def live_fov_h(weapon: Any, eflags: Any, alive: bool) -> float:
+    """The horizontal field of view a stock client (cg_fov 90) would render for this state,
+    following CG_Zoom and CG_CalcFov in src/cgame/cg_view.c. Steady state values, without the
+    150 ms binocular transition."""
+    if not alive:
+        return CG_FOV_DEFAULT
+    w = int(weapon or 0)
+    ef = int(eflags or 0)
+    fov = CG_FOV_DEFAULT
+    if ef & EF_ZOOMING or w in SCOPED_WEAPONS:
+        fov = ZOOM_SCOPED_DEG
+    if ef & (EF_MG42_ACTIVE | EF_AAGUN_ACTIVE) or w in SET_MG_WEAPONS:
+        fov = HWEAPON_FOV_DEG
+    elif ef & EF_MOUNTEDTANK:
+        fov = TANK_FOV_DEG
+    return fov
+
+
+def fov_v_from_h(fov_h: float) -> float:
+    """Vertical angle at the adapter's 4:3 aspect, as FOV_V is derived from cg_fov 90."""
+    return 2.0 * math.degrees(math.atan(math.tan(math.radians(fov_h) / 2.0) / ASPECT))
 
 
 ADAPTER_CLASS = EtLegacyAdapter
