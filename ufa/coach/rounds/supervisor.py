@@ -204,8 +204,14 @@ class Supervisor:
                     out.append(g)
                 continue
             p = D.out_dir(self.rnd, g) / "episodes.json"
-            if p.exists() and json.loads(p.read_text(encoding="utf-8")).get("finished"):
-                continue
+            if p.exists():
+                rec = json.loads(p.read_text(encoding="utf-8"))
+                if rec.get("finished"):
+                    continue
+                if rec.get("held") and not rec.get("held_ruling"):
+                    # section 28 item 4: a hold read from disk, so it survives a restart of the supervisor
+                    self.s["held"][g] = "held for a ruling (on disk)"
+                    continue
             out.append(g)
         return out
 

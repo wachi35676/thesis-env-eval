@@ -1229,6 +1229,16 @@ def process_gone(inner: Any) -> Any:
     return None
 
 
+def abnormal_death(e: BaseException) -> bool:
+    """Section 28 item 4. An episode the game ended abnormally: a crash the adapter reported, a lost
+    connection or a dead game, or a timeout. Told from the exception only."""
+    if isinstance(e, (GameCrash,)):
+        return True
+    if isinstance(e, (InstrumentFault, OracleKeyInStream, MemoryRefusal, StateNotRestorable, Refused)):
+        return False
+    return failure_kind(e, "episode") in ("game", "timeout")
+
+
 #: Section 26, P1-1, and section 27. Two episodes of one game classed as a crash hold the game for a ruling.
 #: Every crash attempt counts, so one episode cannot be replayed through repeated crashes.
 CRASH_HOLD = 2
@@ -1455,6 +1465,7 @@ class GameRun:
                  bugs_guard: bool = True, manifester=None, state_any=None) -> None:
         self.state_any = state_any
         self.state_host_root = (out_root or OUT_ROOT) / "state-snapshots"
+        self.out_root = out_root or OUT_ROOT
         if game not in plan["games"]:
             raise Refused(f"{game} is not in the round {rnd} plan")
         self.rnd, self.game, self.plan, self.sheet = rnd, game, plan, sheet
@@ -1755,7 +1766,8 @@ class GameRun:
                 raise Refused(f"another run of this game is alive, pid {lk['pid']}", EXIT_BUSY)
         write_json_atomic(lock, {"pid": os.getpid(), "at": now()})
         try:
-            return self._run()
+            with GameLock(self.game, f"run round {self.rnd}", self.out_root):
+                return self._run()
         finally:
             lock.unlink(missing_ok=True)
 
@@ -1836,16 +1848,23 @@ class GameRun:
                                "ep_seed": self.ep_seed(c), "repeat": True, "scored": False, "at": now()}
         try:
             self._state(rec, "before the repeat launch")
-            self._restore(rec, launch_id)
+            if not self._restore(rec, launch_id, for_repeat=True):
+                row.update(result="not done", kind="restore refused before the repeat",
+                           error=str((rec.get("restores") or [{}])[-1].get("why") or "the restore did not reach the snapshot"))
+                rec["repeat"] = row
+                self.add_attempt({"cell": cid, "result": "repeat_not_done", "at": now(), "launch_id": launch_id})
+                self.save(rec)
+                return "done"
             self.ledger({"launch_id": launch_id, "at": now(), "body": c[0], "launch_seed": ls, "repeat": True,
                          "pinsheet_sha256": self.sheet_sha})
             layer, caps, geo, upm = self.launch(rec, ls, launch_id, mem=mem)
             r = self.play(rec, layer, caps, geo, upm, c, launch_id, ls, 0, 1, stream_name=cid)
             row.update(result="recorded", episode=r)
-        except Refused:
-            raise
         except KeyboardInterrupt:
             raise
+        except Refused as e:
+            # section 28 item 6: a refusal inside the repeat never takes the scored cells away
+            row.update(result="not done", kind="refused", error=str(e)[:400])
         except BaseException as e:                               # noqa: BLE001
             row.update(result="failed", kind=failure_kind(e, "episode"), error=f"{type(e).__name__}: {e}"[:400])
         finally:
@@ -1857,11 +1876,11 @@ class GameRun:
         self.log(f"{cid} {row['result']} (a repeat, never scored)")
         return "done"
 
-    def _restore(self, rec: dict[str, Any], launch_id: str) -> None:
+    def _restore(self, rec: dict[str, Any], launch_id: str, for_repeat: bool = False) -> bool:
         """Section 26, P0-1. Every launch, of either body, starts from the game's snapshot. A restore that
         does not reach the snapshot stops the game, which waits as state not restorable."""
         if self.sheet is None:
-            return                     # no pin sheet, no pinned snapshot (the dummy tests); run needs a sheet
+            return True                # no pin sheet, no pinned snapshot (the dummy tests); run needs a sheet
         want = (((self.sheet or {}).get("games") or {}).get(self.game) or {}).get("state_snapshot")
         if not want and state_sides(self.rnd, self.game, self.folders):
             raise Refused(f"{self.game}: the pin sheet holds no state snapshot (section 26)", EXIT_PIN)
@@ -1874,6 +1893,10 @@ class GameRun:
         if want and got != want:
             row["ok"] = False
             row["why"] = f"snapshot hashes {got}, the pin sheet says {want}"
+        if not row["ok"] and for_repeat:
+            row["why"] = row.get("why") or str(r["sides"])[:400]
+            self.save(rec)
+            return False
         if not row["ok"]:
             rec["state_not_restorable"] = row
             self.save(rec)
@@ -1882,11 +1905,16 @@ class GameRun:
                           EXIT_DEFECT)
         write_json_atomic(self.dir / "state-manifest-last.json", self.manifester(self.folders))
         self.save(rec)
+        return True
 
     def _run(self) -> dict[str, Any]:
         rec = self.load()
         if rec.get("void"):
             raise Refused(f"{self.game} is VOID for this coach version and is not run again: {rec['void']}", EXIT_PIN)
+        if rec.get("held") and not rec.get("held_ruling"):
+            # section 28 item 4: the hold survives a restart of the supervisor, of the machine or a manual run
+            raise Refused(f"{self.game} is held for a ruling and is not run again until one is recorded: "
+                          f"{rec['held']['why']}", EXIT_DEFECT)
         if not self.ep_path.exists() and self.ledger_rows():
             raise Refused("the launch ledger names launches of this game but its folder holds no record (P2-8)",
                           EXIT_PIN)
@@ -1981,12 +2009,12 @@ class GameRun:
                     self._close(layer)
                     layer, cur_key = None, None
                     self.mark_missing_if_spent(rec, c)
-                    if isinstance(e, GameCrash):
+                    if abnormal_death(e):
                         cc = rec.setdefault("crash_cells", [])
-                        cc.append(f"{self.cell_id(c)} attempt {attempt}")
+                        cc.append(f"{self.cell_id(c)} attempt {attempt} ({failure_kind(e, 'episode')})")
                         if len(cc) >= CRASH_HOLD:
-                            rec["held"] = {"at": now(), "why": f"{len(cc)} cells classed as a crash {cc}, held for "
-                                                               "a ruling before any further rerun (section 26)"}
+                            rec["held"] = {"at": now(), "why": f"{len(cc)} abnormal game deaths {cc}, held for "
+                                                               "a ruling before any further rerun (sections 26 and 28)"}
                             self.save(rec)
                             raise Refused(rec["held"]["why"], EXIT_DEFECT) from e
                     if isinstance(e, StateNotRestorable):
@@ -2115,7 +2143,13 @@ def process_exit_state(inner: Any) -> dict[str, Any]:
     return out
 
 
-def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path | None = None,
+def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path | None = None, **kw: Any) -> dict[str, Any]:
+    """The smoke under the game lock of section 28 item 7."""
+    with GameLock(game, f"smoke round {rnd}", out_root):
+        return _smoke_game(rnd, game, plan, out_root=out_root, **kw)
+
+
+def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path | None = None,
                adapter_factory: Callable[[], Any] | None = None, memory=None, check_machine: bool = True,
                hasher=H.hash_any, bugs_guard: bool = True, steps: int = SMOKE_STEPS,
                manifester=None, ledger: Path | None = None, state_any=None) -> dict[str, Any]:
@@ -2340,6 +2374,46 @@ def smoke_status_lines(rnd: int, root: Path | None = None) -> list[str]:
     head = [f"round {rnd} smoke: {counts['passed']} passed, {counts['failed']} failed, {counts['none']} not yet, "
             f"{counts['waits']} waiting" + (f", CIRCUIT BREAKER TRIPPED ({br})" if br.exists() else "")]
     return head + lines
+
+
+class GameLock:
+    """Section 28 item 7. One rounds job (any round, smoke or run) restores or launches a given game at a
+    time. The lock is a file created exclusively under ``<out>/locks``. A lock whose process is gone is
+    taken over and the takeover is recorded."""
+
+    def __init__(self, game: str, what: str, root: Path | None = None) -> None:
+        self.path = (root or OUT_ROOT) / "locks" / f"{game}.lock.json"
+        self.what = what
+        self.took_over: Any = None
+
+    def __enter__(self) -> "GameLock":
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        for _ in range(2):
+            try:
+                fd = os.open(str(self.path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                try:
+                    lk = json.loads(self.path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    lk = {}
+                if lk.get("pid") and int(lk["pid"]) != os.getpid() and _pid_alive(int(lk["pid"])):
+                    raise Refused(f"another rounds job holds this game ({lk.get('what')}, pid {lk['pid']}, since "
+                                  f"{lk.get('at')}), section 28", EXIT_BUSY)
+                self.took_over = lk
+                self.path.unlink(missing_ok=True)
+                continue
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump({"pid": os.getpid(), "what": self.what, "at": now(), "took_over": self.took_over}, f)
+            return self
+        raise Refused(f"the game lock {self.path} could not be taken", EXIT_BUSY)
+
+    def __exit__(self, *exc: Any) -> None:
+        try:
+            lk = json.loads(self.path.read_text(encoding="utf-8"))
+            if int(lk.get("pid") or 0) == os.getpid():
+                self.path.unlink(missing_ok=True)
+        except (OSError, ValueError):
+            pass
 
 
 def _pid_alive(pid: int) -> bool:

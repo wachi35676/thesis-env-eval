@@ -141,8 +141,13 @@ def margins(ev: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def counted(rec: Mapping[str, Any], ev: Mapping[str, Any], rules: str) -> bool:
-    """P1-8. A void or provisional game is never counted as accepted."""
-    return ev[rules]["verdict"] == "ACCEPTED" and not rec.get("void") and not ev.get("provisional")
+    """P1-8 and section 28 item 5. A held, void, provisional, incomplete or not restorable game is never
+    counted as accepted."""
+    if rec.get("void") or rec.get("held") or rec.get("state_not_restorable") or ev.get("provisional"):
+        return False
+    if not (ev.get("completeness") or {}).get("complete", True):
+        return False
+    return ev[rules]["verdict"] == "ACCEPTED"
 
 
 def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str, Any],
@@ -335,6 +340,21 @@ def report(rnd: int) -> str:
              "had different launch histories says so below.", ""]
     rows = []
     diags: dict[str, Any] = {}
+    lkp = D.ROUNDS_DOCS / "LIFE-KIND.json"
+    lkg = (json.loads(lkp.read_text(encoding="utf-8")).get("games") if lkp.exists() else {}) or {}
+
+    def life_of(g: str) -> str:
+        return lkg.get(g) or G.life_kind(g)
+    homes = sorted(g for g, gp in plan["games"].items()
+                   if any(f["on_change"] == "void" and not str(f.get("why", "")).startswith("hook only root")
+                          for f in D.state_folders(gp)))
+    head.append(f"Games that name a home or a prefix, whose written files there are restored before every launch: "
+                f"{len(homes)} of {len(plan['games'])} ({', '.join(homes) or 'none'}). For every other game only its "
+                "hook only root is restored, and what a game writes to a default profile folder is not seen "
+                "(section 26.1 item 7). The snapshot is taken once per round, after the earlier launches of other "
+                "work, so a Round 1 snapshot holds what Round 0's last launch left. Both points are the same for the "
+                "coach and the random body, so they do not bias a round, but they weaken a comparison of Round 0 "
+                "with Round 1 (section 28).")
     for g in plan["games"]:
         p = D.out_dir(rnd, g) / "episodes.json"
         if not p.exists():
@@ -345,7 +365,7 @@ def report(rnd: int) -> str:
         ev = rec.get("evaluation") or D.evaluate_game(rec)
         rec = dict(rec, evaluation=ev)
         gdir = D.out_dir(rnd, g)
-        diag = {"limits": G.limits_in_force(g, gdir, rec), "life": G.life_kind(g),
+        diag = {"limits": G.limits_in_force(g, gdir, rec), "life": life_of(g),
                 "respawn_seen": G.observed_respawn(gdir, rec)}
         diags[g] = diag
         rows.append((g, rec, ev, game_report(rnd, g, rec, preds, (sheet or {}).get("games") or {}, diag)))
@@ -377,7 +397,8 @@ def report(rnd: int) -> str:
     head.append(f"The 12 held out games: {tally(lambda g: g in HELD_OUT)}.")
     head.append(f"The other games: {tally(lambda g: g not in HELD_OUT)}.")
     head.append(f"The parked games: {tally(lambda g: g in PARKED)}.")
-    kinds = G.life_kinds(plan["games"])
+    lk = D.ROUNDS_DOCS / "LIFE-KIND.json"
+    kinds = (json.loads(lk.read_text(encoding="utf-8")).get("games") if lk.exists() else None) or G.life_kinds(plan["games"])
     head.append(f"One life games, by the static list of section 27: {tally(lambda g: kinds[g] == 'one life')}.")
     head.append(f"Respawn games: {tally(lambda g: kinds[g] == 'respawn')}.")
     head.append(f"Games with the limits shown in force: {tally(lambda g: (diags.get(g) or {}).get('limits', {}).get('state') == 'limits shown in force')}.")
