@@ -722,6 +722,18 @@ def smoke_carries(sr: Mapping[str, Any], game: str, plan: Mapping[str, Any], roo
     return bad
 
 
+def prediction_of_record(rnd: int, root: Path = REPO) -> dict[str, Any]:
+    """Section 26, P1-3. The committed blob of the prediction file is the prediction of record of the
+    round. The report scores it from git, whatever the file on disk says later, and the words first draft
+    in the file do not apply to the pinned blob."""
+    path = rel(predictions_path(rnd))
+    b = git("rev-parse", f"HEAD:{path}", cwd=root)
+    return {"path": path, "git_blob": b.stdout.strip() if b.returncode == 0 else None,
+            "lf_sha256": (text_hashes(predictions_path(rnd)) or {}).get("lf"),
+            "note": "this pinned blob is the prediction of record of the round, the source field's words "
+                    "first draft do not apply to it, and a later edit of the file is ignored and reported"}
+
+
 def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
                verify: Callable[[int], dict[str, Any]] | None = None, write: bool = True,
                tree_check: Callable[[], list[str]] | None = None, smoke_required: bool = True,
@@ -760,7 +772,9 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
                 why.append("no smoke of this game from the worktree (section 23, P0-1)")
             else:
                 if not sr.get("passed"):
-                    why.append(f"its smoke failed ({sr.get('error')}), fix it or set it waiting (P0-1)")
+                    kind = ("no verdict, state not restorable" if sr.get("state_not_restorable")
+                            else "no verdict, did not open")
+                    why.append(f"{kind} (section 26): its smoke failed ({sr.get('error')})")
                 else:
                     carry = smoke_carries(sr, g, plan)
                     if carry:
@@ -770,6 +784,10 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
                                                        "build_identity_exposed", "state_changes", "episodes")}
                 # closure N1: what the game itself wrote during its no op smoke, per folder
                 pin["written_by_game"] = sr.get("written_by_game") or {}
+                # section 26, P0-1: the snapshot every launch is restored to, and what a normal end looks like
+                pin["state_snapshot"] = sr.get("state_snapshot") or {}
+                pin["normal_end_in_smoke"] = sorted({str(e.get("done_reason")) for x in sr.get("launches") or []
+                                                     for e in x.get("episodes") or []})
         if why:
             waiting[g] = {"waits": why, **pin}
         else:
@@ -781,6 +799,7 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
         raise Refused(f"name refused: the hook only root of {changed} hashes differently from its record")
     sheet = {"round": rnd, "written": now(), "registration": rel(REGISTRATION), "commit": head_commit(),
              "files": current_pins(plan, rnd), "reported_files": reported_pins(rnd), "raw_hashes": raw_hashes(),
+             "prediction_of_record": prediction_of_record(rnd),
              "tree_rule": H.TREE_RULE,
              "out_root": str(OUT_ROOT), "eol": eol_report(), "games": games, "waiting": waiting,
              "note": "Committed before the round's first episode. A game under waiting is not run. A mismatch "
@@ -1182,13 +1201,21 @@ class RecordingLayer:
 
 
 def crash_report(r: Mapping[str, Any], errors: list[Any], inner: Any) -> str | None:
-    """Why an episode is an abnormal end of the game, told from what the adapter reports and from
-    the game process, never from the episode's numbers. None for a normal end."""
+    """Why an episode is an abnormal end of the game, told from what the adapter reports, never from
+    the episode's numbers. None for a normal end. Section 26 (P1-1): an episode that answered every step
+    it asked for and ended with a reason that is not a crash reason (the step cap gives None) is a normal
+    end even when the game process is gone afterwards. ``process_exited_after_normal_end`` says so and the
+    run starts a new launch for the next cell, which is not an attempt."""
     if str(r.get("done_reason") or "") in CRASH_REASONS:
         return f"the adapter ended the episode with reason {r.get('done_reason')!r}"
     game_err = [e for e in errors if str(e.get("source")) == "game"]
     if game_err:
         return f"the adapter reported {len(game_err)} error event(s) from the game, first {game_err[0]}"
+    return None
+
+
+def process_gone(inner: Any) -> Any:
+    """The exit code of the first adapter process handle that has exited, else None."""
     for a in ("_proc", "_pop", "proc", "_process"):
         p = getattr(inner, a, None)
         poll = getattr(p, "poll", None)
@@ -1198,8 +1225,12 @@ def crash_report(r: Mapping[str, Any], errors: list[Any], inner: Any) -> str | N
             except Exception:                                    # noqa: BLE001
                 rc = None
             if rc is not None:
-                return f"the game process {a} has exited with code {rc}"
+                return rc
     return None
+
+
+#: Section 26, P1-1. Two cells of one game classed as a crash hold the game for a ruling.
+CRASH_HOLD = 2
 
 
 # ====================================================================== bodies
@@ -1320,6 +1351,50 @@ def state_folders(gp: Mapping[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+#: Section 26, P0-1. Where the snapshot of a game's writable state lives, per round, on each side.
+STATE_HOST_ROOT = OUT_ROOT / "state-snapshots"
+STATE_GUEST_ROOT = "/root/ufa-coach-v3-state"
+
+
+class StateNotRestorable(RuntimeError):
+    """Section 26. The game's written state could not be put back to its snapshot."""
+
+
+def state_sides(rnd: int, game: str, folders: list[dict[str, Any]],
+                host_root: Path | None = None) -> dict[str, tuple[str, list[list[str]]]]:
+    """The VOID kind state folders of a game, by side, each with its snapshot root and its mode. A hook only
+    root is pinned by its tree hash, so only what the tree rule skips is copied ("unpinned"). A home or a
+    prefix is copied whole ("all")."""
+    out: dict[str, tuple[str, list[list[str]]]] = {}
+    for f in folders:
+        if f["on_change"] != "void":
+            continue
+        side = "guest" if H.is_guest(f["path"]) else "host"
+        root = (f"{STATE_GUEST_ROOT}/round{rnd}/{game}" if side == "guest"
+                else str((host_root or STATE_HOST_ROOT) / f"round{rnd}" / game))
+        mode = "unpinned" if str(f.get("why", "")).startswith("hook only root") else "all"
+        out.setdefault(side, (root, []))[1].append([f["path"], mode])
+    return out
+
+
+def state_call(rnd: int, game: str, folders: list[dict[str, Any]], op: str, state_any=None,
+               host_root: Path | None = None) -> dict[str, Any]:
+    """Run one state operation on every side. ``ok`` only when every side says ok."""
+    fn = state_any or H.state_any
+    sides = {}
+    for side, (root, fl) in state_sides(rnd, game, folders, host_root).items():
+        r = fn(op, fl, root)
+        sides[side] = r if r is not None else {"ok": False, "why": f"the {side} state operation did not answer"}
+    return {"op": op, "at": now(), "ok": all(v.get("ok") for v in sides.values()), "sides": sides}
+
+
+def snapshot_exists(rnd: int, game: str, folders: list[dict[str, Any]], state_any=None,
+                    host_root: Path | None = None) -> bool:
+    fn = state_any or H.state_any
+    return all((fn("diff", fl, root) or {}).get("why") != "no snapshot"
+               for root, fl in state_sides(rnd, game, folders, host_root).values())
+
+
 def manifests(folders: list[dict[str, Any]], skip_dirs: tuple[str, ...] = ("logs", "log")) -> dict[str, Any]:
     """A manifest per folder, path, size and modified time of every file. Log folders inside a hook root
     are left out, a game writes them on every run."""
@@ -1373,7 +1448,9 @@ class GameRun:
                  out_root: Path | None = None, adapter_factory: Callable[[], Any] | None = None,
                  memory: Callable[..., dict[str, Any]] | None = None, log: Callable[[str], None] | None = None,
                  check_machine: bool = True, hasher=H.hash_any, max_steps: int | None = None,
-                 bugs_guard: bool = True, manifester=None) -> None:
+                 bugs_guard: bool = True, manifester=None, state_any=None) -> None:
+        self.state_any = state_any
+        self.state_host_root = (out_root or OUT_ROOT) / "state-snapshots"
         if game not in plan["games"]:
             raise Refused(f"{game} is not in the round {rnd} plan")
         self.rnd, self.game, self.plan, self.sheet = rnd, game, plan, sheet
@@ -1650,6 +1727,9 @@ class GameRun:
         why = crash_report(r, proxy.error_events, getattr(layer, "inner", None))
         if why:
             raise GameCrash(why)
+        gone = process_gone(getattr(layer, "inner", None))
+        if gone is not None:
+            r["process_exited_after_normal_end"] = gone
         r.update(arm=body_name, body=body_name, group=g, episode=k, launch_seed=launch_seed, launch_id=launch_id,
                  attempt=attempt, position_in_launch=position, pinsheet_sha256=self.sheet_sha,
                  error_events=proxy.error_events, stream=sp.relative_to(self.dir).as_posix(), stream_rows=w.n,
@@ -1723,6 +1803,32 @@ class GameRun:
                                     f"(closure N1): {other[:5]}")
         write_json_atomic(last_p, now_m)
 
+    def _restore(self, rec: dict[str, Any], launch_id: str) -> None:
+        """Section 26, P0-1. Every launch, of either body, starts from the game's snapshot. A restore that
+        does not reach the snapshot stops the game, which waits as state not restorable."""
+        if self.sheet is None:
+            return                     # no pin sheet, no pinned snapshot (the dummy tests); run needs a sheet
+        want = (((self.sheet or {}).get("games") or {}).get(self.game) or {}).get("state_snapshot")
+        if not want and state_sides(self.rnd, self.game, self.folders):
+            raise Refused(f"{self.game}: the pin sheet holds no state snapshot (section 26)", EXIT_PIN)
+        r = state_call(self.rnd, self.game, self.folders, "restore", self.state_any, self.state_host_root)
+        got = {k: v.get("sha256") for k, v in r["sides"].items()}
+        row = {"launch_id": launch_id, "at": r["at"], "ok": r["ok"], "snapshot": got,
+               "restored": {k: v.get("restored_count") for k, v in r["sides"].items()},
+               "removed": {k: v.get("removed_count") for k, v in r["sides"].items()}}
+        rec.setdefault("restores", []).append(row)
+        if want and got != want:
+            row["ok"] = False
+            row["why"] = f"snapshot hashes {got}, the pin sheet says {want}"
+        if not row["ok"]:
+            rec["state_not_restorable"] = row
+            self.save(rec)
+            raise Refused(f"{self.game}: the written state could not be restored before launch {launch_id} "
+                          f"(section 26, no verdict, state not restorable): {row.get('why') or r['sides']}",
+                          EXIT_DEFECT)
+        write_json_atomic(self.dir / "state-manifest-last.json", self.manifester(self.folders))
+        self.save(rec)
+
     def _run(self) -> dict[str, Any]:
         rec = self.load()
         if rec.get("void"):
@@ -1778,6 +1884,7 @@ class GameRun:
                         self.save(rec)
                         return rec
                     self._state(rec, "before a launch")
+                    self._restore(rec, launch_id)
                     self.add_attempt({"cell": self.cell_id(c), "attempt": attempt,
                                       "result": "launch_started", "launch_id": launch_id, "at": now()})
                     self.ledger({"launch_id": launch_id, "at": now(), "body": c[0], "launch_seed": ls,
@@ -1820,6 +1927,17 @@ class GameRun:
                     self._close(layer)
                     layer, cur_key = None, None
                     self.mark_missing_if_spent(rec, c)
+                    if isinstance(e, GameCrash):
+                        cc = rec.setdefault("crash_cells", [])
+                        if self.cell_id(c) not in cc:
+                            cc.append(self.cell_id(c))
+                        if len(cc) >= CRASH_HOLD:
+                            rec["held"] = {"at": now(), "why": f"{len(cc)} cells classed as a crash {cc}, held for "
+                                                               "a ruling before any further rerun (section 26)"}
+                            self.save(rec)
+                            raise Refused(rec["held"]["why"], EXIT_DEFECT) from e
+                    if isinstance(e, StateNotRestorable):
+                        raise Refused(f"{self.game}: {e}", EXIT_DEFECT) from e
                     self.save(rec)
                     todo = self.pending(rec)
                     continue
@@ -1831,6 +1949,12 @@ class GameRun:
                                   "result": "recorded", "at": now(), "launch_id": cur_launch})
                 self.log(f"{self.cell_id(c)} recorded, {r['steps']} steps, done {r['done_reason']}, {r['wall_s']} s")
                 if self.gp["launch_mode"] == "episode":
+                    self._close(layer)
+                    layer, cur_key = None, None
+                elif r.get("process_exited_after_normal_end") is not None:
+                    # section 26, P1-1: the game ended its process at a normal end, the next cell relaunches
+                    rec.setdefault("process_exits_after_normal_end", []).append(
+                        {"cell": self.cell_id(c), "code": r["process_exited_after_normal_end"], "at": now()})
                     self._close(layer)
                     layer, cur_key = None, None
                 todo = self.pending(rec)
@@ -1936,7 +2060,7 @@ def process_exit_state(inner: Any) -> dict[str, Any]:
 def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path | None = None,
                adapter_factory: Callable[[], Any] | None = None, memory=None, check_machine: bool = True,
                hasher=H.hash_any, bugs_guard: bool = True, steps: int = SMOKE_STEPS,
-               manifester=None, ledger: Path | None = None) -> dict[str, Any]:
+               manifester=None, ledger: Path | None = None, state_any=None) -> dict[str, Any]:
     """Section 23 P0-1 and section 24 (closure N2, N5). The same launch path as ``run``: settings,
     layer, guards, the RecordingLayer proxy and ``acceptance.run_episode``, with a no op body in place
     of the coach and the random body. Two episodes of at most ``steps`` control steps in ONE launch,
@@ -1954,7 +2078,11 @@ def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path |
         raise Refused(f"{game} waits and is not smoked: {gp['waits']}")
     smoke_plan = dict(plan, games={game: dict(gp)})
     gr = GameRun(rnd, game, smoke_plan, None, out_root=out_root, adapter_factory=adapter_factory, memory=memory,
-                 check_machine=False, hasher=hasher, bugs_guard=bugs_guard, manifester=manifester)
+                 check_machine=False, hasher=hasher, bugs_guard=bugs_guard, manifester=manifester,
+                 state_any=state_any)
+    retry = smoke_retry_problems(rnd, game, plan, out_root, hasher)
+    if retry:
+        raise Refused(f"{game}: a new smoke is not allowed (section 26, P1-4): " + "; ".join(retry), EXIT_REFUSED)
     if check_machine:
         bad = machine_problems(game, processes())
         if bad:
@@ -1977,66 +2105,118 @@ def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path |
                            "trees_before": {p: (hasher(p) or {}).get("sha256") for p in trees},
                            "state_before": gr.manifester(gr.folders)}
     rec: dict[str, Any] = {"launches": []}
-    layer = None
     scratch = d / f"scratch-stream-{attempt}.jsonl.gz"
-    try:
-        mem = gr.preflight()
-        res["memory"] = dict(mem)
+    res["launches"] = []
+
+    def one_launch(n: int, seeds: list[int]) -> None:
+        """One smoke launch with ``len(seeds)`` no op episodes. Fills ``res`` and raises on a fault."""
+        layer = None
+        lrow: dict[str, Any] = {"launch": n, "episodes": [], "clean_exit": False}
+        res["launches"].append(lrow)
         try:
-            layer, caps, geo, upm = gr.launch(rec, launch_seed, f"smoke-{launch_seed}", mem=mem)
-        except Exception as e:                                   # noqa: BLE001
-            res["launch_failure"] = failure_kind(e, "launch") == "launch"
-            raise
-        res["launched"] = True
-        res["build_identity_exposed"] = bool(rec["launches"][-1].get("build_identity_exposed"))
-        inner = getattr(layer, "inner", None)
-        for k, ep_seed in enumerate(ep_seeds):
-            w = StreamWriter(scratch, {"game": game, "smoke": True, "ep_seed": ep_seed})
-            proxy = RecordingLayer(layer, w, beat=lambda t, k=k: gr.beat(phase="smoke", episode=k, step=t),
-                                   check=STREAM_CHECKS.get(game))
+            mem = gr.preflight()
+            lrow["memory"] = dict(mem)
             try:
-                r = A.run_episode(proxy, NoOpBody(), ep_seed, int(steps), geo, upm, None)
-                proxy.finish()
-            finally:
-                w.close()
-            why = crash_report(r, proxy.error_events, inner)
-            ep = {"episode": k, "ep_seed": ep_seed, "steps": proxy._t, "done_reason": r.get("done_reason"),
-                  "error_events": proxy.error_events, "process_exit_state": process_exit_state(inner),
-                  "stream_rows": w.n, "crash": why}
-            res["episodes"].append(ep)
-            res["steps_answered"] += proxy._t
-            if k == 0:
-                res["first_observation"] = w.n >= 1
-            scratch.unlink(missing_ok=True)                   # the stream is discarded after the checks
-            if why:
-                raise GameCrash(why)
+                layer, caps, geo, upm = gr.launch(rec, launch_seed, f"smoke-{launch_seed}-{n}", mem=mem)
+            except Exception as e:                               # noqa: BLE001
+                res["launch_failure"] = n == 1 and failure_kind(e, "launch") == "launch"
+                raise
+            if n == 1:
+                res["launched"] = True
+                res["build_identity_exposed"] = bool(rec["launches"][-1].get("build_identity_exposed"))
+            inner = getattr(layer, "inner", None)
+            for k, ep_seed in enumerate(seeds):
+                w = StreamWriter(scratch, {"game": game, "smoke": True, "ep_seed": ep_seed})
+                proxy = RecordingLayer(layer, w, beat=lambda t, k=k: gr.beat(phase="smoke", launch=n, episode=k,
+                                                                              step=t),
+                                       check=STREAM_CHECKS.get(game))
+                try:
+                    r = A.run_episode(proxy, NoOpBody(), ep_seed, int(steps), geo, upm, None)
+                    proxy.finish()
+                finally:
+                    w.close()
+                why = crash_report(r, proxy.error_events, inner)
+                ep = {"launch": n, "episode": k, "ep_seed": ep_seed, "steps": proxy._t,
+                      "done_reason": r.get("done_reason"), "error_events": proxy.error_events,
+                      "process_exit_state": process_exit_state(inner), "stream_rows": w.n, "crash": why,
+                      "normal_end": why is None}
+                lrow["episodes"].append(ep)
+                if n == 1:
+                    res["episodes"].append(ep)
+                    if k == 0:
+                        res["first_observation"] = w.n >= 1
+                res["steps_answered"] += proxy._t
+                scratch.unlink(missing_ok=True)               # the stream is discarded after the checks
+                if why:
+                    raise GameCrash(why)
+        finally:
+            scratch.unlink(missing_ok=True)
+            if layer is not None:
+                try:
+                    layer.close()
+                    lrow["clean_exit"] = True
+                except Exception as e:                           # noqa: BLE001
+                    res["error"] = res["error"] or f"close failed: {type(e).__name__}: {e}"
+                lrow["process_exit_state_after_close"] = process_exit_state(getattr(layer, "inner", None))
+
+    def after(n: int) -> list[str]:
+        m = gr.manifester(gr.folders)
+        ch = manifest_changes(res["state_before"], m, gr.folders)
+        res.setdefault("state_changes_per_launch", {})[str(n)] = ch
+        rs = state_call(rnd, game, gr.folders, "restore", state_any, gr.state_host_root)
+        res.setdefault("restores", []).append(dict(rs, after_launch=n))
+        if not rs["ok"]:
+            raise StateNotRestorable(f"the restore after smoke launch {n} did not reach the snapshot: {rs['sides']}")
+        return sorted(f"{c['path']}::{x}" for c in ch for k in ("changed", "added", "removed") for x in c.get(k) or [])
+
+    try:
+        # section 26, P0-1: the snapshot is taken once, before the game's first launch, and never replaced
+        if snapshot_exists(rnd, game, gr.folders, state_any, gr.state_host_root):
+            pre = state_call(rnd, game, gr.folders, "restore", state_any, gr.state_host_root)
+            pre["kind"] = "restore to the snapshot of an earlier smoke"
+        else:
+            pre = state_call(rnd, game, gr.folders, "snapshot", state_any, gr.state_host_root)
+        res["state_snapshot_step"] = pre
+        if not pre["ok"]:
+            res["state_not_restorable"] = True
+            raise StateNotRestorable(f"no usable snapshot of the written state: {pre['sides']}")
+        res["state_snapshot"] = {k: v.get("sha256") for k, v in pre["sides"].items()}
+        res["state_before"] = gr.manifester(gr.folders)
+        one_launch(1, ep_seeds)
+        w1 = after(1)
+        one_launch(2, ep_seeds[:1])
+        w2 = after(2)
+        res["written_set_launch_1"], res["written_set_launch_2"] = w1, w2
+        res["restore_reproduces"] = w1 == w2
+        if w1 != w2:
+            res["state_not_restorable"] = True
+            res["error"] = res["error"] or ("after a restore the second launch wrote another set of paths "
+                                            f"(section 26): only in 1 {sorted(set(w1) - set(w2))[:10]}, only in 2 "
+                                            f"{sorted(set(w2) - set(w1))[:10]}")
     except MemoryRefusal as e:
         res["error"] = f"memory guard refusal before launch: {e}"
     except Refused as e:
         res["error"] = f"refused: {e}"
+    except StateNotRestorable as e:
+        res["state_not_restorable"] = True
+        res["error"] = f"state not restorable: {e}"
     except Exception as e:                                       # noqa: BLE001
         res["error"] = f"{type(e).__name__}: {e}"
-    finally:
-        scratch.unlink(missing_ok=True)
-        if layer is not None:
-            try:
-                layer.close()
-                res["clean_exit"] = True
-            except Exception as e:                               # noqa: BLE001
-                res["error"] = res["error"] or f"close failed: {type(e).__name__}: {e}"
-            res["process_exit_state_after_close"] = process_exit_state(getattr(layer, "inner", None))
+    res["clean_exit"] = bool(res["launches"]) and all(x["clean_exit"] for x in res["launches"])
     res["trees_after"] = {p: (hasher(p) or {}).get("sha256") for p in trees}
     res["state_after"] = gr.manifester(gr.folders)
-    res["state_changes"] = manifest_changes(res["state_before"], res["state_after"], gr.folders)
-    res["written_by_game"] = volatile_from_smoke(res["state_changes"])
+    ch1 = (res.get("state_changes_per_launch") or {}).get("1") or []
+    res["state_changes"] = ch1
+    res["written_by_game"] = volatile_from_smoke(ch1)
     res["trees_unchanged"] = res["trees_before"] == res["trees_after"]
-    nw = [c for c in res["state_changes"] if H.canon(c["path"]) in SMOKE_NO_WRITE.get(game, ())
+    nw = [c for c in ch1 if H.canon(c["path"]) in SMOKE_NO_WRITE.get(game, ())
           and (c.get("changed") or c.get("added") or c.get("removed"))]
     if nw:
         res["error"] = res["error"] or (f"the game wrote in a root it must not write (section 25), "
                                         f"{[(c['path'], (c.get('changed') or []) + (c.get('added') or [])) for c in nw]}")
     res["passed"] = bool(res["launched"] and res["first_observation"] and len(res["episodes"]) == 2
-                         and all(e["steps"] >= 1 and not e["crash"] for e in res["episodes"])
+                         and len(res["launches"]) == 2 and res.get("restore_reproduces")
+                         and all(e["steps"] >= 1 and not e["crash"] for x in res["launches"] for e in x["episodes"])
                          and res["clean_exit"] and res["trees_unchanged"] and not res["error"])
     name = f"smoke-{attempt:03d}.json"
     write_json_atomic(d / name, res)
@@ -2046,6 +2226,37 @@ def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path |
     append_smoke_ledger(rnd, game, res, ledger or SEED_LEDGER)
     (d / "heartbeat.json").unlink(missing_ok=True)
     return res
+
+
+def smoke_retry_problems(rnd: int, game: str, plan: Mapping[str, Any], root: Path | None = None,
+                         hasher=H.hash_any) -> list[str]:
+    """Section 26, P1-4. A game whose newest smoke failed may be smoked again only after a change of
+    machine state or environment. Its adapter, its hook only trees, its settings and plan rows and every
+    measurement path file must be as they were at the failed smoke. Empty when a new smoke is allowed."""
+    last = latest_smoke(rnd, game, root)
+    if last is None or last.get("passed"):
+        return []
+    bad = list(smoke_carries(last, game, plan))
+    now_trees = {p: (hasher(p) or {}).get("sha256") for p in last.get("trees_before") or {}}
+    if now_trees != (last.get("trees_before") or {}):
+        bad.append("a hook only tree differs from the failed smoke")
+    return bad
+
+
+def no_verdict(rnd: int, plan: Mapping[str, Any], root: Path | None = None) -> dict[str, str]:
+    """Section 26, P1-4. The games with no smoke verdict yet or none possible, with their category."""
+    out = {}
+    for g, gp in plan["games"].items():
+        if gp.get("waits"):
+            out[g] = "waiting"
+            continue
+        sr = latest_smoke(rnd, g, root)
+        if sr is None:
+            out[g] = "not started for a machine reason" if NEEDS_SCREEN.get(g) else "not smoked yet"
+        elif not sr.get("passed"):
+            out[g] = ("no verdict, state not restorable" if sr.get("state_not_restorable")
+                      else "no verdict, did not open")
+    return out
 
 
 def smoke_status_lines(rnd: int, root: Path | None = None) -> list[str]:

@@ -32,8 +32,19 @@ def _f(x: Any, nd: int = 3) -> str:
     return str(x)
 
 
-def load_predictions(rnd: int) -> dict[str, Any]:
+def load_predictions(rnd: int, sheet: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Section 26, P1-3. With a pin sheet the predictions are read from the git blob the sheet pins, never
+    from the file on disk. ``_changed_after_naming`` says when the file on disk differs."""
     p = D.predictions_path(rnd)
+    rec = (sheet or {}).get("prediction_of_record") or {}
+    if rec.get("git_blob"):
+        r = D.git("cat-file", "-p", rec["git_blob"])
+        if r.returncode != 0:
+            return {"_error": f"the pinned prediction blob {rec['git_blob']} cannot be read"}
+        out = json.loads(r.stdout)
+        disk = (D.text_hashes(p) or {}).get("lf")
+        out["_changed_after_naming"] = disk != rec.get("lf_sha256")
+        return out
     if not p.exists():
         return {}
     return json.loads(p.read_text(encoding="utf-8"))
@@ -234,6 +245,19 @@ def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str,
     own = sorted({x for c in rec.get("state_changes", []) for x in c.get("written_by_game_itself", [])})
     other = [c for c in rec.get("state_changes", []) if c.get("other")]
     vol = sheet_games.get(game, {}).get("written_by_game") or {}
+    rs = rec.get("restores") or []
+    lines.append(f"State restored before every launch to snapshot {sheet_games.get(game, {}).get('state_snapshot')}: "
+                 f"{len(rs)} restores, {sum(1 for x in rs if x.get('ok'))} reached it, files put back "
+                 f"{sum(sum((x.get('restored') or {}).values()) for x in rs)}, files removed "
+                 f"{sum(sum((x.get('removed') or {}).values()) for x in rs)} (section 26).")
+    pe = rec.get("process_exits_after_normal_end") or []
+    per_body: dict[str, int] = {}
+    for x in pe:
+        b = x["cell"].split("_g")[0]
+        per_body[b] = per_body.get(b, 0) + 1
+    lines.append(f"Game process gone after a normal end, per body: {per_body or 'none'}. Cells classed as a crash: "
+                 f"{', '.join(rec.get('crash_cells') or []) or 'none'}"
+                 + (f". HELD for a ruling: {rec['held']['why']}" if rec.get("held") else "") + ".")
     lines.append("Paths the game itself wrote in its smoke (pin sheet, closure N1): "
                  + ("; ".join(f"{f}: {len(v.get('files', []))} files in {v.get('dirs', [])}" for f, v in vol.items())
                     or "none") + f". Changed during the round among them: {', '.join(own[:20]) or 'none'}. "
@@ -250,11 +274,19 @@ def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str,
 
 def report(rnd: int) -> str:
     plan = D.load_plan(rnd)
-    preds = load_predictions(rnd)
     head = [f"# Round {rnd} report", ""]
     sheet = None
     if D.pinsheet_path(rnd).exists():
         sheet = json.loads(D.pinsheet_path(rnd).read_text(encoding="utf-8"))
+    preds = load_predictions(rnd, sheet)
+    if preds.get("_changed_after_naming"):
+        head.append("**The prediction file changed after naming.** The predictions are scored from the blob the "
+                    "pin sheet names.")
+    nv = D.no_verdict(rnd, plan)
+    head.append(f"Games: {len(plan['games'])} of {len(plan['games'])} in this round. No verdict: "
+                + ("; ".join(f"{g} ({k})" for g, k in sorted(nv.items())) or "none")
+                + ". A game without a verdict is never counted as accepted and never left out of the count.")
+    if D.pinsheet_path(rnd).exists():
         bad = D.check_pins(sheet, plan, rnd)
         head.append(f"Pin sheet sha256 `{H.sha256_file(D.pinsheet_path(rnd))}`, named at commit `{sheet.get('commit')}`."
                     + (" Pins equal the pin sheet." if not bad else f" PINS DIFFER: {bad[:5]}"))
@@ -287,6 +319,20 @@ def report(rnd: int) -> str:
                 f"{sum(r[2]['rules3']['verdict'] == 'INCOMPLETE' for r in done)}, void "
                 f"{sum(bool(r[1].get('void')) for r in done)}, provisional {sum(bool(r[2].get('provisional')) for r in done)}, "
                 f"not run {len(n) - len(done)}, of {len(n)}")
+    run_nv = {}
+    for g, rec, ev, _t in rows:
+        if rec is None:
+            run_nv[g] = nv.get(g, "not run")
+        elif rec.get("void"):
+            run_nv[g] = "void"
+        elif rec.get("state_not_restorable"):
+            run_nv[g] = "no verdict, state not restorable"
+        elif rec.get("held"):
+            run_nv[g] = "held for a ruling (crash cells)"
+        elif ev["rules3"]["verdict"] == "INCOMPLETE":
+            run_nv[g] = "incomplete"
+    head.append(f"No verdict in the round, of {len(rows)}: " + ("; ".join(f"{g} ({k})" for g, k in sorted(run_nv.items()))
+                                                                 or "none") + ".")
     head.append(f"All games: {tally(lambda g: True)}.")
     head.append(f"The 12 held out games: {tally(lambda g: g in HELD_OUT)}.")
     head.append(f"The other games: {tally(lambda g: g not in HELD_OUT)}.")
