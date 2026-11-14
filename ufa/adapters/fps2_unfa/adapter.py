@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import (PITCH_DEG, TURN_DEG, Action, make_event, validate_obs, wrap_deg)
 
@@ -37,6 +38,23 @@ def _c(v: list[float]) -> list[float]:
     return [float(v[0]), float(-v[2]), float(v[1])]
 
 
+def _pickup_kind(name: str) -> str:
+    """adapter_fixes: the game's own pickup scene, from the node name the hook sends.
+
+    Test01.tscn instances ``HealthPickup.tscn`` as HealthPickup, HealthPickup2 and
+    HealthPickup3 (contents ``{"health": HealthSize}``) and the generic ``Pickup.tscn`` as
+    Pickup and Pickup2 (empty ``contents`` in Pickup.gd). Trailing digits are Godot's
+    duplicate suffix, so they are stripped."""
+    return str(name).rstrip("0123456789") or str(name)
+
+
+def items_from_pickups(pickups: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """adapter_fixes group items: ``extra.items`` rows from the hook's ``pickups`` list
+    (name, active, Godot position), in the hook's own scene order."""
+    return [item_row(k["name"], _pickup_kind(k["name"]), _c(k["pos"]), bool(k["active"]))
+            for k in (pickups or [])]
+
+
 class Fps2UnfaAdapter(Adapter):
     name = "fps2_unfa"
     tier = "T1"
@@ -52,9 +70,11 @@ class Fps2UnfaAdapter(Adapter):
         self._steps = 0
         self._eye_height: float | None = None
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter_fixes groups, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self.config = {"render": False, "max_steps": 0, "connect_timeout": 60.0,
                        "resolution": "1280x720", "log_path": None, "game_root": None,
                        "ufa_bugs": [], **(config or {})}
@@ -161,7 +181,9 @@ class Fps2UnfaAdapter(Adapter):
         # the blaster fires once per mouse button press event (Player.gd _input), so the
         # aim macro must release between shots
         caps["fire_release"] = True
-        return caps
+        if fix_on(self._fix, "items"):
+            caps["obs"]["extra.items"] = "authoritative"   # hook pickups: name, active, position
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _recent_shooter(self, victim: str) -> str | None:
@@ -242,8 +264,13 @@ class Fps2UnfaAdapter(Adapter):
             for k in raw.get("pickups", []):
                 pk = prev_pk.get(k["name"])
                 if pk is not None and pk["active"] and not k["active"]:
+                    kind = "health"
+                    if fix_on(self._fix, "events"):
+                        # adapter_fixes events: only HealthPickup nodes hold health, the
+                        # generic Pickup nodes have empty contents (Pickup.gd)
+                        kind = "health" if _pickup_kind(k["name"]) == "HealthPickup" else "pickup"
                     events.append(make_event("pickup", tick, source="self", target=k["name"],
-                                             detail={"kind": "health"}))
+                                             detail={"kind": kind}))
             prev_alive_enemies = sum(1 for e in prev.get("enemies", []) if e["alive"])
             alive_enemies = sum(1 for e in raw.get("enemies", []) if e["alive"])
             if prev_alive_enemies > 0 and alive_enemies == 0:
@@ -277,6 +304,8 @@ class Fps2UnfaAdapter(Adapter):
                                    "tick": h.get("tick")} for h in hits],
                       "effects_freed": raw.get("culled")},
         }
+        if fix_on(self._fix, "items"):
+            obs["extra"]["items"] = items_from_pickups(raw.get("pickups"))
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)
             if probs:

@@ -36,6 +36,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
@@ -184,6 +185,21 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+def _fix_team_kill(e: dict[str, Any]) -> dict[str, Any]:
+    """Adapter fix group ``events`` (coach review 2026-11-14, I7). The hook marks the agent's kill
+    of a team mate with ``detail.team_kill`` and its damage to one with ``detail.team_hit`` and
+    ``detail.friendly_fire``, while the meter and the training reward read ``detail.friendly`` on a
+    kill. The flag is copied to ``detail.friendly`` so a team kill counts as a friendly kill.
+    Sources are already ``self`` and are not changed."""
+    d = e.get("detail")
+    if not isinstance(d, dict) or e.get("source") != "self":
+        return e
+    if (e["type"] == "kill" and d.get("team_kill") is True) or \
+            (e["type"] in ("hit", "damage_dealt") and (d.get("team_hit") or d.get("friendly_fire"))):
+        return {**e, "detail": {**d, "friendly": True}}
+    return e
+
+
 # =================================================================== adapter
 
 class SandstormClaGoAdapter(Adapter):
@@ -199,6 +215,7 @@ class SandstormClaGoAdapter(Adapter):
         self._steps = 0
         self._last: dict[str, Any] | None = None
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -206,6 +223,7 @@ class SandstormClaGoAdapter(Adapter):
                        "log_path": None, "mode": "comp", "team": "CT", "diff": "normal",
                        "size": 5, "skip_freeze": False, "end_on_death": True, "src_root": None,
                        "ufa_bugs": [], **(config or {})}
+        self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
         # ``hook_variant`` (2026-11-07, rulings E4 and E5): absent or None is the default hook
         # (ufa_hook.js in the hook-only copy ``src``), exactly as before. "gates" serves
         # ufa_hook_gates.js from its own hook-only copy ``src-gates``, so it never touches ``src``.
@@ -348,7 +366,7 @@ class SandstormClaGoAdapter(Adapter):
             self._httpd = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -372,6 +390,7 @@ class SandstormClaGoAdapter(Adapter):
                    "defuse, pickup swap). Audio is disabled. Eye height is reported live in "
                    "extra.eye_height_now. All other combatants are listed every step (los marks the "
                    "visible ones, hostile marks the enemy team)."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:
@@ -404,6 +423,8 @@ class SandstormClaGoAdapter(Adapter):
                 det["pos"] = [float(bx), float(-bz), float(by)]
             events.append(make_event(ev["type"], int(ev["frame"]), ev.get("source"), ev.get("target"),
                                      None if ev.get("amount") is None else float(ev["amount"]), det))
+        if fix_on(self._fix, "events"):
+            events = [_fix_team_kill(e) for e in events]
         # Floor weapons (the game's own drop list, C4 excluded), NOT claimed as extra.items:
         # this game has no item respawn (no PKR mechanic), and a dropped pistol swap would
         # put the generic coach's collect rule in an endless swap loop, so the list stays an

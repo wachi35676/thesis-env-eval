@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, win_to_wsl_path)
 from ufa.contract import Action, make_event, wrap_deg
@@ -116,10 +117,12 @@ class NazizombiesPortableAdapter(Adapter):
         self._svtime0: float | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "nzp_warehouse", "max_steps": 0, "connect_timeout": 60.0, **(config or {})}
+        self._fix = enabled_groups(config)
         if not BINARY.exists():
             raise RuntimeError(f"run python ufa/adapters/{self.name}/hook/apply.py apply ({BINARY})")
         _wait_memory()
@@ -234,13 +237,17 @@ class NazizombiesPortableAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
+        return mark_caps(self._capabilities(), self._fix)
+
+    def _capabilities(self) -> dict[str, Any]:
         A = "authoritative"
         caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use", "next_weapon"],
             obs={"self.pos": A, "self.yaw_deg": A, "self.pitch_deg": A, "self.vel": A, "self.hp": A,
                  "self.weapon": A, "self.ammo_mag": A, "self.ammo_reserve": A, "self.alive": A,
-                 "self.crouched": A, "self.fov_deg": A, "actors": A, "actors.los": A, "events": "derived"},
+                 "self.crouched": A, "self.fov_deg": A, "actors": A, "actors.los": A, "events": "derived",
+                 **({"extra.items": A} if fix_on(self._fix, "items") else {})},
             speed="lockstep", determinism="expected", headless=True, look=True,
             target_height=TARGET_HEIGHT,
             units="game_units", units_per_m=32.0, fov_deg=True, los=True,
@@ -520,8 +527,34 @@ class NazizombiesPortableAdapter(Adapter):
                       "eye_height_now": None if not me else float(me["view_ofs"][2]),   # above self.pos, as the layer adds it
                       "interactables": raw.get("it"), "units": "quake", "control_step": self._steps,
                       "frames_per_step": TICKS_PER_STEP,
-                      "fire_needs_release": wid_now in SEMI_AUTO},
+                      "fire_needs_release": wid_now in SEMI_AUTO,
+                      **({"items": self.buy_rows(raw)} if fix_on(self._fix, "items") else {})},
         }
+
+    @staticmethod
+    def buy_rows(raw: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """adapter fix "items" (coach review nazi_zombies_portable F3): the wall weapon buys as
+        contract 1.3 ``extra.items`` rows, read from the bridge's interactables list ``it`` (one
+        ``[ent, class, x, y, z, solid, state, cost, health]`` per entity, already sent every step).
+        Only class ``buy_weapon`` is listed, the trigger that WallWeapon_TouchTrigger serves
+        (wall_weapon.qc); its ``weapon_wall`` chalk shares the trigger's position and is left out.
+        id is the entity number, kind the classname, cost the entity's own cost field. available
+        is the game's own test, the player's points not below the cost (the buy is refused below
+        it, wall_weapon.qc ``other.points < wcost``), and null when the bridge sends no cost or no
+        body. The QuakeC scales the cost by game_modifier_cost_multiplier and asks a different
+        price for ammunition of a weapon already held; neither reaches the bridge, so available
+        uses the entity cost as sent."""
+        me = raw.get("me") or {}
+        pts = me.get("points") if me else None
+        rows = []
+        for t in raw.get("it") or []:
+            if not isinstance(t, (list, tuple)) or len(t) < 8 or t[1] != "buy_weapon":
+                continue
+            cost = float(t[7])
+            avail = None if cost < 0 or not isinstance(pts, (int, float)) else float(pts) >= cost
+            rows.append(item_row(int(t[0]), "buy_weapon", (t[2], t[3], t[4]), avail,
+                                 cost=None if cost < 0 else cost))
+        return rows
 
 
 ADAPTER_CLASS = NazizombiesPortableAdapter

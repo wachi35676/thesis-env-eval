@@ -35,6 +35,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
@@ -215,6 +216,7 @@ class AstraFloorAdapter(Adapter):
         self._tick0 = 0
         self._clock0 = 0.0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -222,6 +224,10 @@ class AstraFloorAdapter(Adapter):
                        "boot_timeout": 240.0, "gl": "swiftshader", "log_dir": str(WORK / "logs"),
                        "src_root": None, "ufa_bugs": [], "port_block": None, "bug_obs": False,
                        **(config or {})}
+        # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default. ``events``
+        # publishes extra.reload_active from the hook's ``reloading`` on every step, as
+        # ``bug_obs`` already does, so the default observation carries it too.
+        self._fix = enabled_groups(config)
         # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``src_root`` serves another copy of the game tree (the patched or sabotage copy) with the
         # game's own dev server; ``ufa_bugs`` is the single guard list, delivered as the page URL
@@ -373,10 +379,10 @@ class AstraFloorAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "reload", "use", "next_weapon"],
-            obs={**({"extra.reload_active": "authoritative"} if self.config.get("bug_obs") else {}), "self.pos": "authoritative", "self.yaw_deg": "authoritative",
+            obs={**({"extra.reload_active": "authoritative"} if (self.config.get("bug_obs") or fix_on(self._fix, "events")) else {}), "self.pos": "authoritative", "self.yaw_deg": "authoritative",
                  "self.pitch_deg": "authoritative", "self.vel": "authoritative",
                  "self.hp": "authoritative", "self.armor": "authoritative",
                  "self.weapon": "authoritative",
@@ -394,6 +400,7 @@ class AstraFloorAdapter(Adapter):
                    "has no effect. self.pos is at the feet; the eye is 1.7 above it. The episode "
                    "ends on death or on victory after the wave 7 boss. Every reset reloads the page. "
                    "actors.los uses the game's own Raycaster against its wall meshes, eye to head."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:
@@ -429,7 +436,7 @@ class AstraFloorAdapter(Adapter):
                                      ev.get("detail")))
         done = mode in ("dead", "won")
         reason = {"dead": "death", "won": "victory"}.get(mode)
-        return {
+        obs = {
             "tick": fr, "game_time_s": float(raw["clock"]) - self._clock0,
             "self": {"pos": [float(x3), float(-z3), float(y3)],
                      "yaw_deg": wrap_deg(90.0 + math.degrees(raw["yaw"])),
@@ -451,6 +458,9 @@ class AstraFloorAdapter(Adapter):
                       "fire_needs_release": bool(raw.get("fireNeedsRelease")),
                       "page_errors": raw["errors"]},
         }
+        if fix_on(self._fix, "events") and not self.config.get("bug_obs"):
+            obs["extra"]["reload_active"] = bool(raw["reloading"])
+        return obs
 
     # ------------------------------------------------------------------ optional
     def screenshot(self, path: str | os.PathLike[str]) -> bool:

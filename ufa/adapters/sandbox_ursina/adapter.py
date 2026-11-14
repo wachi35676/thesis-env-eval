@@ -20,6 +20,7 @@ from typing import Any, Mapping
 
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, validate_obs
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 
 HERE = Path(__file__).resolve().parent
 WORK_ROOT = Path(r"D:\fps-slr\adapters\work\R26578")
@@ -29,6 +30,15 @@ MEMGUARD = Path(r"D:\fps-slr\adapters\memguard.ps1")
 
 #: assigned block (assign/R26578.json); the driver listens on one port inside it
 PORT_BLOCK = (41100, 41119)
+
+#: Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+#: events. The hook labels every loss of player health an enemy bullet, because the caller
+#: frame it inspects is always ursina's Entity.__setattr__ (ADAPTER.md section 9). The game
+#: takes exactly 5 health for a fall off the map (player.py line 274, maps.py line 55) and an
+#: enemy bullet takes Enemy.damage, 1 or 2 (enemy.py lines 18 and 78, guns.py line 262), one
+#: setter call each. So a damage_taken of exactly 5 is the fall, read from the amount the hook
+#: already sends, and a death in the same step as that fall is the fall's death.
+FALL_DAMAGE = 5.0
 
 
 class SandboxUrsinaAdapter(Adapter):
@@ -41,11 +51,13 @@ class SandboxUrsinaAdapter(Adapter):
         self._ch: JsonLineChannel | None = None
         self._last: dict[str, Any] | None = None
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"port_block": PORT_BLOCK, "connect_timeout": 120.0, "size": "1280x720",
                        "memguard": True, "log_path": None, **(config or {})}
+        self._fix = enabled_groups(config)
         if self.config["memguard"] and MEMGUARD.exists():
             rc = subprocess.run(["powershell", "-NoProfile", "-File", str(MEMGUARD)],
                                 capture_output=True, text=True).returncode
@@ -108,7 +120,7 @@ class SandboxUrsinaAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative", "self.pitch_deg": "authoritative",
@@ -126,6 +138,7 @@ class SandboxUrsinaAdapter(Adapter):
                   "(about metres for the 1x1.3 player cube, scale unconfirmed). No ammo, armour, crouch, "
                   "reload or use in this game. Player bullets are hit-scan-like projectiles aimed by the "
                   "game's own mouse-hover logic, so hits land a few steps after the shot.")
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
@@ -141,6 +154,8 @@ class SandboxUrsinaAdapter(Adapter):
             probs = validate_obs(raw)
             if probs:
                 raise ValueError("non-canonical obs: " + "; ".join(probs[:5]))
+        if fix_on(self._fix, "events"):
+            relabel_fall_damage(raw.get("events") or [])
         return raw
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
@@ -151,6 +166,32 @@ class SandboxUrsinaAdapter(Adapter):
             return bool(reply.get("ok"))
         except Exception:
             return False
+
+
+def relabel_fall_damage(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Give a fall its own label, in place: source world, self_damage true, cause fall.
+
+    Only events of this step are read. A damage_taken of exactly FALL_DAMAGE is the fall
+    penalty (no enemy deals 5). A death in a step that holds such a fall is labelled the same.
+    Every other event is left exactly as the hook sent it."""
+    fell = False
+    for e in events:
+        if e.get("type") == "damage_taken" and e.get("amount") == FALL_DAMAGE:
+            fell = True
+            e["source"] = "world"
+            d = e.get("detail")
+            d = dict(d) if isinstance(d, dict) else {}
+            d.update({"self_damage": True, "cause": "fall", "relabelled": "adapter_fixes"})
+            e["detail"] = d
+    if fell:
+        for e in events:
+            if e.get("type") == "death":
+                e["source"] = "world"
+                d = e.get("detail")
+                d = dict(d) if isinstance(d, dict) else {}
+                d.update({"self_damage": True, "relabelled": "adapter_fixes"})
+                e["detail"] = d
+    return events
 
 
 ADAPTER_CLASS = SandboxUrsinaAdapter

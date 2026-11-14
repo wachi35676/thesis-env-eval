@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, validate_obs
 
@@ -26,6 +27,10 @@ UID = "R62059"
 WORK = Path(r"D:\fps-slr\adapters\work\R62059")
 PLAYWRIGHT = Path(r"D:\fps-slr\games\R26664-dust-corridor\src\node_modules\playwright-core")
 PORT_BLOCK = (40500, 40520)          # assignment 40500..40519
+#: Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+#: Adapter fixes group scale_estimate: the estimate, its source line and its plausibility
+#: check live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
+FOOT_EYE_UNITS = 0.27
 
 
 def _ensure_site() -> Path:
@@ -45,11 +50,13 @@ class ForestChungAdapter(Adapter):
         self._ch: JsonLineChannel | None = None
         self._info: dict[str, Any] = {}
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"channel": "msedge", "boot_timeout": 240.0, "node": "node",
                        "log_path": str(WORK / "driver.log"), "site_root": None, "driver_path": None,
                        "ufa_bugs": [], **(config or {})}
+        self._fix = enabled_groups(config)
         site = _ensure_site()
         # Bug tools (ufa/bugs, rollout 2026-11-08). ``site_root`` serves a private copy of the game
         # (hook-only, patched or sabotage) instead of the default working copy, which the bug tools
@@ -109,7 +116,9 @@ class ForestChungAdapter(Adapter):
                  "self.ammo_mag": "absent", "self.ammo_reserve": "absent", "self.crouched": "absent",
                  "actors": "authoritative", "actors.los": "derived", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units",
+            units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=float(self._info.get("eyeHeight") or 0.27), aspect=aspect,
             look=True, target_height=0.25,
             notes=("Headless Edge, lockstep: 4 calls of the game tick() per step on a virtual "
@@ -117,7 +126,7 @@ class ForestChungAdapter(Adapter):
                    "and kill events are derived from skeletonvie[] changes. los is a terrain ray "
                    "built on the game getterrainheight2; trees and rocks do not block it."))
         caps["fire_release"] = True   # sword and axe: one keydown is one swing
-        return caps
+        return apply_scale_estimate(mark_caps(caps, self._fix), "forest_chung", self._fix)
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         try:

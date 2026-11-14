@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, win_to_wsl_path)
 from ufa.contract import Action, make_event, wrap_deg
@@ -44,6 +45,32 @@ NEXT_WEAPON_IMPULSE = 10
 #: Quake items bit -> weapon name (QuakeC defs.qc IT_*)
 WEAPONS = {1: "shotgun", 2: "super_shotgun", 4: "nailgun", 8: "super_nailgun",
            16: "grenade_launcher", 32: "rocket_launcher", 64: "lightning", 4096: "axe"}
+#: the hook's ammo array order (shells, nails, rockets, cells), defs.qc ammo_* fields
+AMMO_NAMES = ("shells", "nails", "rockets", "cells")
+#: IT_SHELLS..IT_CELLS name only the current weapon's ammo type (the hook masks them too)
+AMMO_TYPE_BITS = 0xF00
+#: IT_ARMOR1..IT_ARMOR3 and IT_SUPERHEALTH (defs.qc), named by the armor and health rows
+ARMOR_HEALTH_BITS = 8192 | 16384 | 32768 | 65536
+
+
+def pickup_kinds(prev: Mapping[str, Any] | None, now: Mapping[str, Any] | None) -> list[str]:
+    """adapter fix "events": what a pickup event was, from the step's change in the player
+    fields the hook already sends (items bits, the ammo array, health, armor). The hook names
+    no kind (its detail is null). Plain words derived from defs.qc names, in a fixed order."""
+    if not prev or not now:
+        return []
+    gained = int(now.get("items") or 0) & ~int(prev.get("items") or 0) & ~AMMO_TYPE_BITS
+    kinds = ["weapon_" + name for bit, name in sorted(WEAPONS.items()) if gained & bit]
+    if float(now.get("armor") or 0) > float(prev.get("armor") or 0):
+        kinds.append("armor")
+    if float(now.get("health") or 0) > float(prev.get("health") or 0):
+        kinds.append("health")
+    for name, a, b in zip(AMMO_NAMES, prev.get("ammo") or [], now.get("ammo") or []):
+        if float(b) > float(a):
+            kinds.append("ammo_" + name)
+    if gained & ~sum(WEAPONS) & ~ARMOR_HEALTH_BITS:
+        kinds.append("item")
+    return kinds
 
 
 def _mem_free_gb() -> float:
@@ -79,6 +106,8 @@ class AudioQuakeAdapter(Adapter):
         self._t0 = 0.0
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
+        self._fx_prev: dict[str, Any] | None = None   # the last raw player fields, for pickup kinds
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -86,6 +115,7 @@ class AudioQuakeAdapter(Adapter):
                        "mode": "deathmatch 1; coop 0; teamplay 0; maxclients 8; "
                                "fraglimit 0; timelimit 0",
                        "connect_timeout": 60.0, "render": False, **(config or {})}
+        self._fix = enabled_groups(config)
         if not BINARY.exists():
             raise RuntimeError(f"hooked binary missing: run python ufa/adapters/audioquake/hook/apply.py apply ({BINARY})")
         # Ruling H20 (2), 2026-11-10: config "engine" (a WSL path) selects a private engine build, the
@@ -146,6 +176,7 @@ class AudioQuakeAdapter(Adapter):
         self._steps = 0
         self._last_self = None
         self._last_eye = None
+        self._fx_prev = None
         self._t0 = float(raw["sv_time"])       # game_time_s counts from the reset observation
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, None, "self", None,
@@ -187,6 +218,9 @@ class AudioQuakeAdapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
+        return mark_caps(self._capabilities(), self._fix)
+
+    def _capabilities(self) -> dict[str, Any]:
         A = "authoritative"
         return make_capabilities(
             tier=self.tier, engine=self.engine,
@@ -272,11 +306,18 @@ class AudioQuakeAdapter(Adapter):
                            "alive": not a["deadflag"] and a["health"] > 0, "hostile": hostile,
                            "los": bool(a["los"]), "name": a.get("name")})
         events = []
+        ev_fix = fix_on(self._fix, "events")
         for e in raw.get("events", []):
             if e.get("type") is None:
                 continue
+            det = e.get("detail")
+            if ev_fix and e["type"] == "pickup" and det is None:
+                kinds = pickup_kinds(self._fx_prev, s)
+                det = {"kind": kinds[0] if kinds else None, "kinds": kinds, "derived": "step_delta"}
             events.append(make_event(e["type"], int(e.get("tick", frame)), e.get("source"),
-                                     e.get("target"), e.get("amount"), e.get("detail")))
+                                     e.get("target"), e.get("amount"), det))
+        if s is not None:
+            self._fx_prev = s
         done = bool(raw.get("intermission"))
         return {
             "tick": frame, "game_time_s": round(float(raw.get("sv_time") or 0.0) - self._t0, 6),
@@ -286,6 +327,10 @@ class AudioQuakeAdapter(Adapter):
                       "frags": None if s is None else s.get("frags"),
                       **({"items": self.item_rows(raw), "item_bits": None if s is None else s.get("items")}
                          if self.config.get("item_list") else
+                         # adapter fix "events" (coach review audioquake F9): the player's item bit
+                         # field leaves the contract 1.3 key extra.items (a list of item rows) and
+                         # goes to extra.item_bits, as the item_list branch already does
+                         {"item_bits": None if s is None else s.get("items")} if fix_on(self._fix, "events") else
                          {"items": None if s is None else s.get("items")}),
                       "ammo": None if s is None else s.get("ammo"),
                       "units": "quake", "control_step": self._steps,

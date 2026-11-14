@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, EVENT_TYPES, PITCH_DEG, TURN_DEG, make_event, wrap_deg
 
@@ -31,6 +32,21 @@ from ufa.adapters.xo_beta.hook import apply_hook
 PORT_BLOCK = (41440, 41459)
 TARGET_HEIGHT = 1.30       # torso centre above feet: body centre 1.015 + 0.3 (chest/abdomen hit boxes, physics.ts)
 FOV_VERTICAL_DEG = 80.0     # src/core/settings.ts default `fov`, a three.js vertical fov
+
+
+def _fix_friendly(e: dict[str, Any]) -> dict[str, Any]:
+    """Adapter fix group ``events`` (coach review 2026-11-14, I7). The bridge marks the agent's
+    own hits on a non hostile actor with ``detail.friendly_fire`` and its kills with
+    ``detail.hostile``, while the meter and the training reward read ``detail.friendly``. In the
+    shipped solo mode every actor is hostile, so this changes nothing there. It keeps the
+    contract meaning if a team mode is ever measured."""
+    d = e.get("detail")
+    if not isinstance(d, dict) or e.get("source") != "self":
+        return e
+    if (e["type"] == "kill" and d.get("hostile") is False) or \
+            (e["type"] in ("hit", "damage_dealt") and d.get("friendly_fire") is True):
+        return {**e, "detail": {**d, "friendly": True}}
+    return e
 
 
 class XoBetaAdapter(Adapter):
@@ -45,12 +61,14 @@ class XoBetaAdapter(Adapter):
         self._steps = 0
         self._port = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "neocity", "difficulty": "hard", "max_steps": 0,
                        "boot_timeout": 120.0, "log_path": None, "skip_drop": False, "auto_sprint": False,
                        "game_root": None, "ufa_bugs": [], "port_block": None, "bug_obs": False, **(config or {})}
+        self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
         # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``game_root`` runs the bridge from another copy of the game tree (the patched or sabotage
         # copy); ``ufa_bugs`` is the single guard list, delivered as the environment variable
@@ -130,7 +148,10 @@ class XoBetaAdapter(Adapter):
                  "self.weapon": "authoritative", "self.ammo_mag": "authoritative",
                  "self.ammo_reserve": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "derived", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "derived"},
+                 "actors.los": "authoritative", "events": "derived",
+                 # fix group events (A6): reload_active every step, not only under bug_obs
+                 **({"extra.reload_active": "authoritative"}
+                    if fix_on(self._fix, "events") and not self.config.get("bug_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True, eye_height=1.72,
             aspect=16 / 9, look=True, target_height=TARGET_HEIGHT,
@@ -141,7 +162,7 @@ class XoBetaAdapter(Adapter):
                    "Starts on a transport and must jump out (config skip_drop is an opt-in diagnostic). "
                    "Semi automatic weapons fire once per press edge; fire is held while 1."))
         caps["fire_release"] = True
-        return caps
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any], timeout: float = 60.0) -> dict[str, Any]:
@@ -173,13 +194,15 @@ class XoBetaAdapter(Adapter):
             amt = e.get("amount")
             events.append(make_event(e["type"], int(e["tick"]), e.get("source"), e.get("target"),
                                      None if amt is None else float(amt), e.get("detail")))
+        if fix_on(self._fix, "events"):
+            events = [_fix_friendly(e) for e in events]
         done = bool(raw["finished"]) or not raw["alive"]
         reason = None
         if not raw["alive"]:
             reason = "death"
         elif raw["finished"]:
             reason = "round_end"
-        return {
+        obs = {
             "tick": tick, "game_time_s": float(raw["time"]),
             "self": {"pos": [float(v) for v in raw["pos"]],
                      "yaw_deg": wrap_deg(90.0 + math.degrees(float(raw["yaw"]))),
@@ -201,6 +224,12 @@ class XoBetaAdapter(Adapter):
                       "winner": raw["winner"], "agent_won": raw["agent_won"],
                       "placement": raw["placement"], "pre_roll_steps": raw["pre_roll_steps"]},
         }
+        if fix_on(self._fix, "events"):
+            obs["extra"]["reload_active"] = bool(raw["reloading"])
+            # the documented smoke signal: false while the body holds fists (the bridge reports the
+            # melee slot as weapon 'fists' with a null magazine) or no weapon at all (aboard)
+            obs["extra"]["armed"] = raw["weapon"] is not None and raw["weapon"] != "fists"
+        return obs
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         return False

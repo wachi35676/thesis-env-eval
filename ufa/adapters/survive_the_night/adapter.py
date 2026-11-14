@@ -27,6 +27,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, validate_obs
 
@@ -60,11 +61,13 @@ class SurviveTheNightAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "connect_timeout": 60.0, "memory_guard": True, "work_root": None,
                        "ufa_bugs": [], "port_block": None, "bug_obs": False, **(config or {})}
+        self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
         # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``work_root`` gives the hook another copy of server/ and shared/ (the patched or sabotage
         # copy); ``ufa_bugs`` is the single guard list, delivered as the environment variable
@@ -95,7 +98,8 @@ class SurviveTheNightAdapter(Adapter):
         return self._last
 
     def _bug_obs(self, obs: dict[str, Any]) -> None:
-        if self.config.get("bug_obs"):
+        # adapter fix group events (A6): the same flag every step, not only under bug_obs
+        if self.config.get("bug_obs") or fix_on(self._fix, "events"):
             ex = obs.setdefault("extra", {})
             ex["reload_active"] = bool(ex.get("reloading"))
 
@@ -128,7 +132,7 @@ class SurviveTheNightAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use", "next_weapon"],
             obs={**({"extra.reload_active": "authoritative"} if self.config.get("bug_obs") else {}), "self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -137,7 +141,9 @@ class SurviveTheNightAdapter(Adapter):
                  "self.weapon": "authoritative", "self.ammo_mag": "authoritative",
                  "self.ammo_reserve": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "derived"},
+                 "actors.los": "authoritative", "events": "derived",
+                 **({"extra.reload_active": "authoritative"}
+                    if fix_on(self._fix, "events") and not self.config.get("bug_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=1.62, aspect=16 / 9, look=True, target_height=1.0,
@@ -148,6 +154,7 @@ class SurviveTheNightAdapter(Adapter):
                    "(1.62 standing, 1.05 crouched, 0.55 downed). Sprint, aim-down-sights, building, crafting "
                    "and inventory actions are outside the contract and stay off. Events are derived by "
                    "wrapping the game's damage and kill methods on the Game instance."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:

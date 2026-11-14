@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import Action, make_event, wrap_deg
@@ -47,6 +48,32 @@ TARGET_HEIGHT = 4.0
 #: defs.qc IT_* weapon bits, named as items.qc names the Open Quartz weapons
 WEAPONS = {4096: "axe", 1: "shotgun", 2: "second_shotgun", 4: "glocks", 8: "mac10",
            16: "broken_rocket_launcher", 32: "rocket_launcher", 64: "thunder_snake"}
+#: the hook's ammo array order (shells, nails, rockets, cells), defs.qc ammo_* fields
+AMMO_NAMES = ("shells", "nails", "rockets", "cells")
+#: the bits the hook masks out before it calls a gain a pickup (ufa_hook.c, ~8064)
+AMMO_TYPE_BITS = 8064
+#: IT_ARMOR1..IT_ARMOR3 and IT_SUPERHEALTH (defs.qc), named by the armor and health rows
+ARMOR_HEALTH_BITS = 8192 | 16384 | 32768 | 65536
+
+
+def pickup_kinds(prev: Mapping[str, Any] | None, now: Mapping[str, Any] | None) -> list[str]:
+    """adapter fix "events": what a pickup event was, from the step's change in the player
+    fields the hook already sends (items bits, the ammo array, health, armor). The hook names
+    no kind (its detail is null). Plain words derived from defs.qc names, in a fixed order."""
+    if not prev or not now:
+        return []
+    gained = int(now.get("items") or 0) & ~int(prev.get("items") or 0) & ~AMMO_TYPE_BITS
+    kinds = ["weapon_" + name for bit, name in sorted(WEAPONS.items()) if gained & bit]
+    if float(now.get("armor") or 0) > float(prev.get("armor") or 0):
+        kinds.append("armor")
+    if float(now.get("health") or 0) > float(prev.get("health") or 0):
+        kinds.append("health")
+    for name, a, b in zip(AMMO_NAMES, prev.get("ammo") or [], now.get("ammo") or []):
+        if float(b) > float(a):
+            kinds.append("ammo_" + name)
+    if gained & ~sum(WEAPONS) & ~ARMOR_HEALTH_BITS:
+        kinds.append("item")
+    return kinds
 
 #: Console text for one game: lockstep settings first, then the shipped deathmatch rules.
 LOCKSTEP_CVARS = ("sys_ticrate 0.0166667; host_sleep 0; cl_maxfps 0; cl_maxidlefps 0; "
@@ -86,6 +113,8 @@ class OpenQuartzAdapter(Adapter):
         self._ended = False
         self._t0: float | None = None
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
+        self._fx_prev: dict[str, Any] | None = None   # the last raw player fields, for pickup kinds
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -93,6 +122,7 @@ class OpenQuartzAdapter(Adapter):
                        "warm_frames": 8, "max_steps": 0,
                        "mode": "deathmatch 1; coop 0; teamplay 0; fraglimit 0; timelimit 0; noexit 0",
                        "connect_timeout": 60.0, "render": False, **(config or {})}
+        self._fix = enabled_groups(config)
         if not BINARY.exists():
             raise RuntimeError(f"hooked binary missing: run python ufa/adapters/open_quartz/hook/apply.py apply ({BINARY})")
         for _ in range(30):                       # memory guard (brief): wait for 6 GB, never < 4 GB
@@ -163,6 +193,7 @@ class OpenQuartzAdapter(Adapter):
         self._steps = 0
         self._last_self = None
         self._ended = False
+        self._fx_prev = None
         # game_time_s is the engine's own sv.time since this reset (contract 1.1 pass)
         self._t0 = float(raw["sv_time"]) if raw.get("sv_time") is not None else None
         obs = self._to_canonical(raw)
@@ -216,6 +247,9 @@ class OpenQuartzAdapter(Adapter):
                 for r in raw.get("it") or [] if isinstance(r, dict)]
 
     def capabilities(self) -> dict[str, Any]:
+        return mark_caps(self._capabilities(), self._fix)
+
+    def _capabilities(self) -> dict[str, Any]:
         A = "authoritative"
         return make_capabilities(
             tier=self.tier, engine=self.engine,
@@ -291,6 +325,16 @@ class OpenQuartzAdapter(Adapter):
                   for a in raw.get("actors", [])]
         events = [make_event(e["type"], int(e.get("tick", frame)), e.get("source"), e.get("target"),
                              e.get("amount"), e.get("detail")) for e in raw.get("events", [])]
+        if fix_on(self._fix, "events"):
+            # adapter fix "events": the hook's pickup detail is null, so the kind is derived
+            # from the step's change in the player fields the hook already sends
+            for ev in events:
+                if ev["type"] == "pickup" and ev["detail"] is None:
+                    kinds = pickup_kinds(self._fx_prev, s)
+                    ev["detail"] = {"kind": kinds[0] if kinds else None, "kinds": kinds,
+                                    "derived": "step_delta"}
+        if s is not None:
+            self._fx_prev = s
         done = bool(raw.get("intermission"))
         if done and not self._ended:
             self._ended = True
@@ -305,7 +349,12 @@ class OpenQuartzAdapter(Adapter):
                       # contract 1.3: the game's own frag counter, as the scoreboard keeps it
                       "score": {"self": None if s is None else s.get("frags"), "kills": None, "teams": None},
                       **({"items": self.item_rows(raw), "item_bits": None if s is None else s.get("items")}
-                         if self.config.get("item_list") else {"items": None if s is None else s.get("items")}),
+                         if self.config.get("item_list") else
+                         # adapter fix "events" (coach review open_quartz): the player's item bit
+                         # field leaves the contract 1.3 key extra.items (a list of item rows) and
+                         # goes to extra.item_bits, as the item_list branch already does
+                         {"item_bits": None if s is None else s.get("items")} if fix_on(self._fix, "events") else
+                         {"items": None if s is None else s.get("items")}),
                       "ammo": None if s is None else s.get("ammo"),
                       "classname": None if s is None else s.get("cn"),
                       "eye_height_now": None if s is None else s.get("view_ofs"),

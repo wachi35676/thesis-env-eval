@@ -33,6 +33,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
@@ -52,6 +53,22 @@ TARGET_HEIGHT = 1.36
 TEAM_NAMES = {0: "coalition", 1: "insurgent", 2: "neutral"}
 #: contract move value -> (moveX, moveZ); +moveZ forward, +moveX right.
 MOVE = {0: (0, 0), 1: (0, 1), 2: (0, -1), 3: (-1, 0), 4: (1, 0)}
+
+
+def _fix_friendly(e: dict[str, Any]) -> dict[str, Any]:
+    """Adapter fix group ``events`` (coach review 2026-11-14, I7). The hook marks the agent's own
+    hits and kills on a team mate with source ``friendly_fire`` and ``detail.friendly_fire``, while
+    the meter and the training reward read ``detail.friendly`` on a kill whose source is ``self``.
+    A team kill is restated as source ``self`` with ``detail.friendly`` True, so it is counted as a
+    friendly kill and never as a kill. Hits and damage keep their source (so the meter's own hit
+    and damage counts, which read source ``self``, stay unchanged) and gain ``detail.friendly``."""
+    d = e.get("detail")
+    if e.get("source") != "friendly_fire" or not isinstance(d, dict) or not d.get("friendly_fire"):
+        return e
+    out = {**e, "detail": {**d, "friendly": True}}
+    if out["type"] == "kill":
+        out["source"] = "self"
+    return out
 
 
 def _free_gb() -> float:
@@ -215,11 +232,13 @@ class IronsightAdapter(Adapter):
         self._steps = 0
         self._aspect = 16 / 9
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "width": 1280, "height": 720, "boot_timeout": 300.0,
                        "angle": "d3d11", "reload_on_reset": True, "log_path": None, **(config or {})}
+        self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
         # Rollout 2026-11-08 (bug injection): ``src_root`` names a private hooked tree whose
         # ``dist`` is served instead of the adapter's own working copy, and ``ufa_bugs`` is the
         # armed cause list delivered as ``window.UFA_BUGS`` before any game script runs.
@@ -367,7 +386,7 @@ class IronsightAdapter(Adapter):
             self._httpd = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -378,7 +397,10 @@ class IronsightAdapter(Adapter):
                  "actors.los": "authoritative", "events": "authoritative",
                  "events.pickup": "derived",
                  **({"extra.score": "authoritative", "extra.reload_active": "authoritative"}
-                    if self.config.get("bugs_obs") else {})},
+                    if self.config.get("bugs_obs") else {}),
+                 # fix group events (A6): reload_active is published every step, not only under bugs_obs
+                 **({"extra.reload_active": "authoritative"}
+                    if fix_on(self._fix, "events") and not self.config.get("bugs_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=1.6, aspect=self._aspect, look=True,
@@ -387,6 +409,7 @@ class IronsightAdapter(Adapter):
             notes=("Conquest on Harbour Reach with bots on both teams. No weapon switch exists "
                    "for the player in the shipped game. Episode ends on match end or max_steps; "
                    "the player respawns 5 s after death. Runs headless in Edge."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:
@@ -420,6 +443,8 @@ class IronsightAdapter(Adapter):
         events = [make_event(e["type"], int(e["tick"]), agent(e.get("source")), agent(e.get("target")),
                              None if e.get("amount") is None else float(e["amount"]), e.get("detail"))
                   for e in raw["events"] if e["type"] in EVENT_TYPES]
+        if fix_on(self._fix, "events"):
+            events = [_fix_friendly(e) for e in events]
         done = bool(raw["ended"]) or raw["match"]["phase"] == "Ended"
         obs = {
             "tick": tick, "game_time_s": float(raw.get("simTime", tick / FPS)),
@@ -438,6 +463,8 @@ class IronsightAdapter(Adapter):
                       "stamina": p["stamina"], "suppression": p["suppression"],
                       "eye_height": p["eye"], "eye_height_now": float(p["eye"]), "reloading": w.get("reloading"), "map": "Harbour Reach"},
         }
+        if fix_on(self._fix, "events"):
+            obs["extra"]["reload_active"] = None if raw.get("weapon") is None else bool(raw["weapon"].get("reloading"))
         if self.config.get("bugs_obs"):
             obs = self._bugs_obs(raw, obs)
         return obs

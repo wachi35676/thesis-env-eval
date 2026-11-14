@@ -14,6 +14,7 @@ import zlib
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities,
                       run_wsl, win_to_wsl_path)
 from ufa.contract import STEP_S, Action, make_event
@@ -26,6 +27,8 @@ FOV_DEG = 70.0          # gluPerspective(70.0f, ...) in Init.cpp
 HP_MAX = 100.0
 # Torso centre above a monster's pos (its feet). Measured, see ADAPTER.md "Contract 1.1 pass".
 TARGET_HEIGHT = 30.0
+# Adapter fixes group scale_estimate: the estimate, its source line and its plausibility check
+# live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
 # The six pickups, name, kind and the point DrawEntities draws them at (Entity.cpp 108 to 196,
 # game frame). Each respawns 30 s after it is taken (entitytimer, Entity.cpp 95 to 106).
 ITEMS = [("health1", "health", (544.0, -6.0, -768.0)), ("health2", "health", (0.0, -6.0, 1344.0)),
@@ -54,9 +57,11 @@ class MonsterSmashAdapter(Adapter):
         self._step_timeout = 30.0
         self._mirror: str | None = None
         self._env: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         cfg = dict(config or {})
         self._step_timeout = float(cfg.get("step_timeout", 30.0))
         # Opt-in diagnostics, both off by default so the shipped behaviour holds (pass 3):
@@ -166,13 +171,16 @@ class MonsterSmashAdapter(Adapter):
                  "self.ammo_mag": auth, "self.fov_deg": auth, "actors": auth, "actors.los": auth,
                  "events": auth, "extra.items": auth, "extra.score": auth},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units", units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=4.0 / 3.0, look=True, target_height=TARGET_HEIGHT,
             notes="Native Linux build of the GPL source, logic unchanged, virtual clock at 60 game "
                   "frames per second, 8 frames per step. No crouch, reload, use or second weapon "
                   "exists. The game has no RNG. Sound (proprietary FMOD) is a no-op. look is a mouse "
                   "rate over the 8 frames. The rifle fires once per press (WM_LBUTTONDOWN).")
         caps["fire_release"] = True
+        caps = mark_caps(caps, self._fix)
+        caps = apply_scale_estimate(caps, "monstersmash", self._fix)
         return caps
 
     def screenshot(self, path: str | Path) -> bool:

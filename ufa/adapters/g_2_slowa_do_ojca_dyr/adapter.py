@@ -15,6 +15,7 @@ from typing import Any, Mapping
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import Action, make_event
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 
 PORT_BLOCK = (40000, 40020)
 DISPLAY = 300
@@ -26,6 +27,16 @@ FOV_DEG = 45.0              # MathHelper.PiOver4 in ComponentPlay.Update
 HP_MAX = 5.0                # HumanPlayer constructor
 ASPECT = 640.0 / 360.0
 TARGET_HEIGHT = -0.21       # bounding-sphere centre of both enemy models (hunter, thief), measured; ADAPTER.md section 8
+#: Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+#: Adapter fixes group scale_estimate: the estimate, its source line and its plausibility
+#: check live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
+EYE_ABOVE_FLOOR = 0.5
+#: aim_target (waits for SYNTHESIS question 8). The game's shot is a 2D line test in the
+#: floor plane (getPlayerShotedBy), so pitch can neither hit nor miss. With the target point
+#: at the eye's own height the macro's pitch error is zero and the 3 degree trigger test is
+#: decided by yaw alone, which is what decides a hit. Today -0.21 puts the pitch error over
+#: 3 degrees for every target nearer than 4 units.
+TARGET_HEIGHT_AIM_FIX = 0.0
 AREAS = {1: "data/level1.xml", 2: "data/levelOpen.xml", 3: "data/levelCross.xml",
          4: "data/levelLab.xml"}   # the game's data.db table `areas`
 
@@ -46,12 +57,14 @@ class TwoSlowaAdapter(Adapter):
         self._prev_pos: list[float] | None = None
         self._prev_ticks = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"mode": "survival", "area": 1, "arcade_level": 1,
                        "connect_timeout": 90.0, "log_path": None, "work_run": RUN_DIR, "ufa_bugs": [],
                        **(config or {})}
+        self._fix = enabled_groups(config)
         self._ensure_build()
         self._stop_own_display()
         self._procs = ProcessGroup(label=self.name)
@@ -143,15 +156,18 @@ class TwoSlowaAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "authoritative",
                  "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units",
+            units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=0.0, aspect=ASPECT, turn_deg={"slow": 9.167, "fast": 27.5},
-            look=True, target_height=TARGET_HEIGHT,
+            look=True,
+            target_height=(TARGET_HEIGHT_AIM_FIX if fix_on(self._fix, "aim_target") else TARGET_HEIGHT),
             notes="Rebuilt from GPL source against FNA on Mono, real content files, on Xvfb. "
                   "No jump, crouch, reload, use, weapon switch or ammo exist in the game. "
                   "The shot test ignores pitch: it is a 2D line test. look is applied as a rate, "
                   "1/8 of the step's delta on each of the 8 ticks, where the game adds its mouse delta.")
         caps["fire_release"] = True     # the handgun fires once per press, on the press edge
-        return caps
+        return apply_scale_estimate(mark_caps(caps, self._fix), "g_2_slowa_do_ojca_dyr", self._fix)
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._ch is None:

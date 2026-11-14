@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, win_to_wsl_path)
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, validate_obs, wrap_deg
@@ -36,6 +37,14 @@ XVFB_DISPLAY = 346
 TICK_S = 1.0 / 60.0
 LOG_DIR = Path(r"D:\fps-slr\adapters\work\R55855\logs")
 WORLDS = {0: "City", 1: "Darkness", 2: "Desert", 3: "Forest"}
+
+
+def items_from_world(pickups: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """adapter_fixes group items: ``extra.items`` rows from the hook's ``pickups_world``.
+    Pickups/Pickup.gd only refills ammunition (``body.reload(ammo)``) and calls queue_free
+    when taken, so every listed pickup is an available ammo pickup."""
+    return [item_row(k["id"], "ammo", _c(k["pos"]), True, ammo=k.get("ammo"))
+            for k in (pickups or [])]
 
 
 def _c(v: list[float]) -> list[float]:
@@ -60,9 +69,11 @@ class PhantomOverloadAdapter(Adapter):
         self.config: dict[str, Any] = {}
         self.armed: list[str] = []
         self.game_dir: Path | None = None
+        self._fix: frozenset[str] = frozenset()   # adapter_fixes groups, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self.config = {"render": False, "max_steps": 0, "connect_timeout": 90.0,
                        "world": 3, "resolution": "960x540", "log_path": None,
                        **(config or {})}
@@ -194,7 +205,9 @@ class PhantomOverloadAdapter(Adapter):
                    "determinism. The headless renderer logs RID errors for lights and meshes; "
                    "physics is unaffected. The game reads no wall clock. Death ends the episode."))
         caps["fire_release"] = True   # shipped Player._input fires on the press event only: one press, one shot
-        return caps
+        if fix_on(self._fix, "items"):
+            caps["obs"]["extra.items"] = "authoritative"   # hook pickups_world (Pickups/Pickup.gd)
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
@@ -292,6 +305,8 @@ class PhantomOverloadAdapter(Adapter):
                                   for r in (raw.get("shot_log", []) or []) if not reset],
                       "game_time_source": "Player.time_count (sum of engine physics delta, reset-relative)"},
         }
+        if fix_on(self._fix, "items"):
+            obs["extra"]["items"] = items_from_world(raw.get("pickups_world"))
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)
             if probs:

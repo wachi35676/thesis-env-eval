@@ -24,6 +24,7 @@ from typing import Any, Mapping
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, \
     make_capabilities, run_wsl, win_to_wsl_path
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 
 PORT_BLOCK = (41020, 41039)
 XVFB_DISPLAY = 351
@@ -89,6 +90,7 @@ class RedEclipseAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._raw: dict[str, Any] | None = None
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census behaviour
         self._ep_steps = 0
         self._prev_fire = 0          # the agent's own fire input on the previous step
         self._press_pending = False  # a semi-automatic press that has not yet produced a shot
@@ -114,6 +116,7 @@ class RedEclipseAdapter(Adapter):
                        # of this adapter (armed-set runs beside the pilot trainer) takes the
                        # upper half of the game's own block so the two never pick the same port
                        "port_range": list(PORT_BLOCK), **(config or {})}
+        self._fix = enabled_groups(config)
         if self.config["memory_guard"]:
             r = subprocess.run(["powershell", "-NoProfile", "-File", MEMGUARD], capture_output=True,
                                text=True, timeout=660)
@@ -215,7 +218,7 @@ class RedEclipseAdapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -230,9 +233,13 @@ class RedEclipseAdapter(Adapter):
                  "extra.items": "authoritative", "extra.score": "authoritative",
                  "extra.reload_active": "authoritative", "extra.phase": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="m", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
+            # positions are already metres (``_pos`` divides by UNITS_PER_M), so the true scale is
+            # 1 unit per metre. The census declared UNITS_PER_M (8), kept when the scale fix is off.
+            units="m", units_per_m=(1.0 if fix_on(self._fix, "scale") else UNITS_PER_M),
+            fov_deg=True, los=True,
             eye_height=27.0 / UNITS_PER_M, look=True, target_height=TARGET_HEIGHT_M, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
             notes="see ADAPTER.md")
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ io
     def _send_text(self, line: str) -> None:
@@ -259,6 +266,10 @@ class RedEclipseAdapter(Adapter):
         return [-o[0] / UNITS_PER_M, o[1] / UNITS_PER_M, (o[2] - height) / UNITS_PER_M]
 
     def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
+        obs = self._to_canonical_census(raw)
+        return apply_fixes(obs, self._fix) if self._fix else obs
+
+    def _to_canonical_census(self, raw: dict[str, Any]) -> dict[str, Any]:
         self._raw = raw
         p = raw["p"]
         alive = p["state"] == CS_ALIVE
@@ -366,3 +377,41 @@ class RedEclipseAdapter(Adapter):
 
 
 ADAPTER_CLASS = RedEclipseAdapter
+
+
+# ------------------------------------------------------------------ adapter fixes 2026-11-14
+# Off by default (ufa/adapter_fixes.py). Observation only, read from what the hook already sends.
+#: Melee tools of the shipped weapon table (claw, sword, melee in src/game/weapons.h). They use
+#: no ammunition, so the events group reports a null magazine for them, never a count.
+MELEE_WEAPONS = ("claw", "sword", "melee")
+
+
+def apply_fixes(obs: dict[str, Any], groups: frozenset[str] | set[str]) -> dict[str, Any]:
+    """The census observation with the switched on fix groups applied (a new dict).
+
+    events : a pickup whose detail names no item (the hook writes the weapon ``none``) gets the
+             ``kind`` of the item list row with the same entity id, and a melee tool reports a
+             null magazine. The scale group acts in ``capabilities`` only, since positions are
+             already metres (every position, velocity, eye and target height is divided by
+             ``UNITS_PER_M`` here).
+    """
+    out = dict(obs)
+    if fix_on(groups, "events"):
+        ex = out.get("extra") or {}
+        kinds = {r.get("id"): r.get("kind") for r in (ex.get("items") or []) if isinstance(r, dict)}
+        evs = []
+        for e in out.get("events") or []:
+            d = e.get("detail")
+            if (e.get("type") == "pickup" and isinstance(d, dict) and d.get("kind") in (None, "none")
+                    and kinds.get(d.get("ent")) is not None):
+                nd = {**d, "kind": kinds[d["ent"]]}
+                if "kind" in d:
+                    nd["kind_hook"] = d["kind"]
+                e = {**e, "detail": nd}
+            evs.append(e)
+        out["events"] = evs
+        s = dict(out.get("self") or {})
+        if s.get("weapon") in MELEE_WEAPONS:
+            s["ammo_mag"] = None
+        out["self"] = s
+    return out

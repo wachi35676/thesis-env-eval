@@ -29,6 +29,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, EVENT_TYPES, PITCH_DEG, TURN_DEG, make_event, wrap_deg
 
@@ -65,12 +66,14 @@ class LastLineAdapter(Adapter):
         self._raw: dict[str, Any] | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map_id": "island", "skip_deployment": True, "disable_ai_snipers": True,
                        "max_steps": 0, "boot_timeout": 60.0, "log_path": None, "bundle": None,
                        "ufa_bugs": [], "port_block": None, "bug_obs": False, **(config or {})}
+        self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
         # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``bundle`` runs another harness bundle (the patched or sabotage copy's harness.mjs);
         # ``ufa_bugs`` is the single guard list, delivered as the environment variable UFA_BUGS
@@ -129,7 +132,7 @@ class LastLineAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "reload", "use", "next_weapon"],
             obs={**({"extra.reload_active": "authoritative"} if self.config.get("bug_obs") else {}), "self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -137,7 +140,12 @@ class LastLineAdapter(Adapter):
                  "self.hp": "authoritative", "self.armor": "authoritative",
                  "self.weapon": "authoritative", "self.ammo_mag": "authoritative",
                  "self.ammo_reserve": "authoritative", "self.fov_deg": "authoritative",
-                 "actors": "authoritative", "actors.los": "authoritative", "events": "derived"},
+                 "actors": "authoritative", "actors.los": "authoritative", "events": "derived",
+                 # adapter fixes 2026-11-14: items (A1) from the harness's own ground loot list,
+                 # reload_active (A6) every step and not only under bug_obs
+                 **({"extra.items": "authoritative"} if fix_on(self._fix, "items") else {}),
+                 **({"extra.reload_active": "authoritative"}
+                    if fix_on(self._fix, "events") and not self.config.get("bug_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=EYE, aspect=16.0 / 9.0, look=True, target_height=TORSO_ABOVE_FEET,
@@ -147,6 +155,7 @@ class LastLineAdapter(Adapter):
                    "contract. 'use' maps to interact (pick up nearest loot). 'next_weapon' toggles the two "
                    "weapon slots. Events are derived from the game's own GameEvent stream. Actor list "
                    "holds all 49 other actors; 'los' is the game's hasLineOfSight within 300 m, else null."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
@@ -179,7 +188,7 @@ class LastLineAdapter(Adapter):
                                      e.get("detail")))
         ep = raw["extra"]
         sz = ep["safe_zone"]
-        return {
+        obs = {
             "tick": tick, "game_time_s": round(float(raw["sim_t"]) - getattr(self, "_t0", 0.0), 6),
             "self": {"pos": [float(px), float(pz), float(py) - EYE],
                      "yaw_deg": wrap_deg(90.0 - math.degrees(me["yaw"])),
@@ -203,6 +212,14 @@ class LastLineAdapter(Adapter):
                       "loot_nearby": [{"id": l["id"], "item": l["item"],
                                        "pos": [l["p"][0], l["p"][2], l["p"][1]]} for l in ep["loot"]]},
         }
+        if fix_on(self._fix, "items"):
+            # The harness lists the game's own ground loot that is available and within 40 m of
+            # the player (at most 20, ufa_harness.ts observe), so every listed row is available.
+            obs["extra"]["items"] = [item_row(l["id"], str(l["item"]), [l["p"][0], l["p"][2], l["p"][1]], True)
+                                     for l in ep["loot"]]
+        if fix_on(self._fix, "events"):
+            obs["extra"]["reload_active"] = bool(me["reloading"])
+        return obs
 
     # ------------------------------------------------------------------ optional
     def screenshot(self, path: str | os.PathLike[str]) -> bool:

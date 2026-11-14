@@ -30,6 +30,7 @@ from typing import Any, Mapping
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, wrap_deg
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 
 UID = "R61859"
 PORT_BLOCK = (40300, 40319)
@@ -72,6 +73,7 @@ class CubeAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._raw: dict[str, Any] | None = None
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -82,6 +84,7 @@ class CubeAdapter(Adapter):
                        # empty cause list, so a launch without them is unchanged.
                        "binary": BINARY, "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
+        self._fix = enabled_groups(config)
         if self.config["memory_guard"]:
             for _ in range(10):
                 gb = _free_gb()
@@ -154,7 +157,7 @@ class CubeAdapter(Adapter):
 
     def capabilities(self) -> dict[str, Any]:
         w, h = int(self.config.get("width", 640)), int(self.config.get("height", 480))
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -164,7 +167,8 @@ class CubeAdapter(Adapter):
                  "self.ammo_reserve": "absent", "self.crouched": "absent",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "derived",
-                 **({"extra.items": "authoritative"} if self.config.get("claim_items") else {})},
+                 **({"extra.items": "authoritative"} if (self.config.get("claim_items")
+                                                           or fix_on(self._fix, "items")) else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=w / h, look=True, target_height=TARGET_HEIGHT,
@@ -177,6 +181,7 @@ class CubeAdapter(Adapter):
                    "0.2 when dead; no stances. look, and the discrete turn and pitch verbs, are applied "
                    "as a rate over the step's 8 engine frames (delta/8 per frame, no snap); "
                    "target_height 1.95 is the hit box centre of a bscale 10 monster above its feet."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, line: str, timeout: float = 60.0) -> dict[str, Any]:
@@ -195,6 +200,10 @@ class CubeAdapter(Adapter):
         self._ch.sock.sendall((line + "\n").encode())
 
     def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
+        obs = self._to_canonical_census(raw)
+        return apply_fixes(obs, self._fix) if self._fix else obs
+
+    def _to_canonical_census(self, raw: dict[str, Any]) -> dict[str, Any]:
         p = raw["p"]
         ox, oy, oz = p["o"]
         alive = p["state"] == CS_ALIVE
@@ -274,6 +283,57 @@ def _ppm_to_png(src: Path, dst: Path) -> None:
 
 
 ADAPTER_CLASS = CubeAdapter
+
+
+# ------------------------------------------------------------------ adapter fixes 2026-11-14
+# Off by default (ufa/adapter_fixes.py). Observation only, read from what the hook already sends.
+#: Cube's own item types (cube.h enum, I_SHELLS = 3 .. I_QUAD = 11), as plain words. The census
+#: build names I_BOOST "boost", a health item (entities.cpp itemstats row S_ITEMHEALTH, +50 to
+#: 200), which the coach's health words never match, so the items group calls it health_boost.
+CUBE_ITEM_TYPES = {3: "shells", 4: "bullets", 5: "rockets", 6: "rounds", 7: "health",
+                   8: "boost", 9: "greenarmour", 10: "yellowarmour", 11: "quad"}
+CUBE_PLAIN_KINDS = {"boost": "health_boost"}
+MELEE_WEAPONS = ("fist",)     # Cube's fist uses no ammunition but the game keeps ammo[GUN_FIST] = 1
+
+
+def apply_fixes(obs: dict[str, Any], groups: frozenset[str] | set[str]) -> dict[str, Any]:
+    """The census observation with the switched on fix groups applied (a new dict).
+
+    items  : an item kind the coach cannot read gets a plain word, the hook's word kept as ``code``.
+    events : a pickup without a kind gets one (item list row of the same entity, else the item
+             type), ``self_damage`` also sets the contract word ``self``, and the fist reports a
+             null magazine instead of the game's constant 1.
+    """
+    out = dict(obs)
+    ex = dict(out.get("extra") or {})
+    out["extra"] = ex
+    if fix_on(groups, "items") and isinstance(ex.get("items"), list):
+        ex["items"] = [({**r, "kind": CUBE_PLAIN_KINDS[r["kind"]], "code": r["kind"]}
+                       if r.get("kind") in CUBE_PLAIN_KINDS else r) for r in ex["items"]]
+    if fix_on(groups, "events"):
+        kinds = {r.get("id"): r.get("kind") for r in (ex.get("items") or []) if isinstance(r, dict)}
+        evs = []
+        for e in out.get("events") or []:
+            d = e.get("detail")
+            if isinstance(d, dict):
+                nd = dict(d)
+                if e.get("type") == "pickup" and not nd.get("kind"):
+                    k = kinds.get(nd.get("ent"))
+                    if k is None and nd.get("item_type") in CUBE_ITEM_TYPES:
+                        k = CUBE_ITEM_TYPES[nd["item_type"]]
+                    if k is not None:
+                        nd["kind"] = k
+                if nd.get("self_damage") is True and "self" not in nd:
+                    nd["self"] = True
+                if nd != d:
+                    e = {**e, "detail": nd}
+            evs.append(e)
+        out["events"] = evs
+        s = dict(out.get("self") or {})
+        if s.get("weapon") in MELEE_WEAPONS:
+            s["ammo_mag"] = None
+        out["self"] = s
+    return out
 
 
 def _bugs_str(v: Any) -> str:

@@ -23,6 +23,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities,
                       win_to_wsl_path)
 from ufa.contract import Action, make_event, validate_obs, STEP_S
@@ -40,6 +41,26 @@ KINDS = (("groundEnemySpawner", "walker"), ("airEnemySpawner", "flyer"),
          ("bashingEnemySpawner", "basher"), ("flyingBossSpawner", "flying_boss"),
          ("bashingBossSpawner", "bashing_boss"), ("grenadeBossSpawner", "grenade_boss"),
          ("missileBossSpawner", "missile_boss"))
+
+
+def heal_zone_items(zones: list[list[float]]) -> list[dict[str, Any]]:
+    """Adapter fixes 2026-11-14, group items: the heal zones as contract 1.3 ``extra.items``.
+
+    Every ``rind::TempTrigger`` is a heal zone: Enemy.cpp line 296 spawns one where an enemy
+    dies (lifetime 4 s) and Player.cpp lines 560 to 585 treat any TempTrigger the body stands
+    in as one, where ``use`` heals 10 (Player.cpp lines 908 to 913). The hook already sends
+    their world positions (``zones``, UfaHook.cpp line 249). A zone never moves, so its
+    position names it for its whole life; a repeat position gets a suffix to stay unique.
+    """
+    rows: list[dict[str, Any]] = []
+    seen: dict[str, int] = {}
+    for z in zones:
+        p = _pos(z)
+        base = "heal_zone@%.2f,%.2f,%.2f" % (p[0], p[1], p[2])
+        n = seen.get(base, 0)
+        seen[base] = n + 1
+        rows.append(item_row(base if n == 0 else f"{base}#{n}", "heal_zone", p, True))
+    return rows
 
 
 def _kind(name: str) -> str:
@@ -72,9 +93,11 @@ class RindAdapter(Adapter):
         self._fire_held = False
         self.config: dict[str, Any] = {}
         self.aspect = 800.0 / 600.0
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self.config = {"difficulty": "normal", "render": False, "gfx": False, "settle_steps": 20,
                        "max_steps": 0, "port_block": PORT_BLOCK, "display": XVFB_DISPLAY,
                        "connect_timeout": 420.0, "log_path": None, "debug_validate": False,
@@ -181,7 +204,8 @@ class RindAdapter(Adapter):
                  "self.ammo_reserve": "absent", "self.armor": "absent",
                  "self.crouched": "absent", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "authoritative",
-                 "events": "authoritative", "episode": "authoritative"},
+                 "events": "authoritative", "episode": "authoritative",
+                 **({"extra.items": "authoritative"} if fix_on(self._fix, "items") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=self.aspect, look=True, target_height=TARGET_HEIGHT,
@@ -199,7 +223,7 @@ class RindAdapter(Adapter):
                    "8 ticks. fire is one press when it goes 0 to 1, as the shipped mouse gives; "
                    "fire_release is declared so the aim macro clicks."))
         caps["fire_release"] = True
-        return caps
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:
@@ -266,6 +290,8 @@ class RindAdapter(Adapter):
                       "projectiles": [{"kind": k, "pos": _pos(p)} for k, p in raw["proj"]],
                       "enemy_deaths_not_by_agent": int(raw["others_died"])},
         }
+        if fix_on(self._fix, "items"):
+            obs["extra"]["items"] = heal_zone_items(raw["zones"])
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)
             if probs:

@@ -27,6 +27,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import (PITCH_DEG, TURN_DEG, Action, empty_obs, make_event, validate_obs,
                           wrap_deg)
@@ -42,6 +43,27 @@ EDGE_CANDIDATES = [
 ]
 TARGET_HEIGHT = 1.2                   # enemy torso pivot above its feet (DoodleEnemy rig.torso.position.y 1.2, boss 1.15)
 EYE_HEIGHT = 1.58                     # PlayerController camera offset above body position
+#: Adapter fix ``items`` (2026-11-14). The game's supply points (SupplySystem, kinds
+#: 'health', 'ammo' and 'mixed' from level/ArenaBuilder.ts line 41) reach Python only through
+#: the bug tools' ``eval`` read (``bug_obs``) today. The default hook/hook.js state() sends no
+#: supply list. Set this True once hook.js state() returns ``supplies`` (queued hook change,
+#: see the 2026-11-14 fixes record); until then extra.items is claimed only with bug_obs.
+HOOK_SENDS_SUPPLIES = False
+#: 'mixed' crates give health and ammunition; a plain word the coach's health words match.
+SUPPLY_KIND = {"health": "health", "ammo": "ammo", "mixed": "health_ammo_mixed"}
+
+
+def supply_items(supplies: Any) -> list[dict[str, Any]]:
+    """``extra.items`` rows from supply rows already in the contract frame (``pos``) with the
+    game's own ``id``, ``kind``, ``cooldown`` and ``respawn_s`` (the shape ``bug_obs`` builds)."""
+    rows = []
+    for u in supplies or []:
+        game_kind = str(u.get("kind"))
+        rs = u.get("respawn_s")
+        rows.append(item_row(u["id"], SUPPLY_KIND.get(game_kind, game_kind), u["pos"],
+                             float(u["cooldown"]) <= 0,
+                             None if rs is None else float(rs), game_kind=game_kind))
+    return rows
 
 
 def _free_mem_gb() -> float | None:
@@ -87,12 +109,15 @@ class BallpointBreachAdapter(Adapter):
         self._steps = 0
         self._done = False
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "connect_timeout": 120.0, "log_path": None,
                        "port_block": PORT_BLOCK, "hook_dir": None, "dist_root": None, "ufa_bugs": [],
                        "bug_obs": False, **(config or {})}
+        # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+        self._fix = enabled_groups(config)
         # Bug tools (ufa/bugs, rollout 2026-11-08). All keys default to the shipped behaviour:
         # ``hook_dir`` runs another copy of hook/ (the bug tools' copy, whose driver also passes
         # UFA_BUGS into the page URL and answers an ``eval`` read); ``dist_root`` serves another
@@ -165,6 +190,8 @@ class BallpointBreachAdapter(Adapter):
         ex["supplies"] = [{"id": u["id"], "kind": u["kind"], "pos": [float(u["p"][0]), float(-u["p"][2]), float(u["p"][1])],
                            "game_pos": u["p"], "available": float(u["cd"]) <= 0, "cooldown": u["cd"],
                            "respawn_s": u["rs"]} for u in r.get("supplies", [])]
+        if fix_on(self._fix, "items"):
+            ex["items"] = supply_items(ex["supplies"])
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         if self._done and self._last is not None:
@@ -220,7 +247,13 @@ class BallpointBreachAdapter(Adapter):
         self._profile = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        bug_obs = self.config.get("bug_obs")
+        fixed = {
+            **({"extra.reload_active": "authoritative"}
+               if fix_on(self._fix, "events") and not bug_obs else {}),
+            **({"extra.items": "authoritative"}
+               if fix_on(self._fix, "items") and (bug_obs or HOOK_SENDS_SUPPLIES) else {})}
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "reload", "use", "next_weapon"],
             obs={**({"extra.reload_active": "authoritative"} if self.config.get("bug_obs") else {}),
@@ -230,7 +263,7 @@ class BallpointBreachAdapter(Adapter):
                  "self.ammo_mag": "authoritative", "self.ammo_reserve": "authoritative",
                  "self.fov_deg": "authoritative", "self.crouched": "absent",
                  "self.armor": "absent", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "authoritative"},
+                 "actors.los": "authoritative", "events": "authoritative", **fixed},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=16 / 9, look=True, target_height=TARGET_HEIGHT,
@@ -239,6 +272,7 @@ class BallpointBreachAdapter(Adapter):
                    "`next_weapon` cycles the weapon wheel. Units are three.js world units, which the game "
                    "scales as metres (eye 1.58, walk 8.4/s). Enemies are AI (`enemy_ai`); all of them are "
                    "listed, los from the game's own ArenaQueries.hasLineOfSight from the camera."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
@@ -299,11 +333,31 @@ class BallpointBreachAdapter(Adapter):
                    "camera_pitch_deg": math.degrees(float(s["cam_pitch"])),
                    "eye": self._p(s["eye"]), "aspect": s.get("aspect"), "units": "three.js world units (metre scale)"})
         obs["extra"] = ex
+        if self._fix:
+            self._apply_fixes(obs, raw)
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)
             if probs:
                 raise ValueError("non-canonical obs: " + "; ".join(probs[:5]))
         return obs
+
+    def _apply_fixes(self, obs: dict[str, Any], raw: dict[str, Any]) -> None:
+        """Adapter fixes of 2026-11-14. ``events``: extra.reload_active from the weapon
+        phase the hook always sends (the same rule ``bug_obs`` uses), and the pickup event's
+        supply kind copied into ``detail.kind`` (the hook puts the kind in ``target``).
+        ``items``: supply points when the hook sends them (``raw["supplies"]``, game frame,
+        the shape of the bug tools' read: id, kind, p, cd, rs); see HOOK_SENDS_SUPPLIES."""
+        ex = obs["extra"]
+        if fix_on(self._fix, "events"):
+            ex["reload_active"] = ex.get("weapon_phase") == "reloading"
+            for e in obs["events"]:
+                d = e.get("detail")
+                if e.get("type") == "pickup" and isinstance(d, dict) and "kind" not in d                         and isinstance(e.get("target"), str):
+                    d["kind"] = e["target"]
+        if fix_on(self._fix, "items") and isinstance(raw.get("supplies"), list):
+            ex["items"] = supply_items([
+                {"id": u["id"], "kind": u["kind"], "pos": self._p(u["p"]), "cooldown": u["cd"],
+                 "respawn_s": u.get("rs")} for u in raw["supplies"]])
 
     # ------------------------------------------------------------------ optional
     def screenshot(self, path: str | os.PathLike[str]) -> bool:

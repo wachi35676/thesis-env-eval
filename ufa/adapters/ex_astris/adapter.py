@@ -33,6 +33,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import Action, MOVE_BACK, MOVE_FORWARD, MOVE_LEFT, MOVE_RIGHT, make_event
@@ -49,6 +50,8 @@ EYE_HEIGHT = 3.25            # PLAYER_HEIGHT in gamestate.cpp / netclient.cpp; n
 # Centre of every enemy's body box above its transform: createBox(half (0.5, 1.0, 0.5),
 # offset (0, 1, 0)) in server/src/tilegeneration.cpp, so the box spans 0 to 2 units.
 TARGET_HEIGHT = 1.0
+# Adapter fixes group scale_estimate: the estimate, its source line and its plausibility check
+# live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
 
 
 def _free_gb() -> float | None:
@@ -109,9 +112,11 @@ class ExAstrisAdapter(Adapter):
         self._clock0 = 0.0                       # client game clock at the reset observation
         self._claimed = {"dmg_player": 0.0, "ai_killed": 0}  # server counters already spent on events
         self._log_dir = Path(os.environ.get("UFA_EX_ASTRIS_LOGS", r"D:\fps-slr\adapters\work\R26857\logs"))
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self.config = {"warmup_steps": 120, "connect_timeout": 90.0, "render_all": False, "render": False,
                        "max_steps": 0, "work_src": WORK_SRC, "ufa_bugs": [], **(config or {})}
         self._log_dir.mkdir(parents=True, exist_ok=True)
@@ -267,7 +272,7 @@ class ExAstrisAdapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "reload", "use"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -277,7 +282,8 @@ class ExAstrisAdapter(Adapter):
                  "actors.los": "authoritative", "events": "derived",
                  "extra.reload_active": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units", units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=1280 / 720, look=True, target_height=TARGET_HEIGHT,
             notes=("Client and dedicated server both lockstepped by a guarded env-var patch. "
                    "pos is the feet; the eye is 3.25 units higher and the game has no stance. crouch "
@@ -287,6 +293,9 @@ class ExAstrisAdapter(Adapter):
                    "enemy body box centre. The game has no clock of its own: game_time_s is the sum of "
                    "the delta the game's own systems consumed, counted in the hook. Events come from "
                    "authoritative counters on the server. Every reset relaunches both processes."))
+        caps = mark_caps(caps, self._fix)
+        caps = apply_scale_estimate(caps, "ex_astris", self._fix)
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _raw_step(self, cmd: dict[str, Any]) -> dict[str, Any]:
@@ -441,7 +450,13 @@ class ExAstrisAdapter(Adapter):
         p0 = (pr.get("player") or {}).get("perks")
         p1 = (raw.get("player") or {}).get("perks")
         if p0 is not None and p1 is not None and p1 > p0:
-            ev.append(make_event("pickup", t, target="self", detail={"derived": "perk count"}))
+            if fix_on(self._fix, "events"):
+                # adapter fixes group events: the agent took it, so source is "self" as in
+                # every other adapter (the coach's weapon review keys on source "self")
+                ev.append(make_event("pickup", t, source="self", target="self",
+                                     detail={"derived": "perk count", "kind": "perk"}))
+            else:
+                ev.append(make_event("pickup", t, target="self", detail={"derived": "perk count"}))
         lv0, lv1 = prev.get("level"), (raw.get("server") or {}).get("level")
         if lv0 is not None and lv1 is not None and lv1 != lv0:
             ev.append(make_event("level_change", t, detail={"from": lv0, "to": lv1}))

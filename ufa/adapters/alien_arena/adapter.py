@@ -21,6 +21,7 @@ import os
 import time
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import (Action, EV_DAMAGE_DEALT, EV_DAMAGE_TAKEN, EV_DEATH, EV_HIT, EV_KILL,
@@ -90,6 +91,7 @@ class AlienArenaAdapter(Adapter):
         self._fresh = False
         self._items: list[dict[str, Any]] = []
         self._last: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
         self.ctl_port = 0
         self.net_port = 0
 
@@ -100,6 +102,7 @@ class AlienArenaAdapter(Adapter):
                     "max_steps": 0, "spawn_steps": 60,
                     "argv_prefix": ["setarch", "x86_64", "-R"]}
         self.cfg.update(config or {})
+        self._fix = enabled_groups(config)
         self._closed = False
         c = self.cfg
         os.makedirs(os.path.join(WORK_WIN, "logs"), exist_ok=True)
@@ -222,7 +225,7 @@ class AlienArenaAdapter(Adapter):
         self._inter = bool(st.get("inter"))
         evs = [make_event(EV_ROUND_START, 0, detail={"seed": int(seed), "map": self.cfg["map"]})]
         obs = self._to_canonical(st, evs)
-        if not self.cfg.get("item_list"):
+        if not self.cfg.get("item_list") and not self._static_items_on():
             obs["extra"]["items"] = self._items
         return obs
 
@@ -241,7 +244,10 @@ class AlienArenaAdapter(Adapter):
         me = "self"                       # contract convention for the agent (the dummy's)
         ev: list[dict[str, Any]] = []
         mod = st.get("mod")
-        if st.get("shots"):
+        # adapter fix "events" (coach review alien_arena F8): the hook's shot counter falls back
+        # when the respawn clears resp.weapon_shots, so the difference goes negative. A negative
+        # difference is that reset, not a shot, and is not published as weapon_fired.
+        if st.get("shots") and not (fix_on(self._fix, "events") and float(st["shots"]) < 0):
             ev.append(make_event(EV_WEAPON_FIRED, t, source=me, amount=float(st["shots"]),
                                  detail=st.get("weapon")))
         if st.get("hits"):
@@ -329,8 +335,24 @@ class AlienArenaAdapter(Adapter):
                       "eye_height_now": float(src["vh"]) if "vh" in src else EYE_HEIGHT,
                       "fov_h_deg": fov, "score": src.get("score"),
                       "onground": bool(src.get("ground")),
-                      **({"items": self.item_rows(st)} if self.cfg.get("item_list") else {})},
+                      **({"items": self.item_rows(st)} if self.cfg.get("item_list") else
+                         ({"items": self.static_item_rows(self._items)} if self._static_items_on() else {}))},
         }
+
+    def _static_items_on(self) -> bool:
+        """adapter fix "items" (coach review alien_arena F3): the default hook's ITEMS list, which
+        reached only the reset observation as raw rows keyed ``c``, is published in the contract
+        1.3 shape on every observation. Not with ``item_list``, whose H20 rows take precedence."""
+        return fix_on(self._fix, "items") and not self.cfg.get("item_list")
+
+    @staticmethod
+    def static_item_rows(items: Any) -> list[dict[str, Any]]:
+        """The default hook's ITEMS reply (one ``{"c": classname, "pos": [x, y, z]}`` per item edict,
+        in edict order, read once per boot) as contract 1.3 rows. id is ``s<n>``, the position in
+        that list, stable for the boot. kind is the game's classname. available is null: the default
+        hook does not say whether an item is waiting to respawn."""
+        return [item_row(f"s{n}", str(r.get("c") or ""), r["pos"], None)
+                for n, r in enumerate(items or []) if isinstance(r, dict) and r.get("pos") is not None]
 
     @staticmethod
     def item_rows(st: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -416,6 +438,9 @@ class AlienArenaAdapter(Adapter):
 
     # ---------------------------------------------------------------- report
     def capabilities(self) -> dict[str, Any]:
+        return mark_caps(self._capabilities(), self._fix)
+
+    def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(
             tier="T1", engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "next_weapon"],
@@ -427,7 +452,8 @@ class AlienArenaAdapter(Adapter):
                  "self.alive": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "derived", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "authoritative",
-                 **({"extra.items": "authoritative"} if self.cfg.get("item_list") else {})},
+                 **({"extra.items": "authoritative"} if self.cfg.get("item_list") or self._static_items_on()
+                    else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,

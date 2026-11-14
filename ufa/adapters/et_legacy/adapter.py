@@ -21,6 +21,7 @@ import os
 import time
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import (Action, EV_DAMAGE_DEALT, EV_DAMAGE_TAKEN, EV_DEATH,
@@ -77,6 +78,14 @@ WEAPONS = {
     51: "mortar2", 52: "mortar2_set", 53: "bazooka", 54: "mp34", 55: "airstrike",
 }
 
+#: adapter fix "events" (coach review et_legacy F3): melee weapons and tools that have no
+#: magazine. The hook passes ps->ammoclip and ps->ammo for whatever is held, so the knife reads
+#: magazine 0 and reserve 1 and looks like an empty gun with spare ammunition (the reload stall
+#: of the review). With the fix their ammo_mag and ammo_reserve are null, as for any weapon
+#: without a magazine. Thrown weapons (grenades, dynamite, mines) keep their counts.
+NO_MAGAZINE = frozenset({"knife", "kabar", "syringe", "medkit", "pliers", "ammo_pack",
+                         "binoculars", "adrenaline"})
+
 CFG = """set g_customConfig ""
 set sv_advert 0
 set sv_pure 0
@@ -121,6 +130,7 @@ class EtLegacyAdapter(Adapter):
         self._log = ""
         self.ctl_port = 0
         self.net_port = 0
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
 
     # ---------------------------------------------------------------- lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -137,6 +147,7 @@ class EtLegacyAdapter(Adapter):
                     # reader for it)
                     "rt": RT, "home": None, "ufa_bugs": []}
         self.cfg.update(config or {})
+        self._fix = enabled_groups(config)
         self._closed = False       # a relaunch must be closable again
         c = self.cfg
         self.ctl_port = find_free_port(PORT_LO, PORT_HI, kind="tcp")
@@ -347,6 +358,8 @@ class EtLegacyAdapter(Adapter):
             "crouched": bool(int(src["pmf"]) & PMF_DUCKED) if "pmf" in src else None,
             "fov_deg": FOV_V,
         }
+        if fix_on(self._fix, "events") and me["weapon"] in NO_MAGAZINE:
+            me["ammo_mag"] = me["ammo_reserve"] = None
         actors = []
         for p in st.get("players") or []:
             t = p.get("team")
@@ -381,8 +394,27 @@ class EtLegacyAdapter(Adapter):
                       "team_hits": ag.get("h_team", 0), "team_kills_step": ag.get("d_tk", 0),
                       "self_kills_step": ag.get("d_sk", 0), "onground": bool(src.get("onground")),
                       "objectives": st.get("objectives"), "obj_cs": st.get("obj_cs"),
-                      **self._rollout_extra(src)},
+                      **self._rollout_extra(src),
+                      **({"items": self.cabinet_rows(st)} if fix_on(self._fix, "items") else {})},
         }
+
+    @staticmethod
+    def cabinet_rows(st: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """adapter fix "items" (coach review et_legacy F6): the map's health and ammunition
+        cabinets as contract 1.3 ``extra.items`` rows. The hook already sends them in its
+        objective list (one ``{"n", "pos", "team", "spawnflags", "count", "name"}`` per
+        ET_OID_TRIGGER, the map's own info display), for example entity 328 "Health and Ammo
+        Cabinets" on oasis. A row is listed when the map's name for it says cabinet. id is the
+        entity number, kind the map's name as a plain word ("health_and_ammo_cabinets").
+        available is null: the hook does not send the cabinets' charge."""
+        rows = []
+        for o in st.get("objectives") or []:
+            name = str(o.get("name") or "") if isinstance(o, dict) else ""
+            if "cabinet" not in name.lower() or o.get("pos") is None:
+                continue
+            kind = "_".join(w for w in "".join(ch if ch.isalnum() else " " for ch in name.lower()).split())
+            rows.append(item_row(int(o["n"]), kind, o["pos"], None, name=name))
+        return rows
 
     @staticmethod
     def _rollout_extra(src: Mapping[str, Any]) -> dict[str, Any]:
@@ -458,6 +490,9 @@ class EtLegacyAdapter(Adapter):
 
     # ---------------------------------------------------------------- report
     def capabilities(self) -> dict[str, Any]:
+        return mark_caps(self._capabilities(), self._fix)
+
+    def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(
             tier="T1", engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use",
@@ -469,7 +504,8 @@ class EtLegacyAdapter(Adapter):
                  "self.ammo_mag": "authoritative", "self.ammo_reserve": "authoritative",
                  "self.alive": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "derived", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "derived"},
+                 "actors.los": "authoritative", "events": "derived",
+                 **({"extra.items": "authoritative"} if fix_on(self._fix, "items") else {})},
             speed="lockstep", determinism="expected" if self.cfg.get("det_shim", True) else "none",
             headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,

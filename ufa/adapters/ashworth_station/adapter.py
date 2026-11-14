@@ -34,6 +34,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
@@ -48,6 +49,32 @@ FPS = 60.0
 EYE = 1.68
 # Torso mesh centre of the commonest opponent (walker): model y 1.55 times scale 0.92 (index.html 2464, 2511).
 TARGET_HEIGHT = 1.43
+#: Adapter fix ``items`` (2026-11-14): the game's own floor pickup flags as plain words.
+#: ``med`` is a medkit (+35 health, index.html dropMed and updatePickups), anything else an
+#: ammunition box (dropAmmo). The coach's health words do not match ``med``.
+PICKUP_KIND = {"med": "medkit", "ammo": "ammo"}
+
+
+def pickup_items(pickups: Any) -> list[dict[str, Any]]:
+    """``extra.items`` rows from the hook's ``pickups`` list (already in the contract frame).
+
+    The game keeps no id per pickup. A dropped box never moves on the ground (updatePickups
+    changes only its height, a bob of 0.045 m, and its spin), so the id is the kind plus the
+    ground position to the centimetre, with ``#n`` added when two boxes share a spot. Every
+    listed box can be collected (the game removes a box when taken or after 34 s)."""
+    rows: list[dict[str, Any]] = []
+    seen: dict[str, int] = {}
+    for q in pickups or []:
+        game_kind = str(q.get("kind"))
+        x, y, z = (float(v) for v in q["pos"])
+        rid = f"{game_kind}@{x:.2f},{y:.2f}"
+        n = seen.get(rid, 0)
+        seen[rid] = n + 1
+        if n:
+            rid = f"{rid}#{n}"
+        rows.append(item_row(rid, PICKUP_KIND.get(game_kind, game_kind), (x, y, z), True,
+                             game_kind=game_kind))
+    return rows
 
 
 # =================================================================== CDP over WebSocket
@@ -197,12 +224,15 @@ class AshworthStationAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"casual": False, "max_steps": 0, "width": 1280, "height": 720,
                        "boot_timeout": 120.0, "log_path": None, "src_root": None, "ufa_bugs": [],
                        **(config or {})}
+        # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+        self._fix = enabled_groups(config)
         self._manifest = apply_hook.apply()
         # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
         # game (hook-only, patched or sabotage) instead of the default working copy, which is
@@ -339,7 +369,7 @@ class AshworthStationAdapter(Adapter):
         self._profile = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "reload", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -349,13 +379,15 @@ class AshworthStationAdapter(Adapter):
                  "self.fov_deg": "authoritative", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "authoritative",
                  "extra.score": "authoritative", "extra.reload_active": "authoritative",
-                 "extra.phase": "authoritative"},
+                 "extra.phase": "authoritative",
+                 **({"extra.items": "authoritative"} if fix_on(self._fix, "items") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=EYE, look=True, target_height=TARGET_HEIGHT, aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
             notes=("Browser game in headless Edge, hook in the game's scope. No crouch and no use "
                    "action exist in the game. Single player against zombie waves; the episode ends "
                    "on death (gameOver) or victory after wave 15. Every reset reloads the page."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:
@@ -396,7 +428,7 @@ class AshworthStationAdapter(Adapter):
                                          {"kind": "wave_cleared", "wave": ev["detail"]["wave"]}))
         done = gs in ("over", "won")
         reason = {"over": "death", "won": "victory"}.get(gs)
-        return {
+        obs = {
             "tick": fr, "game_time_s": float(raw["gameT"]),
             "self": {"pos": [float(x3), float(-z3), float(p["y"])],
                      "yaw_deg": wrap_deg(90.0 + math.degrees(p["yaw"])),
@@ -422,6 +454,9 @@ class AshworthStationAdapter(Adapter):
                                   for q in raw["pickups"]],
                       "eye_height_now": float(p["eye"]), "fire_needs_release": bool(raw.get("fireNeedsRelease")), "suspends": raw["suspends"], "waves_cleared": raw["waveCleared"]},
         }
+        if fix_on(self._fix, "items"):
+            obs["extra"]["items"] = pickup_items(obs["extra"]["pickups"])
+        return obs
 
     # ------------------------------------------------------------------ optional
     def screenshot(self, path: str | os.PathLike[str]) -> bool:

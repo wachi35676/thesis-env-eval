@@ -34,6 +34,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, validate_obs
 
@@ -63,12 +64,15 @@ class DustCorridorAdapter(Adapter):
         self._ch: JsonLineChannel | None = None
         self._info: dict[str, Any] = {}
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"channel": "msedge", "width": 1280, "height": 720,
                        "boot_timeout": 240.0, "node": "node",
                        "log_path": str(WORK / "driver.log"), **(config or {})}
+        # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+        self._fix = enabled_groups(config)
         # Rollout 2026-11-08 bug injection keys. Absent, the launch is exactly the default one.
         #   src_root  a private source tree whose built dist/ is served instead of the work copy
         #   ufa_bugs  the armed cause ids, delivered as window.UFA_BUGS before any game script
@@ -95,11 +99,27 @@ class DustCorridorAdapter(Adapter):
         self._info = self._call({"cmd": "info"})
 
     def reset(self, seed: int) -> dict[str, Any]:
-        return self._check(self._call({"cmd": "reset", "seed": int(seed)}))
+        return self._check(self._apply_fixes(self._call({"cmd": "reset", "seed": int(seed)})))
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        obs = self._check(self._call({"cmd": "step", "action": action.to_dict()}))
+        obs = self._check(self._apply_fixes(self._call({"cmd": "step", "action": action.to_dict()})))
         return obs, obs["events"]
+
+    def _apply_fixes(self, obs: dict[str, Any]) -> dict[str, Any]:
+        """Adapter fixes of 2026-11-14 (``events`` only; nothing changes with no group on).
+        extra.reload_active from the weapon's own ``reloading`` flag the hook always sends
+        (``extra.reloading``, the value ``bug_obs`` copies), and the contract's ``friendly``
+        key beside the hook's ``friendly_fire`` on damage_taken events."""
+        if not fix_on(self._fix, "events"):
+            return obs
+        ex = obs.get("extra")
+        if isinstance(ex, dict) and "reload_active" not in ex and "reloading" in ex:
+            ex["reload_active"] = bool(ex["reloading"])
+        for e in obs.get("events") or []:
+            d = e.get("detail")
+            if isinstance(d, dict) and "friendly_fire" in d and "friendly" not in d:
+                d["friendly"] = bool(d["friendly_fire"])
+        return obs
 
     def close(self) -> None:
         if self._ch is not None:
@@ -115,7 +135,7 @@ class DustCorridorAdapter(Adapter):
 
     def capabilities(self) -> dict[str, Any]:
         aspect = float(self._info.get("aspect") or 16 / 9)
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -127,7 +147,9 @@ class DustCorridorAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "authoritative",
                  "events": "authoritative",
                  **({"extra.score": "authoritative", "extra.reload_active": "authoritative"}
-                    if self.config.get("bug_obs") else {})},
+                    if self.config.get("bug_obs") else {}),
+                 **({"extra.reload_active": "authoritative"}
+                    if fix_on(self._fix, "events") and not self.config.get("bug_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=float(self._info.get("eyeHeight") or 1.62), aspect=aspect,
@@ -137,6 +159,7 @@ class DustCorridorAdapter(Adapter):
                    "grenade in hand (the game's only weapon switch, key B). Actors are every AI "
                    "combatant (6 hostiles, team B), visible or not; los is the game's own BVH "
                    "occlusion ray from the eye to the chest joint. Map is fixed (WORLD_SEED)."))
+        return mark_caps(caps, self._fix)
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         try:

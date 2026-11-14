@@ -26,6 +26,7 @@ import subprocess
 import time
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import (Adapter, IS_WINDOWS, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import (Action, EV_DAMAGE_DEALT, EV_DAMAGE_TAKEN, EV_DEATH, EV_HIT, EV_KILL,
@@ -136,6 +137,7 @@ class WorldOfPadmanAdapter(Adapter):
         self._last: dict[str, Any] = {}
         self.ctl_port = 0
         self.net_port = 0
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
 
     # ---------------------------------------------------------------- lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -151,6 +153,7 @@ class WorldOfPadmanAdapter(Adapter):
                     # and the injected-bug guard list, delivered as UFA_BUGS (empty = none)
                     "rt": RT, "home": HOME, "ufa_bugs": []}
         self.cfg.update(config or {})
+        self._fix = enabled_groups(config)
         self._closed = False
         c = self.cfg
         os.makedirs(os.path.join(WORK_WIN, "logs"), exist_ok=True)
@@ -288,7 +291,7 @@ class WorldOfPadmanAdapter(Adapter):
         self._last = st
         evs = [make_event(EV_ROUND_START, 0, detail={"seed": int(seed), "map": self.cfg["map"]})]
         obs = self._to_canonical(st, evs)
-        if not self._v13:
+        if not self._v13 and not fix_on(self._fix, "items"):
             obs["extra"]["items"] = self._items
         return obs
 
@@ -306,6 +309,9 @@ class WorldOfPadmanAdapter(Adapter):
         ag = st.get("agent") or {}
         cn = ag.get("cn")
         ev: list[dict[str, Any]] = []
+        # adapter fix "events" (synthesis I7): the meter and the training reward read
+        # detail.friendly, so team damage also carries that key beside friendly_fire
+        ev_fix = fix_on(self._fix, "events")
         if ag.get("shots"):
             ev.append(make_event(EV_WEAPON_FIRED, t, source=SELF, amount=float(ag["shots"]),
                                  detail=WEAPONS.get(ag.get("weapon"))))
@@ -318,13 +324,14 @@ class WorldOfPadmanAdapter(Adapter):
             for tgt, amt, mod, kind in ag["dmg_recs"]:
                 ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, target=tgt, amount=float(amt),
                                      detail={"kind": DMG_KINDS.get(kind, str(kind)), "mod": mod,
-                                             **({"friendly_fire": True} if kind == 1 else {})}))
+                                             **({"friendly_fire": True} if kind == 1 else {}),
+                                             **({"friendly": True} if kind == 1 and ev_fix else {})}))
         elif ag.get("dmg_out"):
             ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, target=ag.get("hit_target"),
                                  amount=float(ag["dmg_out"]), detail={"mod": ag.get("hit_mod")}))
         if ag.get("dmg_team") and "dmg_recs" not in ag:
             ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag["dmg_team"]),
-                                 detail={"friendly_fire": True}))
+                                 detail={"friendly_fire": True, **({"friendly": True} if ev_fix else {})}))
         if ag.get("dmg_in"):
             frm = int(ag.get("dmg_from", -1))
             sd, actor = frm == cn, 0 <= frm < MAX_CLIENTS
@@ -422,7 +429,17 @@ class WorldOfPadmanAdapter(Adapter):
                       **({"items": self._items_now(st),
                           "respawn_latch": bool(int(src["pmf"]) & PMF_RESPAWNED) if "pmf" in src else None,
                           "awards": {"excellent": int(src["exc"]) if "exc" in src else None}}
-                         if self._v13 else {})},
+                         if self._v13 else {}),
+                      # adapter fix "items" (coach review world_of_padman, A1): on the default runtime
+                      # the static ITEMS list reached only the reset observation, as raw rows. The
+                      # hook's items_up mask is sent every step on both runtimes, so the contract 1.3
+                      # rows with the game's own availability are published every step.
+                      **({"items": self._items_now(st)} if fix_on(self._fix, "items") and not self._v13 else {}),
+                      # adapter fix "events" (coach review world_of_padman item 4): the Nipper fires
+                      # faster when clicked (bg_pmove.c clears the refire timer on release), so the
+                      # aim macro is told to click while it is held
+                      **({"fire_needs_release": WEAPONS.get(src.get("weapon")) == "nipper"}
+                         if fix_on(self._fix, "events") else {})},
         }
 
     def _items_now(self, st: dict[str, Any]) -> list[dict[str, Any]]:
@@ -518,6 +535,9 @@ class WorldOfPadmanAdapter(Adapter):
 
     # ---------------------------------------------------------------- report
     def capabilities(self) -> dict[str, Any]:
+        return mark_caps(self._capabilities(), self._fix)
+
+    def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(
             tier="T1", engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "use", "next_weapon"],
@@ -528,7 +548,8 @@ class WorldOfPadmanAdapter(Adapter):
                  "self.ammo_mag": "absent", "self.ammo_reserve": "authoritative",
                  "self.alive": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "derived", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "authoritative"},
+                 "actors.los": "authoritative", "events": "authoritative",
+                 **({"extra.items": "authoritative"} if fix_on(self._fix, "items") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,

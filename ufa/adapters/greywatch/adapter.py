@@ -28,6 +28,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, EVENT_TYPES, PITCH_DEG, TURN_DEG, make_event, wrap_deg
 
@@ -92,11 +93,14 @@ class GreywatchAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "", "max_steps": 0, "width": 1280, "height": 720,
                        "render_every": 1, "boot_timeout": 240.0, "log_path": None,
                        "src_root": None, "ufa_bugs": [], **(config or {})}
+        # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+        self._fix = enabled_groups(config)
         self._manifest = apply_hook.apply()
         # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private built copy (its
         # dist/ folder) instead of the default working copy, which the bug tools never write.
@@ -220,7 +224,7 @@ class GreywatchAdapter(Adapter):
             self._httpd = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use",
                      "next_weapon"],
@@ -243,6 +247,7 @@ class GreywatchAdapter(Adapter):
                    "render_every, see ADAPTER.md section 4. ammo_reserve is null, the game has no "
                    "reserve pool. No pickups exist. Grenades and aiming down sights are not in the "
                    "canonical action set."))
+        return mark_caps(caps, self._fix)
 
     def _need(self) -> CDP:
         if self._cdp is None:
@@ -268,7 +273,9 @@ class GreywatchAdapter(Adapter):
                              None if e.get("amount") is None else float(e["amount"]), e.get("detail"))
                   for e in raw["events"] if e["type"] in EVENT_TYPES]
         done = raw["winner"] is not None or raw["state"] == "roundover"
-        return {
+        if fix_on(self._fix, "events"):
+            self._fix_events(raw, events)
+        obs = {
             "tick": tick, "game_time_s": float(raw["clock"]),
             "self": {"pos": pos, "yaw_deg": wrap_deg(90.0 - math.degrees(raw["yaw"])),
                      "pitch_deg": -math.degrees(raw["pitch"]), "vel": vel,
@@ -292,6 +299,29 @@ class GreywatchAdapter(Adapter):
                          if isinstance(raw.get("score"), dict) else {}),
                       "reload_active": bool(raw["reloading"])},
         }
+        if fix_on(self._fix, "events"):
+            # The hook passes the flag positions in the engine's axis order (x, height, z);
+            # the contract frame is (x, y, height). The engine order is kept as game_pos.
+            obs["extra"]["points"] = [{**q, "pos": [float(q["pos"][0]), float(q["pos"][2]), float(q["pos"][1])],
+                                       "game_pos": q["pos"]} for q in raw["points"]]
+        return obs
+
+    @staticmethod
+    def _fix_events(raw: dict[str, Any], events: list[dict[str, Any]]) -> None:
+        """``events`` fix: the contract's ``friendly`` flag on the agent's kill events. The
+        hook names the victim ``"bot<n>"``, n its index in the game's bot list, which is also
+        the actor ``id``; a victim on the agent's own team (``raw["team"]``) is a friendly
+        kill. A victim the hook did not list this step (set aside) is left without the flag."""
+        teams = {f"bot{b['id']}": b.get("team") for b in raw.get("bots") or []}
+        for e in events:
+            if e.get("type") != "kill" or e.get("source") != "self":
+                continue
+            t = e.get("target")
+            if t not in teams:
+                continue
+            d = e.get("detail") if isinstance(e.get("detail"), dict) else {}
+            d.setdefault("friendly", teams[t] == raw.get("team"))
+            e["detail"] = d
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         """The game's own WebGPU frame and HTML HUD, from the headless page."""

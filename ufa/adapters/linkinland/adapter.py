@@ -27,6 +27,7 @@ from typing import Any, Mapping
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities,
                       win_to_wsl_path)
 from ufa.contract import Action, make_event, validate_obs, wrap_deg, STEP_S
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row, apply_scale_estimate
 
 MEMGUARD = "D:/fps-slr/adapters/memguard.ps1"
 PORT_BLOCK = (40720, 40740)
@@ -41,6 +42,13 @@ EYE_HEIGHT = 310.0             # Game: MOVZ = YFOCUS + currentZ, YFOCUS = HEIGHT
 TARGET_HEIGHT = 343.0           # half the mesh height of 9 of the 12 arena monsters (687 tall); 3 are 438 tall (219)
 LEVELS = {"easy": 0, "normal": 1, "hard": 2}
 ITEM_NAMES = {18: "ammo", 19: "first_aid_kit"}   # DrawObject.AMMO_INDEX, FIRST_AID_KIT_INDEX
+#: Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+#: items. The contract 1.3 kind of each shipped item index, a plain word derived from the
+#: game's own name (the coach recognises health by the word, and "first_aid_kit" carries
+#: none of its health words). The game's own name stays in the row as "type".
+ITEM_KINDS = {18: "ammo", 19: "health"}
+#: Adapter fixes group scale_estimate: the estimate, its source line and its plausibility
+#: check live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
 
 
 def memory_guard() -> None:
@@ -67,6 +75,7 @@ class LinkinLandAdapter(Adapter):
         self._prev_tick = 0
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -74,6 +83,7 @@ class LinkinLandAdapter(Adapter):
                        "cheats": [], "port_block": PORT_BLOCK, "display": XVFB_DISPLAY,
                        "connect_timeout": 240.0, "log_path": None, "debug_validate": False,
                        **(config or {})}
+        self._fix = enabled_groups(config)
         memory_guard()
         self._procs = ProcessGroup(label=self.name)
         lo, hi = self.config["port_block"]
@@ -142,7 +152,7 @@ class LinkinLandAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -154,7 +164,9 @@ class LinkinLandAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "derived",
                  "events": "authoritative", "episode": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units",
+            units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=SCREEN_W / SCREEN_H,
             look=True, target_height=TARGET_HEIGHT,
             notes=("Single player against monsters (enemy_ai). Units are game units: blocks are "
@@ -165,6 +177,9 @@ class LinkinLandAdapter(Adapter):
                    "the game's own shot test ignores walls, so a kill does not imply los. A "
                    "hidden-from-los monster still homes through walls. Melee weapons report null "
                    "ammo. Reset rebuilds the game object, which reloads the scene."))
+        if fix_on(self._fix, "items"):
+            caps["obs"]["extra.items"] = "authoritative"
+        return apply_scale_estimate(mark_caps(caps, self._fix), "linkinland", self._fix)
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:
@@ -191,9 +206,16 @@ class LinkinLandAdapter(Adapter):
             actors.append({"id": int(mid), "kind": "enemy_ai", "team": "monsters",
                            "pos": [round(x, 3), round(y, 3), round(z, 3)], "hp": float(hp),
                            "alive": bool(vis), "hostile": True, "los": bool(los)})
-        items = [{"id": int(i), "type": ITEM_NAMES.get(t, str(t)),
-                  "pos": [round(x, 3), round(y, 3), round(z, 3)], "active": bool(vis)}
-                 for i, t, x, y, z, vis in raw["it"]]
+        if fix_on(self._fix, "items"):
+            # contract 1.3 rows: kind, available; the old type and active keys are kept
+            items = [item_row(int(i), ITEM_KINDS.get(t, ITEM_NAMES.get(t, str(t))),
+                              [round(x, 3), round(y, 3), round(z, 3)], bool(vis),
+                              type=ITEM_NAMES.get(t, str(t)), active=bool(vis))
+                     for i, t, x, y, z, vis in raw["it"]]
+        else:
+            items = [{"id": int(i), "type": ITEM_NAMES.get(t, str(t)),
+                      "pos": [round(x, 3), round(y, 3), round(z, 3)], "active": bool(vis)}
+                     for i, t, x, y, z, vis in raw["it"]]
         events = [make_event(t, int(k), source=s, target=g, amount=float(a), detail=d)
                   for t, k, s, g, a, d in raw["ev"]]
         max_steps = int(self.config.get("max_steps") or 0)

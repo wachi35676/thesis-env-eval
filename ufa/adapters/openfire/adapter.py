@@ -34,6 +34,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row
 from ufa.base import Adapter, ProcessGroup, make_capabilities
 from ufa.contract import Action, make_event, wrap_deg
 
@@ -80,6 +81,34 @@ def _vec(v: list[float]) -> list[float]:
     return [float(v[0]), -float(v[2]), float(v[1])]
 
 
+def items_from_pickups(pickups: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """adapter_fixes group items: ``extra.items`` rows from the bridge's ``pickups`` list.
+
+    of_bridge.gd lists the NEAREST 8 nodes of the game's ``pickup`` group, sorted by
+    distance, each with the game's own ``kind`` (pickup.gd: health, grenade, ammo, weapon),
+    Godot position, ``available`` and ``rs`` (the node's ``respawn_time`` export). The
+    bridge sends no node id, so the id is the kind plus the horizontal position rounded to
+    0.5 m. Pickups do not move sideways (a settle only drops them onto the floor), so the id
+    is stable for the episode. A repeated id gets a ``#n`` suffix so the list stays unique.
+    The list is partial by design of the frozen bridge (8 nearest), which is disclosed."""
+    rows: list[dict[str, Any]] = []
+    seen: dict[str, int] = {}
+    for p in pickups or []:
+        if not isinstance(p, dict) or not isinstance(p.get("pos"), (list, tuple)):
+            continue
+        kind = str(p.get("kind"))
+        x, z = float(p["pos"][0]), float(p["pos"][2])
+        base = f"{kind}@{round(x * 2) / 2:g},{round(z * 2) / 2:g}"
+        n = seen.get(base, 0)
+        seen[base] = n + 1
+        rs = p.get("rs")
+        av = p.get("available")
+        rows.append(item_row(base if n == 0 else f"{base}#{n}", kind, _vec(p["pos"]),
+                             None if av is None else bool(av),
+                             respawn_s=float(rs) if isinstance(rs, (int, float)) and not isinstance(rs, bool) else None))
+    return rows
+
+
 class OpenFireAdapter(Adapter):
     name = "openfire"
     tier = "T1"
@@ -95,9 +124,11 @@ class OpenFireAdapter(Adapter):
         self._last_raw: dict[str, Any] | None = None
         self._tick0 = 0
         self._boot: tuple[list, list] | None = None
+        self._fix: frozenset[str] = frozenset()   # adapter_fixes groups, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self.config = {"mode": "tdm", "map": "res://maps/arena.tscn", "bots": 6, "skill": 1.0,
                        "verb_policy": "core_first", "port_block": PORT_BLOCK,
                        "connect_timeout": 120.0, "log_path": None, **(config or {})}
@@ -189,7 +220,7 @@ class OpenFireAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "use", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -216,6 +247,9 @@ class OpenFireAdapter(Adapter):
                    "look=False: the frozen bridge takes one Discrete(58) id per step, no continuous view input. "
                    "target_height 1.15 = of_bridge.gd TORSO_Y. "
                    "No screenshot: the host runs --headless (dummy renderer)."))
+        if fix_on(self._fix, "items"):
+            caps["obs"]["extra.items"] = "authoritative"   # bridge pickups, nearest 8 (of_bridge.gd)
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ mapping
     def map_action(self, a: Action) -> int:
@@ -269,6 +303,9 @@ class OpenFireAdapter(Adapter):
             events.append(make_event("round_end", tick, detail=reason))
         self._prev = s
         self._last_raw = raw
+        more: dict[str, Any] = {}
+        if fix_on(self._fix, "items"):
+            more["items"] = items_from_pickups(raw.get("pickups"))
         actors = [{"id": int(e["id"]), "kind": "bot", "team": int(e.get("team", 0)),
                    "pos": _vec(e["pos"]), "hp": float(e.get("hp", 0.0)), "alive": True,
                    "hostile": True, "los": True} for e in raw.get("enemies") or []]
@@ -296,7 +333,8 @@ class OpenFireAdapter(Adapter):
                       "dom": raw.get("dom"), "dom_score": raw.get("dom_score"),
                       "pickups": raw.get("pickups"), "objective": raw.get("objective"),
                       "coverage_cells": raw.get("coverage_cells"),
-                      "bug_events": raw.get("bug_events"), "bugs_armed": raw.get("bugs_armed")},
+                      "bug_events": raw.get("bug_events"), "bugs_armed": raw.get("bugs_armed"),
+                      **more},
         }
 
 
