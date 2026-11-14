@@ -1,0 +1,217 @@
+{
+  "rules_id": "ufa-coach-acceptance-3",
+  "written": "2026-11-14, DRAFT until its named commit. Written after the census acceptance numbers of 59 games and the coach review of 2026-11-14 were seen, and before any measurement of the coach v3 rounds. Revised the same day for row H44 and again after the plan review",
+  "source": "docs/stage3/PROTOCOL.md section 4 (common to all genres) as amended by Addendum F items 1 and 2 and Addendum G items 1 and 2. No threshold differs from Stage 3. A failing row is disclosed beside the game, never fixed by moving a bar (TRAINING-PLAN.md section 2).",
+  "design": {
+    "arms": [
+      "coach",
+      "random"
+    ],
+    "coach": "ufa.coach.GenericCoach (fingerprint = sha256 of ufa/coach/coach.py, recorded per run)",
+    "random": "ufa.coach.RandomBody = Action.random, uniform over every discrete field including aim",
+    "layer": "both arms act through ufa.humanlike.HumanLikeLayer with its defaults (frustum, los, 2 step delay, 400 deg/s cap) and the aim macro of ufa/aim.py",
+    "game_build": "pristine adapter, no cause armed, config {} (the adapter's shipped defaults)",
+    "seed_groups": [
+      9101,
+      9102,
+      9103,
+      9104,
+      9105,
+      9106
+    ],
+    "episodes_per_group": 3,
+    "episode_seed": "group * 10 + episode index (0, 1, 2)",
+    "launch_seed": 9100,
+    "launches": "one adapter launch per game and arm; every episode is a reset in that process",
+    "max_steps": 1000,
+    "max_steps_source": "TRAINING-PLAN.md section 3, evaluation cap of 1,000 steps per episode"
+  },
+  "definitions": {
+    "contact_step": "a step whose observation (the one the arm acted on) has the agent alive and at least one actor with alive true, los true and hostile not false, read from the authoritative actors list (the protocol's server line of sight)",
+    "perceived_contact_step": "a step whose observation has the agent alive and a non empty perceived list that passes the same predicate (descriptive only, disclosed beside the registered row as Stage 3H did)",
+    "fire": "the fire field of the action the adapter actually received (HumanLikeLayer.last_applied), after the aim macro",
+    "fire_given_los": "per seed group, fire on contact steps divided by contact steps, pooled over the group's episodes",
+    "discrimination_D": "per seed group, fire_given_los minus fire rate on alive steps without contact (Addendum G item 1)",
+    "aim_within_20": "per seed group, share of contact steps on which the angle between the view and the nearest contact actor's aim point (eye and target heights from capabilities, as the aim macro computes them) is at most 20 deg",
+    "kills": "kill events with source self and detail.friendly not true",
+    "deaths": "transitions of self.alive from true to false",
+    "kills_per_episode": "per seed group, mean over its episodes",
+    "kd": "per seed group, kills divided by deaths over its episodes; with zero deaths it passes when kills >= 1 and is undefined (fails) when kills = 0",
+    "kd_test_statistic": "kills / max(deaths, 1) per seed group",
+    "coverage": "distinct 4 m cells (x, y; metres from capabilities units_per_m, 1 when unstated) the agent occupied while alive, per episode, mean per seed group",
+    "row_value": "the mean over seed groups of the per group values; a group with no contact step has no value for the contact rows and is left out of that mean",
+    "undetermined": "a contact row with no contact step in any group is UNDETERMINED, reported, and does not count as a pass",
+    "walkable_cell_set": "per game and map, the set of meter cells that hold ground a body can stand on according to the game's own shipped map data, built and frozen as thresholds.coverage_ratio_vs_random.ceiling_alternative states",
+    "coverage_fraction_walkable": "per episode, distinct cells occupied while alive that lie in the walkable cell set, divided by the size of that set. Mean per seed group, then mean over seed groups"
+  },
+  "thresholds": {
+    "fire_given_los": {
+      "op": ">=",
+      "value": 0.2
+    },
+    "discrimination_D": {
+      "op": ">=",
+      "value": 0.2
+    },
+    "aim_within_20": {
+      "op": ">=",
+      "value": 0.5
+    },
+    "kills_per_episode": {
+      "op": ">=",
+      "value": 0.5,
+      "and_groups_with_a_kill_at_least": 4
+    },
+    "kd_ge_1_groups": {
+      "op": ">=",
+      "value": 4
+    },
+    "coverage_ratio_vs_random": {
+      "op": ">=",
+      "value": 2.0,
+      "ceiling_alternative": {
+        "name": "coverage_fraction_walkable",
+        "status": "applicable per game only when a denominator for that game is frozen before the first episode of the round in that game",
+        "authority": "docs/stage3/PROTOCOL.md section 4 (coverage as a fraction of navigable grid cells, grid fixed per game) and Addendum F item 1 (at least 2x random OR at least 60 percent of the navigable grid measured on that map). Student decision of 2026-11-14, DECISION-LOG row H43, 'Add a second way to pass it'",
+        "op": ">=",
+        "value": 0.6,
+        "row_statistic": "the mean over seed groups of the per group value, where the per group value is the mean over the group's episodes of the per episode fraction. This is the same pooling the coverage definition uses",
+        "per_episode_fraction": "the number of distinct cells the coach occupied while alive in that episode that belong to the frozen walkable cell set of the map that episode played, divided by the number of cells in that set. A cell the coach occupied that is not in the set adds nothing",
+        "cell": {
+          "size_m": 4.0,
+          "grid": "the meter's own grid. A position falls in cell (floor(a / c), floor(b / c)), where a and b are the two position components that EpisodeMeter reads and c is 4.0 times units_per_m as the meter uses it, which is the value capabilities declare and 1 when none is declared",
+          "floors": "a cell is a column. Two floors one above the other are one cell, as in the meter",
+          "frame": "shipped map coordinates are brought into the adapter's reported position frame by the adapter's own transform, read from the adapter source and recorded with the denominator"
+        },
+        "walkable_source_kinds_in_order": [
+          {
+            "kind": "nav_graph",
+            "what": "a waypoint or node file the game ships for its own bots or enemies",
+            "cell_is_walkable_when": "it holds a node, or a straight link between two nodes the file links passes through it, tested at points 0.5 m apart along the link"
+          },
+          {
+            "kind": "nav_area",
+            "what": "a navigation mesh, an area file or a navigation grid the game ships, or one that the shipped game code builds at load and writes or exposes unchanged",
+            "cell_is_walkable_when": "at least one of the 16 sample points of the cell, placed 1 m apart starting 0.5 m from the cell edge, lies inside the top view outline of a polygon, area or grid square that the data marks as ground a body can stand on"
+          },
+          {
+            "kind": "level_tiles",
+            "what": "a tile or grid level file in which the game itself marks each square as floor or not floor",
+            "cell_is_walkable_when": "at least one of the 16 sample points of the cell lies on a square the file marks as floor"
+          },
+          {
+            "kind": "level_geometry",
+            "what": "shipped level geometry with no navigation data, used only when none of the three kinds above exists",
+            "cell_is_walkable_when": "at least one of the 16 sample points of the cell is standable and reachable. Standable means a ray cast straight down meets a surface no steeper than the game's own walkable slope limit, with free height above it of at least the game's own standing body height, and the map does not flag the spot as a volume that kills. Reachable means it is joined to a shipped player spawn point by a chain of standable sample points 1 m apart whose height differs by no more than the game's own step height. The three limits are read from the game's source or shipped configuration and recorded with the file and line. When the game states no slope limit the value is 45 degrees and the record says so"
+          }
+        ],
+        "source_choice": "the first kind in the list that exists for the game is used. It is never chosen by comparing the counts that two kinds give. There is no fall through. When the first kind that exists fails the match check, the game is not applicable and a later kind is not tried",
+        "ambiguity": "a doubtful cell counts as walkable, because a larger set makes the alternative harder to pass",
+        "nothing_authored": "the set is produced by a read only script from files inside the pinned game tree. No file of the game is written. No polygon, bound, node or cell is drawn, typed or removed by hand",
+        "denominator": {
+          "file": "ufa/coach/walkable_denominators_v3.json, written by a later job, never by a measurement run",
+          "fields_per_game_and_map": [
+            "map name as the game names it",
+            "source kind",
+            "source files with sha256",
+            "reader script path and sha256",
+            "units_per_m used and whether capabilities declared it",
+            "adapter transform used",
+            "slope, height and step limits with their source lines when the kind is level_geometry",
+            "cell count",
+            "sha256 of the sorted cell list",
+            "match check share",
+            "applicable true or false with the reason"
+          ],
+          "frozen_when": "the sha256 of the denominator file is written into the registration of a round before the first episode of that round. An entry may change between rounds only when the adapter's declared scale or its transform has changed, and both entries are kept. A change of the map played needs a student ruling first",
+          "generated_maps": "when the shipped game builds its map at run time from the episode seed and writes it to a file its own code reads, the reader script and its sha256 are frozen in place of the count, and the count is taken per episode from the file the game wrote. When the game writes no such file the alternative is not applicable",
+          "late_denominator": "a denominator frozen after a round's episodes in that game gives a recount that is labelled descriptive and does not decide the row for that round"
+        },
+        "match_check": {
+          "purpose": "shows that the shipped data describes the ground bodies really stand on, in the right frame and scale",
+          "statistic": "of the distinct cells any body occupied while alive in the stored census episodes of that game on that map, the share that belongs to the walkable set",
+          "op": ">=",
+          "value": 0.7,
+          "on_fail": "the alternative is not applicable for that game and the reason is recorded",
+          "note": "computed from streams that existed before this file. It reads positions only and no acceptance row",
+          "bodies": "every body of the stored census episodes, as written. It is not narrowed to the agent alone",
+          "disclosure": "the bar of 0.70 was proposed before any share was computed. When the student approved it on the evening of 2026-11-14, the denominator file written at 15.49 that day already held the match shares of the first games, the failing ones at 0.59 and lower and the passing ones at 0.78 and higher. The bar sits in that gap"
+        },
+        "not_applicable_when": [
+          "the game ships no file of any of the four kinds",
+          "the file cannot be read by a read only script without changing the game",
+          "the adapter's frame or scale cannot be related to the file, which the match check decides",
+          "the match check share is below 0.70",
+          "the map is built at run time and the game writes no file of it",
+          "no denominator was frozen before the round's first episode in that game",
+          "the first source kind that exists fails the match check",
+          "no reader was attempted for the game under the frozen reader list",
+          "the entry's scale state, transform or map differs from what the round runs",
+          "the entry rests on a declared scale that the adapter fixes record calls wrong"
+        ],
+        "when_not_applicable": "recorded as N/A with the reason. The 2x ratio alone decides the row, as in ufa-coach-acceptance-1",
+        "reporting": "both readings are printed for every game in every report, the 2x ratio first, whichever of them decides the row. The source kind and the match check share are printed in the same line as every pass by the walkable share. A game where the random body's walkable share is also at least 0.60 is flagged 'does not separate coach from random'. The verdict under ufa-coach-acceptance-1, where the 2x ratio alone decides, is printed beside the verdict under this file",
+        "does_not_change": "the coverage definition, the 2x ratio and its value, the coverage sign test inside coach_gt_random, and every other row and bar",
+        "what_the_share_measures": "the share of the cells that the game's own navigation data touches. For the nav_graph kind that is the route graph the game's bots use, which can be thinner than all the ground a player can walk on, and from Round 2 the coach is given the same graph as its navigation input. Reports use these words and never call the share a share of the whole map",
+        "per_episode_only": "the share is read per episode, as written above. It is never changed to the cells covered over a seed group or over a round, also where the bar is out of reach on a large map",
+        "entry_must_match_the_round": "an entry is usable in a round or in a recount only for the exact scale state, adapter transform and map that the round runs. An entry built on a declared scale that the adapter fixes record calls wrong is not applicable in any round and in any recount. The map of every game is named in the round's pin sheet, and a change of map between rounds needs a student ruling",
+        "reader_list": "the list of games for which a reader is attempted, and their order, is frozen before the first development run of Round 2. A game outside the list is not applicable with the reason 'reader not attempted', and that count is printed in every report",
+        "scale_convention_proposed": "one convention for every estimated scale, the eye height the adapter declares in capabilities, in game units, divided by 1.6 metres. It is a proposal. Estimated scales stay off until the student answers the open question on them"
+      },
+      "pass_rule": "the row passes when the 2x ratio passes, or when the ceiling alternative is applicable and passes"
+    },
+    "coach_gt_random": {
+      "test": "one sided exact sign test over the six seed groups, ties dropped, p < 0.05, no correction (a prerequisite, not a result)",
+      "on": [
+        "discrimination_D",
+        "aim_within_20",
+        "kills_per_episode",
+        "coverage",
+        "kd_test_statistic"
+      ],
+      "coverage_component_alternative": {
+        "authority": "student decision of 2026-11-14, DECISION-LOG row H44, 'Let 60% also count inside line 7'. A second change made after the census numbers were seen",
+        "what_it_touches": "only the entry 'coverage' of the list 'on'. The sign tests on discrimination_D, aim_within_20, kills_per_episode and kd_test_statistic are unchanged and each must still pass",
+        "coverage_component_satisfied_when": "the coverage sign test passes as written above, or both of the following hold. First, the ceiling alternative of coverage_ratio_vs_random is applicable for the game in that round, which needs a denominator frozen before the round's first episode in that game and a passed match check. Second, the coach's coverage_fraction_walkable row statistic is at least the value of that alternative, 0.60, computed by the same computation on the same episodes and the same frozen cell set",
+        "one_computation": "the evaluator computes coverage_fraction_walkable once per game and round. The same number decides the coverage row and this component. It is never computed a second way for this component",
+        "random_body": "the random body's walkable share plays no part in the status. It is printed beside the coach's, and a game where it is at least 0.60 is flagged 'does not separate coach from random'",
+        "when_not_applicable": "when the ceiling alternative is not applicable for the game in that round, the coverage sign test alone decides the component, as in ufa-coach-acceptance-1",
+        "joint_row_status": "PASS when the four unchanged sign tests pass and the coverage component is satisfied. Otherwise FAIL",
+        "reporting": "the coverage sign test is always computed and printed with its wins, losses, ties and p. The report states how the coverage component was satisfied, by the sign test, by the walkable share, by both or by neither. The joint row status with the sign test alone is printed beside it, so the reading of ufa-coach-acceptance-1 stays computable from the same episodes"
+      }
+    }
+  },
+  "absent_mechanics": "Addendum F item 2: a row whose mechanic the game does not have is N/A with the reason. Every common row presumes only enemies, a weapon and movement, which every working set game has (A8 Q2).",
+  "verdict": "ACCEPTED when every row passes; otherwise the failing rows are listed and disclosed beside the game's results (Addendum Q, Addendum S, TRAINING-PLAN.md section 2)",
+  "amendment": {
+    "amends": "ufa-coach-acceptance-1, ufa/coach/acceptance_rules.json, sha256 9b274e2fe488c86f955ca73a101a6b9631968e677ce03f2c4e6710b1557af8ac, which stays in place byte for byte",
+    "changed": [
+      "rules_id",
+      "written",
+      "thresholds.coverage_ratio_vs_random.pass_rule (new)",
+      "thresholds.coverage_ratio_vs_random.ceiling_alternative (was a sentence saying not applicable)",
+      "definitions.walkable_cell_set (new)",
+      "definitions.coverage_fraction_walkable (new)",
+      "amendment (new)",
+      "thresholds.coach_gt_random.coverage_component_alternative (new, second change, H44)",
+      "revision after PLAN-REVIEW-2026-11-14, which adds limits and wording only. No bar moved and no way to pass was added or widened"
+    ],
+    "unchanged": "every other key and value, including design, every other definition, every other threshold, the keys test and on of coach_gt_random, absent_mechanics and verdict",
+    "after_sighting": "both changes were made after the coach's census coverage numbers were seen. The first lets the coverage row pass by the walkable share (H43). The second lets the same share satisfy the coverage part of the joint row (H44). Both are dated amendments made after sighting and are disclosed wherever a verdict under this file is reported",
+    "there_is_no_rules_2": "the number 3 follows the coach v3 work. No rules file numbered 2 exists",
+    "design_seed_groups": "design.seed_groups still reads 9101 to 9106 and design.launch_seed still reads 9100, as in the amended file. Those are spent. A round registration names the fresh groups and the launch seed per game. The student approved this in row H44, and it is a declared design difference and not a change of this file",
+    "values_approved_by_the_student": {
+      "ruling": "DECISION-LOG row H44, 2026-11-14, 'Yes, approve as written'",
+      "values": [
+        "match_check.value 0.70",
+        "the 16 point sample lattice at 1 m",
+        "the 0.5 m link sampling",
+        "the 45 degree slope fallback",
+        "the order of the four source kinds",
+        "doubtful cells count as walkable"
+      ]
+    },
+    "registration_governs": "the design block still names ufa.coach.GenericCoach, ufa.humanlike.HumanLikeLayer, groups 9101 to 9106 and launch seed 9100, as in the amended file. For the coach v3 rounds the registration of each round governs the coach, the layer version, the seed groups, the launch seed and the launches. docs/fps-expansion/coach-v3/ROUNDS-REGISTRATION.md",
+    "final": "this file is final for Rounds 0 to 3. No further rule change is applied in this programme without a new dated student ruling and a new rules id"
+  }
+}
