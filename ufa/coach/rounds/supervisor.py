@@ -161,10 +161,24 @@ def foreign_slot_jobs(own_pids: set[int]) -> list[str]:
     return out
 
 
+def _popen(cmd: list[str], **kw: Any) -> Any:
+    return subprocess.Popen(cmd, creationflags=FLAGS, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, close_fds=True, **kw)
+
+
 class Supervisor:
-    def __init__(self, rnd: int, max_lanes: int = 1, allow_screen: bool = False, mode: str = "run") -> None:
+    def __init__(self, rnd: int, max_lanes: int = 1, allow_screen: bool = False, mode: str = "run", *,
+                 spawn=None, memory_fn=None, procs_fn=None, period: float | None = None,
+                 holder_wait: float = 10.0) -> None:
         if mode not in ("run", "smoke"):
             raise SystemExit(f"unknown mode {mode}")
+        # the record note of 2026-11-15: every outside call goes through these, so the stand-in mode and the
+        # tests drive the real start path with only the spawn itself replaced
+        self.spawn = spawn or _popen
+        self.memory_fn = memory_fn or memory
+        self.procs_fn = procs_fn or D.processes
+        self.period = PERIOD_S if period is None else period
+        self.holder_wait = holder_wait
         self.rnd, self.max_lanes, self.allow_screen, self.mode = rnd, max_lanes, allow_screen, mode
         self.root = D.out_dir(rnd)
         self.log_path = self.root / "supervisor.log"
@@ -215,7 +229,21 @@ class Supervisor:
             out.append(g)
         return out
 
-    def start_game(self, g: str) -> None:
+    def start_game(self, g: str) -> bool:
+        """Start one game job. Returns False and starts nothing when a pre start check fails."""
+        if not SLOT_RUN.exists():
+            self.log(f"NOT STARTED {g}: the slot tool {SLOT_RUN} is missing", kind="not_started")
+            return False
+        if GAMES[g].family == "WSL":
+            procs = self.procs_fn()
+            if procs is None:
+                self.log(f"NOT STARTED {g}: the process query failed, the WSL session holder cannot be checked",
+                         kind="not_started")
+                return False
+            if not D.wsl_holder(procs):
+                hp = self.spawn(["wsl.exe", "-d", "Ubuntu", "--exec", "tail", "-f", "/dev/null"])
+                self.log(f"WSL session holder started, pid {hp.pid}", kind="holder_start")
+                time.sleep(self.holder_wait)
         interp = sys.executable
         log = self.root / g / "job.log"
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -223,16 +251,10 @@ class Supervisor:
                "--round", str(self.rnd), "--game", g]
         env = dict(os.environ, PYTHONPATH=str(D.REPO))
         env.pop("UFA_ADAPTER_FIXES", None)
-        if GAMES[g].family == "WSL" and not D.wsl_holder():
-            hp = subprocess.Popen(["wsl.exe", "-d", "Ubuntu", "--exec", "tail", "-f", "/dev/null"],
-                                  creationflags=FLAGS, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL, close_fds=True)
-            self.log(f"WSL session holder started, pid {hp.pid}", kind="holder_start")
-            time.sleep(10)
-        p = subprocess.Popen(cmd, cwd=str(D.REPO), env=env, creationflags=FLAGS, stdin=subprocess.DEVNULL,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+        p = self.spawn(cmd, cwd=str(D.REPO), env=env)
         self.jobs[g] = {"proc": p, "pid": p.pid, "started": time.time(), "stall_reported": False}
         self.log(f"START {g} pid {p.pid}: {' '.join(cmd[-7:])}", kind="start")
+        return True
 
     def poll_jobs(self) -> None:
         for g, j in list(self.jobs.items()):
@@ -251,8 +273,12 @@ class Supervisor:
                     self.log(f"STALL {g}: no heartbeat for {int(ref)} s, reported at once", kind="stall")
                     (self.root / "STALL.flag").write_text(f"{D.now()} {g} {int(ref)} s\n", encoding="utf-8")
                 if ref > KILL_S:
-                    subprocess.run(["taskkill", "/PID", str(j["pid"]), "/T", "/F"], capture_output=True,
-                                   creationflags=NOWIN)
+                    kill = getattr(j["proc"], "kill_tree", None)
+                    if callable(kill):
+                        kill()
+                    else:
+                        subprocess.run(["taskkill", "/PID", str(j["pid"]), "/T", "/F"], capture_output=True,
+                                       creationflags=NOWIN)
                     self.log(f"KILLED {g} after {int(ref)} s without a heartbeat (a machine fault for the cell)",
                              kind="kill")
                 continue
@@ -300,8 +326,8 @@ class Supervisor:
         self.log(f"CIRCUIT BREAKER: {gs} failed at launch in a row, report {self.breaker_path}", kind="breaker")
 
     def reading(self, plan: dict[str, Any]) -> dict[str, Any]:
-        commit, phys = memory()
-        procs = D.processes()
+        commit, phys = self.memory_fn()
+        procs = self.procs_fn()
         fleet = D.mix_fleet_running(procs)
         if fleet or procs is None:
             self.s["fleet_last_seen"] = time.time()
@@ -354,15 +380,15 @@ class Supervisor:
             elif a == "start":
                 fams = {GAMES[g].family for g in self.jobs}
                 for g in pick(r["todo"], fams, n, self.allow_screen, set(self.s["held"])):
-                    self.start_game(g)
-                    self.log(f"RESUME: started {g}", r, kind="resume")
+                    if self.start_game(g):
+                        self.log(f"RESUME: started {g}", r, kind="resume")
             if a != last and a not in ("pause", "pause_at_body", "clear_stop", "start"):
                 self.log(f"state {a}", r)
             last = a
             D.write_json_atomic(self.state_path, {"at": D.now(), "action": a, "jobs": {g: j["pid"] for g, j in
                                                                                        self.jobs.items()},
                                                   "held": self.s["held"], "pid": os.getpid()})
-            time.sleep(PERIOD_S)
+            time.sleep(self.period)
 
 
 def detach(rnd: int, max_lanes: int, allow_screen: bool, mode: str = "run") -> int:
@@ -382,6 +408,66 @@ def detach(rnd: int, max_lanes: int, allow_screen: bool, mode: str = "run") -> i
     return 0
 
 
+class StandInJob:
+    """A stand-in for one game job: after ``ticks`` polls it writes what the real job would leave behind for
+    the supervisor (a smoke history line, or a finished record) and exits 0. Nothing is launched."""
+    n = 0
+
+    def __init__(self, cmd: list[str], rnd: int, mode: str, ticks: int = 2) -> None:
+        StandInJob.n += 1
+        self.pid = 900000 + StandInJob.n
+        self.cmd, self.rnd, self.mode, self.ticks = cmd, rnd, mode, ticks
+        self.game = cmd[cmd.index("--game") + 1] if "--game" in cmd else None
+
+    def poll(self) -> Any:
+        if self.game is None:
+            return None                                     # a stand-in session holder never ends
+        self.ticks -= 1
+        if self.ticks > 0:
+            return None
+        if self.mode == "smoke":
+            d = D.smoke_dir(self.rnd, self.game)
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "smoke-001.json").write_text(json.dumps({"passed": True, "stand_in": True, "attempt": 1}),
+                                              encoding="utf-8")
+            with open(d / "smoke-history.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps({"attempt": 1, "record": "smoke-001.json", "passed": True, "stand_in": True}) + "\n")
+        else:
+            d = D.out_dir(self.rnd, self.game)
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "episodes.json").write_text(json.dumps({"finished": True, "stand_in": True}), encoding="utf-8")
+        return D.EXIT_OK
+
+    def kill_tree(self) -> None:
+        self.ticks = 0
+
+
+def stand_in(rnd: int, out: Path, max_lanes: int, allow_screen: bool, mode: str) -> int:
+    """Run the real loop end to end with every game job and holder replaced by ``StandInJob``, memory read as
+    plentiful, and the real process list, against the scratch output folder ``out``. Starts nothing."""
+    out = Path(out)
+    if out.resolve() == Path(D.OUT_ROOT).resolve():
+        raise SystemExit("the stand-in needs its own output folder, never the round's")
+    D.OUT_ROOT = out
+    started: list[str] = []
+
+    def spawn(cmd: list[str], **kw: Any) -> Any:
+        j = StandInJob(cmd, rnd, mode)
+        if j.game:
+            started.append(j.game)
+        return j
+    sv = Supervisor(rnd, max_lanes, allow_screen, mode, spawn=spawn, memory_fn=lambda: (64 * GiB, 32 * GiB),
+                    period=0.05, holder_wait=0.0)
+    rc = sv.loop()
+    plan = D.load_plan(rnd)
+    expect = [g for g, gp in plan["games"].items() if not gp.get("waits")
+              and (allow_screen or not D.NEEDS_SCREEN.get(g))]
+    print(json.dumps({"exit": rc, "started": len(started), "distinct": len(set(started)), "expected": len(expect),
+                      "missing": sorted(set(expect) - set(started)), "twice": sorted({g for g in started
+                                                                                      if started.count(g) > 1})}))
+    return 0 if rc == 0 and set(started) == set(expect) and len(started) == len(expect) else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m ufa.coach.rounds.supervisor")
     ap.add_argument("--round", type=int, required=True)
@@ -389,9 +475,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--allow-screen", action="store_true")
     ap.add_argument("--detach", action="store_true")
     ap.add_argument("--mode", choices=("run", "smoke"), default="run")
+    ap.add_argument("--stand-in", metavar="SCRATCH_DIR", help="run the loop with stand-in jobs in this folder")
     a = ap.parse_args(argv)
     if not 1 <= a.max_lanes <= 3:
         raise SystemExit("lanes are 1 to 3 (section 9)")
+    if a.stand_in:
+        return stand_in(a.round, Path(a.stand_in), a.max_lanes, a.allow_screen, a.mode)
     if a.detach:
         return detach(a.round, a.max_lanes, a.allow_screen, a.mode)
     return Supervisor(a.round, a.max_lanes, a.allow_screen, a.mode).loop()
