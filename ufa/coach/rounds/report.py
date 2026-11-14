@@ -18,6 +18,7 @@ from typing import Any, Mapping
 
 from . import driver as D
 from . import hashing as H
+from . import diagnostics as G
 from .games import GAMES, HELD_OUT, PARKED
 
 ROWS = ("fire_given_los", "discrimination_D", "aim_within_20", "kills_per_episode", "kd_ge_1_groups")
@@ -145,8 +146,9 @@ def counted(rec: Mapping[str, Any], ev: Mapping[str, Any], rules: str) -> bool:
 
 
 def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str, Any],
-                sheet_games: Mapping[str, Any] | None = None) -> str:
+                sheet_games: Mapping[str, Any] | None = None, diag: Mapping[str, Any] | None = None) -> str:
     sheet_games = sheet_games or {}
+    diag = diag or {}
     gdir = D.out_dir(rnd, game)
     ev = rec.get("evaluation") or D.evaluate_game(rec)
     r1, r3 = ev["rules1"], ev["rules3"]
@@ -158,6 +160,39 @@ def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str,
         lines.append(f"Verdict under rules 1: **{r1['verdict']}**. Verdict under rules 3: **{r3['verdict']}**.{acc3}"
                      " Rules 3 differs from rules 1 in two places, both changed after the census numbers were seen "
                      "(H43 and H44).")
+        ir = G.independent_readings(r1)
+        lines.append(f"Independent readings passed: {ir['passed']} of {ir['of']} "
+                     f"({', '.join(k + (' yes' if v else ' no') for k, v in ir['per_reading'].items())}). The hold "
+                     "fire line cannot fail on its own for a body whose trigger only the aim helper pulls (section 27).")
+    lim = diag.get("limits") or {}
+    lines.append(f"Limits in force: **{lim.get('state')}** (counted steps {lim.get('counted_steps')}, largest turn "
+                 f"{lim.get('largest_turn_deg')} against a cap of {lim.get('cap_deg')} degrees, breaches "
+                 f"{lim.get('breaches')}, steps with an enemy withheld {lim.get('withheld_steps')}"
+                 + (f", known gap: {'; '.join(lim['gaps'])}" if lim.get("gaps") else "") + "). Never changes a grade.")
+    cf = G.click_to_fire(game, rnd)
+    lines.append(f"Click to fire: {'yes' if cf['click_to_fire'] else 'no'}"
+                 + (", so the fire line is harder here (at most every other step)" if cf["click_to_fire"] else "")
+                 + f". Coverage cell width: {G.cell_width_m(rec)} metres. One life or respawn: {diag.get('life')} by the "
+                 f"static list, a respawn seen in the streams: {diag.get('respawn_seen')}.")
+    dd = G.deaths(rec)
+    lines.append("Deaths from the alive flag against the game's death events: " + "; ".join(
+        f"{b} {v['alive_flag']} against {v['death_events']}" + (" DIFFER BY MORE THAN 20 PERCENT" if v["differ_over_20_percent"]
+                                                               else "") for b, v in dd.items()) + ".")
+    bm = G.bar_margins(r1)
+    if bm:
+        lines.append("Bar lines with their standard error: " + "; ".join(
+            f"{k} {_f(v['value'])} against {v['bar']}, se {v['se']}"
+            + (", within chance of the bar" if v["within_chance_of_the_bar"] else "") for k, v in bm.items()) + ".")
+    lines.append(f"Determinism repeat: {G.repeat_reading(gdir, rec)}.")
+    need: dict[str, dict[int, int]] = {}
+    for a in D._attempt_rows(rnd, game):
+        if a.get("result") == "recorded" and not str(a.get("cell", "")).startswith("repeat-"):
+            b = str(a["cell"]).split("_g")[0]
+            n = int(a.get("attempt") or 1)
+            need.setdefault(b, {})[n] = need.setdefault(b, {}).get(n, 0) + 1
+    lines.append(f"Episodes by the number of attempts they needed (at most {D.MAX_ATTEMPTS}, section 27): " + "; ".join(
+        f"{b} " + ", ".join(f"{n} attempt{'s' if n > 1 else ''} {v}" for n, v in sorted(d.items()))
+        for b, d in sorted(need.items())) + ".")
     if game in D.RESULT_NOTES:
         lines.append(f"Beside this result (section 25): {D.RESULT_NOTES[game]}.")
     if ev.get("provisional"):
@@ -215,7 +250,7 @@ def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str,
     lp = launches_per_body(rec)
     lines.append("Launches per body " + ", ".join(f"{b} {v['launches']}" for b, v in lp.items() if b != "bodies_differ")
                  + (". The two bodies had different launch histories." if lp.get("bodies_differ") else ".")
-                 + f" Seed sensitivity {sensitivity(gdir, rec)}.")
+                 + f" Seed sensitivity, the seed echo left out (section 27): {G.seed_sensitivity(gdir, rec)}.")
     ends: dict[str, int] = {}
     for e in rec["episodes"]:
         k = f"{e['arm']} {e.get('done_reason')}"
@@ -299,6 +334,7 @@ def report(rnd: int) -> str:
              "game and the driver asserts it. Each body is meant to run in one launch, and every game whose bodies "
              "had different launch histories says so below.", ""]
     rows = []
+    diags: dict[str, Any] = {}
     for g in plan["games"]:
         p = D.out_dir(rnd, g) / "episodes.json"
         if not p.exists():
@@ -308,7 +344,11 @@ def report(rnd: int) -> str:
         rec = json.loads(p.read_text(encoding="utf-8"))
         ev = rec.get("evaluation") or D.evaluate_game(rec)
         rec = dict(rec, evaluation=ev)
-        rows.append((g, rec, ev, game_report(rnd, g, rec, preds, (sheet or {}).get("games") or {})))
+        gdir = D.out_dir(rnd, g)
+        diag = {"limits": G.limits_in_force(g, gdir, rec), "life": G.life_kind(g),
+                "respawn_seen": G.observed_respawn(gdir, rec)}
+        diags[g] = diag
+        rows.append((g, rec, ev, game_report(rnd, g, rec, preds, (sheet or {}).get("games") or {}, diag)))
 
     def tally(sel) -> str:
         n = [r for r in rows if sel(r[0])]
@@ -337,6 +377,13 @@ def report(rnd: int) -> str:
     head.append(f"The 12 held out games: {tally(lambda g: g in HELD_OUT)}.")
     head.append(f"The other games: {tally(lambda g: g not in HELD_OUT)}.")
     head.append(f"The parked games: {tally(lambda g: g in PARKED)}.")
+    kinds = G.life_kinds(plan["games"])
+    head.append(f"One life games, by the static list of section 27: {tally(lambda g: kinds[g] == 'one life')}.")
+    head.append(f"Respawn games: {tally(lambda g: kinds[g] == 'respawn')}.")
+    head.append(f"Games with the limits shown in force: {tally(lambda g: (diags.get(g) or {}).get('limits', {}).get('state') == 'limits shown in force')}.")
+    head.append(f"Games without the limits shown: {tally(lambda g: (diags.get(g) or {}).get('limits', {}).get('state') != 'limits shown in force')}.")
+    head.append("The card has seven lines and about four independent readings (section 27): aim macro convergence, "
+                "kills, kills against deaths, coverage. " + G.SMALLEST_EFFECT)
     bs = D.ROUNDS_DOCS / "BREADTH-SAMPLE.json"
     if bs.exists():
         names = set(json.loads(bs.read_text(encoding="utf-8")).get("games") or [])

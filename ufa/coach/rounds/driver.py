@@ -110,7 +110,7 @@ DRIVER_FILES = ["ufa/coach/rounds/__init__.py", "ufa/coach/rounds/games.py", "uf
                 "ufa/coach/rounds/hashing.py", "ufa/coach/rounds/driver.py"]
 #: Closure N4. Hashed at every launch and reported when they differ from the pin sheet, never VOID.
 REPORTED_CODE = ["ufa/coach/rounds/extract.py", "ufa/coach/rounds/supervisor.py", "ufa/coach/rounds/report.py",
-                 "ufa/tests/test_rounds.py", "ufa/tests/test_rounds_tools.py"]
+                 "ufa/coach/rounds/diagnostics.py", "ufa/tests/test_rounds.py", "ufa/tests/test_rounds_tools.py"]
 #: The registered documents, hashed and reported, never VOID (they are not on the measurement path).
 DOC_PIN_KEYS = ["docs/fps-expansion/coach-review-2026-11-14/SYNTHESIS.md",
                 "docs/fps-expansion/coach-v3/PLAN-REVIEW-2026-11-14.md"]
@@ -1229,8 +1229,12 @@ def process_gone(inner: Any) -> Any:
     return None
 
 
-#: Section 26, P1-1. Two cells of one game classed as a crash hold the game for a ruling.
+#: Section 26, P1-1, and section 27. Two episodes of one game classed as a crash hold the game for a ruling.
+#: Every crash attempt counts, so one episode cannot be replayed through repeated crashes.
 CRASH_HOLD = 2
+#: Section 27, student decision of 2026-11-15 ("Up to three times", not the recommended option). A failed
+#: episode is played again up to three times on the same seed, four attempts in all, then it is missing.
+MAX_ATTEMPTS = 4
 
 
 # ====================================================================== bodies
@@ -1590,20 +1594,21 @@ class GameRun:
         return [c for c in self.cells() if c not in done and c not in missing]
 
     def mark_missing_if_spent(self, rec: dict[str, Any], c: tuple[str, int, int]) -> bool:
-        """Two failed attempts make the cell missing (section 9). The other body's cell stands."""
+        """``MAX_ATTEMPTS`` failed attempts make the cell missing (section 9 as changed by section 27). The
+        other body's cell stands."""
         fails = self.failures(c)
-        if len(fails) < 2:
+        if len(fails) < MAX_ATTEMPTS:
             return False
         if any(tuple(m["cell_t"]) == tuple(c) for m in rec.get("missing", [])):
             return True
         kinds = [f.get("kind") for f in fails]
         row = {"cell": self.cell_id(c), "cell_t": list(c), "failures": kinds, "at": now()}
-        if all(k == "game" for k in kinds[:2]):
+        if all(k == "game" for k in kinds):
             row["playability_failure"] = True
             rec.setdefault("playability_failures", []).append(row["cell"])
         rec.setdefault("missing", []).append(row)
         self.save(rec)
-        self.log(f"{row['cell']} missing after two failed attempts {kinds}")
+        self.log(f"{row['cell']} missing after {len(kinds)} failed attempts {kinds}")
         return True
 
     # ---------------------------------------------------------------- one launch
@@ -1699,10 +1704,10 @@ class GameRun:
     # ---------------------------------------------------------------- one episode
     def play(self, rec: dict[str, Any], layer: Any, caps: Any, geo: Any, upm: float,
              c: tuple[str, int, int], launch_id: str, launch_seed: int, attempt: int,
-             position: int) -> dict[str, Any]:
+             position: int, stream_name: str | None = None) -> dict[str, Any]:
         from .. import acceptance as A
         body_name, g, k = c
-        cid = self.cell_id(c)
+        cid = stream_name or self.cell_id(c)
         ep_seed = self.ep_seed(c)
         spec = self.body_spec(body_name)
         coach = bool(spec["coach"])
@@ -1802,6 +1807,55 @@ class GameRun:
                     self._void(rec, f"files in {ch['path']} the game did not write in its smoke changed {where} "
                                     f"(closure N1): {other[:5]}")
         write_json_atomic(last_p, now_m)
+
+    def repeat_cell(self) -> tuple[str, int, int]:
+        """Section 27. The first confirmation cell of the coach."""
+        coach = next(b["name"] for b in self.bodies if b["coach"])
+        return (coach, int(self.gp["groups"][0]), 0)
+
+    def _repeat(self, rec: dict[str, Any]) -> str:
+        """Section 27, P1-4. The determinism repeat. Played once, after the game's last scored cell, behind
+        its own restore and its own launch, on the seeds of the coach's first confirmation cell. It is kept
+        under ``rec["repeat"]``, never in ``rec["episodes"]``, so no evaluation reads it. A failed repeat is
+        recorded and never retried, and it never counts as an attempt of any scored cell."""
+        if rec.get("repeat") is not None:
+            return "done"
+        c = self.repeat_cell()
+        cid = "repeat-" + self.cell_id(c)
+        ls = self.launch_seed(c)
+        launch_id = f"{cid}-{ls}-{time.strftime('%Y%m%dT%H%M%S')}"
+        self.beat(phase="repeat", cell=cid)
+        try:
+            mem = self.preflight()
+        except MemoryRefusal as e:
+            rec["stopped"] = {"at": now(), "why": f"memory guard refusal before the repeat launch: {e}"}
+            self.save(rec)
+            return "stopped"
+        layer = None
+        row: dict[str, Any] = {"cell": cid, "of": self.cell_id(c), "launch_id": launch_id, "launch_seed": ls,
+                               "ep_seed": self.ep_seed(c), "repeat": True, "scored": False, "at": now()}
+        try:
+            self._state(rec, "before the repeat launch")
+            self._restore(rec, launch_id)
+            self.ledger({"launch_id": launch_id, "at": now(), "body": c[0], "launch_seed": ls, "repeat": True,
+                         "pinsheet_sha256": self.sheet_sha})
+            layer, caps, geo, upm = self.launch(rec, ls, launch_id, mem=mem)
+            r = self.play(rec, layer, caps, geo, upm, c, launch_id, ls, 0, 1, stream_name=cid)
+            row.update(result="recorded", episode=r)
+        except Refused:
+            raise
+        except KeyboardInterrupt:
+            raise
+        except BaseException as e:                               # noqa: BLE001
+            row.update(result="failed", kind=failure_kind(e, "episode"), error=f"{type(e).__name__}: {e}"[:400])
+        finally:
+            if layer is not None:
+                self._close(layer)
+        rec["repeat"] = row
+        self.add_attempt({"cell": cid, "result": "repeat_" + row["result"], "at": now(), "launch_id": launch_id})
+        self.save(rec)
+        self.log(f"{cid} {row['result']} (a repeat, never scored)")
+        return "done"
 
     def _restore(self, rec: dict[str, Any], launch_id: str) -> None:
         """Section 26, P0-1. Every launch, of either body, starts from the game's snapshot. A restore that
@@ -1929,8 +1983,7 @@ class GameRun:
                     self.mark_missing_if_spent(rec, c)
                     if isinstance(e, GameCrash):
                         cc = rec.setdefault("crash_cells", [])
-                        if self.cell_id(c) not in cc:
-                            cc.append(self.cell_id(c))
+                        cc.append(f"{self.cell_id(c)} attempt {attempt}")
                         if len(cc) >= CRASH_HOLD:
                             rec["held"] = {"at": now(), "why": f"{len(cc)} cells classed as a crash {cc}, held for "
                                                                "a ruling before any further rerun (section 26)"}
@@ -1958,6 +2011,11 @@ class GameRun:
                     self._close(layer)
                     layer, cur_key = None, None
                 todo = self.pending(rec)
+            if layer is not None:
+                self._close(layer)
+                layer = None
+            if self._repeat(rec) == "stopped":
+                return rec
         except StopRequested as e:
             rec["stopped"] = {"at": now(), "why": str(e)}
             self.save(rec)
