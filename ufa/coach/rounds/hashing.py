@@ -446,13 +446,14 @@ def state_op(op, folders, snap_root, skip_dirs, skip_suffixes, skip_names, cap_b
         return h.hexdigest()
 
     def same(root, f, rel, now):
-        """Section 28. A file the snapshot holds a copy of is the same when its size and content hash
-        match the copy, whatever its modified time (some file systems keep whole seconds only). Any other
-        file is the same when its size and modified time match."""
+        """Sections 28 and 30. A file the snapshot holds a copy of (the set the game can write and the
+        restore puts back) is the same only when its size and content hash equal the copy's, whatever its
+        modified time, so a rewrite that keeps size and time is seen. Any other file, a part of a hook only
+        root the tree hash pins and the restore never writes, is compared by size and modified time only."""
         want = f["files"].get(rel)
-        if now == want:
-            return True
-        if now is None or want is None or rel not in f["copied"] or now[0] != want[0]:
+        if rel not in f["copied"]:
+            return now == want
+        if now is None or want is None or now[0] != want[0]:
             return False
         try:
             return sha(_os.path.join(root, rel)) == f["copied"][rel]
