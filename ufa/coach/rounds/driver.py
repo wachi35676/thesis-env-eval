@@ -828,7 +828,7 @@ def hook_eol_problems(game: str | None = None, root: Path = REPO) -> list[str]:
 
 
 def smoke_carries(sr: Mapping[str, Any], game: str, plan: Mapping[str, Any], root: Path = REPO,
-                  ignore: tuple[str, ...] = ()) -> list[str]:
+                  ignore: tuple[str, ...] = (), head: str = "HEAD") -> list[str]:
     """Section 25.4. A passed smoke from commit A counts at HEAD when HEAD is A, or when HEAD descends
     from A and (1) every file of the measurement path other than the settings file, the plans and the
     adapter pins is byte identical between A and HEAD, (2) this game's adapter folder is byte identical,
@@ -837,14 +837,15 @@ def smoke_carries(sr: Mapping[str, Any], game: str, plan: Mapping[str, Any], roo
     a = sr.get("commit")
     if not a:
         return ["the smoke record names no commit"]
-    if a == head_commit(root):
+    hc = git("rev-parse", head, cwd=root).stdout.strip() if head != "HEAD" else head_commit(root)
+    if a == hc:
         return []
-    if git("merge-base", "--is-ancestor", a, "HEAD", cwd=root).returncode != 0:
-        return [f"HEAD does not descend from {a}"]
+    if git("merge-base", "--is-ancestor", a, head, cwd=root).returncode != 0:
+        return [f"{head} does not descend from {a}"]
     skip = {rel(LAUNCH_SETTINGS), rel(ADAPTER_PINS), rel(plan_path(0)), rel(plan_path(1))}
     files = [f for f in pinned_files(int(plan.get("round") or 0)) if f not in skip and f not in ignore]
     files.append(f"ufa/adapters/{game}")
-    d = git("diff", "--name-only", a, "HEAD", "--", *files, cwd=root)
+    d = git("diff", "--name-only", a, head, "--", *files, cwd=root)
     if d.returncode != 0:
         return [f"git diff failed: {d.stderr.strip()[:200]}"]
     if d.stdout.strip():
