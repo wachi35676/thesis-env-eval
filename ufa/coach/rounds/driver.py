@@ -2253,7 +2253,8 @@ class GameRun:
                  attempt=attempt, position_in_launch=position, pinsheet_sha256=self.sheet_sha,
                  error_events=proxy.error_events, stream=sp.relative_to(self.dir).as_posix(), stream_rows=w.n,
                  stream_sha256=H.sha256_file(sp), trace=(tp.relative_to(self.dir).as_posix() if tp else None),
-                 trace_sha256=(H.sha256_file(tp) if tp and tp.exists() else None))
+                 trace_sha256=(H.sha256_file(tp) if tp and tp.exists() else None),
+                 pinsheet_addendum_sha256=((self.sheet or {}).get("_addendum") or {}).get("sha256"))
         return r
 
     # ---------------------------------------------------------------- the game
@@ -2430,6 +2431,13 @@ class GameRun:
             raise Refused("the launch ledger names launches of this game but its folder holds no record (P2-8)",
                           EXIT_PIN)
         if (self.sheet or {}).get("_addendum"):
+            # section 34.8 item 3.2 and review 2 P2-A: one run. The addendum is spent once a launch under it has
+            # recorded an episode, and no later start under it is allowed, a resume included
+            sha = self.sheet["_addendum"].get("sha256")
+            spent = [e.get("launch_id") for e in rec.get("episodes") or [] if e.get("pinsheet_addendum_sha256") == sha]
+            if spent:
+                raise Refused(f"the pin sheet addendum {sha} is spent: launches {sorted(set(spent))[:3]} under it "
+                              "recorded episodes, and it allows one run only (section 34.8 item 3.2)", EXIT_REFUSED)
             # section 34.8 item 3.4: the record says which driver state and which addendum this run used
             rec.setdefault("pinsheet_addendum", []).append(dict(self.sheet["_addendum"], at=now()))
         cur_plan = (text_hashes(plan_path(self.rnd)) or {}).get("lf")
@@ -3362,8 +3370,23 @@ def seed_uses(rnd: int, game: str, seed: int, root: Path | None = None) -> list[
     return out
 
 
+def addendum_smoke_problems(sm: Mapping[str, Any], rnd: int, game: str, root: Path | None = None) -> list[str]:
+    """Review 2 P2-B. The addendum's smoke block must be the smoke record it names, as its history line hashes it."""
+    hist = [h for h in smoke_history(rnd, game, root) if h.get("record") == sm.get("record")]
+    if len(hist) != 1:
+        return [f"the addendum's smoke record {sm.get('record')} is not once in the smoke history of {game}"]
+    f = smoke_dir(rnd, game, root) / str(sm.get("record"))
+    if not f.exists() or H.sha256_file(f) != hist[0].get("sha256"):
+        return [f"the smoke record {sm.get('record')} does not hash as its history line"]
+    rec = json.loads(f.read_text(encoding="utf-8"))
+    diff = sorted(k for k in sm if k != "record" and sm.get(k) != rec.get(k))
+    if diff or not hist[0].get("passed"):
+        return [f"the addendum's smoke block differs from its record in {diff or ['passed']}"]
+    return []
+
+
 def apply_addendum(sheet: Mapping[str, Any], add: Mapping[str, Any], game: str | None,
-                   reviews: Path | None = None) -> tuple[dict[str, Any], list[str]]:
+                   reviews: Path | None = None, smoke_root: Path | None = None) -> tuple[dict[str, Any], list[str]]:
     """Review P0-1. Check the addendum and return the sheet a run of ``game`` reads. The addendum may override the
     pin of ``driver.py`` and the xo_beta smoke block, and nothing else. Any other content refuses. It applies to a
     run of xo_beta in Round 0 only. For every other game the frozen sheet is returned unchanged."""
@@ -3396,6 +3419,10 @@ def apply_addendum(sheet: Mapping[str, Any], add: Mapping[str, Any], game: str |
     sm = ((ov.get("games") or {}).get(ADDENDUM_GAME) or {}).get("smoke") or {}
     if not sm.get("passed") or sm.get("driver_digest") != add.get("driver_state_new"):
         bad.append("the addendum's xo_beta smoke did not pass under the addendum's driver state")
+    elif sm != (add.get("smoke") or {}):
+        bad.append("the addendum's smoke override differs from its own smoke block")
+    else:
+        bad += addendum_smoke_problems(sm, ADDENDUM_ROUND, ADDENDUM_GAME, smoke_root)
     unchanged = add.get("unchanged_files") or {}
     if {k: v for k, v in files.items() if k != ADDENDUM_DRIVER_FILE} != unchanged:
         bad.append("the addendum's list of unchanged files is not the frozen sheet's")
