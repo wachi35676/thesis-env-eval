@@ -411,6 +411,10 @@ def validate_plan(plan: Mapping[str, Any]) -> None:
             raise Refused(f"round {rnd} registers layer {ROUNDS[rnd]['layer']}, the plan says {v}")
         if plan.get("kind") != "confirmation":
             raise Refused(f"round {rnd} has confirmation runs only")
+    if rnd is not None and rnd >= 2:
+        # Round 2 and its outing (draft section 35 revision): their own bodies, episodes and seeds
+        _round2().validate_plan_r2(plan)
+        return
     if plan.get("step_cap") != STEP_CAP or plan.get("episodes_per_group") != EPISODES:
         raise Refused("the plan's step cap or episodes per group differ from the registration")
     names = [b["name"] for b in plan.get("bodies") or []]
@@ -673,17 +677,26 @@ def launch_check(game: str, gp: Mapping[str, Any], *, hasher=H.hash_any, scanner
 def plan_rebuild_problems(rnd: int, plan: Mapping[str, Any]) -> list[str]:
     """P1-12. The plan on disk must equal the plan built again from the settings file, field for
     field, apart from nothing."""
+    bad = []
     try:
         extra = [g for g in plan.get("games", {}) if g not in (MEASURED if rnd == 0 else TRIGGER15)]
-        fresh = make_plan(rnd, extra_games=extra)
+        fresh = make_plan(rnd, extra_games=extra if rnd < 2 else None)
     except Refused as e:
         return [f"the plan cannot be built again: {e}"]
+    if rnd >= 2:
+        # P1-3 of the round2-open review. The opening commit is the commit that holds the plan, so the builder
+        # cannot know it; the steward writes it in. It is left out of the comparison and checked against git
+        # instead: it must name a commit that HEAD descends from.
+        rc = plan.get("registration_commit")
+        if not rc or git("merge-base", "--is-ancestor", str(rc), "HEAD").returncode != 0:
+            bad.append(f"the plan's registration_commit {rc!r} is not a commit HEAD descends from")
+        fresh = dict(fresh, registration_commit=rc)
     if json.loads(json.dumps(fresh, default=str)) != json.loads(json.dumps(plan, default=str)):
         diff = sorted(k for k in set(fresh) | set(plan) if fresh.get(k) != plan.get(k))
         gd = sorted(g for g in set(fresh.get("games", {})) | set(plan.get("games", {}))
                     if (fresh.get("games") or {}).get(g) != (plan.get("games") or {}).get(g))
-        return [f"the plan on disk differs from the plan built again from the settings, keys {diff}, games {gd[:8]}"]
-    return []
+        return bad + [f"the plan on disk differs from the plan built again from the settings, keys {diff}, games {gd[:8]}"]
+    return bad
 
 
 def eol_report(root: Path = REPO) -> dict[str, Any]:
