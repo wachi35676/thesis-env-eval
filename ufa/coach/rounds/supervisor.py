@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from . import driver as D
-from .games import GAMES, timing_class
+from .games import GAMES
 
 GiB = 1024 ** 3
 START_COMMIT, START_PHYS = 13 * GiB, 8 * GiB
@@ -116,17 +116,19 @@ def decide(r: dict[str, Any], s: dict[str, Any], max_lanes: int = 1) -> tuple[st
     return ("hold" if r.get("own_running") else "wait"), 0
 
 
-def shares_machine(g: str) -> bool:
-    """Section 35 item 9. Lockstep and timescale games may share the machine with other games. A real time game,
-    or one whose class is unknown, runs with nothing beside it."""
-    return timing_class(g) in ("lockstep", "timescale")
+def shares_machine(g: str, plan: dict[str, Any] | None = None) -> bool:
+    """Section 35 item 9. Lockstep and timescale games may share the machine with other games. A real time game, a
+    game whose class is unknown or not in the plan, and a game the plan marks to run alone, runs with nothing beside
+    it. The class is read from the plan, written before name, never from the live adapter source."""
+    gp = ((plan or {}).get("games") or {}).get(g) or {}
+    return gp.get("timing_class") in ("lockstep", "timescale") and not gp.get("runs_alone")
 
 
 def pick(todo: list[str], running_families: set[str], n: int, allow_screen: bool, held: set[str],
-         running: list[str] | None = None) -> list[str]:
+         running: list[str] | None = None, plan: dict[str, Any] | None = None) -> list[str]:
     out, fams = [], set(running_families)
     running = list(running or [])
-    if any(not shares_machine(r) for r in running):
+    if any(not shares_machine(r, plan) for r in running):
         return []                                    # a real time game runs alone
     for g in todo:
         if len(out) >= n:
@@ -136,7 +138,7 @@ def pick(todo: list[str], running_families: set[str], n: int, allow_screen: bool
         f = GAMES[g].family
         if f in fams:
             continue
-        if not shares_machine(g):
+        if not shares_machine(g, plan):
             if running or out:
                 continue                             # it waits until nothing else runs
             return [g]
@@ -465,7 +467,7 @@ class Supervisor:
                 self.log("no game runs, STOP file removed", r, kind="stop_cleared")
             elif a == "start":
                 fams = {GAMES[g].family for g in self.jobs}
-                for g in pick(r["todo"], fams, n, self.allow_screen, set(self.s["held"]), list(self.jobs)):
+                for g in pick(r["todo"], fams, n, self.allow_screen, set(self.s["held"]), list(self.jobs), plan):
                     if self.start_game(g):
                         self.log(f"RESUME: started {g}", r, kind="resume")
             if a != last and a not in ("pause", "pause_at_body", "clear_stop", "start"):

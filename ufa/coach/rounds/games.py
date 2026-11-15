@@ -121,6 +121,17 @@ def timing_class(slug: str, root: Path | None = None) -> str:
     return kinds.pop() if len(kinds) == 1 else "unknown"
 
 
+#: Section 35 item 9, orchestrator ruling of 2026-11-15. Games whose own notes name run to run variation from inside
+#: the engine that may involve thread timing. They run with nothing beside them, whatever their timing class.
+RUNS_ALONE: dict[str, str] = {
+    "openfire": "in process resets are not identical",
+    "red_planet_rampage": "in process resets diverge after about 45 steps",
+    "vortex_arena": "not deterministic across launches",
+    "battle_of_bottles": "variation born in the Bullet step",
+    "red_eclipse": "differs on its rendered path",
+}
+
+
 NEEDS_SCREEN: dict[str, str] = {"greywatch": "needs the real GPU", "irr_chung": "needs an interactive session"}
 
 assert len(MEASURED) == 59 and len(TRIGGER15) == 15 and len(GAMES) == 65

@@ -304,6 +304,15 @@ def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str,
                  f"Other state changes: {len(other)}"
                  + ("" if not other else " (" + "; ".join(f"{c['folder']} {c['on_change']} {c['other'][:5]}"
                                                         for c in other) + ")") + ".")
+    # section 35 items 8 and 9: machine load and timing class, reported beside every row
+    for body in ("coach", "random"):
+        eb = [e for e in rec.get("episodes") or [] if e.get("arm") == body]
+        loads = [e["timing"]["machine_cpu_load"] for e in eb if (e.get("timing") or {}).get("machine_cpu_load") is not None]
+        p95 = [e["timing"]["step_wall_s_p95"] for e in eb if (e.get("timing") or {}).get("step_wall_s_p95") is not None]
+        lines.append(f"Machine, {body}: CPU load mean {_f(sum(loads) / len(loads)) if loads else 'n/a'}, max "
+                     f"{_f(max(loads)) if loads else 'n/a'}, step wall time p95 mean "
+                     f"{_f(sum(p95) / len(p95), 4) if p95 else 'n/a'} s, timing class "
+                     f"{(eb[0].get('timing_class') if eb else None) or 'n/a'}.")
     rd = sorted({d for l in rec.get("launches", []) for d in (l.get("reported_differences") or [])})
     if rd:
         lines.append("Unpinned code that differed from the pin sheet at a launch (reported, never VOID, N4): "

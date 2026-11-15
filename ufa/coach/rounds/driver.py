@@ -54,7 +54,7 @@ from typing import Any, Callable, Mapping
 
 from . import hashing as H
 from . import seeds as S
-from .games import (GAMES, MEASURED, NEEDS_SCREEN, ONE_LAUNCH_PER_EPISODE, TRIGGER15, cheapest_first,
+from .games import (GAMES, MEASURED, NEEDS_SCREEN, ONE_LAUNCH_PER_EPISODE, RUNS_ALONE, TRIGGER15, cheapest_first,
                     timing_class,
                     development_refusal)
 
@@ -352,6 +352,8 @@ def make_plan(rnd: int, *, extra_games: list[str] | None = None, settings: Mappi
         per_game[g] = {"G": sd["G"], "groups": sd["groups"], "episode_seeds": sd["episode_seeds"],
                        "launch_mode": "episode" if g in ONE_LAUNCH_PER_EPISODE else "body",
                        "launch_seeds": sd["launch_seeds"], "family": GAMES[g].family,
+                       # section 35 item 9: decided when the plan is written, before name, never read again live
+                       "timing_class": timing_class(g), "runs_alone": RUNS_ALONE.get(g),
                        "needs_screen": NEEDS_SCREEN.get(g), "launch_config": row["launch_config"],
                        "key_kinds": row["key_kinds"], "map": row.get("map"), "opponents": row.get("opponents"),
                        "mode": row.get("mode"), "hook_only_trees": row["trees"],
@@ -2359,7 +2361,7 @@ class GameRun:
                  error_events=proxy.error_events, stream=sp.relative_to(self.dir).as_posix(), stream_rows=w.n,
                  stream_sha256=H.sha256_file(sp), trace=(tp.relative_to(self.dir).as_posix() if tp else None),
                  trace_sha256=(H.sha256_file(tp) if tp and tp.exists() else None), timing=timing,
-                 timing_class=timing_class(self.game),
+                 timing_class=self.gp.get("timing_class", "not in the plan"),
                  pinsheet_addendum_sha256=((self.sheet or {}).get("_addendum") or {}).get("sha256"))
         return r
 
