@@ -129,7 +129,8 @@ EVALUATOR_FILES = ["ufa/coach/rounds/evaluate3.py"]
 #: Review P1-2 of round2-open. From Round 2 on, everything that plays or grades is a VOID pin: a change of one of
 #: these with a recorded cell voids the game. Taken after every planned edit (the comment only adapter change and
 #: the re-pinned condition hashes of handicap_conditions land before the pin sheet is written).
-ROUND2_PINNED = ["ufa/coach/coach_v3.py", "ufa/coach/acceptance_v4.py", "ufa/coach/meter_v4.py",
+ROUND2_PINNED = ["ufa/contract.py", "ufa/nav/__init__.py", "ufa/nav/wiring.py",   # review P2-A
+                 "ufa/coach/coach_v3.py", "ufa/coach/acceptance_v4.py", "ufa/coach/meter_v4.py",
                  "ufa/coach/held_fixes.py", "ufa/coach/handicap_conditions.py", "ufa/coach/acceptance_rules_v4.json",
                  "ufa/adapter_fixes.py", "ufa/coach/denominators_r2.py", "ufa/coach/denominator_freeze_r2.json",
                  "ufa/coach/reader_list_r2.json", "ufa/coach/walkable_denominators_v3.json",
