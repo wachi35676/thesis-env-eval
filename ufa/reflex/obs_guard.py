@@ -82,6 +82,25 @@ def load_ac_allowlist(path: Path = AC_ALLOW_PATH) -> dict[str, frozenset[str]] |
     return {k: frozenset(d[k]) for k in KEY_SETS}
 
 
+def recorded_outside(record: Mapping[str, Any] | None, allow: Mapping[str, Iterable[str]]) -> dict[str, list[str]]:
+    """Audit C1 for AssaultCube, the record only episode. The first AssaultCube episode runs before any
+    allowlist exists, so nothing checked its keys. Once the auditor's answer is filed, the key sets that
+    episode recorded (``ac-keys-for-auditor.json``) must lie inside it; otherwise that episode, and every
+    AssaultCube unit after it, is refused. A missing or malformed record counts as outside."""
+    ks = (record or {}).get("key_sets") if isinstance(record, Mapping) else None
+    if not isinstance(ks, Mapping):
+        return {"record": ["missing or malformed key_sets"]}
+    out: dict[str, list[str]] = {}
+    for k in KEY_SETS:
+        allowed = allow.get(k)
+        if allowed is None:
+            continue
+        bad = sorted(set(ks.get(k) or []) - set(allowed))
+        if bad:
+            out[k] = bad
+    return out
+
+
 class ObsGuard:
     """Per launch. ``check(obs)`` on every observation (the reset one included)."""
 

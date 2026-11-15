@@ -242,8 +242,17 @@ class Run:
         return unit == first and not (self.out / "ac-keys-for-auditor.json").exists()
 
     def ac_waiting(self, unit: str) -> str | None:
-        from .obs_guard import load_ac_allowlist
-        if self.standin or unit.split(":")[1] != "assaultcube" or load_ac_allowlist() is not None:
+        from .obs_guard import load_ac_allowlist, recorded_outside
+        if self.standin or unit.split(":")[1] != "assaultcube":
+            return None
+        allow = load_ac_allowlist()
+        if allow is not None:
+            rec_path = self.out / "ac-keys-for-auditor.json"
+            if rec_path.exists():
+                bad = recorded_outside(read_json(rec_path), allow)
+                if bad:
+                    return ("refused by the auditor's AssaultCube allowlist: the record only episode carried "
+                            f"keys outside it {bad} (audit C1)")
             return None
         if self.ac_record_only(unit):
             return None
