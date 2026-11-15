@@ -365,6 +365,9 @@ def judged_block(rnd: int, ledger: Path | None = None) -> list[str]:
 
 def report(rnd: int) -> str:
     plan = D.load_plan(rnd)
+    if plan.get("outing"):
+        # review P2-2: an outing record is a diagnostic record, never a round report
+        raise D.Refused(f"round {rnd} is an outing; its only output is the fault table (outing table)")
     head = [f"# Round {rnd} report", ""]
     sheet = None
     if D.pinsheet_path(rnd).exists():
