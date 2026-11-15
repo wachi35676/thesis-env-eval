@@ -326,6 +326,9 @@ def load_adapter_pins(path: Path = ADAPTER_PINS) -> dict[str, Any]:
 def make_plan(rnd: int, *, extra_games: list[str] | None = None, settings: Mapping[str, Any] | None = None,
               settings_path: Path | None = None, adapter_pins: Mapping[str, Any] | None = None,
               bodies: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    if rnd == 2:
+        # Round 2 carries its own plan builder (round2.make_plan_r2), with timing classes and run alone marks
+        return _round2().make_plan_r2(settings=settings, settings_path=settings_path, adapter_pins=adapter_pins)
     if rnd not in ROUNDS:
         raise Refused(f"round {rnd} has no plan in this registration (Rounds 2 and 3 carry their own)")
     R = ROUNDS[rnd]
