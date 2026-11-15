@@ -1428,6 +1428,39 @@ def _inside_roots(c: str, trees: list[str]) -> bool:
     return any(c == r or c.startswith(r + "/") for r in roots)
 
 
+def real_path_below(cover: str, target: str) -> bool:
+    """Review P1-2 of 2026-11-15. A cover by path is a cover by content only when the tree hash of the cover reads
+    the target's content. The tree hash records a link by its text and never follows it, so every part of the way
+    from the cover down to the target, the cover and the target included, must be a real folder (the target may
+    also be a plain file), with no symbolic link, junction or other reparse point. Guest paths are not read from the
+    host, so they are never counted as covered, which fails closed (the target then needs its own hash pin)."""
+    import stat as _stat
+    cov, tc = H.canon(cover), H.canon(target)
+    if H.is_guest(cov) or H.is_guest(tc):
+        return False
+    if not (tc.lower() == cov.lower() or tc.lower().startswith(cov.lower() + "/")):
+        return False
+    rest = [x for x in tc[len(cov):].split("/") if x]
+    if any(x in (".", "..") for x in rest):
+        return False
+    way = [cov]
+    for x in rest:
+        way.append(way[-1] + "/" + x)
+    for i, q in enumerate(way):
+        try:
+            st = os.lstat(q)
+        except OSError:
+            return False
+        if _stat.S_ISLNK(st.st_mode) or (getattr(st, "st_file_attributes", 0) & 0x400):
+            return False
+        if os.path.isjunction(q) if hasattr(os.path, "isjunction") else False:
+            return False
+        last = i == len(way) - 1
+        if not (_stat.S_ISDIR(st.st_mode) or (last and _stat.S_ISREG(st.st_mode))):
+            return False
+    return True
+
+
 def report_problems(report: Mapping[str, Any], trees: list[str]) -> list[str]:
     """Section 17.4 step 7, where the adapter exposes a build identity. A path the adapter reports as the
     build it runs (``_game``, ``_work``, ``game_dir``, ``_site``) must equal a named hook only root or lie
@@ -1764,7 +1797,7 @@ class GameRun:
                  memory: Callable[..., dict[str, Any]] | None = None, log: Callable[[str], None] | None = None,
                  check_machine: bool = True, hasher=H.hash_any, max_steps: int | None = None,
                  bugs_guard: bool = True, manifester=None, state_any=None, scanner=H.scan_any,
-                 hook_eol_check: bool = True, linker=None, many=None) -> None:
+                 hook_eol_check: bool = True, linker=None, many=None, real_below=None) -> None:
         self.linker = linker or H.links_any
         self.state_any = state_any
         self.scanner = scanner
@@ -1772,6 +1805,8 @@ class GameRun:
         #: the reported outside trees whose pin check passed in the current launch (run mode), read and cleared
         #: by link_identity, which the launch calls after every outside_identity
         self.outside_pinned_now: set[str] = set()
+        #: review P1-2, the check that the way from a cover down to a link target holds real folders only
+        self.real_below = real_below or real_path_below
         self.links_seen: dict[str, Any] | None = None
         self.link_targets_seen: dict[str, Any] = {}
         self.link_rows: list[dict[str, Any]] | None = None
@@ -2042,6 +2077,13 @@ class GameRun:
             raise
 
     def link_identity(self) -> tuple[dict[str, Any], list[str]]:
+        """See ``_link_identity``. The covers passed in this launch are cleared on every way out (review P2-2)."""
+        try:
+            return self._link_identity()
+        finally:
+            self.outside_pinned_now = set()
+
+    def _link_identity(self) -> tuple[dict[str, Any], list[str]]:
         """Section 32 item 6. Every link in the named hook only roots, read without following it (a WSL link on
         NTFS is read in the guest). A link whose target lies outside every named root is proven and pinned like a
         manifest path outside the roots (item 1), unless an outside path already proven covers it. The map of
@@ -2073,6 +2115,10 @@ class GameRun:
             if not (tc.startswith("/") or re.match(r"^[A-Z]:/", tc)):
                 parent = (base + "/" + rl).rsplit("/", 1)[0]
                 tc = H.canon(os.path.normpath(parent + "/" + tc.replace("\\", "/")).replace("\\", "/"))
+            else:
+                # review P1-2: an absolute target is normalised too, so a "<cover>/../elsewhere" is not inside
+                import posixpath as _pp
+                tc = H.canon(_pp.normpath(tc))
             if _inside_roots(tc, named):
                 continue
             covered = [q for q in self.outside_seen if _inside_roots(tc, [q])]
@@ -2082,6 +2128,13 @@ class GameRun:
                 sheet_trees = [r.get("path") for r in ((((self.sheet.get("games") or {}).get(self.game) or {})
                                                         .get("reported_outside_trees")) or []) if r.get("path")]
                 covered = [q for q in sheet_trees if q in self.outside_pinned_now and _inside_roots(tc, [q])]
+                # review P2-6: and the sheet's own row for this target names that same cover
+                rows = (((((self.sheet.get("games") or {}).get(self.game) or {}).get("root_links")) or {})
+                        .get("outside")) or []
+                named_cover = {r.get("target"): r.get("covered_by") for r in rows if "covered_by" in r}
+                covered = [q for q in covered if named_cover.get(tc) == q]
+            # review P1-2, in the smoke and in the run: a cover by path counts only over real folders
+            covered = [q for q in covered if self.real_below(q, tc)]
             if covered:
                 out["outside"].append({"link": key, "target": tc, "covered_by": covered[0]})
                 continue
@@ -2124,7 +2177,6 @@ class GameRun:
                 continue
             r["accepted_by"] = ("(ii) link target outside the named roots, no marker in any byte, every file read, "
                                 "hash pinned, not proven against upstream (section 32 item 6)")
-        self.outside_pinned_now = set()
         if not bad:
             self.links_seen = links
             if first:
