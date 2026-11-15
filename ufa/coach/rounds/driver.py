@@ -1769,6 +1769,9 @@ class GameRun:
         self.state_any = state_any
         self.scanner = scanner
         self.outside_seen: dict[str, dict[str, Any]] = {}
+        #: the reported outside trees whose pin check passed in the current launch (run mode), read and cleared
+        #: by link_identity, which the launch calls after every outside_identity
+        self.outside_pinned_now: set[str] = set()
         self.links_seen: dict[str, Any] | None = None
         self.link_targets_seen: dict[str, Any] = {}
         self.link_rows: list[dict[str, Any]] | None = None
@@ -2073,6 +2076,12 @@ class GameRun:
             if _inside_roots(tc, named):
                 continue
             covered = [q for q in self.outside_seen if _inside_roots(tc, [q])]
+            if self.sheet is not None:
+                # run mode: covered only by a reported outside tree the pin sheet names that passed its own pin
+                # check in this launch, so the target carries no hash pin of its own in the sheet
+                sheet_trees = [r.get("path") for r in ((((self.sheet.get("games") or {}).get(self.game) or {})
+                                                        .get("reported_outside_trees")) or []) if r.get("path")]
+                covered = [q for q in sheet_trees if q in self.outside_pinned_now and _inside_roots(tc, [q])]
             if covered:
                 out["outside"].append({"link": key, "target": tc, "covered_by": covered[0]})
                 continue
@@ -2115,6 +2124,7 @@ class GameRun:
                 continue
             r["accepted_by"] = ("(ii) link target outside the named roots, no marker in any byte, every file read, "
                                 "hash pinned, not proven against upstream (section 32 item 6)")
+        self.outside_pinned_now = set()
         if not bad:
             self.links_seen = links
             if first:
@@ -2136,6 +2146,7 @@ class GameRun:
             if sha != pin.get("sha256"):
                 return dict(pin, sha256_now=sha), [f"the adapter reports {path}, which hashes {sha} against its "
                                                    f"pin {pin.get('sha256')} (section 31)"]
+            self.outside_pinned_now.add(path)
             return dict(pin), []
         seen = self.outside_seen.get(path)
         if seen is not None:
