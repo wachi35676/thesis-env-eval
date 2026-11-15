@@ -1229,7 +1229,11 @@ def _ps_json(script: str) -> Any:
 QUERY_FAILED = object()
 
 
-def processes(names: tuple[str, ...] = ("python.exe", "wsl.exe")) -> list[dict[str, Any]] | None:
+#: Review P2-B: the launchers a rounds job can run under.
+PROCESS_NAMES = ("python.exe", "pythonw.exe", "py.exe", "wsl.exe")
+
+
+def processes(names: tuple[str, ...] = PROCESS_NAMES) -> list[dict[str, Any]] | None:
     """The processes of these names, or None when the query failed (callers fail closed, P1-7)."""
     flt = " or ".join(f"Name='{n}'" for n in names)
     rows = _ps_json(f"Get-CimInstance Win32_Process -Filter \"{flt}\" | Select-Object ProcessId,ParentProcessId,Name,CommandLine,"
@@ -1260,6 +1264,10 @@ def wsl_holder(procs: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
 
 
 _ROUND_ARG = re.compile(r"--round[ =](\d+)")
+#: Review P2-B. A rounds job is matched by its module name or by its script path, and a driver command that only
+#: reads (status lines, the dry run, the report) never blocks.
+_JOB = re.compile(r"ufa[./\\]coach[./\\]rounds[./\\](driver|supervisor)(\.py)?\b(\s+(\S+))?", re.I)
+READ_ONLY_DRIVER = frozenset({"smoke-status", "status", "dry-run", "report"})
 
 
 def rounds_jobs(procs: list[dict[str, Any]], rnd: int, *, own_pids: set[int] | None = None,
@@ -1274,11 +1282,14 @@ def rounds_jobs(procs: list[dict[str, Any]], rnd: int, *, own_pids: set[int] | N
         pid = p.get("ProcessId")
         if pid in skip:
             continue
-        sup, drv = "ufa.coach.rounds.supervisor" in cmd, "ufa.coach.rounds.driver" in cmd
-        if not (sup or drv):
+        j = _JOB.search(cmd)
+        if not j:
+            continue
+        sup, drv = j.group(1).lower() == "supervisor", j.group(1).lower() == "driver"
+        if drv and (j.group(4) or "").lower() in READ_ONLY_DRIVER:
             continue
         m = _ROUND_ARG.search(cmd)
-        r = int(m.group(1)) if m else None
+        r = int(m.group(1)) if m else None             # no round number: busy, whatever it is
         if r != rnd or (drv and one_at_a_time):
             out.append(f"pid {pid} {'supervisor' if sup else 'driver'} of round {r}")
     return out

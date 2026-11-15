@@ -176,12 +176,9 @@ def other_round_jobs(rnd: int, procs: list[dict[str, Any]] | None) -> list[str] 
     process query failed (the caller fails closed)."""
     if procs is None:
         return None
-    out = []
-    for p in procs:
-        cmd = str(p.get("CommandLine") or "")
-        if ("ufa.coach.rounds.supervisor" in cmd or "ufa.coach.rounds.driver" in cmd) and round_of(cmd) not in (None, rnd):
-            out.append(f"pid {p.get('ProcessId')} round {round_of(cmd)}")
-    return out
+    # review P2-B: one matcher for the driver and the supervisor (module or script path, read only commands
+    # ignored, no round number counts as busy), the supervisor's own process and its ancestors excluded
+    return D.rounds_jobs(procs, rnd, own_pids=D.own_ancestry(procs))
 
 
 def foreign_slot_jobs(own_pids: set[int], rnd: int | None = None) -> list[str]:
