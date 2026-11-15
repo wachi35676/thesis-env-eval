@@ -156,7 +156,7 @@ class DeadSignalAdapter(Adapter):
         # extra.reload_active by default needs the evaluated page script to return the reload
         # phase, a hook change that is queued, not done here (see the fixes record).
         self._fix = enabled_groups(config)
-        # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
+        # Private tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``dist_root`` serves another build folder (the patched or sabotage copy's dist-ufa);
         # ``ufa_bugs`` is the single guard list, delivered to the page as the URL parameter
         # ``ufa_bugs`` that the GUARD support block reads once at boot (empty: URL unchanged);

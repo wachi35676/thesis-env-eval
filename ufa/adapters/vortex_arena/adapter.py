@@ -63,8 +63,8 @@ class VortexArenaAdapter(Adapter):
                        "debug_validate": False, "extra_args": [], "window": False,
                        # pass 3: opt-in diagnostic only. Default False keeps the shipped respawn view snap.
                        "zero_view_at_mark": False,
-                       # bug rollout 2026-11-08 (observation and delivery only, defaults keep the shipped runtime):
-                       # game_dir selects a private build copy, ufa_bugs is the armed list delivered as UFA_BUGS,
+                       # private rollout 2026-11-08 (observation and delivery only, defaults keep the shipped runtime):
+                       # game_dir selects a private build copy, ufa_bugs is the set list delivered as UFA_BUGS,
                        # bugs_obs claims the rollout extension's contract 1.3 key extra.score.
                        "game_dir": None, "ufa_bugs": [], "bugs_obs": False, **(config or {})}
         game_dir = Path(self.config["game_dir"]) if self.config.get("game_dir") else hook_apply.GAME

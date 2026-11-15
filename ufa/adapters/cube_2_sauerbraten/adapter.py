@@ -73,8 +73,8 @@ class SauerbratenAdapter(Adapter):
                        "autorespawn": 0, "render_every": 0,
                        "width": 640, "height": 480, "connect_timeout": 90.0,
                        "max_steps": 0, "memory_guard": True,
-                       # rollout 2026-11-08 bug keys. Defaults are the adapter's own runtime and an
-                       # empty cause list, so a launch without them is unchanged.
+                       # rollout 2026-11-08 private keys. Defaults are the adapter's own runtime and an
+                       # empty private list, so a launch without them is unchanged.
                        "binary": BINARY, "home_dir": HOME_WSL, "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
         self._fix = enabled_groups(config)
@@ -90,7 +90,7 @@ class SauerbratenAdapter(Adapter):
                "SDL_AUDIODRIVER": "dummy"}
         bugs = _bugs_str(self.config.get("ufa_bugs"))
         if bugs:
-            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is armed
+            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is set
         log = self.config.get("log_path")
         home = str(self.config["home_dir"])
         argv = [str(self.config["binary"]), f"-q{home}", "-glog.txt", f"-w{w}", f"-h{h}", "-t0"]
@@ -277,7 +277,7 @@ class SauerbratenAdapter(Adapter):
 
 
 def _bugs_str(v: Any) -> str:
-    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    """The set private list as UFA_BUGS (comma separated ids). Empty means nothing set."""
     if not v:
         return ""
     if isinstance(v, str):

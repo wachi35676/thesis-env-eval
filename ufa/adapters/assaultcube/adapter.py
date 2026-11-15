@@ -78,8 +78,8 @@ class AssaultCubeAdapter(Adapter):
         self.config = {"map": "ac_complex", "mode": 8, "bots": 3, "skill": "medium",
                        "render": False, "width": 640, "height": 480, "connect_timeout": 90.0,
                        "max_steps": 0, "memory_guard": True,
-                       # rollout 2026-11-08 bug keys. Defaults are the adapter's own runtime and an
-                       # empty cause list, so a launch without them is unchanged.
+                       # rollout 2026-11-08 private keys. Defaults are the adapter's own runtime and an
+                       # empty private list, so a launch without them is unchanged.
                        "binary": BINARY, "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
         self._fix = enabled_groups(config)
@@ -100,7 +100,7 @@ class AssaultCubeAdapter(Adapter):
                "ALSOFT_DRIVERS": "null", "SDL_AUDIODRIVER": "dummy"}
         bugs = _bugs_str(self.config.get("ufa_bugs"))
         if bugs:
-            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is armed
+            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is set
         proc = self._procs.start([str(self.config["binary"]), f"--home={HOME_DIR}", "--init", "-t0", f"-w{w}", f"-h{h}"],
                                  cwd=WORK_WSL, env=env, wsl=True,
                                  log_path=self.config.get("log_path"))
@@ -335,7 +335,7 @@ def apply_fixes(obs: dict[str, Any], groups: frozenset[str] | set[str]) -> dict[
 
 
 def _bugs_str(v: Any) -> str:
-    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    """The set private list as UFA_BUGS (comma separated ids). Empty means nothing set."""
     if not v:
         return ""
     if isinstance(v, str):

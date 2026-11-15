@@ -42,7 +42,7 @@ OBSX_SRC = Path(__file__).resolve().parent / "hook" / "ufa_hook_obsx.gd"
 
 
 def _sync_file(src: Path, dst: Path) -> None:
-    """Copy ``src`` to ``dst`` when the bytes differ (hook files in a bug tool game copy)."""
+    """Copy ``src`` to ``dst`` when the bytes differ (hook files in a private tools game copy)."""
     if not dst.exists() or dst.read_bytes() != src.read_bytes():
         dst.write_bytes(src.read_bytes())
 
@@ -87,7 +87,7 @@ class GodotSmallFpsAdapter(Adapter):
                        "pace_realtime": False, "vclock": True, "resolution": "960x540", "log_path": None,
                        "tree": None, "obsx": False, "ufa_bugs": [],
                        **(config or {})}
-        # Bug tools (ufa/bugs, rollout 2026-11-08): config "tree" runs a private game copy
+        # Private tools (ufa/bugs, rollout 2026-11-08): config "tree" runs a private game copy
         # (hook-only, patched or sabotage) instead of the default working copy, and "obsx"
         # runs the read-only observation extension hook/ufa_hook_obsx.gd. With neither set
         # the launch is exactly the adapter's default and the default copy is the only one
@@ -342,7 +342,7 @@ class GodotSmallFpsAdapter(Adapter):
         if fix_on(self._fix, "items"):
             obs["extra"]["items"] = items_from_healthpacks(raw.get("healthpacks"))
         if "ufa_x" in raw:
-            # obsx (bug tools only): read-only game state from hook/ufa_hook_obsx.gd
+            # obsx (private tools only): read-only game state from hook/ufa_hook_obsx.gd
             obs["extra"]["gsf"] = raw["ufa_x"]
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)

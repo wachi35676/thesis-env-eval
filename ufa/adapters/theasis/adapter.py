@@ -173,7 +173,7 @@ class _CDP:
 class _Handler(http.server.SimpleHTTPRequestHandler):
     """Serves the working copy; /assets/ comes read only from the pristine tree (1.7 GB, not copied)."""
 
-    root: Path | None = None          # bug tools: a private copy to serve instead of WORK_SRC
+    root: Path | None = None          # private tools: a private copy to serve instead of WORK_SRC
 
     def translate_path(self, path: str) -> str:
         p = urllib.parse.unquote(path.split("?")[0]).lstrip("/")
@@ -234,9 +234,9 @@ class TheasisAdapter(Adapter):
                        **(config or {})}
         self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
         self._manifest = apply_hook.apply()
-        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
+        # Private tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
         # working copy (its dist/ folder; assets still come read only from the pristine tree)
-        # instead of the default working copy, which the bug tools never write. ``ufa_bugs`` is the
+        # instead of the default working copy, which the private tools never write. ``ufa_bugs`` is the
         # single guard list, set as window.UFA_BUGS by a CDP script before any page script, and
         # only when non-empty, so a disarmed page is byte for byte the hook-only page.
         root = Path(self.config["src_root"]) if self.config.get("src_root") else apply_hook.WORK_SRC

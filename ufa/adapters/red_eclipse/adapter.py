@@ -2,7 +2,7 @@
 
 The game is built from the source tree carried in the official 2.0.0 release, inside WSL
 Ubuntu, with a small C++ hook (``hook/ufa_hook.cpp``, inserted by ``hook/apply.sh`` into a
-working copy on D:). The hook is inert unless ``UFA_PORT`` is set. When armed it replaces
+working copy on D:). The hook is inert unless ``UFA_PORT`` is set. When set it replaces
 the engine clock with a virtual clock and runs the main loop in lockstep: one control step
 is 133 or 134 ms of game time split into 8 engine frames, driven over one local TCP
 connection with text commands and one JSON reply per command. The game runs on an Xvfb
@@ -70,7 +70,7 @@ def _gamestate_name(v: Any) -> str | None:
 
 
 def _bugs_str(v: Any) -> str:
-    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    """The set private list as UFA_BUGS (comma separated ids). Empty means nothing set."""
     if not v:
         return ""
     if isinstance(v, str):
@@ -107,13 +107,13 @@ class RedEclipseAdapter(Adapter):
                        "autorespawn": False,
                        # injection pilot (2026-11-05): which build tree runs, an X display and a
                        # home directory of its own (so a second instance can run beside another,
-                       # never on another game's display), and the armed cause list, delivered as
+                       # never on another game's display), and the set private list, delivered as
                        # the environment variable UFA_BUGS read once by the guarded game code.
                        # An empty list, or the hook-only tree, runs exactly as before.
                        "game_dir": GAME_DIR, "home_dir": HOME_DIR, "display": XVFB_DISPLAY,
                        "ufa_bugs": [],
                        # the hook port is the first free port of this range; a second instance
-                       # of this adapter (armed-set runs beside the pilot trainer) takes the
+                       # of this adapter (private set runs beside the pilot trainer) takes the
                        # upper half of the game's own block so the two never pick the same port
                        "port_range": list(PORT_BLOCK), **(config or {})}
         self._fix = enabled_groups(config)

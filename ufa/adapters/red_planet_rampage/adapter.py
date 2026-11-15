@@ -87,7 +87,7 @@ class RedPlanetRampageAdapter(Adapter):
         bugs = [str(b) for b in (cfg.get("ufa_bugs") or [])]
         tree = cfg.get("tree")
         if tree:
-            # armed-set build copy (bugs/build_tree.py), rollout 2026-11-08. The default runtime
+            # private set build copy (bugs/build_tree.py), rollout 2026-11-08. The default runtime
             # below is used, and left untouched, whenever no tree is given.
             tree_p = Path(str(tree))
             exe = tree_p / "game" / "Red Planet Rampage.exe"
@@ -108,7 +108,7 @@ class RedPlanetRampageAdapter(Adapter):
         self._procs = ProcessGroup(label=self.name)
         env = {"UFA_PORT": str(port), "UFA_NET_PORT": str(net_port)}
         if tree:
-            env["UFA_BUGS"] = ",".join(bugs)      # read once by UfaBugs; empty means nothing armed
+            env["UFA_BUGS"] = ",".join(bugs)      # read once by UfaBugs; empty means nothing set
         pop = self._procs.start(argv, cwd=str(exe.parent), env=env)
         self._ch = JsonLineChannel.connect("127.0.0.1", port, timeout=float(cfg.get("connect_timeout", 180)),
                                            io_timeout=float(cfg.get("io_timeout", 300)),

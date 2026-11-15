@@ -106,14 +106,14 @@ class LastLineAdapter(Adapter):
         if self.config.get(FULL_LOOT_OBS_KEY, False) and not self.config.get(FULL_LOOT_KEY, False):
             raise ValueError(f"{FULL_LOOT_OBS_KEY} needs {FULL_LOOT_KEY}")
         self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
-        # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
+        # Private tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``bundle`` runs another harness bundle (the patched or sabotage copy's harness.mjs);
         # ``ufa_bugs`` is the single guard list, delivered as the environment variable UFA_BUGS
         # that the GUARD support block reads once at start (empty: no variable is set);
         # ``port_block`` moves the port; ``bug_obs`` adds extra.reload_active (the harness's own
-        # ``reloading`` flag, already in the raw state) for the shared AMM and FIR rules.
+        # private observation field, described in the adapter's private folder.
         if self.config.get(FULL_LOOT_KEY, False):
-            # The full loot harness lives in its own tree. A ``bundle`` override (a patched bug
+            # The full loot harness lives in its own tree. A ``bundle`` override (a patched private
             # build of the census harness) would silently drop it, so the two are refused together.
             if self.config.get("bundle"):
                 raise ValueError(f"{FULL_LOOT_KEY} cannot be combined with a bundle override")

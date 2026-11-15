@@ -59,9 +59,9 @@ class BlockAssaultAdapter(Adapter):
                     timeout=900)
         if "prep ok" not in r.stdout:
             raise RuntimeError(f"prep_run failed: {r.stdout[-500:]} {r.stderr[-500:]}")
-        # Armed-set rollout 2026-11-08 (bugs/ARMED-SET-2026-11-08.md), opt-in. config "game_tree"
-        # is the WSL path of an armed-set copy (holding games/block_assault), config "ufa_bugs" the
-        # armed ids, written to server.conf as the setting ufa_bugs. The copy runs from its own
+        # Private set rollout 2026-11-08 (bugs/ARMED-SET-2026-11-08.md), opt-in. config "game_tree"
+        # is the WSL path of a private set copy (holding games/block_assault), config "ufa_bugs" the
+        # set ids, written to server.conf as the setting ufa_bugs. The copy runs from its own
         # Linux cache. With neither key the default working copy and cache run exactly as before.
         bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         cache_env: dict[str, str] = {}

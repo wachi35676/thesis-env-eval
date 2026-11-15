@@ -110,7 +110,7 @@ class IrrChungAdapter(Adapter):
         self._fix = enabled_groups(config)
         # ufa/bugs rollout (2026-11-09): "game_dir" points the adapter at a private build
         # (a copy of the hook working copy whose irr_chung.exe was rebuilt with fbc), and
-        # "ufa_bugs" (cause ids) is delivered as the environment variable UFA_BUGS. With
+        # "ufa_bugs" (private ids) is delivered as the environment variable UFA_BUGS. With
         # neither key the adapter is unchanged: it applies and uses its own working copy.
         bugs = self.config.get("ufa_bugs") or []
         if isinstance(bugs, str):

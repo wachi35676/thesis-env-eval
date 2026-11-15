@@ -229,8 +229,8 @@ class TurfWarTaipeiAdapter(Adapter):
                        "ufa_bugs": [], "ammo_source": "client", **(config or {})}
         self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
         apply_hook.apply()
-        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private built copy (its
-        # dist-ufa folder or the folder itself) instead of the default working copy, which the bug
+        # Private tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private built copy (its
+        # dist-ufa folder or the folder itself) instead of the default working copy, which the private
         # tools never write. ``hook_path`` injects a private copy of the hook (observation-only
         # additions) instead of hook/ufa_hook.js. ``ufa_bugs`` is the single guard list, set as
         # globalThis.UFA_BUGS by a CDP script before any page script, and only when non-empty, so

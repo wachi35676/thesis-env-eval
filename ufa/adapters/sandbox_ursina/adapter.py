@@ -67,7 +67,7 @@ class SandboxUrsinaAdapter(Adapter):
         env = None
         game_dir = WORK_GAME
         if self.config.get("game_dir"):
-            # armed-set copy of the game tree (bugs/make_trees.py), rollout 2026-11-08. The default
+            # private set copy of the game tree (bugs/make_trees.py), rollout 2026-11-08. The default
             # working copy below is used, and left untouched, whenever no game_dir is given.
             game_dir = Path(str(self.config["game_dir"]))
             if not (game_dir / "main.py").exists():

@@ -2,7 +2,7 @@
 
 The game is built from its own source (tag v1.6.1) inside WSL Ubuntu with a small C++ hook
 (``hook/ufa_hook.cpp``, inserted by ``hook/apply.sh`` into a working copy). The hook is
-inert unless ``UFA_PORT`` is set. When armed it replaces the engine's wall clock with a
+inert unless ``UFA_PORT`` is set. When set it replaces the engine's wall clock with a
 virtual clock and runs the main loop in lockstep: one control step = 133/134 ms of game
 time split into 8 engine frames, driven over one local TCP connection with text commands
 and one JSON reply per command. The game runs on an Xvfb display (:311) inside WSL, never
@@ -100,8 +100,8 @@ class BlueNebulaAdapter(Adapter):
                        # leaves the local game and starts a new one, as launch does. "inprocess" is
                        # the earlier reset (two map changes), kept only as a named diagnostic.
                        "reset_mode": "reconnect",
-                       # rollout 2026-11-08 bug keys. Defaults are the adapter's own runtime and an
-                       # empty cause list, so a launch without them is unchanged.
+                       # rollout 2026-11-08 private keys. Defaults are the adapter's own runtime and an
+                       # empty private list, so a launch without them is unchanged.
                        "binary": BINARY, "home_dir": HOME_DIR, "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
         self._fix = enabled_groups(config)
@@ -127,7 +127,7 @@ class BlueNebulaAdapter(Adapter):
                "LIBGL_ALWAYS_SOFTWARE": "1"}
         bugs = _bugs_str(self.config.get("ufa_bugs"))
         if bugs:
-            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is armed
+            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is set
         log = self.config.get("log_path")
         proc = self._procs.start(
             ["setarch", "x86_64", "-R", str(self.config["binary"]), f"-h{home}", "-df0", f"-dw{w}", f"-dh{h}", f"-x{init}"],
@@ -421,7 +421,7 @@ def apply_fixes(obs: dict[str, Any], groups: frozenset[str] | set[str]) -> dict[
 
 
 def _bugs_str(v: Any) -> str:
-    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    """The set private list as UFA_BUGS (comma separated ids). Empty means nothing set."""
     if not v:
         return ""
     if isinstance(v, str):

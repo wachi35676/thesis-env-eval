@@ -175,11 +175,11 @@ class XoBetaAdapter(Adapter):
         li = layer_inputs_on(config)
         refuse_held_out(li)          # decision guard (parked game), before anything starts
         self._li = li
-        # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
+        # Private tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``game_root`` runs the bridge from another copy of the game tree (the patched or sabotage
         # copy); ``ufa_bugs`` is the single guard list, delivered as the environment variable
         # UFA_BUGS (empty: no variable); ``port_block`` moves the port; ``bug_obs`` adds
-        # extra.reload_active (the bridge's own ``reloading`` flag) for the shared AMM gate.
+        # private observation field, described in the adapter's private folder.
         game_root = Path(self.config["game_root"]) if self.config.get("game_root") else apply_hook.GAME
         bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         self._manifest = apply_hook.apply()

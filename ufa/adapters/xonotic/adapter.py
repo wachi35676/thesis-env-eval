@@ -126,8 +126,8 @@ class XonoticAdapter(Adapter):
         lo, hi = self.config.get("port_block", PORT_BLOCK)
         port = find_free_port(lo, hi)
         run_wsl(f"rm -rf {USERDIR}; mkdir -p {USERDIR}", timeout=30)
-        # Bug injection (rollout 2026-11-08): ``progs_dir`` names a WSL directory whose
-        # progs.dat (a QuakeC build of the armed-set copy) is placed in the user data
+        # Private injection (rollout 2026-11-08): ``progs_dir`` names a WSL directory whose
+        # progs.dat (a QuakeC build of the private set copy) is placed in the user data
         # directory, where DarkPlaces loads it before the pk3s. Absent, the shipped progs run.
         if self.config.get("progs_dir"):
             pd = str(self.config["progs_dir"]).rstrip("/")
@@ -156,7 +156,7 @@ class XonoticAdapter(Adapter):
                 "+set", "vid_fullscreen", "0", "+set", "port", str(GAME_UDP_PORT),
                 "+maxplayers", str(int(self.config["maxplayers"]))]
         # The single guard list UFA_BUGS reaches the QuakeC as the cvar ufa_bugs, set once on
-        # the command line and only when something is armed (an empty list adds nothing).
+        # the command line and only when something is set (an empty list adds nothing).
         bugs = [str(x) for x in (self.config.get("ufa_bugs") or [])]
         if bugs:
             argv += ["+set", "ufa_bugs", ",".join(bugs)]

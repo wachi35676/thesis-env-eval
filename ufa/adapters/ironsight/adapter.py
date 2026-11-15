@@ -239,9 +239,9 @@ class IronsightAdapter(Adapter):
         self.config = {"max_steps": 0, "width": 1280, "height": 720, "boot_timeout": 300.0,
                        "angle": "d3d11", "reload_on_reset": True, "log_path": None, **(config or {})}
         self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
-        # Rollout 2026-11-08 (bug injection): ``src_root`` names a private hooked tree whose
+        # Rollout 2026-11-08 (private injection): ``src_root`` names a private hooked tree whose
         # ``dist`` is served instead of the adapter's own working copy, and ``ufa_bugs`` is the
-        # armed cause list delivered as ``window.UFA_BUGS`` before any game script runs.
+        # set private list delivered as ``window.UFA_BUGS`` before any game script runs.
         # With neither key the launch is exactly as before.
         src_root = self.config.get("src_root")
         if src_root:
@@ -471,7 +471,7 @@ class IronsightAdapter(Adapter):
 
     def _bugs_obs(self, raw: dict[str, Any], obs: dict[str, Any]) -> dict[str, Any]:
         """Rollout 2026-11-08, only with config ``bugs_obs``: contract 1.3 keys and the
-        private hook variant's observation additions (``ufa_x``) for the bug oracles."""
+        Private observation field, described in the adapter's private folder."""
         x = raw.get("ufa_x") or {}
         sc = x.get("score") or {}
         obs["extra"]["score"] = {"self": sc.get("score"), "kills": sc.get("kills"), "teams": None}

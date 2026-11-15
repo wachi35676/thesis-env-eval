@@ -61,7 +61,7 @@ def _tree_manifest(tree: Path) -> dict[str, str]:
 def sync_build(tree: str | os.PathLike[str], mirror: str) -> dict[str, Any]:
     """Make the ext4 mirror ``mirror`` (a WSL directory) run the game copy ``tree`` (a Windows
     directory with the same layout as WORK/game, for example a patched or sabotage copy of the
-    bug tools). The mirror starts as a copy of the hook-only mirror (assets and the import
+    private tools). The mirror starts as a copy of the hook-only mirror (assets and the import
     cache are identical), then every GDScript file and project.godot is copied from ``tree``.
     Returns the manifest; refuses when any mirrored file differs from ``tree`` afterwards."""
     tree = Path(tree)
@@ -112,15 +112,15 @@ class BattleOfBottlesAdapter(Adapter):
                        "resolution": "960x540", "display": XVFB_DISPLAY,
                        "log_path": str(WORK / "game.log"), **(config or {})}
         # memory guard: wait (up to 10 min) for the 4 GB available that the pilot brief and
-        # ufa.bugs.runner require; the adapter phase used 6 GB, which on the shared machine
-        # made most bug-tool launches wait 5 to 10 minutes (changed 2026-11-05, bug tools pass)
+        # ufa.private.runner require; the adapter phase used 6 GB, which on the shared machine
+        # made most private tools launches wait 5 to 10 minutes (changed 2026-11-05, private tools pass)
         for _ in range(10):
             if _free_gb() >= 4.0:
                 break
             time.sleep(60)
         if _free_gb() < 4.0:
             raise RuntimeError("memory guard: less than 4 GB free, not starting the game")
-        # Build selection for the bug tools (ufa/bugs): config "tree" names a game copy on D:
+        # Build selection for the private tools (ufa/bugs): config "tree" names a game copy on D:
         # (hook-only, patched or sabotage) and "mirror" its own ext4 mirror; without them the
         # adapter runs the hook-only working copy WORK/game from MIRROR, as before.
         mirror = str(self.config.get("mirror") or MIRROR)
@@ -135,7 +135,7 @@ class BattleOfBottlesAdapter(Adapter):
                     timeout=30)
         if "ok" not in r.stdout:
             raise RuntimeError("mirror missing or hook out of date: run hook/apply.py apply")
-        # The single guard of the bug tools: the armed cause ids reach the game as the
+        # The single guard of the private tools: the set private ids reach the game as the
         # environment variable UFA_BUGS (read once at start by the guarded copy's Global
         # autoload). An empty list leaves every guarded branch on the shipped path.
         bugs = self.config.get("ufa_bugs") or []
@@ -143,9 +143,9 @@ class BattleOfBottlesAdapter(Adapter):
             bugs = [b for b in bugs.split(",") if b]
         self.armed = [str(b) for b in bugs]
         # The block is split in two disjoint halves so that two processes of this adapter
-        # (for example pilot training and the bug tools) can never pick the same port, even
+        # (for example pilot training and the private tools) can never pick the same port, even
         # in the window between the free-port probe and Godot's own bind: the default half
-        # is TCP 40160..40164 and UDP 40170..40174; config port_half "high" (the bug tools)
+        # is TCP 40160..40164 and UDP 40170..40174; config port_half "high" (the private tools)
         # uses TCP 40165..40169 and UDP 40175..40179.
         off = 5 if str(self.config.get("port_half", "low")) == "high" else 0
         tcp_port = find_free_port(PORT_BLOCK[0] + off, PORT_BLOCK[0] + off + 5)
@@ -260,7 +260,7 @@ class BattleOfBottlesAdapter(Adapter):
                       # (the number of the NEXT wave to start; the game names no phase)
                       "reload_active": bool(raw.get("reloading")),
                       "phase": {"name": None, "index": (int(raw["wave"]) if raw.get("wave") is not None else None)},
-                      # bug tools pass: whether each listed zombie's Zombie.target is this
+                      # private tools pass: whether each listed zombie's Zombie.target is this
                       # player (the hook has always sent it; observation only)
                       "zombie_target_self": {f"z{z['id']}": bool(z.get("target_self")) for z in raw["zombies"]}},
         }

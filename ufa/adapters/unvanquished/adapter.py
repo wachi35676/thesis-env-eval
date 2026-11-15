@@ -70,7 +70,7 @@ CLASS_BOX_CENTRE = {
     "human_medium": (4.0, -4.0, 7),
     "human_bsuit": (-4.5, -9.5, 12),     # -38..29, crouched -38..19, crouchViewheight 12
 }
-#: Every armed buildable box is symmetric about its origin (configs/buildables/*.model.cfg in
+#: Every set buildable box is symmetric about its origin (configs/buildables/*.model.cfg in
 #: res-buildables_0.56.dpk: mgturret, rocketpod -20..20, acid_tube -15..15, spiker and hive
 #: -12..12, trapper -15..15), so their aim point is the origin.
 BUILDABLE_AIM_HEIGHT = 0.0
@@ -86,7 +86,7 @@ def class_aim_height(cls: Any, vh: Any) -> tuple[Any, Any]:
         return crouch, "crouched"
     return stand, "standing"
 
-#: Armed buildables are combatants, so they are actors (kind npc). The rest of the base
+#: Set buildables are combatants, so they are actors (kind npc). The rest of the base
 #: (reactor, overmind, telenodes, eggs) stays in extra.buildables.
 ARMED = {"mgturret", "rocketpod", "acid_tube", "spiker", "hive", "trapper"}
 
@@ -122,8 +122,8 @@ class UnvanquishedAdapter(Adapter):
         self.cfg = {"map": "plat23", "team": "humans", "bots": 4, "sv_fps": 52, "kticks": 7,
                     "connect_timeout": 240.0, "io_timeout": 240.0, "max_steps": 0,
                     "spawn_steps": 300, "aslr_off": True, "server_args": [],
-                    # rollout 2026-11-08: a bug build's runtime and home (default: the
-                    # adapter's own, as before) and the injected-bug guard list, delivered as
+                    # rollout 2026-11-08: a private build's runtime and home (default: the
+                    # adapter's own, as before) and the private guard list, delivered as
                     # UFA_BUGS (empty = none, the default runtime has no reader for it)
                     "rt": RT, "home": f"{TOP}/home", "ufa_bugs": []}
         self.cfg.update(config or {})

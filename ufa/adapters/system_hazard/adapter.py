@@ -81,7 +81,7 @@ class SystemHazardAdapter(Adapter):
         bugs = [str(b) for b in (cfg.get("ufa_bugs") or [])]
         tree = cfg.get("tree")
         if tree:
-            # armed-set build copy (bugs/build_tree.py), rollout 2026-11-08. The default runtime
+            # private set build copy (bugs/build_tree.py), rollout 2026-11-08. The default runtime
             # below is used, and left untouched, whenever no tree is given.
             work = Path(str(tree))
             exe = work / "game" / "SystemHazard_Gold.exe"
@@ -106,7 +106,7 @@ class SystemHazardAdapter(Adapter):
         if cfg.get("armed_start"):
             env["UFA_ARMED_START"] = "1"
         if tree:
-            env["UFA_BUGS"] = ",".join(bugs)      # read once by UfaBugs; empty means nothing armed
+            env["UFA_BUGS"] = ",".join(bugs)      # read once by UfaBugs; empty means nothing set
         self._procs = ProcessGroup(label=self.name)
         pop = self._procs.start(argv, cwd=str(exe.parent), env=env)
         self.pid = pop.pid

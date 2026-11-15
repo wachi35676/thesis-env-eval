@@ -91,9 +91,9 @@ class LinkinLandAdapter(Adapter):
         diff = self.config["difficulty"]
         level = LEVELS.get(diff, diff) if isinstance(diff, str) else int(diff)
         env = {"UFA_HOOK_PORT": str(port), "UFA_MAP": str(self.config["map"]), "UFA_LEVEL": str(level)}
-        # Bug injection (rollout 2026-11-08), both keys absent by default so the default run is
-        # unchanged. ufa_bugs is the armed cause list, delivered as UFA_BUGS (comma separated) and
-        # read once by the guarded build. classes_dir runs a private bug build's classes through
+        # Private injection (rollout 2026-11-08), both keys absent by default so the default run is
+        # unchanged. ufa_bugs is the set private list, delivered as UFA_BUGS (comma separated) and
+        # read once by the guarded build. classes_dir runs a private private build's classes through
         # bugs/run_tree.sh (hook/run.sh with a private mirror) instead of the working copy's.
         script = WORK_WSL + "/run.sh"
         bugs = self.config.get("ufa_bugs")

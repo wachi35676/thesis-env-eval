@@ -78,9 +78,9 @@ class TuerAdapter(Adapter):
         self.config = {"level": "1", "preroll": 0,   # pass 3: shipped start is the default; 1 is an opt-in diagnostic
                         "draw_every": 1000000, "max_steps": 0,
                        "connect_timeout": 60.0, "boot_timeout": 240.0, **(config or {})}
-        # Opt-in keys of the injected-bug rollout (2026-11-09). Absent, the launch is exactly as before.
-        #   private_root  WSL folder holding a private overlay jar and HOME (a bug build, never the default mirror)
-        #   ufa_bugs      list of armed cause ids, delivered as the environment variable UFA_BUGS
+        # Opt-in keys of the private rollout (2026-11-09). Absent, the launch is exactly as before.
+        #   private_root  WSL folder holding a private overlay jar and HOME (a private build, never the default mirror)
+        #   ufa_bugs      list of set private ids, delivered as the environment variable UFA_BUGS
         #   step_timeout  reply timeout of one step in seconds (default 60, as before)
         priv = self.config.get("private_root")
         if priv:

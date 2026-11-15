@@ -291,10 +291,10 @@ class SandstormClaGoAdapter(Adapter):
         # ufa_hook_gates.js from its own hook-only copy ``src-gates``, so it never touches ``src``.
         variant = self.config.get("hook_variant")
         self._manifest = apply_hook.apply(variant) if variant else apply_hook.apply()
-        # Bug tools (ufa/bugs, contract 1.3): ``src_root`` selects the served copy of the game
+        # Private tools (ufa/bugs, contract 1.3): ``src_root`` selects the served copy of the game
         # (hook-only by default, else a patched or sabotage copy that the patch controller wrote
         # from the hook-only copy); ``ufa_bugs`` is the single guard list, delivered to the page
-        # as ``window.UFA_BUGS`` through the URL before the game boots. Empty means nothing armed.
+        # as ``window.UFA_BUGS`` through the URL before the game boots. Empty means nothing set.
         hook_only = apply_hook.work_src(variant)
         root = Path(self.config["src_root"]) if self.config.get("src_root") else hook_only
         if root.resolve() != hook_only.resolve():
@@ -305,7 +305,7 @@ class SandstormClaGoAdapter(Adapter):
                 raise ValueError(f"bad bug id {b!r}")
         self._bugs = bugs
         # ``port_block`` (lo, hi) moves the HTTP and DevTools ports off the shipped block, so a
-        # bug-tool run can never share ports with a pilot training process of this adapter
+        # private tools run can never share ports with a pilot training process of this adapter
         # (orchestrator note 2026-11-05: a port clash killed a training run). Default unchanged.
         lo, hi = tuple(self.config.get("port_block") or PORT_BLOCK)
         self._port_hi = hi
@@ -518,9 +518,9 @@ class SandstormClaGoAdapter(Adapter):
         if fix_on(self._fix, "events"):
             events = [_fix_team_kill(e) for e in events]
         # Floor weapons (the game's own drop list, C4 excluded), NOT claimed as extra.items:
-        # this game has no item respawn (no PKR mechanic), and a dropped pistol swap would
+        # private observation field, described in the adapter's private folder.
         # put the generic coach's collect rule in an endless swap loop, so the list stays an
-        # unclaimed game fact for the bug oracles only.
+        # private observation field, described in the adapter's private folder.
         drops = []
         for it in raw.get("items") or []:
             ix, iy, iz = it["pos3"]
@@ -560,7 +560,7 @@ class SandstormClaGoAdapter(Adapter):
                       "reload_active": bool(p["reloading"]),
                       "phase": {"name": raw["phase"], "index": raw["round"]},
                       "score_teams": sc,
-                      # extra game facts for the bug oracles (observation only)
+                      # private observation field, described in the adapter's private folder.
                       "can_buy": raw.get("canBuy"), "hud": raw.get("hud"),
                       "defuse_t": raw.get("defuseT"), "defuser_is_agent": raw.get("defuserIsAgent"),
                       "inv": raw.get("inv")},

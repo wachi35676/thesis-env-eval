@@ -91,9 +91,9 @@ class BsereneAdapter(Adapter):
         lo, hi = self.config["port_block"]
         port = find_free_port(lo, hi)
         self._procs = ProcessGroup(label=self.name)
-        # Bug injection (rollout 2026-11-08), both keys absent by default so the default run is
-        # unchanged. ufa_bugs is the armed cause list, delivered as UFA_BUGS (comma separated) and
-        # read once by the guarded build. exe_path runs a private bug build's Game_ufa.exe
+        # Private injection (rollout 2026-11-08), both keys absent by default so the default run is
+        # unchanged. ufa_bugs is the set private list, delivered as UFA_BUGS (comma separated) and
+        # read once by the guarded build. exe_path runs a private private build's Game_ufa.exe
         # (ufa/adapters/bserene_alifegames/bugs/build_tree.sh) from the same game folder.
         env = {"UFA_PORT": str(port)}
         bugs = self.config.get("ufa_bugs")

@@ -115,9 +115,9 @@ class RindAdapter(Adapter):
         env = {**self._xvfb.env(), "UFA_HOOK_PORT": str(port), "HOME": WORK_WSL + "/home",
                "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json",
                "LP_NUM_THREADS": str(int(self.config["lp_threads"]))}
-        # Bug injection (rollout 2026-11-08), both keys absent by default so the default run is
-        # unchanged. ufa_bugs is the armed cause list, delivered as UFA_BUGS (comma separated) and
-        # read once by the guarded build. bin_path runs a private bug build's binary
+        # Private injection (rollout 2026-11-08), both keys absent by default so the default run is
+        # unchanged. ufa_bugs is the set private list, delivered as UFA_BUGS (comma separated) and
+        # read once by the guarded build. bin_path runs a private private build's binary
         # (ufa/adapters/rind/bugs/build_tree.sh) from the same working folder.
         bugs = self.config.get("ufa_bugs")
         if isinstance(bugs, (list, tuple)):

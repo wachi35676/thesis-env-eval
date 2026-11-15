@@ -68,11 +68,11 @@ class SurviveTheNightAdapter(Adapter):
         self.config = {"max_steps": 0, "connect_timeout": 60.0, "memory_guard": True, "work_root": None,
                        "ufa_bugs": [], "port_block": None, "bug_obs": False, **(config or {})}
         self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
-        # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
+        # Private tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``work_root`` gives the hook another copy of server/ and shared/ (the patched or sabotage
         # copy); ``ufa_bugs`` is the single guard list, delivered as the environment variable
         # UFA_BUGS (empty: no variable); ``port_block`` moves the port; ``bug_obs`` adds
-        # extra.reload_active (the hook's own ``reloading`` flag) for the shared AMM gate.
+        # private observation field, described in the adapter's private folder.
         bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         if self.config["memory_guard"]:
             _memory_guard()

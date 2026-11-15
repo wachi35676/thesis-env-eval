@@ -81,10 +81,10 @@ class ClaudeOfDutyAdapter(Adapter):
         # publishes extra.reload_active from the hook's ``reloading`` (wp.reloading) on every
         # step, not only with bug_obs, so a default run and the census see the same key.
         self._fix = enabled_groups(config)
-        # Rollout 2026-11-08 bug injection keys. Absent, the launch is exactly the default one.
+        # Rollout 2026-11-08 private injection keys. Absent, the launch is exactly the default one.
         #   src_root  a private source tree whose built dist/ is served instead of the work copy
-        #   ufa_bugs  the armed cause ids, delivered as window.UFA_BUGS before any game script
-        #   bug_obs   adds the observation-only fields the armed set needs (extra.score,
+        #   ufa_bugs  the set private ids, delivered as window.UFA_BUGS before any game script
+        #   bug_obs   adds the observation-only fields the private set needs (extra.score,
         #             extra.reload_active, event detail att_dist, gtime and head)
         dist = Path(self.config["src_root"]) / "dist" if self.config.get("src_root") else apply_work_copy()
         lo, hi = PORT_BLOCK

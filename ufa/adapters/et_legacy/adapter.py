@@ -197,8 +197,8 @@ class EtLegacyAdapter(Adapter):
                     # pass 3: opt-in diagnostic only. Off = shipped input, the policy's own
                     # jump takes a dead body to limbo; on = the hook presses it every dead step.
                     "respawn_jump": False,
-                    # rollout 2026-11-08: a bug build's runtime and home (default: the
-                    # adapter's own runtime for both, as before), and the injected-bug guard
+                    # rollout 2026-11-08: a private build's runtime and home (default: the
+                    # adapter's own runtime for both, as before), and the private guard
                     # list, delivered as UFA_BUGS (empty = none, the default runtime has no
                     # reader for it)
                     "rt": RT, "home": None, "ufa_bugs": []}
@@ -503,7 +503,7 @@ class EtLegacyAdapter(Adapter):
             cap = {"capture_n": int(src["cpn"]),
                    "capture": {"own_on": src.get("cpown"), "own_n": src.get("cpownn"),
                                "opp_on": src.get("cpopp"), "opp_n": src.get("cpoppn")}}
-        if "dc" in src:    # rollout 2026-11-09: bugs/apply_obs_dmgcall.py (ET-DMG-01 damage calls)
+        if "dc" in src:    # private observation field, described in the adapter's private folder.
             cap["dmg_calls"] = [{"dmg_in": r[0], "take": r[1], "target": r[2], "mod": r[3], "perp_v": r[4],
                                  "alive_before": bool(r[5]), "perp_gd": r[6], "perp_bf": r[7]}
                                 for r in src["dc"] if isinstance(r, list) and len(r) >= 8]

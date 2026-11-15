@@ -82,7 +82,7 @@ class Fps2UnfaAdapter(Adapter):
         port = find_free_port(*PORT_BLOCK)
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         log = self.config["log_path"] or str(LOG_DIR / f"godot-{int(time.time())}-{os.getpid()}.log")
-        # bug injection (rollout 2026-11-08): ``game_root`` selects the source tree of a
+        # private injection (rollout 2026-11-08): ``game_root`` selects the source tree of a
         # build (hook-only, patched or sabotage copy). Default is the adapter's own copy.
         game = Path(self.config["game_root"]) if self.config.get("game_root") else hook_apply.GAME
         if not (game / "project.godot").exists():
@@ -96,7 +96,7 @@ class Fps2UnfaAdapter(Adapter):
             argv.append("--disable-render-loop")
         argv += ["-s", str(hook)]
         self._procs = ProcessGroup(label=self.name)
-        # UFA_BUGS is always set (empty when nothing is armed), so an inherited value can
+        # UFA_BUGS is always set (empty when nothing is set), so an inherited value can
         # never arm a cause. The unpatched game never reads it.
         self._proc = self._procs.start(argv, cwd=str(hook_apply.WORK),
                                        env={"UFA_PORT": str(port),

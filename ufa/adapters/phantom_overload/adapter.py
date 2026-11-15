@@ -78,9 +78,9 @@ class PhantomOverloadAdapter(Adapter):
                        "world": 3, "resolution": "960x540", "log_path": None,
                        **(config or {})}
         self._world = int(self.config["world"])
-        # Build selection for the bug tools (ufa/bugs, rollout 2026-11-08): config "tree" names a
+        # Build selection for the private tools (ufa/bugs, rollout 2026-11-08): config "tree" names a
         # private game copy (hook-only, patched or sabotage) that already carries this hook.
-        # Without it the default working copy is used exactly as before. The armed list,
+        # Without it the default working copy is used exactly as before. The set list,
         # config "ufa_bugs", is delivered as the environment variable UFA_BUGS, read once at
         # start by the guarded copy's Globals autoload. Empty means every guard stays shut.
         tree = self.config.get("tree")

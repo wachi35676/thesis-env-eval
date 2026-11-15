@@ -73,10 +73,10 @@ class DustCorridorAdapter(Adapter):
                        "log_path": str(WORK / "driver.log"), **(config or {})}
         # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
         self._fix = enabled_groups(config)
-        # Rollout 2026-11-08 bug injection keys. Absent, the launch is exactly the default one.
+        # Rollout 2026-11-08 private injection keys. Absent, the launch is exactly the default one.
         #   src_root  a private source tree whose built dist/ is served instead of the work copy
-        #   ufa_bugs  the armed cause ids, delivered as window.UFA_BUGS before any game script
-        #   bug_obs   adds the observation-only fields the armed set needs (extra.score,
+        #   ufa_bugs  the set private ids, delivered as window.UFA_BUGS before any game script
+        #   bug_obs   adds the observation-only fields the private set needs (extra.score,
         #             extra.reload_active, damage target, att_dist, gtime, kill head, respawn timer)
         dist = Path(self.config["src_root"]) / "dist" if self.config.get("src_root") else ensure_work_copy()
         lo, hi = PORT_BLOCK

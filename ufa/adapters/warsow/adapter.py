@@ -2,7 +2,7 @@
 
 The shipped Linux dedicated server wsw_server.x86_64 runs in WSL Ubuntu with its game module
 replaced by one rebuilt from tag warsow_2_1_0 plus the guarded hook in hook/ufa_hook.cpp. The
-hook is inert unless UFA_PORT is set. Armed, it owns the game frame loop, runs 8 game frames
+hook is inert unless UFA_PORT is set. Set, it owns the game frame loop, runs 8 game frames
 per control step and drives the first bot slot from the wire. See ADAPTER.md.
 
 Wire, one line each way:
@@ -109,8 +109,8 @@ class WarsowAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.cfg = {"map": "wdm2", "bots": 3, "skill": 1, "connect_timeout": 90.0, "io_timeout": 60.0,
                     "max_steps": 0, "argv_prefix": ["setarch", "x86_64", "-R"],
-                    # rollout 2026-11-08: a bug build's runtime, home and log folder (default:
-                    # the adapter's own, as before) and the injected-bug guard list, delivered
+                    # rollout 2026-11-08: a private build's runtime, home and log folder (default:
+                    # the adapter's own, as before) and the private guard list, delivered
                     # as UFA_BUGS (empty = none, the default module has no reader for it)
                     "rt": RT, "home": TOP + "/home", "logs": TOP + "/logs", "ufa_bugs": []}
         self.cfg.update(config or {})

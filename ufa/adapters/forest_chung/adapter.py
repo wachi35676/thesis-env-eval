@@ -58,8 +58,8 @@ class ForestChungAdapter(Adapter):
                        "ufa_bugs": [], **(config or {})}
         self._fix = enabled_groups(config)
         site = _ensure_site()
-        # Bug tools (ufa/bugs, rollout 2026-11-08). ``site_root`` serves a private copy of the game
-        # (hook-only, patched or sabotage) instead of the default working copy, which the bug tools
+        # Private tools (ufa/bugs, rollout 2026-11-08). ``site_root`` serves a private copy of the game
+        # (hook-only, patched or sabotage) instead of the default working copy, which the private tools
         # never write. ``driver_path`` runs a private copy of the driver, which accepts ``--bugs`` and
         # sets window.UFA_BUGS by an init script before any game script, only when the list is
         # non-empty. ``ufa_bugs`` is that single guard list.

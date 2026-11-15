@@ -45,7 +45,7 @@ TARGET_HEIGHT = 1.2                   # enemy torso pivot above its feet (Doodle
 EYE_HEIGHT = 1.58                     # PlayerController camera offset above body position
 #: Adapter fix ``items`` (2026-11-14). The game's supply points (SupplySystem, kinds
 #: 'health', 'ammo' and 'mixed' from level/ArenaBuilder.ts line 41) reach Python only through
-#: the bug tools' ``eval`` read (``bug_obs``) today. The default hook/hook.js state() sends no
+#: the private tools' ``eval`` read (``bug_obs``) today. The default hook/hook.js state() sends no
 #: supply list. Set this True once hook.js state() returns ``supplies`` (queued hook change,
 #: see the 2026-11-14 fixes record); until then extra.items is claimed only with bug_obs.
 HOOK_SENDS_SUPPLIES = False
@@ -118,8 +118,8 @@ class BallpointBreachAdapter(Adapter):
                        "bug_obs": False, **(config or {})}
         # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
         self._fix = enabled_groups(config)
-        # Bug tools (ufa/bugs, rollout 2026-11-08). All keys default to the shipped behaviour:
-        # ``hook_dir`` runs another copy of hook/ (the bug tools' copy, whose driver also passes
+        # Private tools (ufa/bugs, rollout 2026-11-08). All keys default to the shipped behaviour:
+        # ``hook_dir`` runs another copy of hook/ (the private tools' copy, whose driver also passes
         # UFA_BUGS into the page URL and answers an ``eval`` read); ``dist_root`` serves another
         # build (the patched or sabotage copy's dist); ``ufa_bugs`` is the single guard list,
         # given to the driver as the environment variable UFA_BUGS (empty: no variable);
@@ -174,9 +174,9 @@ class BallpointBreachAdapter(Adapter):
         return self._last
 
     def _add_bug_obs(self, obs: dict[str, Any]) -> None:
-        """``bug_obs``: read-only facts for the bug oracles. ``reload_active`` from the
+        """Private observation field, described in the adapter's private folder.
         weapon phase the hook already reports; the grapple state and the supply points read
-        from the game object through the bug tools' driver (``eval``, no write)."""
+        from the game object through the private tools' driver (``eval``, no write)."""
         if not getattr(self, "_bug_obs", False):
             return
         ex = obs.setdefault("extra", {})
@@ -346,7 +346,7 @@ class BallpointBreachAdapter(Adapter):
         phase the hook always sends (the same rule ``bug_obs`` uses), and the pickup event's
         supply kind copied into ``detail.kind`` (the hook puts the kind in ``target``).
         ``items``: supply points when the hook sends them (``raw["supplies"]``, game frame,
-        the shape of the bug tools' read: id, kind, p, cd, rs); see HOOK_SENDS_SUPPLIES."""
+        the shape of the private tools' read: id, kind, p, cd, rs); see HOOK_SENDS_SUPPLIES."""
         ex = obs["extra"]
         if fix_on(self._fix, "events"):
             ex["reload_active"] = ex.get("weapon_phase") == "reloading"

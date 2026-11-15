@@ -259,10 +259,10 @@ class OpenFireAdapter(Adapter):
         # ufa/bugs rollout (2026-11-09). "runtime" points this adapter's own copy of the
         # frozen bridge module at a game tree (the frozen tooling's own RUNTIME rebinding,
         # as bridges/openfire/arcade/arcade_env.py does, in this process only). "ufa_bugs"
-        # (cause ids) is translated by "bug_numbers" into the frozen bug numbers and handed
-        # to the frozen OpenFireEnv(bugs=...), the frozen tooling's only arming route.
+        # (private ids) is translated by "bug_numbers" into the frozen private numbers and handed
+        # to the frozen OpenFireEnv(private=...), the frozen tooling's only setting route.
         # "s3_raw" puts the bridge's raw state in extra.s3_raw, with the reset state's
-        # instrument notes and bug events prepended to the first step (as arcade_lane.py
+        # instrument notes and private events prepended to the first step (as arcade_lane.py
         # does), so the frozen detectors can be run over the stream. With none of these
         # keys the adapter behaves exactly as before.
         bugs: list[int] = []

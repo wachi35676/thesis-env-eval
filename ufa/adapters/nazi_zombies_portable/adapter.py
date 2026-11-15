@@ -1,7 +1,7 @@
 """UFA adapter for Nazi Zombies: Portable, tier T1 (guarded in-engine lockstep bridge).
 
 The engine side is the project's existing NZ:P bridge: an FTEQW f937b9d dedicated server compiled
-with -DNZP_BRIDGE and armed by NZP_BRIDGE=1 (patch copy in ``hook/``, contract in
+with -DNZP_BRIDGE and set by NZP_BRIDGE=1 (patch copy in ``hook/``, contract in
 ``bridges/nzp/HARNESS.md``). This adapter only speaks that bridge's text protocol over loopback TCP
 and translates to the canonical contract. Nothing under ``bridges/`` is imported or edited.
 
@@ -137,11 +137,11 @@ class NazizombiesPortableAdapter(Adapter):
         self._log.write_bytes(b"")
         self._log_pos = 0
         self._log_rest = b""
-        # Injected-bug builds (ufa/adapters/nazi_zombies_portable/bugs, rollout 2026-11-08), every key
+        # Private builds (ufa/adapters/nazi_zombies_portable/bugs, rollout 2026-11-08), every key
         # optional, absent the launch is exactly as before:
         #   game_root   a WSL basedir holding the build's own game directory and manifest
         #   manifest    the manifest file name inside game_root (BASEGAME nzp, only qwprogs.dat differs)
-        #   bugs_masks  {cause id: [guard cvar, bit]}: the UFA_BUGS list (config ufa_bugs) is delivered
+        #   bugs_masks  {private id: [guard cvar, bit]}: the UFA_BUGS list (config ufa_bugs) is delivered
         #               as the frozen Stage 3 guard masks, every listed cvar set on the command line
         #   nzpi        true: the server's stdout is line buffered (coreutils stdbuf) and each
         #               observation carries the instrument's NZPI console lines that arrived since
@@ -199,7 +199,7 @@ class NazizombiesPortableAdapter(Adapter):
     def _tail_nzpi(self) -> list[str]:
         """The complete NZPI lines appended to the server log since the last call. A line the
         relay has not delivered yet arrives with a later observation (lag disclosed in the
-        rollout record); the gates and oracles order lines by the instrument's own tick."""
+        Private observation field, described in the adapter's private folder."""
         try:
             with open(self._log, "rb") as f:
                 f.seek(self._log_pos)

@@ -73,9 +73,9 @@ class DungeonOfQuakeAdapter(Adapter):
         self._map = str(self.config["map"])
         if self._map not in SHIPPED_MAPS:
             raise ValueError(f"map {self._map!r} is not one the release ships: {SHIPPED_MAPS}")
-        # Bug injection (rollout 2026-11-08), all three keys absent by default so the default run
-        # is unchanged. ufa_bugs is the armed cause list, delivered as UFA_BUGS (comma separated)
-        # and read once by the guarded hook. game_dir and wine_prefix point at a private bug build
+        # Private injection (rollout 2026-11-08), all three keys absent by default so the default run
+        # is unchanged. ufa_bugs is the set private list, delivered as UFA_BUGS (comma separated)
+        # and read once by the guarded hook. game_dir and wine_prefix point at a private private build
         # made by bugs/build_tree.sh, which replaces the adapter's own apply step for that launch.
         gdir = str(self.config.get("game_dir") or WORK + "/game")
         prefix = str(self.config.get("wine_prefix") or WORK + "/wp")

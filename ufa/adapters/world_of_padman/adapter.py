@@ -224,8 +224,8 @@ class WorldOfPadmanAdapter(Adapter):
                     # default; auto_respawn=True is an opt-in diagnostic (hook presses attack while dead).
                     "auto_respawn": False,
                     "argv_prefix": ["setarch", "x86_64", "-R"],
-                    # rollout 2026-11-08: a bug build's runtime (default: the adapter's own),
-                    # and the injected-bug guard list, delivered as UFA_BUGS (empty = none)
+                    # rollout 2026-11-08: a private build's runtime (default: the adapter's own),
+                    # and the private guard list, delivered as UFA_BUGS (empty = none)
                     "rt": RT, "home": HOME, "ufa_bugs": []}
         self.cfg.update(config or {})
         self._fix = enabled_groups(config)
@@ -263,7 +263,7 @@ class WorldOfPadmanAdapter(Adapter):
                 "+set", "thesis_seed", str(max(1, int(seed))),
                 "+exec", "ufa_env.cfg", "+devmap", str(c["map"])]
         self._server = ProcessGroup("wop")
-        # The single guard list of the injected-bug builds (ufa/bugs/API.md 4), read once by
+        # The single guard list of the private builds (ufa/bugs/API.md 4), read once by
         # the game module at G_InitGame. Empty on every run that arms nothing, and the
         # default runtime has no reader for it.
         bugs = c.get("ufa_bugs") or []

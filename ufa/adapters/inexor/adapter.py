@@ -4,7 +4,7 @@ Tier T1. Inexor has no in-process local server, so a game is two programs: the c
 ``inexor-core-server``, talking the game's own ENet protocol over loopback. ``hook/apply.sh`` builds
 both from a copy of the game's source in WSL, without CEF and without the gRPC tree (see ADAPTER.md),
 and adds three hook files (``hook/ufa_hook.cpp``, ``ufa_server_hook.cpp``, ``ufa_enet_time.cpp``).
-The hooks are inert unless their environment variables are set. Armed, the client owns a virtual
+The hooks are inert unless their environment variables are set. Set, the client owns a virtual
 clock and steps the server one engine frame at a time. The adapter talks only to the client hook.
 
 Opponents are the game's own bots (``fpsgame/ai.cpp``) added through the server's own
@@ -71,8 +71,8 @@ class InexorAdapter(Adapter):
                        "autorespawn": 1, "render_every": 0,
                        "width": 640, "height": 480, "connect_timeout": 120.0,
                        "max_steps": 0, "memory_guard": True, "no_aslr": True,
-                       # rollout 2026-11-08 bug keys. Defaults are the adapter's own runtime and an
-                       # empty cause list, so a launch without them is unchanged.
+                       # rollout 2026-11-08 private keys. Defaults are the adapter's own runtime and an
+                       # empty private list, so a launch without them is unchanged.
                        "bin_dir": ".", "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
         self._fix = enabled_groups(config)
@@ -103,7 +103,7 @@ class InexorAdapter(Adapter):
         ports = {"UFA_SERVER_PORT": str(srv_port), "UFA_ENET_PORT": str(enet_port)}
         bugs = _bugs_str(self.config.get("ufa_bugs"))
         if bugs:
-            ports["UFA_BUGS"] = bugs      # read once by the guarded code of both programs; absent when nothing is armed
+            ports["UFA_BUGS"] = bugs      # read once by the guarded code of both programs; absent when nothing is set
         bd = str(self.config.get("bin_dir") or ".")
         pre = ["setarch", "x86_64", "-R"] if self.config["no_aslr"] else []
         self._game.start([*pre, f"{bd}/inexor-core-server"], cwd=RUN_WSL, env=ports, wsl=True, log_path=slog)
@@ -351,7 +351,7 @@ def apply_fixes(obs: dict[str, Any], groups: frozenset[str] | set[str]) -> dict[
 
 
 def _bugs_str(v: Any) -> str:
-    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    """The set private list as UFA_BUGS (comma separated ids). Empty means nothing set."""
     if not v:
         return ""
     if isinstance(v, str):

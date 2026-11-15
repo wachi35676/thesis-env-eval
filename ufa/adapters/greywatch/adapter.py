@@ -109,8 +109,8 @@ class GreywatchAdapter(Adapter):
         self._fix = enabled_groups(config)
         self._ads = bool((config or {}).get(ADS_KEY, False))
         self._manifest = apply_hook.apply()
-        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private built copy (its
-        # dist/ folder) instead of the default working copy, which the bug tools never write.
+        # Private tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private built copy (its
+        # dist/ folder) instead of the default working copy, which the private tools never write.
         # ``ufa_bugs`` is the single guard list, set as globalThis.UFA_BUGS by a CDP script before
         # any page script, and only when non-empty, so a disarmed page is the hook-only page.
         root = Path(self.config["src_root"]) if self.config.get("src_root") else apply_hook.WORK_DIST
@@ -246,7 +246,7 @@ class GreywatchAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "authoritative",
                  "events": "derived", "extra.reload_active": "authoritative",
                  # extra.score is claimed only when the private hook copy that reads the game's
-                 # ScoreBook is served (config score_obs, rollout 2026-11-08 bug tools).
+                 # ScoreBook is served (config score_obs, rollout 2026-11-08 private tools).
                  **({"extra.score": "authoritative"} if self.config.get("score_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True, eye_height=1.55,

@@ -265,12 +265,12 @@ class AstraFloorAdapter(Adapter):
         # Handicap fix of 2026-11-15, key ``shop_ammo`` (see SHOP_AMMO_KEY). Validated here so a
         # bad value fails at launch, before any game process starts.
         self._shop_ammo = shop_ammo_on(self.config)
-        # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
+        # Private tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``src_root`` serves another copy of the game tree (the patched or sabotage copy) with the
         # game's own dev server; ``ufa_bugs`` is the single guard list, delivered as the page URL
         # parameter ``ufa_bugs`` that the GUARD support block reads once per page load (empty: the
         # URL is unchanged); ``port_block`` moves the ports; ``bug_obs`` adds extra.reload_active
-        # (the hook's own ``reloading`` flag) for the shared AMM gate.
+        # private observation field, described in the adapter's private folder.
         src_root = Path(self.config["src_root"]) if self.config.get("src_root") else WORK_SRC
         self._bugs = [str(b) for b in (self.config.get("ufa_bugs") or [])]
         rc = apply_hook.run("apply", WORK_SRC)

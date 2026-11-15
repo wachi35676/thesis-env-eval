@@ -81,10 +81,10 @@ class ArenaAdapter(Adapter):
             gb = _free_gb()
             if gb is not None and gb < 4.0:
                 raise RuntimeError(f"memory guard: only {gb:.1f} GB free, refusing to start")
-        # Rollout 2026-11-08 (bug injection): ``src_root`` names a private game tree used in
-        # place of the adapter's working copy, ``ufa_bugs`` is the armed cause list delivered
+        # Rollout 2026-11-08 (private injection): ``src_root`` names a private game tree used in
+        # place of the adapter's working copy, ``ufa_bugs`` is the set private list delivered
         # as the environment variable UFA_BUGS (read once at module load by the guard), and
-        # ``bugs_obs`` turns on the hook's observation-only additions for the bug oracles.
+        # private observation field, described in the adapter's private folder.
         # With none of these keys the launch is exactly as before.
         work = Path(self.config["src_root"]) if self.config.get("src_root") else apply_work.apply()
         port = find_free_port(*PORT_BLOCK)
@@ -94,8 +94,8 @@ class ArenaAdapter(Adapter):
             argv += ["--bugs-obs", "1"]
         elif fix_on(self._fix, "items"):
             # items fix: the health pack list exists only on the hook's own observation only
-            # bugs-obs path (extra.ufa_x.items). No hook edit; _fix_items strips the other
-            # bugs-obs additions again, so only extra.items is new.
+            # private-obs path (extra.ufa_x.items). No hook edit; _fix_items strips the other
+            # private-obs additions again, so only extra.items is new.
             argv += ["--bugs-obs", "1"]
         env = None
         if self.config.get("ufa_bugs") is not None:
@@ -119,8 +119,8 @@ class ArenaAdapter(Adapter):
 
     @staticmethod
     def _bugs_obs(obs: dict[str, Any]) -> dict[str, Any]:
-        """Rollout 2026-11-08, only with config ``bugs_obs``: the contract 1.3 keys the bug
-        oracles read. The bare score number becomes the 1.3 shape (old value kept as
+        """Rollout 2026-11-08, only with config ``bugs_obs``: the contract 1.3 keys the private
+        Private observation field, described in the adapter's private folder.
         ``extra.score_points``), ``reload_active`` is the shipped isReloading, and
         ``items`` lists the health packs from the room's own pickup state."""
         ex = obs["extra"]
@@ -134,7 +134,7 @@ class ArenaAdapter(Adapter):
         """Adapter fixes of 2026-11-14 when ``bugs_obs`` is off (with ``bugs_obs`` on the
         old path already publishes both keys). ``items``: the health packs from the room's own
         pickup state (``extra.ufa_x.items``, sent because the items fix starts the hook with
-        ``--bugs-obs 1``), every other bugs-obs addition removed again. ``events``:
+        ``--bugs-obs 1``), every other private-obs addition removed again. ``events``:
         ``extra.reload_active`` from the shipped isReloading the hook always sends
         (``extra.reloading``), and ``source`` "self" on the agent's own pickup event, which the
         hook leaves null on its default path (the coach's pickup rule needs it)."""

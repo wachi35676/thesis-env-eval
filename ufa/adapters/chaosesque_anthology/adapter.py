@@ -93,8 +93,8 @@ class ChaosEsqueAdapter(Adapter):
         lo, hi = self.config.get("port_block", PORT_BLOCK)
         port = find_free_port(lo, hi)
         run_wsl(f"rm -rf {USERDIR}; mkdir -p {USERDIR}", timeout=30)
-        # Bug injection (rollout 2026-11-08): ``progs_dir`` names a WSL directory whose
-        # progs.dat (a QuakeC build of the armed-set copy) is placed in the user game
+        # Private injection (rollout 2026-11-08): ``progs_dir`` names a WSL directory whose
+        # progs.dat (a QuakeC build of the private set copy) is placed in the user game
         # directory, where DarkPlaces loads it before the paks. Absent, the shipped progs run.
         self.progs_sha256 = None
         if self.config.get("progs_dir"):
@@ -105,7 +105,7 @@ class ChaosEsqueAdapter(Adapter):
             if not self.progs_sha256:
                 raise RuntimeError(f"progs_dir has no progs.dat: {pd}")
         # The single guard list UFA_BUGS reaches the QuakeC as the cvar ufa_bugs, set once on
-        # the command line and only when something is armed (an empty list adds nothing).
+        # the command line and only when something is set (an empty list adds nothing).
         bugs = [str(x) for x in (self.config.get("ufa_bugs") or [])]
         bug_args = ["+set", "ufa_bugs", ",".join(bugs)] if bugs else []
         self._procs = ProcessGroup(label=self.name)

@@ -234,9 +234,9 @@ class AshworthStationAdapter(Adapter):
         # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
         self._fix = enabled_groups(config)
         self._manifest = apply_hook.apply()
-        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
+        # Private tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
         # game (hook-only, patched or sabotage) instead of the default working copy, which is
-        # never written by the bug tools. ``ufa_bugs`` is the single guard list. When it is
+        # never written by the private tools. ``ufa_bugs`` is the single guard list. When it is
         # non-empty it is set as window.UFA_BUGS by a CDP script that runs before any page
         # script on every load. When it is empty nothing is injected, so the served page is
         # byte for byte the one the hook-only build serves.

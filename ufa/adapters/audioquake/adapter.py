@@ -139,7 +139,7 @@ class AudioQuakeAdapter(Adapter):
             env["UFA_RENDER"] = "1"
         if self.config.get("item_list"):
             env["UFA_ITEMS"] = "1"
-        # Injected-bug builds (ufa/adapters/audioquake/bugs, rollout 2026-11-08): config "data_dir"
+        # Private builds (ufa/adapters/audioquake/bugs, rollout 2026-11-08): config "data_dir"
         # (a WSL path) selects a build's own data directory. Absent, the launch is exactly as before.
         data = str(self.config["data_dir"]) if self.config.get("data_dir") else win_to_wsl_path(DATA)
         proc = self._procs.start(

@@ -2,7 +2,7 @@
 
 The game is served from a WORKING COPY (D:\\fps-slr\\adapters\\work\\R31169\\game) whose index.html
 loads three.js locally and the hook ``hook/ufa_hook.js`` (script.js is not edited). The hook is
-armed only by the URL flag ``?ufa``. The adapter:
+set only by the URL flag ``?ufa``. The adapter:
 
   1. serves the working copy with ``python -m http.server`` on a port in the game's block;
   2. starts headless Microsoft Edge (``--headless=new``, no window, no focus) with the Chrome
@@ -130,8 +130,8 @@ class ZombieSurvivalAdapter(Adapter):
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"width": 1280, "height": 720, "connect_timeout": 120.0,
                        "max_steps": 0, "log_dir": str(WORK / "logs"), **(config or {})}
-        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the game
-        # (the hook-only, patched or sabotage tree of an armed set) instead of the default working
+        # Private tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the game
+        # (the hook-only, patched or sabotage tree of a private set) instead of the default working
         # copy; its Edge profiles then live beside that copy, so the default folder is not touched.
         # ``ufa_bugs`` is the single guard list, delivered in the page URL (``&ufa_bugs=a,b``)
         # before script.js runs. Both absent or empty: the launch and the URL are exactly as before.

@@ -80,8 +80,8 @@ class CubeAdapter(Adapter):
         self.config = {"map": "metl3", "mode": -1, "skill": 3, "render_every": 8,
                        "width": 640, "height": 480, "connect_timeout": 60.0,
                        "max_steps": 0, "memory_guard": True,
-                       # rollout 2026-11-08 bug keys. Defaults are the adapter's own runtime and an
-                       # empty cause list, so a launch without them is unchanged.
+                       # rollout 2026-11-08 private keys. Defaults are the adapter's own runtime and an
+                       # empty private list, so a launch without them is unchanged.
                        "binary": BINARY, "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
         self._fix = enabled_groups(config)
@@ -102,7 +102,7 @@ class CubeAdapter(Adapter):
         env = {**self._xvfb.env(), "UFA_PORT": str(port), "LIBGL_ALWAYS_SOFTWARE": "1"}
         bugs = _bugs_str(self.config.get("ufa_bugs"))
         if bugs:
-            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is armed
+            env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is set
         log = self.config.get("log_path")
         proc = self._procs.start([str(self.config["binary"]), "-t", f"-w{w}", f"-h{h}"], cwd=WORK_WSL, env=env,
                                  wsl=True, log_path=log)
@@ -337,7 +337,7 @@ def apply_fixes(obs: dict[str, Any], groups: frozenset[str] | set[str]) -> dict[
 
 
 def _bugs_str(v: Any) -> str:
-    """The armed cause list as UFA_BUGS (comma separated ids). Empty means nothing armed."""
+    """The set private list as UFA_BUGS (comma separated ids). Empty means nothing set."""
     if not v:
         return ""
     if isinstance(v, str):

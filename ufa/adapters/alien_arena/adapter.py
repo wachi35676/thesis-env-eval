@@ -119,7 +119,7 @@ class AlienArenaAdapter(Adapter):
         self._log = os.path.join(WORK_WIN, "logs", "server.log")
         with open(self._log, "w", encoding="ascii"):
             pass                                  # the log of the last boot only
-        # Injected-bug builds (ufa/adapters/alien_arena/bugs, rollout 2026-11-08): config "ded_path"
+        # Private builds (ufa/adapters/alien_arena/bugs, rollout 2026-11-08): config "ded_path"
         # (a WSL path) selects a build's own dedicated server binary, and "ufa_bugs" is the UFA_BUGS
         # guard list, delivered as that environment variable. Absent, the launch is exactly as before.
         argv = list(c.get("argv_prefix") or []) + [

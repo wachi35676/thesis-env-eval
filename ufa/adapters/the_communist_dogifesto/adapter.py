@@ -219,7 +219,7 @@ class CommunistDogifestoAdapter(Adapter):
                       "fire_needs_release": bool(raw.get("fhit", 0)),
                       # contract 1.3: the game's own reload state (d->reload_ticks > 0)
                       "reload_active": bool(raw["rl"]),
-                      # observation only (bug oracles): tile under the player is a vent
+                      # private observation field, described in the adapter's private folder.
                       # duct, the game's own stand-up headroom test, the flashlight switch
                       "in_duct": bool(raw["duct"]), "can_uncrouch": bool(raw["unc"]),
                       "flashlight_on": bool(raw["fl"])},

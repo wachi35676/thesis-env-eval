@@ -145,7 +145,7 @@ class LibreQuakeAdapter(Adapter):
                     "HOME": win_to_wsl_path(WORK)})
         if self.config["render"]:
             env["UFA_RENDER"] = "1"
-        # Injected-bug builds (ufa/adapters/librequake/bugs, rollout 2026-11-08): config
+        # Private builds (ufa/adapters/librequake/bugs, rollout 2026-11-08): config
         # "data_dir" (a WSL path) and "game" select a build's own data directory and its mod
         # directory holding the rebuilt progs.dat. Absent, the launch is exactly as before.
         data = str(self.config["data_dir"]) if self.config.get("data_dir") else win_to_wsl_path(DATA)

@@ -20,7 +20,7 @@ game's own SVF_NOCLIENT flag), ``extra.score`` (``self`` is PERS_SCORE), one
 ``damage_dealt`` and one ``kill`` event per game call with the target client and the
 means of death, and one ``pickup`` event per take by ANY client, ``source`` the taker
 ("self" for the agent) and ``target`` the item entity. The
-injected-bug guard list ``UFA_BUGS`` is delivered from ``config["ufa_bugs"]`` as an
+private guard list ``UFA_BUGS`` is delivered from ``config["ufa_bugs"]`` as an
 environment variable, and ``config["rt"]``/``config["home"]`` select a build's runtime.
 
 An episode reset is a process relaunch. On this engine map_restart unloads the
@@ -201,7 +201,7 @@ class OpenArenaAdapter(Adapter):
         c = self.cfg
         self._stop_server()
         # config "port_lo" starts the search higher inside the block, so two jobs of this
-        # adapter (for example a trainer and the bug legs) do not race for the same ports
+        # adapter (for example a trainer and the private legs) do not race for the same ports
         lo = max(PORT_LO, min(int(c.get("port_lo") or PORT_LO), PORT_HI - 4))
         self.ctl_port = find_free_port(lo, PORT_HI, kind="tcp")
         self.net_port = find_free_port(self.ctl_port + 1, PORT_HI, kind="udp")
@@ -217,8 +217,8 @@ class OpenArenaAdapter(Adapter):
                 "+set", "thesis_seed", str(max(1, int(seed))),
                 "+exec", "ufa_env.cfg", "+devmap", str(c["map"])]
         self._server = ProcessGroup("openarena")
-        # The single guard list of the injected-bug builds, read once by the game module
-        # at start (ufa/bugs/API.md 4). Empty on every run that arms nothing.
+        # The single guard list of the private builds, read once by the game module
+        # at start (ufa/bugs/API.md 4). Empty on every run that sets nothing.
         bugs = c.get("ufa_bugs") or []
         if isinstance(bugs, str):
             bugs = [b for b in bugs.replace(";", ",").replace(" ", ",").split(",") if b]

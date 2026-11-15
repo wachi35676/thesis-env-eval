@@ -205,8 +205,8 @@ class OperationIronholdAdapter(Adapter):
         self.config = {"max_steps": 0, "width": 1280, "height": 720,
                        "boot_timeout": 180.0, "log_path": None, **(config or {})}
         self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
-        # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
-        # game (the hook-only, patched or sabotage tree of an armed set) instead of the default
+        # Private tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
+        # game (the hook-only, patched or sabotage tree of a private set) instead of the default
         # working copy, which is then neither rebuilt nor touched. ``ufa_bugs`` is the single
         # guard list, delivered to the page in the URL (``&ufa_bugs=a,b``) before the game boots.
         # Both absent or empty: the launch and every URL are exactly as before.

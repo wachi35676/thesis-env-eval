@@ -75,7 +75,7 @@ class NQuakeAdapter(Adapter):
         self.cfg = dict(config or {})
         self._fix = enabled_groups(config)
         self.seed = seed
-        # Injected-bug builds (ufa/adapters/nquake/bugs, rollout 2026-11-08): config "data_root" (a WSL
+        # Private builds (ufa/adapters/nquake/bugs, rollout 2026-11-08): config "data_root" (a WSL
         # path) selects a build's own data directory, and "ufa_bugs" is the UFA_BUGS guard list,
         # delivered as that environment variable. Absent, the launch is exactly as before.
         self.data = str(self.cfg.get("data_root") or f"{BUILD}/data")

@@ -73,9 +73,9 @@ class MonsterSmashAdapter(Adapter):
             self._env["UFA_ZERO_HEAP"] = "1"
         if cfg.get("pitch_clamp"):
             self._env["UFA_PITCH_CLAMP"] = repr(float(cfg["pitch_clamp"]))
-        # Bug injection (rollout 2026-11-08), both keys absent by default so the default run is
-        # unchanged. ufa_bugs is the armed cause list, delivered as UFA_BUGS (comma separated) and
-        # read once by the guarded build. bin_dir points at a private bug build's directory that
+        # Private injection (rollout 2026-11-08), both keys absent by default so the default run is
+        # unchanged. ufa_bugs is the set private list, delivered as UFA_BUGS (comma separated) and
+        # read once by the guarded build. bin_dir points at a private private build's directory that
         # holds its own ms_headless (ufa/adapters/monstersmash/bugs/build_tree.sh).
         bugs = cfg.get("ufa_bugs")
         if isinstance(bugs, (list, tuple)):
