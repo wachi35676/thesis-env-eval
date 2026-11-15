@@ -2431,13 +2431,23 @@ class GameRun:
             raise Refused("the launch ledger names launches of this game but its folder holds no record (P2-8)",
                           EXIT_PIN)
         if (self.sheet or {}).get("_addendum"):
-            # section 34.8 item 3.2 and review 2 P2-A: one run. The addendum is spent once a launch under it has
-            # recorded an episode, and no later start under it is allowed, a resume included
-            sha = self.sheet["_addendum"].get("sha256")
-            spent = [e.get("launch_id") for e in rec.get("episodes") or [] if e.get("pinsheet_addendum_sha256") == sha]
-            if spent:
-                raise Refused(f"the pin sheet addendum {sha} is spent: launches {sorted(set(spent))[:3]} under it "
-                              "recorded episodes, and it allows one run only (section 34.8 item 3.2)", EXIT_REFUSED)
+            # section 34.8 item 3.2, orchestrator ruling of 2026-11-15 on review 2 P2-A: one run. A resume of the SAME
+            # run under the same addendum and driver state is allowed, with the replay rules of 9 and 27.2. Refused
+            # are any start after the record is complete, any start under another driver state, and a second addendum
+            add = self.sheet["_addendum"]
+            sha, state = add.get("sha256"), add.get("driver_state_new")
+            if rec.get("finished"):
+                raise Refused(f"the pin sheet addendum {sha} is spent: the game record is complete since "
+                              f"{rec['finished']}, and it allows one run only (section 34.8 item 3.2)", EXIT_REFUSED)
+            other = sorted({e.get("pinsheet_addendum_sha256") for e in rec.get("episodes") or []} - {sha})
+            if other:
+                raise Refused(f"the record holds episodes not recorded under this addendum ({other}), so this start "
+                              "would join another run or a second addendum (section 34.8 item 3.2)", EXIT_REFUSED)
+            states = sorted({x.get("driver_state_new") for x in rec.get("pinsheet_addendum") or []} - {state})
+            shas = sorted({x.get("sha256") for x in rec.get("pinsheet_addendum") or []} - {sha})
+            if states or shas:
+                raise Refused(f"an earlier start of this run used another driver state {states} or addendum {shas} "
+                              "(section 34.8 item 3.2)", EXIT_REFUSED)
             # section 34.8 item 3.4: the record says which driver state and which addendum this run used
             rec.setdefault("pinsheet_addendum", []).append(dict(self.sheet["_addendum"], at=now()))
         cur_plan = (text_hashes(plan_path(self.rnd)) or {}).get("lf")
