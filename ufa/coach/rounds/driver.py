@@ -1453,6 +1453,8 @@ class RecordingLayer:
         self.fire_by_weapon: dict[str, dict[str, int]] = {}
         self._beat = beat
         self.error_events: list[Any] = []
+        #: Round 2 on (ruling on P1-A): the coach guard of the episode; a coach error ends the episode
+        self.coach_guard: Any = None
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._layer, name)
@@ -1502,6 +1504,9 @@ class RecordingLayer:
         self._prev = nobs
         if self._beat and self._t % 50 == 0:
             self._beat(self._t)
+        if self.coach_guard is not None and self.coach_guard.error is not None:
+            nobs = dict(nobs)
+            nobs["episode"] = dict(nobs.get("episode") or {}, done=True, reason="coach_error")
         return nobs, ev
 
     def _count_fire(self, action: Any, ev: Any) -> None:
@@ -2469,6 +2474,9 @@ class GameRun:
         spec = self.body_spec(body_name)
         coach = bool(spec["coach"])
         body = make_body(spec["ref"], caps, ep_seed, coach=coach)
+        guard = None
+        if coach and self.rnd >= 2:
+            guard = body = _round2().CoachGuard(body)
         if coach and rec.get("coach_version") is None:
             rec["coach_version"] = getattr(sys.modules.get(type(body).__module__), "COACH_VERSION", None)
         sp = self.dir / "streams" / f"{cid}.jsonl.gz"
@@ -2483,6 +2491,7 @@ class GameRun:
             _round2().install_meter(self.plan)
         chk = _round2().step_check(self.game, self.gp) if self.rnd >= 2 else STREAM_CHECKS.get(self.game)
         proxy = RecordingLayer(layer, w, beat=lambda t: self.beat(cell=cid, step=t, attempt=attempt), check=chk)
+        proxy.coach_guard = guard
         cpu0, proc0 = cpu_times(), time.process_time()
         try:
             r = A.run_episode(proxy, body, ep_seed, self.max_steps, geo, upm, tp)
@@ -2490,6 +2499,8 @@ class GameRun:
         finally:
             w.close()
         timing = timing_summary(proxy.step_s, cpu0, cpu_times(), proc0, time.process_time())
+        if guard is not None and guard.error is not None:
+            r.update(_round2().coach_error_fields(guard, self.game, c))
         why = crash_report(r, proxy.error_events, getattr(layer, "inner", None))
         if why:
             raise GameCrash(why)
