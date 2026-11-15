@@ -151,11 +151,14 @@ ROUNDS = {
     # Round 2 (draft section 35 revision, 2026-11-15): Round 1 is not run, coach_v3, layer 1.1, all 59 games
     2: {"layer": "1.1", "coach": "ufa.coach.coach_v3:GenericCoachV3", "coach_file": "ufa/coach/coach_v3.py",
         "games": "all 59; the held out group is released, parked games get no development pass"},
-    # the first closed loop outing of coach_v3 (offset 970) and its crash reproduction (offset 971), diagnostic
-    20: {"layer": "1.1", "coach": "ufa.coach.rounds.outing:TimedCoachV3", "coach_file": "ufa/coach/coach_v3.py",
-         "games": "the 51 games that are not parked, two episodes, faults only"},
-    21: {"layer": "1.1", "coach": "ufa.coach.rounds.outing:TimedCoachV3", "coach_file": "ufa/coach/coach_v3.py",
-         "games": "the outing games whose crash is reproduced on offset 971"},
+    # the closed loop outings of coach_v3, a series of pairs (ruling on P1-B): round 20 + 2k on offset 970 + 2k
+    # with its crash reproduction round 21 + 2k on 971 + 2k, for k = 0 to 14
+    **{20 + 2 * k: {"layer": "1.1", "coach": "ufa.coach.rounds.outing:TimedCoachV3",
+                    "coach_file": "ufa/coach/coach_v3.py",
+                    "games": "the 51 games that are not parked, two episodes, faults only"} for k in range(15)},
+    **{21 + 2 * k: {"layer": "1.1", "coach": "ufa.coach.rounds.outing:TimedCoachV3",
+                    "coach_file": "ufa/coach/coach_v3.py",
+                    "games": "only the games named for crash reproduction"} for k in range(15)},
 }
 #: ``import ufa.coach.acceptance`` loads exactly these ufa.bugs modules (via ufa.bugs.stream).
 BUGS_MODULES_VIA_ACCEPTANCE = frozenset({"ufa.bugs", "ufa.bugs.gates", "ufa.bugs.oracles", "ufa.bugs.params",
@@ -350,9 +353,9 @@ def load_adapter_pins(path: Path = ADAPTER_PINS) -> dict[str, Any]:
 def make_plan(rnd: int, *, extra_games: list[str] | None = None, settings: Mapping[str, Any] | None = None,
               settings_path: Path | None = None, adapter_pins: Mapping[str, Any] | None = None,
               bodies: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    if rnd in (20, 21):
+    if 20 <= rnd < 50:
         from . import outing as O
-        return O.make_outing_plan(rnd)
+        return O.make_outing_plan(rnd, extra_games)
     if rnd == 2:
         # Round 2 carries its own plan builder (round2.make_plan_r2), with timing classes and run alone marks
         return _round2().make_plan_r2(settings=settings, settings_path=settings_path, adapter_pins=adapter_pins)
@@ -736,7 +739,8 @@ def plan_rebuild_problems(rnd: int, plan: Mapping[str, Any]) -> list[str]:
     bad = []
     try:
         extra = [g for g in plan.get("games", {}) if g not in (MEASURED if rnd == 0 else TRIGGER15)]
-        fresh = make_plan(rnd, extra_games=extra if rnd < 2 else None)
+        fresh = make_plan(rnd, extra_games=extra if rnd < 2 else (sorted(plan.get("games") or ())
+                                                                      if rnd >= 20 and rnd % 2 == 1 else None))
     except Refused as e:
         return [f"the plan cannot be built again: {e}"]
     if rnd >= 2:
