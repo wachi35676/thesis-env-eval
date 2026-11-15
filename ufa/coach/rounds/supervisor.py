@@ -36,6 +36,7 @@ in ``D:/fps-slr/locks``, and which of its own games run.
 from __future__ import annotations
 
 import argparse
+import re
 import json
 import os
 import subprocess
@@ -162,7 +163,30 @@ def mix_supervisor_alive(procs: list[dict[str, Any]]) -> bool:
                for p in procs)
 
 
-def foreign_slot_jobs(own_pids: set[int]) -> list[str]:
+_ROUND_ARG = re.compile(r"--round[ =](\d+)")
+
+
+def round_of(cmd: Any) -> int | None:
+    m = _ROUND_ARG.search(str(cmd or ""))
+    return int(m.group(1)) if m else None
+
+
+def other_round_jobs(rnd: int, procs: list[dict[str, Any]] | None) -> list[str] | None:
+    """Ruling of 2026-11-15 on P1-D: a supervisor or driver of any OTHER round that is running. None when the
+    process query failed (the caller fails closed)."""
+    if procs is None:
+        return None
+    out = []
+    for p in procs:
+        cmd = str(p.get("CommandLine") or "")
+        if ("ufa.coach.rounds.supervisor" in cmd or "ufa.coach.rounds.driver" in cmd) and round_of(cmd) not in (None, rnd):
+            out.append(f"pid {p.get('ProcessId')} round {round_of(cmd)}")
+    return out
+
+
+def foreign_slot_jobs(own_pids: set[int], rnd: int | None = None) -> list[str]:
+    """Slot jobs this supervisor did not start. A rounds job of another round counts as foreign (ruling on
+    P1-D); only a rounds job of this supervisor's own round is exempt, as before."""
     out = []
     if not LOCKS.exists():
         return out
@@ -172,8 +196,10 @@ def foreign_slot_jobs(own_pids: set[int]) -> list[str]:
             pid = int(d.get("pid"))
         except (OSError, ValueError, TypeError):
             continue
-        if pid not in own_pids and D._pid_alive(pid) and "ufa.coach.rounds" not in str(d.get("cmd")):
-            out.append(f"{p.name} pid {pid} {str(d.get('cmd'))[:80]}")
+        cmd = str(d.get("cmd"))
+        same_round = "ufa.coach.rounds" in cmd and (rnd is None or round_of(cmd) == rnd)
+        if pid not in own_pids and D._pid_alive(pid) and not same_round:
+            out.append(f"{p.name} pid {pid} {cmd[:80]}")
     return out
 
 
@@ -410,12 +436,21 @@ class Supervisor:
                 "fleet_idle_s": time.time() - self.s["fleet_last_seen"] if self.s["fleet_last_seen"] else 1e9,
                 "since_own_end_s": time.time() - self.s["own_last_end"] if self.s["own_last_end"] else 1e9,
                 "own_running": len(self.jobs), "stop_file": self.stop_file.exists(),
-                "sup_stop": self.sup_stop.exists(), "foreign_job": bool(foreign_slot_jobs(own)),
+                "sup_stop": self.sup_stop.exists(),
+                "foreign_job": bool(foreign_slot_jobs(own, self.rnd)) or bool(other_round_jobs(self.rnd, procs)),
                 "todo": self.todo(plan)}
 
     def loop(self) -> int:
         plan = D.load_plan(self.rnd)
         bad = D.env_problems()
+        if plan.get("outing") and self.max_lanes != 1:
+            # ruling on P1-D: the first outing runs one game at a time with nothing beside it
+            bad.append("an outing round runs one game at a time (max lanes 1)")
+        others = other_round_jobs(self.rnd, self.procs_fn())
+        if others is None:
+            bad.append("the process query failed, so a supervisor or driver of another round cannot be ruled out")
+        elif others:
+            bad.append(f"a supervisor or driver of another round is running: {others[:3]}")
         # sections 35 items 2 and 7: the supervisor starts games only under a driver state a recorded review
         # cleared, in both modes, and checks before every start that it has not moved
         self.digest = D.driver_digest()
