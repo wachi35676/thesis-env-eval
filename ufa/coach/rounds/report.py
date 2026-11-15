@@ -334,11 +334,23 @@ def report(rnd: int) -> str:
         head.append("No pin sheet. This report reads records of a round that was never named.")
     ap = D.addendum_path(rnd)
     if ap.exists():
+        # section 34.8 items 3.4 and 3.6: a separate block. The pin line above is the frozen sheet's, read from the
+        # code this report runs, and it speaks for the other games only
         add = json.loads(ap.read_text(encoding="utf-8"))
-        head.append(f"**{add.get('game')} alone ran under a pin sheet addendum** (section 34.8), `{D.rel(ap)}` sha256 "
-                    f"`{H.sha256_file(ap)}`. The round's driver state is `{add.get('driver_state_old')}`, and "
-                    f"{add.get('game')} ran under `{add.get('driver_state_new')}`. Every other game ran under the "
-                    "frozen pin sheet alone.")
+        g = add.get("game")
+        seeds = (add.get("launch_seeds") or {})
+        head += ["", f"### {g}, run under a pin sheet addendum (section 34.8)", "",
+                 f"{g} alone ran under the addendum `{D.rel(ap)}`, sha256 `{H.sha256_file(ap)}`. The round's driver "
+                 f"state is `{add.get('driver_state_old')}`, and {g} ran under `{add.get('driver_state_new')}`. The pin "
+                 f"line above does not speak for {g}. Every other game ran under the frozen pin sheet alone.",
+                 f"Launch seeds by the registered rule: {seeds.get('by_body')}. Earlier uses of them, from the launch "
+                 "ledger:"]
+        for u in seeds.get("earlier_uses") or []:
+            head.append(f"- {u.get('at')} launch `{u.get('launch_id')}`, body {u.get('body')}, "
+                        f"{u.get('episodes_recorded')} episodes recorded, attempt rows {u.get('attempt_rows')}")
+        if not seeds.get("earlier_uses"):
+            head.append("- none")
+        head.append("")
     if preds and sheet and (sheet.get("reported_files") or {}).get("predictions") != (D.text_hashes(D.predictions_path(rnd)) or {}).get("lf"):
         head.append("The prediction file differs from its pin.")
     head += ["", "Rules 1 is `ufa/coach/acceptance_rules.json` and rules 3 `ufa/coach/acceptance_rules_v3.json`. No "

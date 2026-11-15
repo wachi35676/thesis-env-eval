@@ -3339,6 +3339,29 @@ def addendum_path(rnd: int) -> Path:
     return round_docs(rnd) / ADDENDUM_FILE
 
 
+def seed_uses(rnd: int, game: str, seed: int, root: Path | None = None) -> list[dict[str, Any]]:
+    """Review 2 P1-A. Every earlier launch of ``game`` with launch seed ``seed``, read from the round's launch ledger,
+    with the episodes and attempt rows each launch left. Read only."""
+    rd = out_dir(rnd, None, root)
+    gd = out_dir(rnd, game, root)
+    led = rd / "LAUNCH-LEDGER.jsonl"
+    rows = [json.loads(x) for x in (led.read_text(encoding="utf-8").splitlines() if led.exists() else []) if x.strip()]
+    ep = gd / "episodes.json"
+    eps = (json.loads(ep.read_text(encoding="utf-8")) or {}).get("episodes") or [] if ep.exists() else []
+    att = gd / "attempts.jsonl"
+    atts = [json.loads(x) for x in (att.read_text(encoding="utf-8").splitlines() if att.exists() else []) if x.strip()]
+    out = []
+    for r in rows:
+        if r.get("game") != game or r.get("launch_seed") != seed:
+            continue
+        lid = r.get("launch_id")
+        out.append({"launch_id": lid, "at": r.get("at"), "body": r.get("body"), "repeat": bool(r.get("repeat")),
+                    "episodes_recorded": sum(1 for e in eps if e.get("launch_id") == lid),
+                    "attempt_rows": [{k: a.get(k) for k in ("cell", "result", "kind", "at")}
+                                     for a in atts if a.get("launch_id") == lid]})
+    return out
+
+
 def apply_addendum(sheet: Mapping[str, Any], add: Mapping[str, Any], game: str | None,
                    reviews: Path | None = None) -> tuple[dict[str, Any], list[str]]:
     """Review P0-1. Check the addendum and return the sheet a run of ``game`` reads. The addendum may override the
