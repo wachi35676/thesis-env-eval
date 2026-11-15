@@ -1829,8 +1829,9 @@ class GameRun:
                  check_machine: bool = True, hasher=H.hash_any, max_steps: int | None = None,
                  bugs_guard: bool = True, manifester=None, state_any=None, scanner=H.scan_any,
                  hook_eol_check: bool = True, linker=None, many=None, real_below=None,
-                 screen_free: bool = False) -> None:
+                 screen_free: bool = False, started_by: str = "person") -> None:
         self.screen_free = bool(screen_free)
+        self.started_by = started_by
         self.linker = linker or H.links_any
         self.state_any = state_any
         self.scanner = scanner
@@ -2484,6 +2485,11 @@ class GameRun:
                               "(section 34.8 item 3.2)", EXIT_REFUSED)
             # section 34.8 item 3.4: the record says which driver state and which addendum this run used
             rec.setdefault("pinsheet_addendum", []).append(dict(self.sheet["_addendum"], at=now()))
+        # section 35 item 3 (orchestrator answer of 2026-11-15): every start of a run is recorded with who started
+        # it and whether it resumes an existing record. A resume is never blocked and needs no reason
+        rec.setdefault("starts", []).append({"at": now(), "started_by": self.started_by,
+                                             "resume": self.ep_path.exists(), "pid": os.getpid(),
+                                             "interpreter": interpreter_record()})
         cur_plan = (text_hashes(plan_path(self.rnd)) or {}).get("lf")
         if rec.get("plan_lf_sha256") and cur_plan and rec["plan_lf_sha256"] != cur_plan:
             raise Refused("the plan changed since this game's record began", EXIT_PIN)
@@ -3589,6 +3595,9 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--game", required=True)
             p.add_argument("--allow-screen", action="store_true",
                            help="the student has confirmed a free screen (26.5 item 4, 26.8 item 12)")
+        if c == "run":
+            p.add_argument("--started-by", choices=("person", "supervisor"), default="person",
+                           help="recorded with every start (section 35 item 3), never a reason to refuse")
         if c == "smoke":
             p.add_argument("--retry-reason", default=None,
                            help="required when the game already has a smoke under this driver state (33 item 4b)")
@@ -3639,7 +3648,7 @@ def main(argv: list[str] | None = None) -> int:
             scr = screen_problems(a.game, a.allow_screen)
             if scr:
                 raise Refused("run refused: " + "; ".join(scr), EXIT_REFUSED)
-            rec = GameRun(a.round, a.game, plan, sheet, screen_free=a.allow_screen).run()
+            rec = GameRun(a.round, a.game, plan, sheet, screen_free=a.allow_screen, started_by=a.started_by).run()
             if rec.get("stopped"):
                 why = rec["stopped"]["why"]
                 if why.startswith("launch failure"):

@@ -296,6 +296,8 @@ class Supervisor:
                          kind="not_started")
                 return False
             cmd.append("--allow-screen")            # section 35 item 4, the driver checks the same rule
+        if self.mode == "run":
+            cmd += ["--started-by", "supervisor"]   # section 35 item 3, recorded by the driver, never blocks
         env = dict(os.environ, PYTHONPATH=str(D.REPO))
         env.pop("UFA_ADAPTER_FIXES", None)
         p = self.spawn(cmd, cwd=str(D.REPO), env=env)
