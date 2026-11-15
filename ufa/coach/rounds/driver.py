@@ -124,6 +124,23 @@ REPORTED_CODE = ["ufa/coach/rounds/extract.py", "ufa/coach/rounds/supervisor.py"
 DOC_PIN_KEYS = ["docs/fps-expansion/coach-review-2026-11-14/SYNTHESIS.md",
                 "docs/fps-expansion/coach-v3/PLAN-REVIEW-2026-11-14.md"]
 EVALUATOR_FILES = ["ufa/coach/rounds/evaluate3.py"]
+#: Review P1-2 of round2-open. From Round 2 on, everything that plays or grades is a VOID pin: a change of one of
+#: these with a recorded cell voids the game. Taken after every planned edit (the comment only adapter change and
+#: the re-pinned condition hashes of handicap_conditions land before the pin sheet is written).
+ROUND2_PINNED = ["ufa/coach/coach_v3.py", "ufa/coach/acceptance_v4.py", "ufa/coach/meter_v4.py",
+                 "ufa/coach/held_fixes.py", "ufa/coach/handicap_conditions.py", "ufa/coach/acceptance_rules_v4.json",
+                 "ufa/adapter_fixes.py", "ufa/coach/denominators_r2.py", "ufa/coach/denominator_freeze_r2.json",
+                 "ufa/coach/reader_list_r2.json", "ufa/coach/walkable_denominators_v3.json",
+                 "ufa/nav/denominators.py", "ufa/nav/graph.py", "ufa/nav/readers.py", "ufa/nav/source.py",
+                 "ufa/nav/specs.py", "ufa/nav/fam_boxes.py", "ufa/nav/fam_bsp29.py", "ufa/nav/fam_code_graph.py",
+                 "ufa/nav/fam_frogbot.py", "ufa/nav/fam_godot.py", "ufa/nav/fam_tiles.py"]
+
+
+def pinned_files(rnd: int) -> list[str]:
+    """The measurement path of a round: the registered pins, the driver, the evaluator, the bugs modules the
+    acceptance module loads and, from Round 2 on, ROUND2_PINNED."""
+    files = [f for f in REGISTERED_PINS if f not in DOC_PIN_KEYS] + DRIVER_FILES + EVALUATOR_FILES + BUGS_MODULE_FILES
+    return files + (ROUND2_PINNED if rnd >= 2 else [])
 
 ROUNDS = {
     0: {"layer": "1.0", "coach": COACH_V2_REF, "coach_file": "ufa/coach/coach_v2.py", "games": "all 59"},
@@ -499,7 +516,7 @@ def current_pins(plan: Mapping[str, Any], rnd: int, root: Path = REPO) -> dict[s
     hashing, evaluator, the acceptance, coach, layer and aim files, the rules files, the six ufa.bugs
     modules the acceptance module loads, the settings, the adapter pins and the plan. A difference with
     a recorded cell makes the game VOID. The adapters and hook only trees are checked per game."""
-    files = [f for f in REGISTERED_PINS if f not in DOC_PIN_KEYS] + DRIVER_FILES + EVALUATOR_FILES + BUGS_MODULE_FILES
+    files = pinned_files(rnd)
     out: dict[str, Any] = {}
     for f in files:
         h = text_hashes(root / f)
@@ -825,8 +842,7 @@ def smoke_carries(sr: Mapping[str, Any], game: str, plan: Mapping[str, Any], roo
     if git("merge-base", "--is-ancestor", a, "HEAD", cwd=root).returncode != 0:
         return [f"HEAD does not descend from {a}"]
     skip = {rel(LAUNCH_SETTINGS), rel(ADAPTER_PINS), rel(plan_path(0)), rel(plan_path(1))}
-    files = [f for f in list(REGISTERED_PINS) + DRIVER_FILES + EVALUATOR_FILES + BUGS_MODULE_FILES
-             if f not in DOC_PIN_KEYS and f not in skip and f not in ignore]
+    files = [f for f in pinned_files(int(plan.get("round") or 0)) if f not in skip and f not in ignore]
     files.append(f"ufa/adapters/{game}")
     d = git("diff", "--name-only", a, "HEAD", "--", *files, cwd=root)
     if d.returncode != 0:
