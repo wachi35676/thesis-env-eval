@@ -475,7 +475,21 @@ def git(*args: str, cwd: Path = REPO) -> subprocess.CompletedProcess:
                           encoding="utf-8", errors="replace")
 
 
-def source_tree_problems(root: Path = REPO) -> list[str]:
+OPENING_IMPORT_LIST = ROUNDS_DOCS / "round2" / "OPENING-IMPORT-LIST.json"
+DRIVER_PREFIXES = ("ufa/coach/rounds/", "ufa/tests/test_rounds")
+
+
+def opening_import_list(opening: str, root: Path = REPO) -> dict[str, Any]:
+    """The files under ufa the Round 2 opening commit brings in against the registration commit 235d8688
+    (orchestrator ruling of 2026-11-15 on P0-A). Written at the opening as a stored file and named in section 35."""
+    d = git("diff", "--name-status", REGISTRATION_COMMIT, opening, "--", "ufa", cwd=root)
+    rows = [ln.split("\t") for ln in d.stdout.splitlines() if ln.strip()]
+    return {"registration_commit": REGISTRATION_COMMIT, "opening_commit": opening,
+            "rule": "from Round 2 on the reference of the clean tree check is the opening commit named in the plan",
+            "files": [{"status": r[0], "path": r[-1]} for r in rows]}
+
+
+def source_tree_problems(root: Path = REPO, plan: Mapping[str, Any] | None = None) -> list[str]:
     """Section 17.1 item 7. Rounds 0 and 1 run from a clean git worktree made from the registration
     commit or a later named commit that adds only the driver, never from the main working tree. A
     linked worktree has a ``.git`` file, the main working tree a ``.git`` directory."""
@@ -491,14 +505,29 @@ def source_tree_problems(root: Path = REPO) -> list[str]:
     elif r.stdout.strip():
         lines = r.stdout.strip().splitlines()
         bad.append(f"git status shows {len(lines)} changed or untracked files under ufa, first {lines[:5]}")
-    a = git("merge-base", "--is-ancestor", REGISTRATION_COMMIT, "HEAD", cwd=root)
-    if a.returncode != 0:
-        bad.append(f"HEAD does not descend from the registration commit {REGISTRATION_COMMIT[:8]}")
+    rnd = int((plan or {}).get("round") or 0)
+    if rnd >= 2:
+        # ruling of 2026-11-15 on P0-A: from Round 2 on (the outing rounds included) the reference is the Round 2
+        # opening commit the plan names, and that commit's import list against 235d8688 is stored and must agree
+        ref = (plan or {}).get("registration_commit")
+        if not ref or git("merge-base", "--is-ancestor", str(ref), "HEAD", cwd=root).returncode != 0:
+            bad.append(f"HEAD does not descend from the Round 2 opening commit the plan names ({ref})")
+            return bad
+        lp = root / rel(OPENING_IMPORT_LIST)
+        if not lp.exists():
+            bad.append(f"the opening import list {rel(OPENING_IMPORT_LIST)} does not exist")
+        elif json.loads(lp.read_text(encoding="utf-8")) != opening_import_list(str(ref), root):
+            bad.append(f"the opening import list {rel(OPENING_IMPORT_LIST)} differs from 235d8688..{str(ref)[:8]}")
     else:
-        d = git("diff", "--name-only", REGISTRATION_COMMIT, "HEAD", "--", "ufa", cwd=root)
-        extra = [x for x in d.stdout.split() if x and not x.startswith(("ufa/coach/rounds/", "ufa/tests/test_rounds"))]
-        if extra:
-            bad.append(f"commits after the registration change files beyond the driver: {extra[:8]}")
+        ref = REGISTRATION_COMMIT
+        if git("merge-base", "--is-ancestor", ref, "HEAD", cwd=root).returncode != 0:
+            bad.append(f"HEAD does not descend from the registration commit {REGISTRATION_COMMIT[:8]}")
+            return bad
+    d = git("diff", "--name-only", str(ref), "HEAD", "--", "ufa", cwd=root)
+    extra = [x for x in d.stdout.split() if x and not x.startswith(DRIVER_PREFIXES)]
+    if extra:
+        bad.append(f"commits after the {'opening' if rnd >= 2 else 'registration'} commit change files beyond "
+                   f"the driver: {extra[:8]}")
     return bad
 
 
@@ -903,7 +932,7 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
     runs the launch check for every game, writes the pin sheet and the seed ledger, and lists every
     game that waits with its reason. Starts no game."""
     plan = load_plan(rnd)
-    problems = list((tree_check or source_tree_problems)())
+    problems = list(tree_check() if tree_check else source_tree_problems(plan=plan))
     problems += registered_pin_problems()
     if pinsheet_path(rnd).exists():
         problems.append(f"a pin sheet already exists ({rel(pinsheet_path(rnd))}), name runs once per round (P1-1)")
@@ -3485,7 +3514,7 @@ def dry_run(rnd: int, *, plan: Mapping[str, Any] | None = None, write: bool = Tr
     without launching a game: the round level files and the per game launch check."""
     plan = plan or load_plan(rnd)
     glob: list[str] = []
-    glob += source_tree_problems()
+    glob += source_tree_problems(plan=plan)
     glob += registered_pin_problems()
     if plan.get("registration_lf_sha256") != norm_sha(rel(REGISTRATION)):
         glob.append("the registration changed since the plan was written")
@@ -3782,7 +3811,7 @@ def run_preconditions(rnd: int, plan: Mapping[str, Any], sheet: Mapping[str, Any
     """P1-1. ``run`` needs a clean worktree, the plan, the pin sheet, the predictions, the seed
     verification and the dispositions committed and equal to HEAD, a HEAD that descends from the
     commit the sheet names, the plan the sheet pins, and the output folder the sheet names (P2-7)."""
-    bad = list(source_tree_problems(root))
+    bad = list(source_tree_problems(root, plan))
     need = [plan_path(rnd), pinsheet_path(rnd)] + ([] if plan.get("outing") else
                                                     [predictions_path(rnd), verification_path(rnd), dispositions_path(rnd)])
     bad += committed_unmodified(need, root)
@@ -3888,7 +3917,7 @@ def main(argv: list[str] | None = None) -> int:
                 return EXIT_MEMORY if "memory" in why else EXIT_STOPPED
         elif a.cmd == "smoke":
             plan = load_plan(a.round)
-            bad = source_tree_problems() + settings_problems() + registered_pin_problems()
+            bad = source_tree_problems(plan=plan) + settings_problems() + registered_pin_problems()
             bad += screen_problems(a.game, a.allow_screen)
             bad += review_gate_problems() + interpreter_problems(plan)
             # section 35 item 10: refused before any smoke record is written, so a worktree without the
