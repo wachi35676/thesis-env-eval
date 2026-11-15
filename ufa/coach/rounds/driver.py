@@ -65,7 +65,9 @@ LAUNCH_SETTINGS = DOCS / "LAUNCH-SETTINGS.json"
 #: The auditor's file as handed over on 2026-11-14 (LAUNCH-SETTINGS-NOTE.md). plan and name refuse another.
 #: Section 25. The merged file of 2026-11-14 (the three waiting games joined). The handed over file was
 #: 304dd16a651b6840dc2a8a8fa130c0cd4b35c45127c09aaafc3d12d9a69e9fec.
-LAUNCH_SETTINGS_SHA256 = "c325e89d6d799f29a6db3a6f83aff5e35c75c551476d9da826d300421147e743"
+#: Section 32 item 3. ex_astris set to waits, because our own first smoke overwrote two recorded files of its
+#: hook only root. The file of section 25 was c325e89d6d799f29a6db3a6f83aff5e35c75c551476d9da826d300421147e743.
+LAUNCH_SETTINGS_SHA256 = "ca0060739768022f0f74b133292823fa09a69cdf690b3ea7dda5067cdac83912"
 DECISION_LOG = REPO / "docs" / "fps-expansion" / "DECISION-LOG.md"
 #: Kinds a launch key may have (the auditor's names and the registration's first sorting).
 OK_KINDS = {"game_setting", "machine", "capability_claim", "build_path", "setting", "path"}
@@ -80,6 +82,9 @@ OUT_ROOT = Path(os.environ.get("UFA_ROUNDS_OUT", "D:/fps-slr/coach-v3"))
 ADAPTERS = REPO / "ufa" / "adapters"
 FPS_SLR = Path("D:/fps-slr")
 MARKERS = (b"UFA-BUG ", b"UFA-SAB ", b"UFA_BUGS")
+#: Section 32 item 5. The markers a tree outside the named roots may not hold, as bare strings, so that a
+#: marker followed by a colon, a line end or nothing is found too.
+OUTSIDE_MARKERS = (b"UFA-BUG", b"UFA-SAB", b"UFA_BUGS")
 
 STEP_CAP = 1000
 EPISODES = 3
@@ -423,7 +428,8 @@ def load_plan(rnd: int, path: Path | None = None) -> dict[str, Any]:
 
 # ====================================================================== the source tree
 def git(*args: str, cwd: Path = REPO) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=120)
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=120,
+                          encoding="utf-8", errors="replace")
 
 
 def source_tree_problems(root: Path = REPO) -> list[str]:
@@ -690,6 +696,86 @@ def eol_report(root: Path = REPO) -> dict[str, Any]:
             "crlf_in_this_tree": sum(1 for v in here.values() if v == "w/crlf")}
 
 
+HOOK_EOL_RULE = ("section 32 item 4: every tracked file under ufa/adapters/<game>/hook/ whose content, with CRLF read "
+                 "as LF, equals a file of a named hook only root of the same game is served in this worktree with "
+                 "the exact bytes of that copy, through the worktree's own attributes file (core.attributesFile in "
+                 "config.worktree), and its raw hash is checked at name and at every launch")
+
+
+def hook_eol_path() -> Path:
+    return ROUNDS_DOCS / "HOOK-EOL.json"
+
+
+def derive_hook_eol(plan: Mapping[str, Any], root: Path = REPO, finder=None) -> list[dict[str, Any]]:
+    """Section 32 item 4. For every game of the plan and every tracked file of its hook folder with at least one
+    line end, the copies of it in the game's named hook only roots and the form they hold. Only a file with a
+    copy is listed. A file whose copies hold both forms is a conflict, which the rule cannot serve."""
+    finder = finder or H.find_copies_any
+    rows = []
+    for g, gp in sorted(plan["games"].items()):
+        ls = git("ls-files", "--", f"ufa/adapters/{g}/hook", cwd=root)
+        files = [f for f in ls.stdout.split() if "/bugs/" not in f]
+        wants, forms = {}, {}
+        for f in files:
+            raw = (root / f).read_bytes()
+            if b"\0" in raw:
+                continue
+            lf = raw.replace(b"\r\n", b"\n")
+            if b"\n" not in lf:
+                continue                                 # no line end, both forms are the same bytes
+            cr = lf.replace(b"\n", b"\r\n")
+            forms[f] = {H.sha256_bytes(lf): "lf", H.sha256_bytes(cr): "crlf"}
+            wants[f] = [[len(lf), H.sha256_bytes(lf)], [len(cr), H.sha256_bytes(cr)]]
+        if not wants:
+            continue
+        found: dict[str, list] = {f: [] for f in wants}
+        for t in gp.get("hook_only_trees") or []:
+            rp = resolve(t["path"])
+            if H.path_kind(rp) != "tree":
+                continue
+            got = finder(rp, wants) or {}
+            for f, hits in got.items():
+                for rel_, sha in hits:
+                    found[f].append({"root": t["path"], "path": rel_, "sha256": sha, "form": forms[f][sha]})
+        for f, copies in found.items():
+            if not copies:
+                continue
+            fs = sorted({c["form"] for c in copies})
+            row = {"game": g, "file": f, "copies": copies[:20], "form": fs[0] if len(fs) == 1 else None,
+                   "sha256": copies[0]["sha256"] if len(fs) == 1 else None}
+            if len(fs) > 1:
+                row["conflict"] = "copies hold both line end forms, the rule cannot serve both"
+            rows.append(row)
+    return rows
+
+
+def hook_eol_attribute_lines(rows: list[dict[str, Any]]) -> list[str]:
+    """The lines of the worktree's attributes file that the rule derives: a file served as CRLF gets eol=crlf.
+    The index holds LF, so a file served as LF needs no line."""
+    return sorted(f"/{r['file']} text eol=crlf" for r in rows if r.get("form") == "crlf")
+
+
+def hook_eol_problems(game: str | None = None, root: Path = REPO) -> list[str]:
+    """Section 32 item 4, at name and at every launch. Every listed file of the game must hold, raw, the bytes of
+    its copy. A listed conflict refuses."""
+    p = hook_eol_path()
+    if not p.exists():
+        return [f"{rel(hook_eol_path())} does not exist (section 32 item 4)"]
+    bad = []
+    for r in (json.loads(p.read_text(encoding="utf-8")) or {}).get("entries") or []:
+        if game is not None and r.get("game") != game:
+            continue
+        if r.get("conflict"):
+            bad.append(f"{r['file']}: {r['conflict']}")
+            continue
+        f = root / r["file"]
+        raw = H.sha256_file(f) if f.exists() else None
+        if raw != r.get("sha256"):
+            bad.append(f"{r['file']} holds raw {raw}, its copy in the hook only root is {r.get('sha256')} "
+                       "(section 32 item 4, the worktree attributes are not applied)")
+    return bad
+
+
 def smoke_carries(sr: Mapping[str, Any], game: str, plan: Mapping[str, Any], root: Path = REPO,
                   ignore: tuple[str, ...] = ()) -> list[str]:
     """Section 25.4. A passed smoke from commit A counts at HEAD when HEAD is A, or when HEAD descends
@@ -745,7 +831,7 @@ def prediction_of_record(rnd: int, root: Path = REPO) -> dict[str, Any]:
 def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
                verify: Callable[[int], dict[str, Any]] | None = None, write: bool = True,
                tree_check: Callable[[], list[str]] | None = None, smoke_required: bool = True,
-               smoke_root: Path | None = None) -> dict[str, Any]:
+               smoke_root: Path | None = None, hook_eol_check: bool = True) -> dict[str, Any]:
     """Section 17.2 ``name``. Checks the clean worktree and every pin, re-runs the seed verification,
     runs the launch check for every game, writes the pin sheet and the seed ledger, and lists every
     game that waits with its reason. Starts no game."""
@@ -764,6 +850,14 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
     if plan.get("launch_settings_lf_sha256") != (text_hashes(LAUNCH_SETTINGS) or {}).get("lf"):
         problems.append("the launch settings file changed since the plan was written, write the plan again")
     problems += settings_problems()
+    if hook_eol_check:
+        problems += hook_eol_problems()
+        if hook_eol_path().exists():
+            fresh = derive_hook_eol(plan)
+            held = (json.loads(hook_eol_path().read_text(encoding="utf-8")) or {}).get("entries") or []
+            key = lambda rows: sorted((r["file"], r.get("form"), r.get("sha256")) for r in rows)  # noqa: E731
+            if key(fresh) != key(held):
+                problems.append(f"{rel(hook_eol_path())} differs from the rule derived again now (section 32 item 4)")
     if not DECISION_LOG.exists() or "H47" not in DECISION_LOG.read_text(encoding="utf-8", errors="replace"):
         problems.append("the orchestrator note on where the hook only trees live (H47) is not in DECISION-LOG.md")
     if problems:
@@ -800,6 +894,24 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
                     why += owhy
                     outs.append(row)
                 pin["reported_outside_trees"] = outs
+                # section 32 item 6: the links of the named roots, read again now, must equal the smoke's
+                rl = (sr.get("root_links") or {}).get("links")
+                if rl is not None:
+                    now_links = {}
+                    for t in gp.get("hook_only_trees") or []:
+                        r = resolve(t["path"])
+                        if H.path_kind(r) == "tree":
+                            for k2, v2 in (H.links_any(r) or {}).items():
+                                now_links[f"{H.canon(r)}::{k2}"] = v2
+                    if now_links != rl:
+                        why.append("the links in the named roots differ from the smoke (section 32 item 6)")
+                    rows = (sr.get("root_links") or {}).get("outside") or []
+                    tg = sorted({r["target"] for r in rows if "covered_by" not in r})
+                    now_h = H.many_any(tg) if tg else {}
+                    for r in rows:
+                        if "covered_by" not in r and (now_h.get(r["target"]) or {}).get("sha256") != r.get("sha256"):
+                            why.append(f"the link target {r['target']} hashes differently from its smoke (section 32)")
+                    pin["root_links"] = {"links": rl, "outside": rows}
                 # closure N1: what the game itself wrote during its no op smoke, per folder
                 pin["written_by_game"] = sr.get("written_by_game") or {}
                 # section 26, P0-1: the snapshot every launch is restored to, and what a normal end looks like
@@ -819,7 +931,9 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
              "files": current_pins(plan, rnd), "reported_files": reported_pins(rnd), "raw_hashes": raw_hashes(),
              "prediction_of_record": prediction_of_record(rnd),
              "tree_rule": H.TREE_RULE,
-             "out_root": str(OUT_ROOT), "eol": eol_report(), "games": games, "waiting": waiting,
+             "out_root": str(OUT_ROOT), "eol": eol_report(),
+             "hook_eol": json.loads(hook_eol_path().read_text(encoding="utf-8")) if hook_eol_path().exists() else None,
+             "games": games, "waiting": waiting,
              "note": "Committed before the round's first episode. A game under waiting is not run. A mismatch "
                      "stops a game and is reported. It is never repaired by writing a new hash."}
     if write:
@@ -1356,8 +1470,8 @@ def tree_record_ok(t: Mapping[str, Any], sha: str | None) -> bool:
     return sha == rec or (sha == t.get("recorded_lf_sha256") and str(t["path"]).startswith(REPO_TOKEN))
 
 
-def outside_tree_row(path: str, gp: Mapping[str, Any], *, hasher=H.hash_any,
-                     scanner=H.scan_any) -> tuple[dict[str, Any], list[str]]:
+def outside_tree_row(path: str, gp: Mapping[str, Any], *, hasher=H.hash_any, scanner=H.scan_any,
+                     gitter=None) -> tuple[dict[str, Any], list[str]]:
     """Section 31 item 1. A path of the adapter's hook manifest outside the named roots is accepted only by
     its content, by the registered tree rule. (i) Its tree hash equals the record of a named hook only root
     of the game, so it is a copy of the hook only build. Or (ii) a marker scan of every file finds none of
@@ -1374,18 +1488,67 @@ def outside_tree_row(path: str, gp: Mapping[str, Any], *, hasher=H.hash_any,
     if same:
         row["accepted_by"] = f"same content as the named hook only root {same[0]} (section 31 item 1 (i))"
         return row, []
-    scan = scanner(path, MARKERS)
+    scan = scanner(path, OUTSIDE_MARKERS, None) if scanner is H.scan_any else scanner(path, OUTSIDE_MARKERS)
     if scan is None:
         return row, [f"the marker scan of {path}, which the adapter reports, could not run"]
     hits = {k: v[:5] for k, v in (scan.get("hits") or {}).items() if v}
-    row.update(marker_hits=hits, files_scanned=scan.get("files_scanned"), files_too_big=scan.get("files_too_big"))
+    row.update(marker_hits=hits, files_scanned=scan.get("files_scanned"), files_too_big=scan.get("files_too_big"),
+               files_unreadable=scan.get("files_unreadable"))
     if hits:
         return row, [f"the adapter reports {path}, outside the named roots, and it holds markers {hits}"]
     if scan.get("files_too_big"):
         return row, [f"the adapter reports {path}, outside the named roots, and {scan['files_too_big']} of its "
                      "files are too big for the marker scan"]
-    row["accepted_by"] = "no marker in any file, hash pinned (section 31 item 1 (ii))"
+    if scan.get("files_unreadable") or "files_unreadable" not in scan:
+        return row, [f"the adapter reports {path}, outside the named roots, and {scan.get('files_unreadable')} of "
+                     "its files could not be read by the marker scan (section 32 item 5)"]
+    facts = (gitter or git_facts)(path, hasher)
+    row["git"] = facts
+    if facts.get("work_tree") and not facts.get("tracked_clean"):
+        return row, [f"the adapter reports {path}, a git checkout whose tracked files differ from its HEAD "
+                     f"{facts.get('head')}: {facts.get('tracked_changes', [])[:5]} (section 32 item 5)"]
+    if facts.get("work_tree"):
+        row["accepted_by"] = (f"(ii) git checkout at HEAD {facts.get('head')} with every tracked file as committed, "
+                              f"{len(facts.get('local_entries') or [])} ignored or untracked entries built or "
+                              "installed locally and not proven against upstream, no marker in any file, every file "
+                              "read, hash pinned (section 32 item 5)")
+    else:
+        row["accepted_by"] = ("(ii) not a git checkout, not proven against upstream, no marker in any file, every file "
+                              "read, hash pinned (section 32 item 5)")
     return row, []
+
+
+def git_facts(path: str, hasher=H.hash_any) -> dict[str, Any]:
+    """Section 32 item 5. What git can prove about a host tree outside the named roots: whether it lies in a git
+    work tree, its HEAD, whether every tracked file under it equals HEAD, and the entries under it that git
+    ignores or does not track, each hashed by the tree rule and labelled as not proven against upstream."""
+    c = H.canon(path)
+    if H.is_guest(c):
+        return {"work_tree": False, "note": "a guest path, git facts not read"}
+    base = c if Path(c).is_dir() else str(Path(c).parent)
+    if not Path(base).is_dir():
+        return {"work_tree": False}
+    top = git("rev-parse", "--show-toplevel", cwd=Path(base))
+    if top.returncode != 0:
+        return {"work_tree": False}
+    head = git("rev-parse", "HEAD", cwd=Path(base)).stdout.strip()
+    st = git("status", "--porcelain=v1", "--untracked-files=normal", "--ignored=traditional", "--", ".",
+             cwd=Path(base))
+    if st.returncode != 0:
+        return {"work_tree": True, "head": head, "tracked_clean": False, "tracked_changes": ["git status failed"]}
+    tracked, local = [], []
+    topdir = H.canon(top.stdout.strip())
+    for line in st.stdout.splitlines():
+        code, rp = line[:2], line[3:].strip().strip('"')
+        if code in ("!!", "??"):
+            local.append({"path": f"{topdir}/{rp}".rstrip("/"), "kind": "ignored" if code == "!!" else "untracked"})
+        else:
+            tracked.append(line)
+    for e in local:
+        e["sha256"] = (hasher(e["path"]) or {}).get("sha256")
+        e["note"] = "built or installed locally, not proven against upstream"
+    return {"work_tree": True, "toplevel": topdir, "head": head, "tracked_clean": not tracked,
+            "tracked_changes": tracked[:50], "local_entries": local}
 
 
 # ====================================================================== failure kinds
@@ -1443,6 +1606,10 @@ STATE_GUEST_ROOT = "/root/ufa-coach-v3-state"
 #: Section 31 item 2. Snapshots under the rule of section 31 (a hook only root copied whole) live in their
 #: own generation folder. The snapshots written under sections 26 to 30 stay where they are, unedited.
 STATE_GENERATION = "s31"
+
+
+class RetryRefused(Refused):
+    """Section 26.5 read after the restore of section 32 item 1. Raised out of the smoke, no record is written."""
 
 
 class StateNotRestorable(RuntimeError):
@@ -1536,6 +1703,48 @@ def normalised_written_set(paths: list[str]) -> list[str]:
     return sorted(out)
 
 
+def _split_written(p: str) -> tuple[str, str]:
+    head, sep, tail = p.partition("::")
+    return (head + sep, tail) if sep else ("", p)
+
+
+def written_sets_agree(w1: list[str], w2: list[str]) -> tuple[bool, dict[str, Any]]:
+    """Section 32 item 7, replaces the digit rule of 31.1 item 4. A path's template is the path with every run of
+    digits read as ``#``. The written sets of the two smoke launches agree when (1) their sets of templates are
+    equal, (2) for each template launch 2 wrote no more names than launch 1, and (3) every name of launch 2 that
+    launch 1 did not write differs from every launch 1 name of its template first in a run of digits at least
+    6 digits long (a date, a time or an epoch). A short counter that moved is caught."""
+    def tpl(p: str) -> str:
+        h, t = _split_written(p)
+        return h + _DIGITS.sub("#", t)
+    t1: dict[str, set] = {}
+    t2: dict[str, set] = {}
+    for p in w1:
+        t1.setdefault(tpl(p), set()).add(p)
+    for p in w2:
+        t2.setdefault(tpl(p), set()).add(p)
+    info: dict[str, Any] = {"templates_only_in_1": sorted(set(t1) - set(t2))[:20],
+                            "templates_only_in_2": sorted(set(t2) - set(t1))[:20], "more_names_in_2": [],
+                            "renamed_accepted": [], "renamed_refused": []}
+    ok = set(t1) == set(t2)
+    for k in sorted(set(t1) & set(t2)):
+        if len(t2[k]) > len(t1[k]):
+            ok = False
+            info["more_names_in_2"].append(k)
+        for n2 in sorted(t2[k] - t1[k]):
+            r2 = _DIGITS.findall(_split_written(n2)[1])
+            good = True
+            for n1 in t1[k]:
+                r1 = _DIGITS.findall(_split_written(n1)[1])
+                first = next((i for i, (a, b) in enumerate(zip(r1, r2)) if a != b), None)
+                if first is None or len(r2[first]) < 6:
+                    good = False
+                    break
+            (info["renamed_accepted"] if good else info["renamed_refused"]).append(n2)
+            ok = ok and good
+    return ok, info
+
+
 def is_volatile(path: str, vol: Mapping[str, Any] | None) -> bool:
     if not vol:
         return False
@@ -1553,10 +1762,17 @@ class GameRun:
                  out_root: Path | None = None, adapter_factory: Callable[[], Any] | None = None,
                  memory: Callable[..., dict[str, Any]] | None = None, log: Callable[[str], None] | None = None,
                  check_machine: bool = True, hasher=H.hash_any, max_steps: int | None = None,
-                 bugs_guard: bool = True, manifester=None, state_any=None, scanner=H.scan_any) -> None:
+                 bugs_guard: bool = True, manifester=None, state_any=None, scanner=H.scan_any,
+                 hook_eol_check: bool = True, linker=None, many=None) -> None:
+        self.linker = linker or H.links_any
         self.state_any = state_any
         self.scanner = scanner
         self.outside_seen: dict[str, dict[str, Any]] = {}
+        self.links_seen: dict[str, Any] | None = None
+        self.link_targets_seen: dict[str, Any] = {}
+        self.link_rows: list[dict[str, Any]] | None = None
+        self.many = many or H.many_any
+        self.hook_eol_check = hook_eol_check
         self.state_host_root = (out_root or OUT_ROOT) / "state-snapshots"
         self.out_root = out_root or OUT_ROOT
         if game not in plan["games"]:
@@ -1752,6 +1968,10 @@ class GameRun:
             mem = self.preflight()
         cfg = dict(self.gp["launch_config"])
         version = self.plan["humanlike_layer"]
+        if self.hook_eol_check:
+            eol_bad = hook_eol_problems(self.game)
+            if eol_bad:
+                raise Refused(f"hook line ends refused (section 32 item 4): {eol_bad}", EXIT_PIN)
         import_measuring_code(self.plan)
         adapter = self._adapter()
         layer = make_layer(adapter, {"humanlike_layer": version}, aim_seed=launch_seed)
@@ -1779,6 +1999,10 @@ class GameRun:
                 orow, owhy = self.outside_identity(opath)
                 outside_rows.append(orow)
                 bad += owhy
+            root_links, lbad = self.link_identity()
+            bad += lbad
+            if not lbad and self.sheet is None and self.link_rows is None:
+                self.link_rows = root_links["outside"]
             if bad:
                 raise Refused(f"build identity refused: {bad}")
             extra_bugs = check_bugs_modules() if self.bugs_guard else []
@@ -1793,6 +2017,7 @@ class GameRun:
                   "humanlike_active": getattr(layer, "supported", None),
                   "humanlike_reason": getattr(layer, "reason", None), "adapter_report": rep,
                   "build_identity_exposed": bool(rep), "reported_outside_trees": outside_rows,
+                  "root_links": root_links,
                   "build_pin": ((self.sheet or {}).get("games") or {}).get(self.game),
                   "pinsheet_sha256": self.sheet_sha, "environment": env_record(),
                   "reported_differences": reported_differences(self.sheet, self.rnd),
@@ -1811,6 +2036,89 @@ class GameRun:
             except Exception:                                    # noqa: BLE001
                 pass
             raise
+
+    def link_identity(self) -> tuple[dict[str, Any], list[str]]:
+        """Section 32 item 6. Every link in the named hook only roots, read without following it (a WSL link on
+        NTFS is read in the guest). A link whose target lies outside every named root is proven and pinned like a
+        manifest path outside the roots (item 1), unless an outside path already proven covers it. The map of
+        link texts must equal the first launch's (smoke) or the pin sheet's (run). Returns the map and refusals."""
+        named = [resolve(t["path"]) for t in self.gp.get("hook_only_trees") or []]
+        links: dict[str, Any] = {}
+        bad: list[str] = []
+        for r in named:
+            if H.path_kind(r) != "tree":
+                continue
+            got = self.linker(r)
+            if got is None:
+                bad.append(f"the links of {r} could not be listed (section 32 item 6)")
+                continue
+            for rl, tgt in sorted(got.items()):
+                if tgt is None:
+                    bad.append(f"the link {r}/{rl} cannot be read, not even in the guest (section 32 item 6)")
+                links[f"{H.canon(r)}::{rl}"] = tgt
+        out: dict[str, Any] = {"links": links, "outside": []}
+        for key, tgt in links.items():
+            if tgt is None:
+                continue
+            base, rl = key.split("::", 1)
+            t = str(tgt)
+            for pre in ("\\\\?\\", "\\??\\"):
+                if t.startswith(pre):
+                    t = t[len(pre):]
+            tc = H.canon(t)
+            if not (tc.startswith("/") or re.match(r"^[A-Z]:/", tc)):
+                parent = (base + "/" + rl).rsplit("/", 1)[0]
+                tc = H.canon(os.path.normpath(parent + "/" + tc.replace("\\", "/")).replace("\\", "/"))
+            if _inside_roots(tc, named):
+                continue
+            covered = [q for q in self.outside_seen if _inside_roots(tc, [q])]
+            if covered:
+                out["outside"].append({"link": key, "target": tc, "covered_by": covered[0]})
+                continue
+            out["outside"].append({"link": key, "target": tc})
+        todo = sorted({r["target"] for r in out["outside"] if "covered_by" not in r})
+        first = self.sheet is None and self.links_seen is None
+        got = self.many(todo, OUTSIDE_MARKERS if first else None) if todo else {}
+        pinned = {}
+        if self.sheet is not None:
+            pl = (((self.sheet.get("games") or {}).get(self.game) or {}).get("root_links")) or {}
+            pinned = {r["target"]: r.get("sha256") for r in pl.get("outside") or [] if "covered_by" not in r}
+            if pl.get("links") is not None and pl.get("links") != links:
+                bad.append("the links in the named roots differ from the pin sheet (section 32 item 6)")
+        elif self.links_seen is not None and self.links_seen != links:
+            bad.append("the links in the named roots changed between two launches of this game (section 32 item 6)")
+        for r in out["outside"]:
+            if "covered_by" in r:
+                continue
+            g = got.get(r["target"]) or {}
+            r["kind"], r["sha256"] = g.get("kind"), g.get("sha256")
+            if r["sha256"] is None:
+                bad.append(f"the link {r['link']} points to {r['target']}, which is missing or cannot be read")
+                continue
+            if self.sheet is not None:
+                if pinned.get(r["target"]) != r["sha256"]:
+                    bad.append(f"the link target {r['target']} hashes {r['sha256']} against its pin "
+                               f"{pinned.get(r['target'])} (section 32 item 6)")
+                continue
+            if not first:
+                was = self.link_targets_seen.get(r["target"])
+                if was != r["sha256"]:
+                    bad.append(f"the link target {r['target']} changed between two launches ({was} then {r['sha256']})")
+                continue
+            sc = g.get("scan") or {}
+            hits = {k: v[:5] for k, v in (sc.get("hits") or {}).items() if v}
+            r.update(marker_hits=hits, files_scanned=sc.get("files_scanned"), files_unreadable=sc.get("files_unreadable"))
+            if not sc or hits or sc.get("files_unreadable") or sc.get("files_too_big"):
+                bad.append(f"the link {r['link']} points outside the named roots to {r['target']}, whose marker scan "
+                           f"found {hits or 'an unreadable file' if sc else 'nothing it could read'} (section 32 item 6)")
+                continue
+            r["accepted_by"] = ("(ii) link target outside the named roots, no marker in any byte, every file read, "
+                                "hash pinned, not proven against upstream (section 32 item 6)")
+        if not bad:
+            self.links_seen = links
+            if first:
+                self.link_targets_seen = {r["target"]: r.get("sha256") for r in out["outside"] if "covered_by" not in r}
+        return out, bad
 
     def outside_identity(self, path: str) -> tuple[dict[str, Any], list[str]]:
         """Section 31 item 1, for one launch. With a pin sheet the path must be pinned there and hash equal to
@@ -2021,7 +2329,11 @@ class GameRun:
         got = {k: v.get("sha256") for k, v in r["sides"].items()}
         row = {"launch_id": launch_id, "at": r["at"], "ok": r["ok"], "snapshot": got,
                "restored": {k: v.get("restored_count") for k, v in r["sides"].items()},
-               "removed": {k: v.get("removed_count") for k, v in r["sides"].items()}}
+               "removed": {k: v.get("removed_count") for k, v in r["sides"].items()},
+               # section 32 item 2: the paths themselves (the first 200 per side, as state_op returns them)
+               "restored_paths": {k: v.get("restored") or [] for k, v in r["sides"].items()},
+               "removed_paths": {k: v.get("removed") or [] for k, v in r["sides"].items()},
+               "restored_pinned_paths": {k: v.get("restored_pinned") or [] for k, v in r["sides"].items()}}
         rec.setdefault("restores", []).append(row)
         if want and got != want:
             row["ok"] = False
@@ -2061,6 +2373,11 @@ class GameRun:
         # section 31 item 3: a launch rewrites pinned files that the restore puts back, so the state is read,
         # restored and only then compared with the pins, also when a run resumes after a stop
         if self.snapshot_pinned():
+            # section 32 item 2: on a first start there is no last reading to compare with, so the pins are
+            # checked BEFORE the restore, and a change made after name refuses the run. On a resume the state
+            # reading compares with the last reading first. Every restored and removed path is recorded.
+            if not (self.dir / "state-manifest-last.json").exists():
+                self._pins(rec, "before")
             self._state(rec, "before the run")
             self._restore(rec, "before-the-run")
         self._pins(rec, "before")
@@ -2196,7 +2513,10 @@ class GameRun:
         if self.snapshot_pinned():
             # section 31 item 3: every scored launch restored already, so a failed restore here is recorded and
             # does not make the game not restorable; the pins after decide what a changed tree means
-            self._restore(rec, "after-the-game", for_repeat=True)
+            if not self._restore(rec, "after-the-game", for_repeat=True):
+                # section 32 item 10: tried once more. If it still fails, the pins after decide and a changed
+                # pinned tree is VOID, as intended
+                self._restore(rec, "after-the-game-again", for_repeat=True)
         self._pins(rec, "after")
         rec["pins_after_ok"] = True
         rec["evaluation"] = evaluate_game(rec)
@@ -2294,7 +2614,8 @@ def smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path |
 def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path | None = None,
                adapter_factory: Callable[[], Any] | None = None, memory=None, check_machine: bool = True,
                hasher=H.hash_any, bugs_guard: bool = True, steps: int = SMOKE_STEPS,
-               manifester=None, ledger: Path | None = None, state_any=None) -> dict[str, Any]:
+               manifester=None, ledger: Path | None = None, state_any=None, scanner=H.scan_any,
+               reviews: Path | None = None, linker=None, many=None) -> dict[str, Any]:
     """Section 23 P0-1 and section 24 (closure N2, N5). The same launch path as ``run``: settings,
     layer, guards, the RecordingLayer proxy and ``acceptance.run_episode``, with a no op body in place
     of the coach and the random body. Two episodes of at most ``steps`` control steps in ONE launch,
@@ -2313,10 +2634,12 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
     smoke_plan = dict(plan, games={game: dict(gp)})
     gr = GameRun(rnd, game, smoke_plan, None, out_root=out_root, adapter_factory=adapter_factory, memory=memory,
                  check_machine=False, hasher=hasher, bugs_guard=bugs_guard, manifester=manifester,
-                 state_any=state_any)
-    retry = smoke_retry_problems(rnd, game, plan, out_root, hasher)
+                 state_any=state_any, scanner=scanner, linker=linker, many=many)
+    retry = smoke_retry_problems(rnd, game, plan, out_root, hasher, check_trees=False, reviews=reviews)
     if retry:
         raise Refused(f"{game}: a new smoke is not allowed (section 26, P1-4): " + "; ".join(retry), EXIT_REFUSED)
+    last0 = latest_smoke(rnd, game, out_root)
+    retry_basis = last0 if last0 is not None and not last0.get("passed") else None
     if check_machine:
         bad = machine_problems(game, processes())
         if bad:
@@ -2334,7 +2657,8 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
                            "ep_seeds": ep_seeds, "launch_seed": launch_seed, "steps_asked_per_episode": steps,
                            "launched": False, "first_observation": False, "steps_answered": 0,
                            "episodes": [], "clean_exit": False, "launch_failure": False,
-                           "error": None, "commit": head_commit(), "environment": env_record(),
+                           "error": None, "commit": head_commit(), "driver_digest": driver_digest(),
+                           "environment": env_record(),
                            "reported_code": {f: (text_hashes(REPO / f) or {}).get("lf") for f in REPORTED_CODE},
                            "trees_before": {p: (tree_hash(p, gp, hasher) or {}).get("sha256") for p in trees},
                            "state_before": gr.manifester(gr.folders)}
@@ -2406,7 +2730,26 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
             raise StateNotRestorable(f"the restore after smoke launch {n} did not reach the snapshot: {rs['sides']}")
         return sorted(f"{c['path']}::{x}" for c in ch for k in ("changed", "added", "removed") for x in c.get(k) or [])
 
+    usable = False
+    finished = False
     try:
+        # section 32 item 1: when a snapshot exists it was written only from roots that hashed as their record,
+        # so the smoke first restores from it, and only then requires every root to hash as its record
+        exists = snapshot_exists(rnd, game, gr.folders, state_any, gr.state_host_root)
+        if exists:
+            pre = state_call(rnd, game, gr.folders, "restore", state_any, gr.state_host_root)
+            pre["kind"] = "restore to the snapshot of an earlier smoke"
+            res["state_snapshot_step"] = pre
+            if not pre["ok"]:
+                res["state_not_restorable"] = True
+                raise StateNotRestorable(f"the restore to the existing snapshot failed: {pre['sides']}")
+            res["trees_before_restore"] = res["trees_before"]
+            res["trees_before"] = {q: (tree_hash(q, gp, hasher) or {}).get("sha256") for q in trees}
+        if retry_basis is not None:
+            # section 26.5: the trees must be those of the failed smoke, read after the restore (section 32)
+            if res["trees_before"] != (retry_basis.get("trees_before") or {}):
+                raise RetryRefused(f"{game}: a new smoke is not allowed (section 26, P1-4): a hook only tree differs "
+                                   "from the failed smoke after the restore")
         # section 31 item 2: the snapshot is taken, and every smoke starts, only from hook only roots that hash
         # as their record, so a snapshot can never hold a state the record does not name
         off = [t["path"] for t in gp.get("hook_only_trees") or []
@@ -2415,34 +2758,34 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
             raise StateNotRestorable(f"a hook only root does not hash as its record before the smoke, so no snapshot "
                                      f"is taken from it and no launch starts (section 31): {off}")
         # section 26, P0-1: the snapshot is taken once, before the game's first launch, and never replaced
-        if snapshot_exists(rnd, game, gr.folders, state_any, gr.state_host_root):
-            pre = state_call(rnd, game, gr.folders, "restore", state_any, gr.state_host_root)
-            pre["kind"] = "restore to the snapshot of an earlier smoke"
-        else:
+        if not exists:
             pre = state_call(rnd, game, gr.folders, "snapshot", state_any, gr.state_host_root)
-        res["state_snapshot_step"] = pre
-        if not pre["ok"]:
-            res["state_not_restorable"] = True
-            raise StateNotRestorable(f"no usable snapshot of the written state: {pre['sides']}")
+            res["state_snapshot_step"] = pre
+            if not pre["ok"]:
+                res["state_not_restorable"] = True
+                raise StateNotRestorable(f"no usable snapshot of the written state: {pre['sides']}")
+        usable = True
         res["state_snapshot"] = {k: v.get("sha256") for k, v in pre["sides"].items()}
         res["state_before"] = gr.manifester(gr.folders)
         one_launch(1, ep_seeds)
         w1 = after(1)
         one_launch(2, ep_seeds[:1])
         w2 = after(2)
+        finished = True
         res["written_set_launch_1"], res["written_set_launch_2"] = w1, w2
-        # section 31 item 4: the two sets are compared after the digit rule, the raw sets are kept above
-        n1, n2 = normalised_written_set(w1), normalised_written_set(w2)
-        res["written_set_rule"] = "section 31 item 4, every run of digits in a written name read as #, as a set"
-        res["restore_reproduces"] = n1 == n2
-        if n1 != n2:
-            w1, w2 = n1, n2
+        # section 32 item 7: the template rule, the raw sets are kept above
+        agree, winfo = written_sets_agree(w1, w2)
+        res["written_set_rule"] = "section 32 item 7"
+        res["written_set_check"] = winfo
+        res["restore_reproduces"] = agree
+        if not agree:
             res["state_not_restorable"] = True
             res["error"] = res["error"] or ("after a restore the second launch wrote another set of paths "
-                                            f"(section 26): only in 1 {sorted(set(w1) - set(w2))[:10]}, only in 2 "
-                                            f"{sorted(set(w2) - set(w1))[:10]}")
+                                            f"(section 32 item 7): {winfo}")
     except MemoryRefusal as e:
         res["error"] = f"memory guard refusal before launch: {e}"
+    except RetryRefused:
+        raise
     except Refused as e:
         res["error"] = f"refused: {e}"
     except StateNotRestorable as e:
@@ -2450,11 +2793,24 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
         res["error"] = f"state not restorable: {e}"
     except Exception as e:                                       # noqa: BLE001
         res["error"] = f"{type(e).__name__}: {e}"
+    finally:
+        # section 32 item 1: a smoke that stopped partway restores once more from its snapshot, so a launch that
+        # rewrote a pinned file and then failed leaves no root off its record
+        if usable and not finished:
+            try:
+                fin = state_call(rnd, game, gr.folders, "restore", state_any, gr.state_host_root)
+            except Exception as e:                               # noqa: BLE001
+                fin = {"ok": False, "why": f"{type(e).__name__}: {e}"}
+            res["restore_after_a_stop"] = fin
+            if not fin.get("ok"):
+                res["state_not_restorable"] = True
+                res["error"] = res["error"] or f"the restore after a stopped smoke failed: {fin}"
     res["clean_exit"] = bool(res["launches"]) and all(x["clean_exit"] for x in res["launches"])
     res["trees_after"] = {p: (tree_hash(p, gp, hasher) or {}).get("sha256") for p in trees}
     # section 31 item 1: every path of the adapter's hook manifest outside the named roots, as proven, and its
     # hash again after the smoke, which must be the same
     res["reported_outside_trees"] = [dict(r) for r in gr.outside_seen.values()]
+    res["root_links"] = ({"links": gr.links_seen, "outside": gr.link_rows} if gr.links_seen is not None else None)
     for r in res["reported_outside_trees"]:
         r["sha256_after"] = (hasher(r["path"]) or {}).get("sha256")
         if r["sha256_after"] != r.get("sha256"):
@@ -2484,8 +2840,26 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
     return res
 
 
+#: Section 32 item 8. The driver states cleared by a recorded review, each with its review document. A smoke
+#: after a failed one under another driver state is allowed only under a driver state listed here.
+SMOKE_REVIEWS = ROUNDS_DOCS / "SMOKE-REVIEWS.json"
+
+
+def driver_digest(root: Path = REPO) -> str:
+    """The LF hash of the five driver files together, the driver state a smoke ran under."""
+    return H.sha256_bytes(json.dumps({f: (text_hashes(root / f) or {}).get("lf") for f in DRIVER_FILES},
+                                     sort_keys=True).encode())
+
+
+def load_reviews(path: Path | None = None) -> list[dict[str, Any]]:
+    p = path or (ROUNDS_DOCS / "SMOKE-REVIEWS.json")
+    if not p.exists():
+        return []
+    return list((json.loads(p.read_text(encoding="utf-8")) or {}).get("cleared") or [])
+
+
 def smoke_retry_problems(rnd: int, game: str, plan: Mapping[str, Any], root: Path | None = None,
-                         hasher=H.hash_any) -> list[str]:
+                         hasher=H.hash_any, check_trees: bool = True, reviews: Path | None = None) -> list[str]:
     """Section 26, P1-4. A game whose newest smoke failed may be smoked again only after a change of
     machine state or environment. Its adapter, its hook only trees, its settings and plan rows and every
     measurement path file must be as they were at the failed smoke. Empty when a new smoke is allowed."""
@@ -2497,11 +2871,50 @@ def smoke_retry_problems(rnd: int, game: str, plan: Mapping[str, Any], root: Pat
     # smoked again selectively by it. The game's adapter, trees, rows and every other measurement path file
     # must still be as they were at the failed smoke.
     bad = list(smoke_carries(last, game, plan, ignore=tuple(DRIVER_FILES)))
-    gp = (plan.get("games") or {}).get(game) or {}
-    now_trees = {p: (tree_hash(p, gp, hasher) or {}).get("sha256") for p in last.get("trees_before") or {}}
-    if now_trees != (last.get("trees_before") or {}):
-        bad.append("a hook only tree differs from the failed smoke")
+    # section 32 item 8: from section 32 on, a smoke after a failed one under another driver state needs that
+    # driver state cleared by a recorded review, and a game that failed under one cleared state and fails again
+    # under a later one is no verdict, with no further revision made for its sake
+    now_d = driver_digest()
+    cleared = {r.get("driver_digest") for r in load_reviews(reviews)}
+    hist = smoke_history(rnd, game, root)
+    failed_digests = []
+    for h in hist:
+        f = smoke_dir(rnd, game, root) / h.get("record", "")
+        if not h.get("passed") and f.exists():
+            d = (json.loads(f.read_text(encoding="utf-8")) or {}).get("driver_digest")
+            if d:
+                failed_digests.append(d)
+    if last.get("driver_digest") != now_d:
+        if now_d not in cleared:
+            bad.append("the driver changed since the failed smoke and this driver state has no recorded review in "
+                       f"{rel(reviews or (ROUNDS_DOCS / 'SMOKE-REVIEWS.json'))} (section 32 item 8)")
+        cleared_fails = {d for d in failed_digests if d in cleared and d != now_d}
+        if cleared_fails:
+            bad.append("the game already failed under a reviewed driver state, so it is no verdict and no further "
+                       "revision is made for its sake (section 32 item 8)")
+    if check_trees:
+        gp = (plan.get("games") or {}).get(game) or {}
+        now_trees = {p: (tree_hash(p, gp, hasher) or {}).get("sha256") for p in last.get("trees_before") or {}}
+        if now_trees != (last.get("trees_before") or {}):
+            bad.append("a hook only tree differs from the failed smoke")
     return bad
+
+
+def smoke_attempt_history(rnd: int, game: str, root: Path | None = None) -> list[dict[str, Any]]:
+    """Section 32 item 8. Every smoke attempt of a game with its commit, its driver state and its result, and the
+    driver files that changed since the attempt before it."""
+    out, prev = [], None
+    for h in smoke_history(rnd, game, root):
+        f = smoke_dir(rnd, game, root) / h.get("record", "")
+        r = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        row = {"attempt": h.get("attempt"), "at": h.get("at"), "passed": h.get("passed"), "commit": r.get("commit"),
+               "driver_digest": r.get("driver_digest"), "error": (r.get("error") or "")[:160]}
+        if prev and prev.get("commit") and row["commit"] and prev["commit"] != row["commit"]:
+            d = git("diff", "--name-only", prev["commit"], row["commit"], "--", *DRIVER_FILES)
+            row["driver_files_changed_since_last"] = d.stdout.split() if d.returncode == 0 else ["git diff failed"]
+        out.append(row)
+        prev = row
+    return out
 
 
 def no_verdict(rnd: int, plan: Mapping[str, Any], root: Path | None = None) -> dict[str, str]:
@@ -2520,7 +2933,7 @@ def no_verdict(rnd: int, plan: Mapping[str, Any], root: Path | None = None) -> d
     return out
 
 
-def smoke_status_lines(rnd: int, root: Path | None = None) -> list[str]:
+def smoke_status_lines(rnd: int, root: Path | None = None, history: bool = False) -> list[str]:
     """One line per game of the plan: the newest smoke, its attempt, steps and done reasons."""
     plan = load_plan(rnd)
     lines, counts = [], {"passed": 0, "failed": 0, "none": 0, "waits": 0}
@@ -2539,6 +2952,12 @@ def smoke_status_lines(rnd: int, root: Path | None = None) -> list[str]:
                         for e in sr.get("episodes") or [])
         lines.append(f"{g}: attempt {sr.get('attempt')} {'passed' if sr.get('passed') else 'FAILED'} "
                      f"{sr.get('at')} {eps}" + ("" if sr.get("passed") else f" error {sr.get('error')}"))
+        if history:
+            for h in smoke_attempt_history(rnd, g, root):
+                lines.append(f"    attempt {h['attempt']} {'passed' if h['passed'] else 'failed'} at {h['at']} commit "
+                             f"{(h['commit'] or '')[:8]} driver {(h['driver_digest'] or 'not recorded')[:8]}"
+                             + (f" driver files changed {h['driver_files_changed_since_last']}"
+                                if h.get("driver_files_changed_since_last") else ""))
     br = (root or OUT_ROOT) / f"round{rnd}" / "CIRCUIT-BREAKER.md"
     head = [f"round {rnd} smoke: {counts['passed']} passed, {counts['failed']} failed, {counts['none']} not yet, "
             f"{counts['waits']} waiting" + (f", CIRCUIT BREAKER TRIPPED ({br})" if br.exists() else "")]
@@ -2885,6 +3304,11 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--game", required=True)
         if c == "plan":
             p.add_argument("--add-games", nargs="*", default=[])
+        if c == "smoke-status":
+            p.add_argument("--history", action="store_true")
+    hp = sub.add_parser("hook-eol")
+    hp.add_argument("--round", type=int, required=True)
+    hp.add_argument("--write", action="store_true")
     rp = sub.add_parser("replay-proof")
     rp.add_argument("--from-round", type=int, default=0)
     rp.add_argument("--games", nargs="+", required=True)
@@ -2937,8 +3361,21 @@ def main(argv: list[str] | None = None) -> int:
             if r["passed"]:
                 return EXIT_OK
             return EXIT_LAUNCH if r.get("launch_failure") else EXIT_REFUSED
+        elif a.cmd == "hook-eol":
+            rows = derive_hook_eol(load_plan(a.round))
+            if a.write:
+                write_json_atomic(hook_eol_path(), {"rule": HOOK_EOL_RULE, "written": now(), "entries": rows})
+                lf = hook_eol_path().read_bytes().replace(b"\r\n", b"\n")
+                hook_eol_path().write_bytes(lf)
+            for r in rows:
+                print(f"{r['file']}\t{r['form']}\t{r.get('conflict') or ''}")
+            print("attributes lines:")
+            for line in hook_eol_attribute_lines(rows):
+                print(line)
+            bad = [r for r in rows if r.get("conflict")]
+            return EXIT_REFUSED if bad else EXIT_OK
         elif a.cmd == "smoke-status":
-            for line in smoke_status_lines(a.round):
+            for line in smoke_status_lines(a.round, history=a.history):
                 print(line)
         elif a.cmd == "report":
             from . import report as RP
