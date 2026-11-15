@@ -332,6 +332,13 @@ def report(rnd: int) -> str:
                     + (" Pins equal the pin sheet." if not bad else f" PINS DIFFER: {bad[:5]}"))
     else:
         head.append("No pin sheet. This report reads records of a round that was never named.")
+    ap = D.addendum_path(rnd)
+    if ap.exists():
+        add = json.loads(ap.read_text(encoding="utf-8"))
+        head.append(f"**{add.get('game')} alone ran under a pin sheet addendum** (section 34.8), `{D.rel(ap)}` sha256 "
+                    f"`{H.sha256_file(ap)}`. The round's driver state is `{add.get('driver_state_old')}`, and "
+                    f"{add.get('game')} ran under `{add.get('driver_state_new')}`. Every other game ran under the "
+                    "frozen pin sheet alone.")
     if preds and sheet and (sheet.get("reported_files") or {}).get("predictions") != (D.text_hashes(D.predictions_path(rnd)) or {}).get("lf"):
         head.append("The prediction file differs from its pin.")
     head += ["", "Rules 1 is `ufa/coach/acceptance_rules.json` and rules 3 `ufa/coach/acceptance_rules_v3.json`. No "

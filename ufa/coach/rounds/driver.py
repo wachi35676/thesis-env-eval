@@ -2059,6 +2059,8 @@ class GameRun:
                   "root_links": root_links,
                   "build_pin": ((self.sheet or {}).get("games") or {}).get(self.game),
                   "pinsheet_sha256": self.sheet_sha, "environment": env_record(),
+                  "pinsheet_addendum": (self.sheet or {}).get("_addendum"),
+                  "driver_state": driver_digest(),
                   "reported_differences": reported_differences(self.sheet, self.rnd),
                   "reported_code": {f: (text_hashes(REPO / f) or {}).get("lf") for f in REPORTED_CODE},
                   "imported_code": code, "imported_code_sha256": H.provenance_digest(code),
@@ -2427,6 +2429,9 @@ class GameRun:
         if not self.ep_path.exists() and self.ledger_rows():
             raise Refused("the launch ledger names launches of this game but its folder holds no record (P2-8)",
                           EXIT_PIN)
+        if (self.sheet or {}).get("_addendum"):
+            # section 34.8 item 3.4: the record says which driver state and which addendum this run used
+            rec.setdefault("pinsheet_addendum", []).append(dict(self.sheet["_addendum"], at=now()))
         cur_plan = (text_hashes(plan_path(self.rnd)) or {}).get("lf")
         if rec.get("plan_lf_sha256") and cur_plan and rec["plan_lf_sha256"] != cur_plan:
             raise Refused("the plan changed since this game's record began", EXIT_PIN)
@@ -2723,6 +2728,7 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
                            "episodes": [], "clean_exit": False, "launch_failure": False,
                            "error": None, "commit": head_commit(), "driver_digest": driver_digest(),
                            "environment": env_record(),
+                           "interpreter": {"executable": sys.executable, "version": sys.version},
                            "reported_code": {f: (text_hashes(REPO / f) or {}).get("lf") for f in REPORTED_CODE},
                            "trees_before": {p: (tree_hash(p, gp, hasher) or {}).get("sha256") for p in trees},
                            "state_before": gr.manifester(gr.folders)}
@@ -3318,12 +3324,100 @@ def replay_proof(from_round: int, games: list[str], root: Path | None = None) ->
 
 
 # ====================================================================== run preconditions
-def load_sheet(rnd: int) -> dict[str, Any]:
+#: Section 34.8 item 3.2 and review P0-1 of 2026-11-15. The one pin sheet addendum the driver reads: Round 0,
+#: xo_beta, one run. It extends the frozen pin sheet, which is never rewritten.
+ADDENDUM_ROUND, ADDENDUM_GAME, ADDENDUM_FILE = 0, "xo_beta", "PIN-SHEET-ADDENDUM-xo_beta.json"
+ADDENDUM_KEYS = frozenset({
+    "kind", "written", "ruling", "decision_log_row", "scope", "round", "game", "extends_pinsheet",
+    "extends_pinsheet_sha256", "driver_py_lf_old", "driver_py_lf_new", "driver_state_old", "driver_state_new",
+    "unchanged_files", "smoke", "reported_outside_trees", "root_links", "proof", "covered_row_note",
+    "launch_seeds", "smoke_review", "overrides", "note"})
+ADDENDUM_DRIVER_FILE = "ufa/coach/rounds/driver.py"
+
+
+def addendum_path(rnd: int) -> Path:
+    return round_docs(rnd) / ADDENDUM_FILE
+
+
+def apply_addendum(sheet: Mapping[str, Any], add: Mapping[str, Any], game: str | None,
+                   reviews: Path | None = None) -> tuple[dict[str, Any], list[str]]:
+    """Review P0-1. Check the addendum and return the sheet a run of ``game`` reads. The addendum may override the
+    pin of ``driver.py`` and the xo_beta smoke block, and nothing else. Any other content refuses. It applies to a
+    run of xo_beta in Round 0 only. For every other game the frozen sheet is returned unchanged."""
+    bad: list[str] = []
+    extra = sorted(set(add) - ADDENDUM_KEYS - {"_sha256"})
+    if extra:
+        bad.append(f"the pin sheet addendum holds keys it may not hold: {extra}")
+    if add.get("kind") != "pin sheet addendum" or add.get("round") != ADDENDUM_ROUND \
+            or add.get("game") != ADDENDUM_GAME:
+        bad.append(f"the pin sheet addendum is not the Round 0 xo_beta addendum of section 34.8: "
+                   f"{add.get('kind')!r}, round {add.get('round')!r}, game {add.get('game')!r}")
+    if add.get("extends_pinsheet_sha256") != sheet.get("_sha256"):
+        bad.append(f"the addendum extends pin sheet {add.get('extends_pinsheet_sha256')}, the frozen sheet is "
+                   f"{sheet.get('_sha256')}")
+    ov = add.get("overrides") or {}
+    if set(ov) != {"files", "games"} or set(ov.get("files") or {}) != {ADDENDUM_DRIVER_FILE} \
+            or set(ov.get("games") or {}) != {ADDENDUM_GAME} \
+            or set((ov.get("games") or {}).get(ADDENDUM_GAME) or {}) != {"smoke"}:
+        bad.append("the addendum may override only the driver.py pin and the xo_beta smoke block "
+                   f"(section 34.8), it overrides {json.dumps(ov, sort_keys=True)[:300]}")
+    files = sheet.get("files") or {}
+    if files.get(ADDENDUM_DRIVER_FILE) != add.get("driver_py_lf_old"):
+        bad.append("the addendum's old driver.py hash is not the frozen sheet's")
+    if (ov.get("files") or {}).get(ADDENDUM_DRIVER_FILE) != add.get("driver_py_lf_new"):
+        bad.append("the addendum's driver.py override is not its stated new hash")
+    if add.get("driver_state_new") != driver_digest():
+        bad.append(f"the addendum names driver state {add.get('driver_state_new')}, this driver is {driver_digest()}")
+    if add.get("driver_state_new") not in {r.get("driver_digest") for r in load_reviews(reviews)}:
+        bad.append("the addendum's driver state has no recorded review in SMOKE-REVIEWS.json (section 34.8 item 3.2)")
+    sm = ((ov.get("games") or {}).get(ADDENDUM_GAME) or {}).get("smoke") or {}
+    if not sm.get("passed") or sm.get("driver_digest") != add.get("driver_state_new"):
+        bad.append("the addendum's xo_beta smoke did not pass under the addendum's driver state")
+    unchanged = add.get("unchanged_files") or {}
+    if {k: v for k, v in files.items() if k != ADDENDUM_DRIVER_FILE} != unchanged:
+        bad.append("the addendum's list of unchanged files is not the frozen sheet's")
+    gs = (sheet.get("games") or {}).get(ADDENDUM_GAME) or {}
+    if add.get("reported_outside_trees") != gs.get("reported_outside_trees") \
+            or add.get("root_links") != gs.get("root_links"):
+        bad.append("the addendum's reported outside trees or links differ from the frozen sheet's")
+    if bad:
+        return dict(sheet), bad
+    meta = {"path": rel(addendum_path(ADDENDUM_ROUND)), "sha256": add.get("_sha256"),
+            "driver_state_old": add.get("driver_state_old"), "driver_state_new": add.get("driver_state_new"),
+            "applies_to": ADDENDUM_GAME}
+    if game != ADDENDUM_GAME:
+        out = dict(sheet)
+        out["_addendum_not_applied"] = dict(meta, why=f"the addendum applies to {ADDENDUM_GAME} only")
+        return out, []
+    out = copy.deepcopy(dict(sheet))
+    out["files"] = dict(out.get("files") or {}, **{ADDENDUM_DRIVER_FILE: add["driver_py_lf_new"]})
+    out["games"][ADDENDUM_GAME] = dict(out["games"][ADDENDUM_GAME], smoke=dict(sm))
+    out["_addendum"] = meta
+    return out, []
+
+
+def load_sheet(rnd: int, game: str | None = None, reviews: Path | None = None) -> dict[str, Any]:
+    """The frozen pin sheet, with ``_sha256`` its own hash. In Round 0, when the xo_beta addendum of section 34.8
+    exists, it is checked and applied for a run of xo_beta only. The frozen file is only read, never written."""
     p = pinsheet_path(rnd)
     if not p.exists():
         raise Refused(f"no pin sheet for round {rnd}, run name first")
     sheet = json.loads(p.read_text(encoding="utf-8"))
     sheet["_sha256"] = H.sha256_file(p)
+    ap = addendum_path(rnd)
+    if rnd == ADDENDUM_ROUND and ap.exists():
+        add = json.loads(ap.read_text(encoding="utf-8"))
+        add["_sha256"] = H.sha256_file(ap)
+        sheet, bad = apply_addendum(sheet, add, game, reviews)
+        if bad:
+            raise Refused("the pin sheet addendum is refused (section 34.8, review P0-1): " + "; ".join(bad), EXIT_PIN)
+    elif ap.exists():
+        raise Refused(f"a pin sheet addendum exists for round {rnd}, only the Round 0 xo_beta addendum is read",
+                      EXIT_PIN)
+    for q in round_docs(rnd).glob("PIN-SHEET-ADDENDUM*"):
+        if q.name != ADDENDUM_FILE or rnd != ADDENDUM_ROUND:
+            raise Refused(f"an unknown pin sheet addendum {rel(q)} exists, only {ADDENDUM_FILE} of Round 0 is read",
+                          EXIT_PIN)
     return sheet
 
 
@@ -3404,8 +3498,10 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_OK if not bad else EXIT_PIN
         elif a.cmd == "run":
             plan = load_plan(a.round)
-            sheet = load_sheet(a.round)
+            sheet = load_sheet(a.round, a.game)
             bad = run_preconditions(a.round, plan, sheet)
+            if sheet.get("_addendum"):
+                bad += committed_unmodified([addendum_path(a.round)])
             if bad:
                 raise Refused("run refused: " + "; ".join(bad), EXIT_PIN)
             rec = GameRun(a.round, a.game, plan, sheet).run()
