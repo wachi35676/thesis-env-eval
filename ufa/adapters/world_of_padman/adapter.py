@@ -26,6 +26,7 @@ import subprocess
 import time
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import (Adapter, IS_WINDOWS, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import (Action, EV_DAMAGE_DEALT, EV_DAMAGE_TAKEN, EV_DEATH, EV_HIT, EV_KILL,
@@ -56,6 +57,30 @@ EYE_HEIGHT = 26.0                        # DEFAULT_VIEWHEIGHT in bg_public.h, ab
 ASPECT = 4.0 / 3.0
 # cg_fov 90 is horizontal at 4:3 in the client; the vertical angle follows.
 FOV_V = 2.0 * math.degrees(math.atan(1.0 / ASPECT))
+# Layer inputs of 2026-11-15 (instrument review C, P0-2). OFF by default, so the census and
+# Rounds 0 and 1 are untouched. Switched on by the launch config key "layer_inputs" (True or
+# "on") only; the environment switch UFA_LAYER_INPUTS was removed by orchestrator ruling the
+# same night. This is a HELD OUT game, so launch refuses the key while LAYER_INPUTS_HELD_OUT
+# is True, until the student decides (see LAYER_INPUTS_HELD_OUT_MSG). When on, fov_deg
+# follows the game's own Speedy powerup widening, cgame/cg_view.c lines 592 to 606 of the
+# shipped 1.7.0 source: while ps.powerups[PW_SPEEDY] is set, cg.speedyeffect climbs at 1.0 per
+# second toward 1 + 0.5 / aspect whenever the horizontal speed is over 500 units per second
+# and falls back at the same rate toward 1 otherwise, and fov_x and fov_y are both multiplied
+# by it. With cg_fovAspectAdjust 1 (cg_main.c line 238) speedy_dyn is 0.5 / aspect (line 573).
+LAYER_INPUTS_KEY = "layer_inputs"
+#: Held out game guard, orchestrator ruling 2026-11-15. The built code stays, off by default,
+#: and launch refuses layer_inputs until the student decides whether a held out game may be
+#: changed. Lowered only by tests that exercise the built code.
+LAYER_INPUTS_HELD_OUT = True
+LAYER_INPUTS_HELD_OUT_MSG = ("World of Padman is a held out game. Switching on the layer input fix would "
+                             "make it a changed exam game, which needs the student's decision "
+                             "(asked in docs/fps-expansion/MORNING-BRIEF-2026-11-15.md). Until he "
+                             "decides, the fix stays off. See "
+                             "docs/fps-expansion/coach-v3/ROUND2-INSTRUMENT-DECISIONS-2026-11-15.md")
+LAYER_INPUTS_VERSION = "layer-inputs-2026-11-15"
+PW_SPEEDY = 1                            # bg_public.h line 345, bit 1 of the hook's powerups mask
+SPEEDY_SPEED = 500.0                     # cg_view.c line 592, cg.xyspeed > 500
+SPEEDY_RATE = 1.0                        # cg_view.c lines 595 and 598, frametime * 0.001 per ms
 BOT_NAMES = ["PADMAN", "PadGirl", "BeachPad", "PadKing", "PadRock", "PadSoldier", "StonePad", "SuperPad"]
 
 WEAPONS = {0: "none", 1: "punchy", 2: "nipper", 3: "pumper", 4: "balloony", 5: "betty",
@@ -82,6 +107,54 @@ set com_hunkmegs 128
 set thesis_kticks {kticks}
 set thesis_autorespawn {autorespawn}
 """
+
+
+def layer_inputs_on(config: Mapping[str, Any] | None = None) -> bool:
+    """True when the layer input fix of 2026-11-15 is switched on, by the config key only.
+
+    The environment switch UFA_LAYER_INPUTS was removed on 2026-11-15 by orchestrator ruling
+    (the round driver refuses UFA_* variables, so a launch setting must be the only switch).
+    Absent, None, False, 0 and "off" mean off. A value that is neither on nor off raises, so a
+    misspelt plan never falls back silently."""
+    v = (config or {}).get(LAYER_INPUTS_KEY)
+    if v is None or v is False:
+        return False
+    if v is True:
+        return True
+    if isinstance(v, (int, float)) and v in (0, 1):
+        return bool(v)
+    if isinstance(v, str):
+        t = v.strip().lower()
+        if t in ("", "off", "no", "0", "false"):
+            return False
+        if t in ("on", "yes", "1", "true"):
+            return True
+    raise ValueError(f"{LAYER_INPUTS_KEY}={v!r} is not on or off")
+
+
+def refuse_held_out(on: bool) -> None:
+    """Refuse the layer input fix while this game is held out and the student has not decided."""
+    if on and LAYER_INPUTS_HELD_OUT:
+        raise ValueError(f"{LAYER_INPUTS_KEY} refused: " + LAYER_INPUTS_HELD_OUT_MSG)
+
+
+def speedy_effect_next(effect: float, dt_s: float, speedy: bool, xyspeed: float,
+                       aspect: float = ASPECT) -> float:
+    """cg.speedyeffect after dt_s seconds, cg_view.c lines 592 to 606, one rate over the step.
+
+    The client integrates per render frame, so it can overshoot the cap or undershoot 1 by
+    one frame (under 0.02 at 60 fps). This function clamps exactly, which is the bound the
+    client settles to."""
+    if not speedy:
+        return 1.0
+    dt = max(0.0, float(dt_s))
+    cap = 1.0 + 0.5 / float(aspect)
+    if xyspeed > SPEEDY_SPEED:
+        if effect < cap:
+            effect = min(cap, effect + SPEEDY_RATE * dt)
+    else:
+        effect = max(1.0, effect - SPEEDY_RATE * dt)
+    return effect
 
 
 def _free_gb() -> float | None:
@@ -136,6 +209,10 @@ class WorldOfPadmanAdapter(Adapter):
         self._last: dict[str, Any] = {}
         self.ctl_port = 0
         self.net_port = 0
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
+        self._li = False                             # layer inputs 2026-11-15, False = census behaviour
+        self._speedy_effect = 1.0
+        self._speedy_time: int | None = None
 
     # ---------------------------------------------------------------- lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -151,6 +228,10 @@ class WorldOfPadmanAdapter(Adapter):
                     # and the injected-bug guard list, delivered as UFA_BUGS (empty = none)
                     "rt": RT, "home": HOME, "ufa_bugs": []}
         self.cfg.update(config or {})
+        self._fix = enabled_groups(config)
+        li = layer_inputs_on(config)
+        refuse_held_out(li)          # held out game guard, before anything starts
+        self._li = li
         self._closed = False
         c = self.cfg
         os.makedirs(os.path.join(WORK_WIN, "logs"), exist_ok=True)
@@ -283,12 +364,13 @@ class WorldOfPadmanAdapter(Adapter):
             raise RuntimeError("agent never alive after boot; see " + self._log)
         self._t0 = int(st["time"])
         self._tick = 0
+        self._speedy_effect, self._speedy_time = 1.0, None
         self._was_alive = True
         self._inter = bool(st.get("intermission"))
         self._last = st
         evs = [make_event(EV_ROUND_START, 0, detail={"seed": int(seed), "map": self.cfg["map"]})]
         obs = self._to_canonical(st, evs)
-        if not self._v13:
+        if not self._v13 and not fix_on(self._fix, "items"):
             obs["extra"]["items"] = self._items
         return obs
 
@@ -306,6 +388,9 @@ class WorldOfPadmanAdapter(Adapter):
         ag = st.get("agent") or {}
         cn = ag.get("cn")
         ev: list[dict[str, Any]] = []
+        # adapter fix "events" (synthesis I7): the meter and the training reward read
+        # detail.friendly, so team damage also carries that key beside friendly_fire
+        ev_fix = fix_on(self._fix, "events")
         if ag.get("shots"):
             ev.append(make_event(EV_WEAPON_FIRED, t, source=SELF, amount=float(ag["shots"]),
                                  detail=WEAPONS.get(ag.get("weapon"))))
@@ -318,13 +403,14 @@ class WorldOfPadmanAdapter(Adapter):
             for tgt, amt, mod, kind in ag["dmg_recs"]:
                 ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, target=tgt, amount=float(amt),
                                      detail={"kind": DMG_KINDS.get(kind, str(kind)), "mod": mod,
-                                             **({"friendly_fire": True} if kind == 1 else {})}))
+                                             **({"friendly_fire": True} if kind == 1 else {}),
+                                             **({"friendly": True} if kind == 1 and ev_fix else {})}))
         elif ag.get("dmg_out"):
             ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, target=ag.get("hit_target"),
                                  amount=float(ag["dmg_out"]), detail={"mod": ag.get("hit_mod")}))
         if ag.get("dmg_team") and "dmg_recs" not in ag:
             ev.append(make_event(EV_DAMAGE_DEALT, t, source=SELF, amount=float(ag["dmg_team"]),
-                                 detail={"friendly_fire": True}))
+                                 detail={"friendly_fire": True, **({"friendly": True} if ev_fix else {})}))
         if ag.get("dmg_in"):
             frm = int(ag.get("dmg_from", -1))
             sd, actor = frm == cn, 0 <= frm < MAX_CLIENTS
@@ -388,6 +474,8 @@ class WorldOfPadmanAdapter(Adapter):
             "crouched": bool(int(src["pmf"]) & PMF_DUCKED) if "pmf" in src else None,
             "fov_deg": FOV_V,
         }
+        if self._li:
+            me["fov_deg"] = self._live_fov(st, src)
         my_team = src.get("team")
         actors = []
         for p in st.get("players") or []:
@@ -422,8 +510,34 @@ class WorldOfPadmanAdapter(Adapter):
                       **({"items": self._items_now(st),
                           "respawn_latch": bool(int(src["pmf"]) & PMF_RESPAWNED) if "pmf" in src else None,
                           "awards": {"excellent": int(src["exc"]) if "exc" in src else None}}
-                         if self._v13 else {})},
+                         if self._v13 else {}),
+                      # adapter fix "items" (coach review world_of_padman, A1): on the default runtime
+                      # the static ITEMS list reached only the reset observation, as raw rows. The
+                      # hook's items_up mask is sent every step on both runtimes, so the contract 1.3
+                      # rows with the game's own availability are published every step.
+                      **({"items": self._items_now(st)} if fix_on(self._fix, "items") and not self._v13 else {}),
+                      # adapter fix "events" (coach review world_of_padman item 4): the Nipper fires
+                      # faster when clicked (bg_pmove.c clears the refire timer on release), so the
+                      # aim macro is told to click while it is held
+                      **({"fire_needs_release": WEAPONS.get(src.get("weapon")) == "nipper"}
+                         if fix_on(self._fix, "events") else {})},
         }
+
+    def _live_fov(self, st: dict[str, Any], src: dict[str, Any]) -> float:
+        """Vertical fov with the Speedy widening, integrated over server time (layer inputs on).
+
+        Calling it twice on the same state does not advance the effect (dt is 0)."""
+        t = st.get("time")
+        dt = 0.0
+        if isinstance(t, (int, float)):
+            if self._speedy_time is not None:
+                dt = max(0.0, (int(t) - self._speedy_time) / 1000.0)
+            self._speedy_time = int(t)
+        speedy = bool(int(src.get("powerups") or 0) & (1 << PW_SPEEDY))
+        v = src.get("vel") or [0.0, 0.0, 0.0]
+        xyspeed = math.hypot(float(v[0]), float(v[1]))
+        self._speedy_effect = speedy_effect_next(self._speedy_effect, dt, speedy, xyspeed)
+        return FOV_V * self._speedy_effect
 
     def _items_now(self, st: dict[str, Any]) -> list[dict[str, Any]]:
         """extra.items (contract 1.3): every listed item, available from the game's own
@@ -518,6 +632,13 @@ class WorldOfPadmanAdapter(Adapter):
 
     # ---------------------------------------------------------------- report
     def capabilities(self) -> dict[str, Any]:
+        caps = mark_caps(self._capabilities(), self._fix)
+        if self._li:
+            caps["layer_inputs"] = {"version": LAYER_INPUTS_VERSION,
+                                    "fov_deg": "follows the Speedy powerup widening (cg_view.c 592 to 606)"}
+        return caps
+
+    def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(
             tier="T1", engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "use", "next_weapon"],
@@ -528,7 +649,8 @@ class WorldOfPadmanAdapter(Adapter):
                  "self.ammo_mag": "absent", "self.ammo_reserve": "authoritative",
                  "self.alive": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "derived", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "authoritative"},
+                 "actors.los": "authoritative", "events": "authoritative",
+                 **({"extra.items": "authoritative"} if fix_on(self._fix, "items") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,

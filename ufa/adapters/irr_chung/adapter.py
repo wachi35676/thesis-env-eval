@@ -27,6 +27,7 @@ from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, mak
 from ufa.contract import Action, make_event
 
 from ufa.adapters.irr_chung.hook import apply as hook_apply
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 
 PORTS = (40640, 40660)
 #: Three control steps take 8 game frames of 50 ms, which is exactly 400 ms.
@@ -72,6 +73,12 @@ MONSTER_REACH, MONSTER_REACH_Y = 290.0, 400.0
 #: Falling faster than this on the step before a hit means the fall can be the cause.
 #: Line 2096 hurts a landing at vy below -70 with the same flag a monster sets.
 FALL_RATE = 35.0
+#: Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+#: Adapter fixes group scale_estimate: the estimate, its source line and its plausibility
+#: check live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
+#: events. The only ranged weapon. ammo_mag is the HUD's gun2 pool and goes stale while a
+#: melee weapon is held (ADAPTER.md section 3), so it is null for any other weapon.
+RANGED_WEAPON = "gun2"
 
 
 def _memory_guard() -> None:
@@ -95,10 +102,12 @@ class IrrChungAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._carry = [0.0, 0.0]
         self._bugs: list[str] = []
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"connect_timeout": 240.0, "log_path": None, **(config or {})}
+        self._fix = enabled_groups(config)
         # ufa/bugs rollout (2026-11-09): "game_dir" points the adapter at a private build
         # (a copy of the hook working copy whose irr_chung.exe was rebuilt with fbc), and
         # "ufa_bugs" (cause ids) is delivered as the environment variable UFA_BUGS. With
@@ -258,13 +267,15 @@ class IrrChungAdapter(Adapter):
                  "self.fov_deg": "authoritative", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units",
+            units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=0.0, aspect=4 / 3, turn_deg={"slow": 7.8, "fast": 26.7},
             look=True, target_height=TARGET_HEIGHT,
             notes="Hidden window, virtual clock. reset relaunches the process. look is a "
                   "per frame joystick rate in whole degrees. See ADAPTER.md.")
         caps["fire_release"] = True     # one shot per key down
-        return caps
+        return apply_scale_estimate(mark_caps(caps, self._fix), "irr_chung", self._fix)
 
     # ------------------------------------------------------------------ conversion
     def _canon(self, r: dict[str, Any], events: list[dict[str, Any]]) -> dict[str, Any]:
@@ -286,7 +297,7 @@ class IrrChungAdapter(Adapter):
             "self": {"pos": [p[0], p[2], p[1]], "yaw_deg": 180.0 if yaw <= -180.0 else yaw,
                      "pitch_deg": pitch, "vel": vel, "hp": float(r["vie"]), "hp_max": HP_MAX,
                      "armor": None, "weapon": r["weap"] or None,
-                     "ammo_mag": r["mun"] if r["mun"] >= 0 else None, "ammo_reserve": None,
+                     "ammo_mag": self._ammo_mag(r), "ammo_reserve": None,
                      "alive": r["vie"] > 0, "crouched": False, "fov_deg": FOV_DEG},
             "actors": actors, "events": events,
             "episode": {"done": False, "reason": None},
@@ -294,6 +305,12 @@ class IrrChungAdapter(Adapter):
                       "message_boxes": r["msgs"], "engine_ms": r["et"],
                       "eye_height_now": EYE_ABOVE_POS, "eye_above_feet": EYE_ABOVE_FEET},
         }
+
+    def _ammo_mag(self, r: dict[str, Any]) -> int | None:
+        mag = r["mun"] if r["mun"] >= 0 else None
+        if fix_on(self._fix, "events") and r.get("weap") != RANGED_WEAPON:
+            return None             # the HUD pool is stale while a melee weapon is held
+        return mag
 
     def _events(self, r: dict[str, Any], action: Action) -> list[dict[str, Any]]:
         q, t, ev = self._prev, self._tick, []
@@ -319,7 +336,13 @@ class IrrChungAdapter(Adapter):
             ev.append(make_event("death", tick=t, source=src, target="self", detail=why))
             ev.append(make_event("respawn", tick=t, target="self", detail="in place, hp 100"))
         elif hurt < 0 or (r["mun"] > q["mun"] >= 0):
-            ev.append(make_event("pickup", tick=t, target="self", amount=max(-hurt, 0)))
+            if fix_on(self._fix, "events"):
+                # pickup kind from the counter that rose: vie is the potion, mun the gun2 pool
+                kind = "health" if hurt < 0 else "ammo"
+                ev.append(make_event("pickup", tick=t, target="self", amount=max(-hurt, 0),
+                                     detail={"kind": kind}))
+            else:
+                ev.append(make_event("pickup", tick=t, target="self", amount=max(-hurt, 0)))
         if r["modal"] > q["modal"]:
             ev.append(make_event("objective", tick=t, target="self", detail="chest of sight found"))
         dt = max(0.001, (r["et"] - q["et"]) / 50.0)        # in game frames

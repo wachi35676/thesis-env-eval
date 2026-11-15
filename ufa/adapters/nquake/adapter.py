@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, make_capabilities, run_wsl,
                       win_to_wsl_path)
 from ufa.contract import (ACTION_FIELDS, MOVE_BACK, MOVE_FORWARD, MOVE_LEFT, MOVE_RIGHT, PITCH_DEG,
@@ -67,10 +68,12 @@ class NQuakeAdapter(Adapter):
         self.last: dict[str, Any] | None = None
         self.xvfb: Xvfb | None = None
         self.work = str(Path(__file__).resolve().parent)
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
 
     # -- lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.cfg = dict(config or {})
+        self._fix = enabled_groups(config)
         self.seed = seed
         # Injected-bug builds (ufa/adapters/nquake/bugs, rollout 2026-11-08): config "data_root" (a WSL
         # path) selects a build's own data directory, and "ufa_bugs" is the UFA_BUGS guard list,
@@ -202,7 +205,10 @@ class NQuakeAdapter(Adapter):
             o["episode"] = {"done": True, "reason": r["reason"]}
         o["extra"] = {"map": r["map"], "agent_name": r.get("name", ""), "eye_height_now": float(s["eye"]), "frags": s["frags"],
                       "ammo": {k: s[k] for k in ("shells", "nails", "rockets", "cells")},
-                      **({"items": self.item_rows(r), "item_bits": s["items"]} if il else {"items": s["items"]}),
+                      # adapter fix "events" (coach review nquake F6, second half): without the item
+                      # list the player's item bit field goes to extra.item_bits, never extra.items
+                      **({"items": self.item_rows(r), "item_bits": s["items"]} if il else
+                         {"item_bits": s["items"]} if fix_on(self._fix, "events") else {"items": s["items"]}),
                       "armor_type": s["armortype"], "on_ground": bool(s["ground"]),
                       "water_level": s["water"], "actor_frags": {a["id"]: a["frags"] for a in r["actors"]}}
         self.last = o
@@ -220,6 +226,9 @@ class NQuakeAdapter(Adapter):
                 for x in r.get("it") or [] if isinstance(x, dict)]
 
     def capabilities(self) -> dict[str, Any]:
+        return mark_caps(self._capabilities(), self._fix)
+
+    def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(
             tier="T1", engine=self.engine,
             actions={k: k in SUPPORTED for k in ACTION_FIELDS},

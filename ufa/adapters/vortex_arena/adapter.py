@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, validate_obs
 
@@ -28,6 +29,13 @@ PORT_BLOCK = (41380, 41399)
 TICRATE = 72.0
 STEP_TICKS = 9.6      # 133.3 ms of game time at 72 Hz; steps alternate 9 and 10 ticks
 LOG_DIR = Path(r"D:\fps-slr\adapters\work\R15601\logs")
+#: adapter_fixes group scale. The game's own source converts Quake units to metres with
+#: 0.0254 everywhere it does so (game/client/DamageTextLayer.cs "Coords inch to metre is the
+#: engine-wide 0.0254", game/hud/PhysicsPanel.cs speed unit 2 = 0.0254 m/s per qu/s).
+QU_PER_M = 1.0 / 0.0254
+#: Set True once hook/NetGame.Ufa.cs sends ``extra.ufa_items`` (queued hook change). Until
+#: then the items group publishes a list only when the field is present and never claims it.
+HOOK_SENDS_ITEMS = False
 EXE_NAME = "VortexArena.exe"
 
 
@@ -45,9 +53,11 @@ class VortexArenaAdapter(Adapter):
         self._steps = 0
         self.config: dict[str, Any] = {}
         self._resets = 0
+        self._fix: frozenset[str] = frozenset()   # adapter_fixes groups, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self.config = {"map": "stormkeep", "gametype": "dm", "bots": 4, "skill": None,
                        "connect_timeout": 240.0, "max_steps": 0, "log_path": None,
                        "debug_validate": False, "extra_args": [], "window": False,
@@ -159,7 +169,7 @@ class VortexArenaAdapter(Adapter):
         self._proc = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "use"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative", "self.pitch_deg": "authoritative",
@@ -176,6 +186,15 @@ class VortexArenaAdapter(Adapter):
                    "Listen server in the same process with N HavocBot bots, DM on stormkeep by default. "
                    "Lockstep via --fixed-fps 72, 9.6 ticks per control step. Units are Quake units. "
                    "fov_deg is the vertical fov derived from the cvar fov (horizontal) at an assumed 16:9."))
+        if fix_on(self._fix, "scale"):
+            caps["units_per_m"] = QU_PER_M          # 1 qu = 0.0254 m, the game's own constant
+        if fix_on(self._fix, "events"):
+            # the hook already sends next_weapon as impulse 10 (NetGame.Ufa.cs line 227) and
+            # the census random arm switched weapon on those presses: declared, not added
+            caps["actions"]["next_weapon"] = True
+        if fix_on(self._fix, "items") and HOOK_SENDS_ITEMS:
+            caps["obs"]["extra.items"] = "authoritative"
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ canonical
     def _to_canonical(self, raw: dict[str, Any], reset: bool = False) -> dict[str, Any]:
@@ -187,8 +206,13 @@ class VortexArenaAdapter(Adapter):
         if reset:
             events.append(make_event("round_start", tick, detail={"map": ex.get("map")}))
         for e in raw["events"]:
+            det = e.get("detail")
+            if fix_on(self._fix, "events"):
+                det = friendly_detail(det)
             events.append(make_event(e["type"], tick, source=e.get("source"), target=e.get("target"),
-                                     amount=float(e.get("amount") or 0.0), detail=e.get("detail")))
+                                     amount=float(e.get("amount") or 0.0), detail=det))
+        if fix_on(self._fix, "items") and isinstance(ex.get("ufa_items"), list):
+            ex["items"] = items_from_hook(ex["ufa_items"])
         done = bool(raw["episode"]["done"])
         reason = raw["episode"]["reason"]
         mx = int(self.config.get("max_steps") or 0)
@@ -234,6 +258,31 @@ class VortexArenaAdapter(Adapter):
             self.launch(1, cfg)
             self.reset(1)
         return ok
+
+
+def friendly_detail(det: Any) -> Any:
+    """adapter_fixes group events: the hook marks team damage and team kills with a detail
+    STRING starting ``friendly_fire`` (NetGame.Ufa.cs lines 83, 84 and 106). The meter and the
+    rewards read ``detail.friendly`` from a dict, so such a detail becomes
+    ``{"friendly": True, "death_type": ..., "hook_detail": original}``. Every other
+    detail is returned unchanged."""
+    if isinstance(det, str) and det.startswith("friendly_fire"):
+        return {"friendly": True, "death_type": det.split(":", 1)[1] if ":" in det else "",
+                "hook_detail": det}
+    return det
+
+
+def items_from_hook(rows: list[Any]) -> list[dict[str, Any]]:
+    """adapter_fixes group items: consumer for the queued hook field ``extra.ufa_items``, rows
+    ``{id, kind, pos, available, respawn_s}`` with ``pos`` already in Quake axes, which are the
+    canonical frame. Inactive until the hook is rebuilt with the field."""
+    out = []
+    for r in rows:
+        if isinstance(r, dict) and isinstance(r.get("pos"), (list, tuple)) and len(r["pos"]) == 3:
+            rs = r.get("respawn_s")
+            out.append(item_row(r.get("id"), str(r.get("kind")), r["pos"], r.get("available"),
+                                respawn_s=rs if isinstance(rs, (int, float)) else None))
+    return out
 
 
 def _aim_action(o: dict[str, Any]) -> Action:

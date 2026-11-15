@@ -34,6 +34,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
@@ -47,6 +48,8 @@ EDGE_CANDIDATES = [
 FPS = 60.0
 STAND_EYE = 2.0
 HP_MAX = 20.0
+#: Adapter fixes group scale_estimate: the estimate, its source line and its plausibility
+#: check live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
 START_CHECK_GRACE_S = 2.0   # wall clock wait for a late level root before a load counts as bad
 MAX_RELAUNCHES = 3         # Edge relaunches per reset before reset gives up
 
@@ -222,12 +225,14 @@ class TheasisAdapter(Adapter):
         self.recoveries: list[dict[str, Any]] = []
         self.last_reset_check: dict[str, Any] | None = None
         self._load_log: list[dict[str, Any]] = []   # every page load: start check result (diagnosis)
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "width": 1280, "height": 720,
                        "boot_timeout": 180.0, "log_path": None, "src_root": None, "ufa_bugs": [],
                        **(config or {})}
+        self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
         self._manifest = apply_hook.apply()
         # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
         # working copy (its dist/ folder; assets still come read only from the pristine tree)
@@ -463,7 +468,9 @@ class TheasisAdapter(Adapter):
                  "self.fov_deg": "authoritative", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units",
+            units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=STAND_EYE, look=True, target_height=0.0,
             aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
             notes=("Browser game in headless Edge, patched bundle plus a JS hook. No jump, crouch, reload "
@@ -473,7 +480,7 @@ class TheasisAdapter(Adapter):
                    "listed every step with the game's own occlusion test. Health never ends the game, so "
                    "the adapter ends the episode at health <= 0. Every reset reloads the page."))
         caps["fire_release"] = True    # the game fires from pointer-down only, once per press, every weapon
-        return caps
+        return apply_scale_estimate(mark_caps(caps, self._fix), "theasis", self._fix)
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:

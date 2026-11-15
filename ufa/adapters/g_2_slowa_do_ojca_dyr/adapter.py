@@ -15,6 +15,7 @@ from typing import Any, Mapping
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import Action, make_event
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 
 PORT_BLOCK = (40000, 40020)
 DISPLAY = 300
@@ -26,8 +27,56 @@ FOV_DEG = 45.0              # MathHelper.PiOver4 in ComponentPlay.Update
 HP_MAX = 5.0                # HumanPlayer constructor
 ASPECT = 640.0 / 360.0
 TARGET_HEIGHT = -0.21       # bounding-sphere centre of both enemy models (hunter, thief), measured; ADAPTER.md section 8
+#: Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+#: Adapter fixes group scale_estimate: the estimate, its source line and its plausibility
+#: check live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
+EYE_ABOVE_FLOOR = 0.5
+EYE_NOW = 0.0               # extra.eye_height_now: the camera sits exactly at Player.x, y, z
+#: aim_target (waits for SYNTHESIS question 8). The game's shot is a 2D line test in the
+#: floor plane (getPlayerShotedBy), so pitch can neither hit nor miss. With the target point
+#: at the eye's own height the macro's pitch error is zero and the 3 degree trigger test is
+#: decided by yaw alone, which is what decides a hit. Today -0.21 puts the pitch error over
+#: 3 degrees for every target nearer than 4 units.
+TARGET_HEIGHT_AIM_FIX = 0.0
+# Handicap repair 2026-11-15 (student answer to follow up question 1, option A: the bSerene
+# repair in both games), launch config key "aim_eye_level", OFF by default. The aim macro
+# (ufa/aim.py) decides the trigger on hypot(yaw error, pitch error) from the eye to actor pos +
+# target_height. The eye is self.pos (extra.eye_height_now 0.0), so target_height -0.21 puts the
+# aim point 0.21 below the eye and the pitch error from a level view is atan(0.21 / d), over the
+# 3 degree tolerance at every horizontal distance under 4.007 units. The game's shot
+# (ComponentPlay.getPlayerShotedBy) is a line test in the floor plane, x and y only, so that
+# pitch error can never decide a hit. The view can pitch here, unlike bSerene, so the error
+# goes once the macro has pitched onto the low point, but it refuses the first check of every
+# engagement that starts from a level or otherwise mismatched view (the view starts level, and
+# the coach levels it beyond 10 degrees), and whenever the low point moves more than the
+# tolerance between steps, which happens only very close in.
+# With the key on, every enemy actor publishes the contract's optional per actor key
+# aim_height = eye z minus the actor's pos z, so the aim point is level with the eye on every
+# step (also across floors of different block height) and the trigger is decided by yaw, as the
+# game's own hit test is. target_height in the capabilities is left alone, so the human-like
+# layer's view test point does not change. Same repair as ufa/adapters/bserene_alifegames.
+AIM_EYE_LEVEL_KEY = "aim_eye_level"
+_SWITCH_TRUE = {"1", "true", "on", "yes"}
+_SWITCH_FALSE = {"0", "false", "off", "no", ""}
 AREAS = {1: "data/level1.xml", 2: "data/levelOpen.xml", 3: "data/levelCross.xml",
          4: "data/levelLab.xml"}   # the game's data.db table `areas`
+
+
+def parse_eye_level(config: Mapping[str, Any] | None) -> bool:
+    """The aim_eye_level switch from a launch config. Absent means off (Rounds 0 and 1)."""
+    v = (config or {}).get(AIM_EYE_LEVEL_KEY)
+    if v is None:
+        return False
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)) and v in (0, 1):
+        return bool(v)
+    st = str(v).strip().lower()
+    if st in _SWITCH_TRUE:
+        return True
+    if st in _SWITCH_FALSE:
+        return False
+    raise ValueError(f"{AIM_EYE_LEVEL_KEY}: expected a boolean switch, got {v!r}")
 
 
 def wrap180(d: float) -> float:
@@ -46,12 +95,16 @@ class TwoSlowaAdapter(Adapter):
         self._prev_pos: list[float] | None = None
         self._prev_ticks = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
+        self._eye_level = False             # handicap repair 2026-11-15, off = Rounds 0 and 1
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"mode": "survival", "area": 1, "arcade_level": 1,
                        "connect_timeout": 90.0, "log_path": None, "work_run": RUN_DIR, "ufa_bugs": [],
                        **(config or {})}
+        self._fix = enabled_groups(config)
+        self._eye_level = parse_eye_level(config)
         self._ensure_build()
         self._stop_own_display()
         self._procs = ProcessGroup(label=self.name)
@@ -143,15 +196,23 @@ class TwoSlowaAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "authoritative",
                  "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units",
+            units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=0.0, aspect=ASPECT, turn_deg={"slow": 9.167, "fast": 27.5},
-            look=True, target_height=TARGET_HEIGHT,
+            look=True,
+            target_height=(TARGET_HEIGHT_AIM_FIX if fix_on(self._fix, "aim_target") else TARGET_HEIGHT),
             notes="Rebuilt from GPL source against FNA on Mono, real content files, on Xvfb. "
                   "No jump, crouch, reload, use, weapon switch or ammo exist in the game. "
                   "The shot test ignores pitch: it is a 2D line test. look is applied as a rate, "
                   "1/8 of the step's delta on each of the 8 ticks, where the game adds its mouse delta.")
         caps["fire_release"] = True     # the handgun fires once per press, on the press edge
-        return caps
+        if self._eye_level:
+            caps[AIM_EYE_LEVEL_KEY] = {
+                "on": True, "version": "g2-aim-eye-level-2026-11-15",
+                "basis": "two dimensional shot test (ComponentPlay.getPlayerShotedBy, x and y only), "
+                         "so enemy actors publish aim_height = eye z - pos z; same repair as bserene_alifegames"}
+        return apply_scale_estimate(mark_caps(caps, self._fix), "g_2_slowa_do_ojca_dyr", self._fix)
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._ch is None:
@@ -181,6 +242,11 @@ class TwoSlowaAdapter(Adapter):
                    "hp": float(hp), "alive": hp > 0, "hostile": True, "los": bool(los),
                    "type": typ, "yaw_deg": wrap180(90.0 - math.degrees(ayaw))}
                   for i, typ, ax, ay, az, ayaw, hp, los in raw["actors"]]
+        if self._eye_level:
+            eye_z = z + EYE_NOW             # what ufa/aim.py AimMacro.eye() computes here
+            for a in actors:
+                if a["hostile"]:
+                    a["aim_height"] = eye_z - a["pos"][2]
         events = [make_event(t, tk, "self" if s == 0 else (None if s < 0 else s),
                              "self" if tg == 0 and t != "objective" else (None if tg < 0 else tg),
                              a, d)
@@ -194,7 +260,7 @@ class TwoSlowaAdapter(Adapter):
                      "alive": life > 0, "crouched": None, "fov_deg": FOV_DEG},
             "actors": actors, "events": events,
             "episode": {"done": bool(raw["ended"]), "reason": raw["reason"] or None},
-            "extra": {"eye_height_now": 0.0, "score": score, "map": raw["map"],
+            "extra": {"eye_height_now": EYE_NOW, "score": score, "map": raw["map"],
                       "gifts": [{"pos": g[:3], "owner": None if g[3] < 0 else g[3]}
                                 for g in raw["gifts"]]},
         }

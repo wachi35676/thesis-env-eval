@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, win_to_wsl_path)
 from ufa.contract import Action, make_event, wrap_deg
@@ -46,6 +47,32 @@ NEXT_WEAPON_IMPULSE = 10
 #: Quake items bit -> weapon name (QuakeC defs.qc IT_*)
 WEAPONS = {1: "shotgun", 2: "super_shotgun", 4: "nailgun", 8: "super_nailgun",
            16: "grenade_launcher", 32: "rocket_launcher", 64: "lightning", 4096: "axe"}
+#: the hook's ammo array order (shells, nails, rockets, cells), defs.qc ammo_* fields
+AMMO_NAMES = ("shells", "nails", "rockets", "cells")
+#: IT_SHELLS..IT_CELLS name only the current weapon's ammo type (the hook masks them too)
+AMMO_TYPE_BITS = 0xF00
+#: IT_ARMOR1..IT_ARMOR3 and IT_SUPERHEALTH (defs.qc), named by the armor and health rows
+ARMOR_HEALTH_BITS = 8192 | 16384 | 32768 | 65536
+
+
+def pickup_kinds(prev: Mapping[str, Any] | None, now: Mapping[str, Any] | None) -> list[str]:
+    """adapter fix "events": what a pickup event was, from the step's change in the player
+    fields the hook already sends (items bits, the ammo array, health, armor). The hook names
+    no kind (its detail is null). Plain words derived from defs.qc names, in a fixed order."""
+    if not prev or not now:
+        return []
+    gained = int(now.get("items") or 0) & ~int(prev.get("items") or 0) & ~AMMO_TYPE_BITS
+    kinds = ["weapon_" + name for bit, name in sorted(WEAPONS.items()) if gained & bit]
+    if float(now.get("armor") or 0) > float(prev.get("armor") or 0):
+        kinds.append("armor")
+    if float(now.get("health") or 0) > float(prev.get("health") or 0):
+        kinds.append("health")
+    for name, a, b in zip(AMMO_NAMES, prev.get("ammo") or [], now.get("ammo") or []):
+        if float(b) > float(a):
+            kinds.append("ammo_" + name)
+    if gained & ~sum(WEAPONS) & ~ARMOR_HEALTH_BITS:
+        kinds.append("item")
+    return kinds
 
 #: console commands sent once after launch, each with a reason
 SETUP = [
@@ -91,11 +118,14 @@ class LibreQuakeAdapter(Adapter):
         self._sv_prev: float | None = None        # last sv.time seen, the game's own clock
         self._game_s = 0.0                        # sv.time run since the reset, across restarts
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
+        self._fx_prev: dict[str, Any] | None = None   # the last raw player fields, for pickup kinds
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"map": "lq_e0m6", "skill": 1, "warm_frames": 30, "max_steps": 0,
                        "connect_timeout": 90.0, "render": False, **(config or {})}
+        self._fix = enabled_groups(config)
         if not BINARY.exists():
             raise RuntimeError(f"hooked binary missing: run python ufa/adapters/librequake/hook/apply.py apply ({BINARY})")
         for _ in range(10):                       # memory guard (brief): >= 6 GB, never < 4 GB
@@ -154,6 +184,7 @@ class LibreQuakeAdapter(Adapter):
         self._last_self = None
         self._sv_prev = None
         self._game_s = 0.0
+        self._fx_prev = None
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, None, "self", None,
                                            {"map": raw.get("map"), "seed": int(seed)}))
@@ -193,6 +224,9 @@ class LibreQuakeAdapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
+        return mark_caps(self._capabilities(), self._fix)
+
+    def _capabilities(self) -> dict[str, Any]:
         A = "authoritative"
         return make_capabilities(
             tier=self.tier, engine=self.engine,
@@ -283,6 +317,17 @@ class LibreQuakeAdapter(Adapter):
         events = [make_event(e["type"], int(e.get("tick", frame)), e.get("source"),
                              e.get("target"), e.get("amount"), e.get("detail"))
                   for e in raw.get("events", [])]
+        if fix_on(self._fix, "events"):
+            # adapter fix "events" (coach review librequake note 4): the hook names a pickup only
+            # by its new item bits ("items_0" for ammo and health). The kind is derived from the
+            # step's change in the player fields the hook already sends, the hook's text kept.
+            for ev in events:
+                if ev["type"] == "pickup" and (ev["detail"] is None or isinstance(ev["detail"], str)):
+                    kinds = pickup_kinds(self._fx_prev, s)
+                    ev["detail"] = {"kind": kinds[0] if kinds else None, "kinds": kinds,
+                                    "derived": "step_delta", "hook": ev["detail"]}
+        if s is not None:
+            self._fx_prev = s
         cm = raw.get("map")
         reason = None
         if raw.get("intermission"):
@@ -297,7 +342,10 @@ class LibreQuakeAdapter(Adapter):
             "extra": {"map": cm, "sv_time": raw.get("sv_time"),
                       "killed_monsters": counts[0], "total_monsters": counts[1],
                       "found_secrets": counts[2], "total_secrets": counts[3],
-                      "items": None if s is None else s.get("items"),
+                      # adapter fix "events" (coach review librequake F3, second half): the player's
+                      # item bit field leaves the contract 1.3 key extra.items for extra.item_bits
+                      **({"item_bits": None if s is None else s.get("items")} if fix_on(self._fix, "events")
+                         else {"items": None if s is None else s.get("items")}),
                       "ammo": None if s is None else s.get("ammo"),
                       "view_ofs": None if s is None else s.get("view_ofs"),
                       "eye_height_now": None if s is None else float(s["view_ofs"]),

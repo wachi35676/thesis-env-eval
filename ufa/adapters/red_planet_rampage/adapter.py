@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, wrap_deg
 
@@ -28,6 +29,9 @@ EYE_HEIGHT = 1.837        # measured: camera above self.pos standing; extra.eye_
 TARGET_HEIGHT = 1.219     # measured: AiAimSpot is 1.2186 above the bot transform (feet), after 6 steps
 MEMGUARD = r"D:\fps-slr\adapters\memguard.ps1"
 MAPS = ("CraterTown", "ThePit", "GrandCanyon", "MagmaVents")
+#: Set True once hook/UfaHook.cs sends ``extra.ufa_items`` (queued hook change). Until then
+#: the items group publishes a list only when the field is present and never claims it.
+HOOK_SENDS_ITEMS = False
 
 
 def _load_apply() -> Any:
@@ -44,6 +48,18 @@ def _memory_guard() -> None:
         raise RuntimeError(f"memory guard: {r.stdout.strip()}")
 
 
+def unity_items(rows: list[Any]) -> list[dict[str, Any]]:
+    """adapter_fixes group items: consumer for the queued hook field ``extra.ufa_items``, rows
+    ``{id, kind, pos, available}`` with ``pos`` in Unity (x, y-up, z), converted to the
+    canonical (x, z, y). Inactive until the hook is rebuilt with the field."""
+    out = []
+    for r in rows:
+        if isinstance(r, dict) and isinstance(r.get("pos"), (list, tuple)) and len(r["pos"]) == 3:
+            u = r["pos"]
+            out.append(item_row(r.get("id"), str(r.get("kind")), [u[0], u[2], u[1]], r.get("available")))
+    return out
+
+
 class RedPlanetRampageAdapter(Adapter):
     name = "red_planet_rampage"
     tier = "T1"
@@ -56,9 +72,11 @@ class RedPlanetRampageAdapter(Adapter):
         self._fresh = False
         self._used = False
         self._cfg: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter_fixes groups, empty = census behaviour
 
     # ---------------------------------------------------------------- lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         cfg = dict(config or {})
         self._cfg = cfg
         self._fresh = bool(cfg.get("fresh_process", False))
@@ -162,6 +180,8 @@ class RedPlanetRampageAdapter(Adapter):
         events = [make_event(e["type"], e["tick"], e["source"], e["target"], e["amount"], e["detail"])
                   for e in raw["events"]]
         extra = dict(raw["extra"], map=self._map, eye=v(raw["eye"]), magazine=raw["mag"])
+        if fix_on(self._fix, "items") and isinstance(extra.get("ufa_items"), list):
+            extra["items"] = unity_items(extra["ufa_items"])
         return {"tick": int(raw["tick"]), "game_time_s": float(raw["time"]), "self": me, "actors": actors,
                 "events": events, "episode": {"done": bool(raw["done"]), "reason": raw["reason"]},
                 "extra": extra}
@@ -185,7 +205,13 @@ class RedPlanetRampageAdapter(Adapter):
                    "In-process resets are not deterministic past about 45 steps; config "
                    "fresh_process true relaunches per reset and repeats a run to 0.1 units."))
         caps["fire_release"] = True       # semi-automatic: a held trigger fires once (measured)
-        return caps
+        if fix_on(self._fix, "scale"):
+            # Unity's documented unit is one metre (the coach already assumed 1 for None, so
+            # this only states the scale, it changes no number)
+            caps["units_per_m"] = 1.0
+        if fix_on(self._fix, "items") and HOOK_SENDS_ITEMS:
+            caps["obs"]["extra.items"] = "authoritative"
+        return mark_caps(caps, self._fix)
 
 
 ADAPTER_CLASS = RedPlanetRampageAdapter

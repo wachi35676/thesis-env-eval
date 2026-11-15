@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import STEP_S, Action, make_event
@@ -41,6 +42,8 @@ KINDS = ("grunt", "knight")
 TURN = {0: 0.0, 1: 9.2, 2: -9.2, 3: 27.5, 4: -27.5}
 PITCH = {0: 0.0, 1: 9.2, 2: -9.2}
 SHIPPED_MAPS = ("ARENA", "bridge", "example0", "just a jump", "parkour0", "test_bum")
+# Adapter fixes group scale_estimate: the estimate, its source line and its plausibility check
+# live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
 
 
 def to_can(v: list[float]) -> list[float]:
@@ -60,9 +63,11 @@ class DungeonOfQuakeAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._map = "ARENA"
         self._tp0 = 0.0
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self.config = {"map": "ARENA", "connect_timeout": 120.0, "max_steps": 0,
                        "width": 640, "height": 360, "draw": False, **(config or {})}
         self._map = str(self.config["map"])
@@ -150,7 +155,7 @@ class DungeonOfQuakeAdapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "next_weapon"],
             obs={"self.pos": "authoritative", "self.vel": "authoritative",
@@ -160,7 +165,8 @@ class DungeonOfQuakeAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "authoritative",
                  "events": "derived"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units", units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=float(self.config.get("width", 640)) /
             float(self.config.get("height", 360)),
             look=True, target_height=TARGET_HEIGHT,
@@ -168,6 +174,9 @@ class DungeonOfQuakeAdapter(Adapter):
                   "Lockstep: 8 frames of 1/60 s on a virtual clock. No crouch, reload or use in "
                   "the game. Only the player damages enemies. Events are derived frame by frame "
                   "from game state inside the hook.")
+        caps = mark_caps(caps, self._fix)
+        caps = apply_scale_estimate(caps, "dungeon_of_quake", self._fix)
+        return caps
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         """Draw one frame, grab it from the virtual display, then put the simulation back."""
@@ -215,6 +224,14 @@ class DungeonOfQuakeAdapter(Adapter):
             src = "self" if e["s"] == "player" else e["s"]
             tgt = "self" if e["g"] == "player" else (e["g"] or None)
             events.append(make_event(e["t"], e["tick"], src, tgt, e["a"], e["d"] or None))
+        if fix_on(self._fix, "events") and alive and any(
+                e["type"] == "death" and e["target"] == "self" for e in events):
+            # Adapter fixes 2026-11-14, group events (SYNTHESIS A6): the game runs world_reset
+            # in the frame after health reaches zero (player.odin 80 to 81, 368 to 371), so a
+            # death inside the step's 8 frames is gone by the end of the step and hp > 0 again.
+            # The hook's own death event (ufahk.c line 261) is the authority: report the body
+            # dead on that observation, so the documented done on death rule applies.
+            alive = False
         fin = bool(r["fin"])
         done, reason = False, None
         if fin:

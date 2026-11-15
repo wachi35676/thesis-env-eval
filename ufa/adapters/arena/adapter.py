@@ -27,6 +27,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, validate_obs
 
@@ -61,12 +62,15 @@ class ArenaAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"mode": "ffa", "bots": 5, "difficulty": "normal", "map": None,
                        "primary": "rifle", "max_steps": 0, "connect_timeout": 30.0,
                        "memory_guard": True, **(config or {})}
+        # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+        self._fix = enabled_groups(config)
         if self.config["memory_guard"]:
             # Brief rule: never start below 4 GB free; wait while under 6 GB.
             for _ in range(30):
@@ -88,6 +92,11 @@ class ArenaAdapter(Adapter):
         argv = [NODE, str(HOOK), "--work", str(work), "--port", str(port), "--idle-timeout", "60"]
         if self.config.get("bugs_obs"):
             argv += ["--bugs-obs", "1"]
+        elif fix_on(self._fix, "items"):
+            # items fix: the health pack list exists only on the hook's own observation only
+            # bugs-obs path (extra.ufa_x.items). No hook edit; _fix_items strips the other
+            # bugs-obs additions again, so only extra.items is new.
+            argv += ["--bugs-obs", "1"]
         env = None
         if self.config.get("ufa_bugs") is not None:
             env = {"UFA_BUGS": ",".join(str(x) for x in self.config["ufa_bugs"])}
@@ -104,6 +113,8 @@ class ArenaAdapter(Adapter):
         self._last = self._call({"cmd": "reset", "seed": int(seed), "config": game_cfg})
         if self.config.get("bugs_obs"):
             self._last = self._bugs_obs(self._last)
+        elif self._fix:
+            self._last = self._apply_fixes(self._last)
         return self._last
 
     @staticmethod
@@ -119,10 +130,40 @@ class ArenaAdapter(Adapter):
         ex["items"] = list((ex.get("ufa_x") or {}).get("items") or [])
         return obs
 
+    def _apply_fixes(self, obs: dict[str, Any]) -> dict[str, Any]:
+        """Adapter fixes of 2026-11-14 when ``bugs_obs`` is off (with ``bugs_obs`` on the
+        old path already publishes both keys). ``items``: the health packs from the room's own
+        pickup state (``extra.ufa_x.items``, sent because the items fix starts the hook with
+        ``--bugs-obs 1``), every other bugs-obs addition removed again. ``events``:
+        ``extra.reload_active`` from the shipped isReloading the hook always sends
+        (``extra.reloading``), and ``source`` "self" on the agent's own pickup event, which the
+        hook leaves null on its default path (the coach's pickup rule needs it)."""
+        ex = obs["extra"]
+        if fix_on(self._fix, "items"):
+            ux = ex.pop("ufa_x", None) or {}
+            ex["items"] = list(ux.get("items") or [])
+            for e in obs.get("events") or []:
+                d = e.get("detail")
+                if e.get("type") == "hit" and isinstance(d, dict):
+                    d.pop("hp_before", None)
+                    d.pop("hp_after", None)
+                elif e.get("type") == "pickup":
+                    e["source"] = None
+                    if isinstance(d, dict):
+                        d.pop("item_id", None)
+        if fix_on(self._fix, "events"):
+            ex["reload_active"] = bool(ex.get("reloading"))
+            for e in obs.get("events") or []:
+                if e.get("type") == "pickup" and e.get("target") == "self" and e.get("source") is None:
+                    e["source"] = "self"
+        return obs
+
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         obs = self._call({"cmd": "step", "action": action.to_dict()})
         if self.config.get("bugs_obs"):
             obs = self._bugs_obs(obs)
+        elif self._fix:
+            obs = self._apply_fixes(obs)
         self._steps += 1
         cap = int(self.config.get("max_steps") or 0)
         if cap and self._steps >= cap and not obs["episode"]["done"]:
@@ -146,7 +187,10 @@ class ArenaAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        fixed = {} if self.config.get("bugs_obs") else {
+            **({"extra.items": "authoritative"} if fix_on(self._fix, "items") else {}),
+            **({"extra.reload_active": "authoritative"} if fix_on(self._fix, "events") else {})}
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -156,7 +200,8 @@ class ArenaAdapter(Adapter):
                  "self.fov_deg": "authoritative", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "authoritative",
                  **({"extra.score": "authoritative", "extra.reload_active": "authoritative",
-                     "extra.items": "authoritative"} if self.config.get("bugs_obs") else {})},
+                     "extra.items": "authoritative"} if self.config.get("bugs_obs") else {}),
+                 **fixed},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=1.65, aspect=16 / 9, look=True, target_height=0.99,
@@ -166,6 +211,7 @@ class ArenaAdapter(Adapter):
                    "Sprint and aim-down-sights are game inputs outside the contract and stay off. "
                    "Reserve ammo is infinite by design (ammo_reserve null). fov_deg is the "
                    "shipped default vertical FOV 80 (settings.fov)."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:

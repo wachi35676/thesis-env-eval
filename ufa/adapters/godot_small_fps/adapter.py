@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, win_to_wsl_path)
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, validate_obs, wrap_deg
@@ -44,6 +45,12 @@ def _sync_file(src: Path, dst: Path) -> None:
     """Copy ``src`` to ``dst`` when the bytes differ (hook files in a bug tool game copy)."""
     if not dst.exists() or dst.read_bytes() != src.read_bytes():
         dst.write_bytes(src.read_bytes())
+
+
+def items_from_healthpacks(packs: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """adapter_fixes group items: ``extra.items`` rows from the hook's ``healthpacks`` list.
+    HealthPack.gd frees the node when it is used, so every listed pack is available."""
+    return [item_row(h["name"], "HealthPack", _c(h["pos"]), True) for h in (packs or [])]
 
 
 def _c(v: list[float]) -> list[float]:
@@ -69,9 +76,11 @@ class GodotSmallFpsAdapter(Adapter):
         self.config: dict[str, Any] = {}
         self.armed: list[str] = []
         self._game_dir: Path | None = None
+        self._fix: frozenset[str] = frozenset()   # adapter_fixes groups, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self._cfg_in = dict(config or {})
         self._resets = 0
         self.config = {"render": False, "fresh_reset": True, "max_steps": 0, "connect_timeout": 90.0,
@@ -216,7 +225,9 @@ class GodotSmallFpsAdapter(Adapter):
                    "being knocked over (tilt > 40 deg), so actor hp is 1/0. Robots time their "
                    "darts on the engine physics clock (guarded patch, UFA_VCLOCK=1); shipped code uses the wall clock. Deterministic because reset relaunches the process (fresh_reset). No respawn: death ends the episode."))
         caps["fire_release"] = True   # one ball per press edge (Player.gd is_action_just_pressed)
-        return caps
+        if fix_on(self._fix, "items"):
+            caps["obs"]["extra.items"] = "authoritative"   # hook healthpacks (TheMap/Props/HealthPacks)
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
@@ -328,6 +339,8 @@ class GodotSmallFpsAdapter(Adapter):
                       "balls_live": raw.get("balls_live"),
                       "physics_frames": raw.get("physics_frames")},
         }
+        if fix_on(self._fix, "items"):
+            obs["extra"]["items"] = items_from_healthpacks(raw.get("healthpacks"))
         if "ufa_x" in raw:
             # obsx (bug tools only): read-only game state from hook/ufa_hook_obsx.gd
             obs["extra"]["gsf"] = raw["ufa_x"]

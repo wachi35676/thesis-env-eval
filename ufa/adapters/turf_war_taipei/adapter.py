@@ -38,6 +38,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
@@ -185,6 +186,24 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
 
 
 
+def _fix_friendly(e: dict[str, Any]) -> dict[str, Any]:
+    """Adapter fix group ``events`` (coach review 2026-11-14, I7). The hook marks the agent's own
+    hits and kills on a team mate with source ``friendly`` (and ``detail.friendly_fire`` or
+    ``detail.team_kill``), while the meter and the training reward read ``detail.friendly`` on a
+    kill whose source is ``self``. A team kill is restated as source ``self`` with
+    ``detail.friendly`` True, so it is counted as a friendly kill and never as a kill. Hits and
+    damage keep their source (the meter's own hit and damage counts stay unchanged) and gain
+    ``detail.friendly``. Damage taken from a team mate is not touched."""
+    d = e.get("detail")
+    if e.get("source") != "friendly" or e.get("type") not in ("kill", "hit", "damage_dealt") \
+            or not isinstance(d, dict):
+        return e
+    out = {**e, "detail": {**d, "friendly": True}}
+    if out["type"] == "kill":
+        out["source"] = "self"
+    return out
+
+
 # =================================================================== adapter
 
 class TurfWarTaipeiAdapter(Adapter):
@@ -201,12 +220,14 @@ class TurfWarTaipeiAdapter(Adapter):
         self._steps = 0
         self._profile: Path | None = None
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "width": 1280, "height": 720, "boot_timeout": 240.0, "deploy_attempts": 4,
                        "size": "squad", "map": None, "log_path": None, "src_root": None, "hook_path": None,
                        "ufa_bugs": [], "ammo_source": "client", **(config or {})}
+        self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
         apply_hook.apply()
         # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private built copy (its
         # dist-ufa folder or the folder itself) instead of the default working copy, which the bug
@@ -352,7 +373,7 @@ class TurfWarTaipeiAdapter(Adapter):
             self._profile = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -373,6 +394,7 @@ class TurfWarTaipeiAdapter(Adapter):
                    "damage and hazards marked in detail. Eye height is reported live in extra.eye_height_now. "
                    "Aim down sights is not an action. All other soldiers are listed every step (los marks the "
                    "visible ones)."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:
@@ -399,6 +421,8 @@ class TurfWarTaipeiAdapter(Adapter):
                 continue
             events.append(make_event(ev["type"], fr, ev.get("source"), ev.get("target"),
                                      None if ev.get("amount") is None else float(ev["amount"]), ev.get("detail")))
+        if fix_on(self._fix, "events"):
+            events = [_fix_friendly(e) for e in events]
         srv = raw.get("srv") if isinstance(raw.get("srv"), dict) else None
         if self.config.get("ammo_source") == "server" and srv is not None:
             mag, res, reloading = srv["ammo"], srv["reserve"], bool(srv["reloadLeft"] > 0)

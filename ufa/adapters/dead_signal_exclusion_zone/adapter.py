@@ -30,6 +30,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, wrap_deg
 
@@ -143,12 +144,18 @@ class DeadSignalAdapter(Adapter):
         self._prev_ws = {"shots": 0, "hits": 0}
         self._t0 = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"width": 1280, "height": 720, "connect_timeout": 90.0,
                        "max_steps": 0, "log_dir": str(WORK / "logs"), "dist_root": None,
                        "ufa_bugs": [], "port_block": None, "bug_obs": False, **(config or {})}
+        # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default. ``events``
+        # copies the hook's pickup ``detail.item`` ('crate', 'ammo_drop') into ``detail.kind``.
+        # extra.reload_active by default needs the evaluated page script to return the reload
+        # phase, a hook change that is queued, not done here (see the fixes record).
+        self._fix = enabled_groups(config)
         # Bug tools (ufa/bugs, rollout 2026-11-08). All four keys default to the shipped behaviour:
         # ``dist_root`` serves another build folder (the patched or sabotage copy's dist-ufa);
         # ``ufa_bugs`` is the single guard list, delivered to the page as the URL parameter
@@ -262,7 +269,7 @@ class DeadSignalAdapter(Adapter):
             self._profile = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use",
                      "next_weapon"],
@@ -281,6 +288,7 @@ class DeadSignalAdapter(Adapter):
                    "them, visible or not. los is the game's own CollisionWorld.segmentBlocked from the "
                    "player eye to the zombie head. Crouch is a toggle in the game; the adapter presses it "
                    "when the held state differs. Turn and pitch are applied as a rate over the 8 ticks."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _wrap(self, expr: str) -> str:
@@ -306,6 +314,10 @@ class DeadSignalAdapter(Adapter):
         for e in raw.get("events", []):
             evs.append(make_event(e["type"], int(e["tick"]) - self._t0, e.get("source"), e.get("target"),
                                   e.get("amount"), e.get("detail")))
+            d = evs[-1].get("detail")
+            if (fix_on(self._fix, "events") and e["type"] == "pickup" and isinstance(d, dict)
+                    and "kind" not in d and isinstance(d.get("item"), str)):
+                d["kind"] = d["item"]
         ws = raw["weaponStats"]
         ds, dh = ws["shots"] - self._prev_ws.get("shots", 0), ws["hits"] - self._prev_ws.get("hits", 0)
         self._prev_ws = dict(ws)

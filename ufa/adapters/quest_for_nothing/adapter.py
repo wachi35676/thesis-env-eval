@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities, run_wsl
 from ufa.contract import (STEP_S, TURN_DEG, PITCH_DEG, Action, make_event, validate_obs, wrap_deg)
 
@@ -35,6 +36,8 @@ HP_MAX = 10.0             # player_new
 # monster; 0.375 is the median (and the maximum) of size.y / 2 over 538 live monsters of seeds 1 to 3 after 5 steps (ADAPTER.md, pass 2).
 # It is only the fallback: every actor now carries its own aim_height (pass 3).
 TARGET_HEIGHT = 0.375
+# Adapter fixes group scale_estimate: the estimate, its source line and its plausibility check
+# live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
 WIDTH, HEIGHT = 800, 600  # SDL_CreateWindow in gfx_init
 MEMGUARD = r"D:\fps-slr\adapters\memguard.ps1"
 
@@ -72,9 +75,11 @@ class QuestForNothingAdapter(Adapter):
         self._gt0 = 0.0
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self.config = {"render": False, "max_steps": 0, "port_block": PORT_BLOCK,
                        "display": XVFB_DISPLAY, "connect_timeout": 60.0, "log_path": None,
                        "debug_validate": False, "work_src": WORK_WSL + "/src", "ufa_bugs": [],
@@ -155,7 +160,7 @@ class QuestForNothingAdapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -167,7 +172,8 @@ class QuestForNothingAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "derived",
                  "events": "derived", "episode": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units", units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=WIDTH / HEIGHT, look=True,
             target_height=TARGET_HEIGHT,
             notes=("Single player against monsters (enemy_ai). pos is the feet. Units are the "
@@ -177,6 +183,9 @@ class QuestForNothingAdapter(Adapter):
                    "shot test from the eye to the monster's centre, wall pixels included, and "
                    "is false beyond the 15 unit far clip plane. self.hp is the raw unsigned "
                    "counter, which can wrap on overkill (see extra.health_wrapped)."))
+        caps = mark_caps(caps, self._fix)
+        caps = apply_scale_estimate(caps, "quest_for_nothing", self._fix)
+        return caps
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:

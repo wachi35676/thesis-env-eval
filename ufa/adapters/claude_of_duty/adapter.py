@@ -26,6 +26,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, wrap_deg, STEP_S
 
@@ -70,11 +71,16 @@ class ClaudeOfDutyAdapter(Adapter):
         self._done = False
         self._made = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_episode_s": 600.0, "quality": "low", "width": 640, "height": 360,
                        "connect_timeout": 90.0, "node": "node", **(config or {})}
+        # Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default. ``events``
+        # publishes extra.reload_active from the hook's ``reloading`` (wp.reloading) on every
+        # step, not only with bug_obs, so a default run and the census see the same key.
+        self._fix = enabled_groups(config)
         # Rollout 2026-11-08 bug injection keys. Absent, the launch is exactly the default one.
         #   src_root  a private source tree whose built dist/ is served instead of the work copy
         #   ufa_bugs  the armed cause ids, delivered as window.UFA_BUGS before any game script
@@ -136,7 +142,7 @@ class ClaudeOfDutyAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -148,7 +154,9 @@ class ClaudeOfDutyAdapter(Adapter):
                  "events": "authoritative",
                  "episode": "derived",
                  **({"extra.score": "authoritative", "extra.reload_active": "authoritative"}
-                    if self.config.get("bug_obs") else {})},
+                    if self.config.get("bug_obs") else {}),
+                 **({"extra.reload_active": "authoritative"}
+                    if fix_on(self._fix, "events") and not self.config.get("bug_obs") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, look=True, target_height=TARGET_HEIGHT, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 360)),
@@ -157,6 +165,7 @@ class ClaudeOfDutyAdapter(Adapter):
                    "in the shipped world reacts to it. Each reset reloads the page. Events come from the "
                    "game's own event bus; the kill event's self attribution is derived from the last "
                    "damage source on that soldier (player rounds carry no source)."))
+        return mark_caps(caps, self._fix)
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._ch is None:
@@ -241,6 +250,8 @@ class ClaudeOfDutyAdapter(Adapter):
             # unrounded engine clock: the 6 decimal rounding above makes a rate computed from two
             # steps (health regeneration, 34 per s) differ from the game's own by about 1e-5
             obs["game_time_s"] = game_t
+            obs["extra"]["reload_active"] = bool(st.get("reloading"))
+        elif fix_on(self._fix, "events"):
             obs["extra"]["reload_active"] = bool(st.get("reloading"))
         return obs
 

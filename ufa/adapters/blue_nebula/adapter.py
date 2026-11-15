@@ -25,6 +25,7 @@ from typing import Any, Mapping
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, \
     make_capabilities, run_wsl, win_to_wsl_path
 from ufa.contract import (Action, PITCH_DEG, STEP_S, TURN_DEG, make_event, wrap_deg)
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 
 PORT_BLOCK = (40220, 40239)
 XVFB_DISPLAY = 311
@@ -82,6 +83,7 @@ class BlueNebulaAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._raw: dict[str, Any] | None = None
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census behaviour
         self._ep_steps = 0
         self._prev_fire = 0          # the agent's own fire input on the previous step
         self._press_pending = False  # a semi-automatic press that has not yet produced a shot
@@ -102,6 +104,7 @@ class BlueNebulaAdapter(Adapter):
                        # empty cause list, so a launch without them is unchanged.
                        "binary": BINARY, "home_dir": HOME_DIR, "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
+        self._fix = enabled_groups(config)
         _memory_guard()
         lo, hi = PORT_BLOCK
         port = find_free_port(lo, hi)
@@ -228,7 +231,7 @@ class BlueNebulaAdapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -238,9 +241,13 @@ class BlueNebulaAdapter(Adapter):
                  "self.crouched": "authoritative", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "authoritative",
                  "events": "authoritative",
-                 **({"extra.items": "authoritative"} if self.config.get("claim_items") else {})},
+                 **({"extra.items": "authoritative"} if (self.config.get("claim_items")
+                                                           or fix_on(self._fix, "items")) else {})},
             speed="lockstep", determinism="expected", headless=True,
-            units="m", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
+            # positions are already metres (``_pos`` divides by UNITS_PER_M), so the true scale is
+            # 1 unit per metre. The census declared UNITS_PER_M (8), kept when the scale fix is off.
+            units="m", units_per_m=(1.0 if fix_on(self._fix, "scale") else UNITS_PER_M),
+            fov_deg=True, los=True,
             eye_height=1.75, look=True, target_height=TARGET_HEIGHT_M, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
             notes=("Built from source with a guarded C++ hook (UFA_PORT); virtual clock, 8 engine frames "
                    "per 133.3 ms step; runs on Xvfb :311 in WSL with Mesa llvmpipe. Bots come from the map's "
@@ -252,6 +259,7 @@ class BlueNebulaAdapter(Adapter):
                    "Hit zones are the game's geometric defaults, not animated model tags, because "
                    "rendering is skipped. look (contract 1.1) is applied as a rate over the step's 8 frames. "
                    "See ADAPTER.md sections 4, 6 and 8."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ io
     def _send_text(self, line: str) -> None:
@@ -278,6 +286,10 @@ class BlueNebulaAdapter(Adapter):
         return [-o[0] / UNITS_PER_M, o[1] / UNITS_PER_M, (o[2] - height) / UNITS_PER_M]
 
     def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
+        obs = self._to_canonical_census(raw)
+        return apply_fixes(obs, self._fix) if self._fix else obs
+
+    def _to_canonical_census(self, raw: dict[str, Any]) -> dict[str, Any]:
         self._raw = raw
         p = raw["p"]
         alive = p["state"] == CS_ALIVE
@@ -368,6 +380,44 @@ class BlueNebulaAdapter(Adapter):
 
 
 ADAPTER_CLASS = BlueNebulaAdapter
+
+
+# ------------------------------------------------------------------ adapter fixes 2026-11-14
+# Off by default (ufa/adapter_fixes.py). Observation only, read from what the hook already sends.
+#: Melee tools of the shipped weapon table (claw, sword, melee in src/game/weapons.h). They use
+#: no ammunition, so the events group reports a null magazine for them, never a count.
+MELEE_WEAPONS = ("claw", "sword", "melee")
+
+
+def apply_fixes(obs: dict[str, Any], groups: frozenset[str] | set[str]) -> dict[str, Any]:
+    """The census observation with the switched on fix groups applied (a new dict).
+
+    events : a pickup whose detail names no item (the hook writes the weapon ``none``) gets the
+             ``kind`` of the item list row with the same entity id, and a melee tool reports a
+             null magazine. The scale group acts in ``capabilities`` only, since positions are
+             already metres (every position, velocity, eye and target height is divided by
+             ``UNITS_PER_M`` here).
+    """
+    out = dict(obs)
+    if fix_on(groups, "events"):
+        ex = out.get("extra") or {}
+        kinds = {r.get("id"): r.get("kind") for r in (ex.get("items") or []) if isinstance(r, dict)}
+        evs = []
+        for e in out.get("events") or []:
+            d = e.get("detail")
+            if (e.get("type") == "pickup" and isinstance(d, dict) and d.get("kind") in (None, "none")
+                    and kinds.get(d.get("ent")) is not None):
+                nd = {**d, "kind": kinds[d["ent"]]}
+                if "kind" in d:
+                    nd["kind_hook"] = d["kind"]
+                e = {**e, "detail": nd}
+            evs.append(e)
+        out["events"] = evs
+        s = dict(out.get("self") or {})
+        if s.get("weapon") in MELEE_WEAPONS:
+            s["ammo_mag"] = None
+        out["self"] = s
+    return out
 
 
 def _bugs_str(v: Any) -> str:

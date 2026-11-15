@@ -21,6 +21,7 @@ import shlex
 import time
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import (Action, EV_DAMAGE_DEALT, EV_DAMAGE_TAKEN, EV_DEATH, EV_HIT,
@@ -42,6 +43,8 @@ MOVES = {0: (0, 0), 1: (127, 0), 2: (-127, 0), 3: (0, -127), 4: (0, 127)}
 NOOP = "0 0 0 0 0 0 0 0"
 ASPECT = 4.0 / 3.0                       # the client screenshot's 800 x 600
 UNITS_PER_M = 40.0                       # approximate, a 72 unit tall body read as 1.8 m
+#: Adapter fixes group scale_estimate: the estimate, its source line and its plausibility
+#: check live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
 EYE_HEIGHT = 24.0                        # human viewheight; extra.eye_height_now follows the stance (7 crouched)
 #: Torso centre above an actor's pos (the entity origin). The agent plays humans, so its
 #: opponents are aliens. The shipped class boxes (configs/classes/*.model.cfg) centre at
@@ -112,6 +115,7 @@ class UnvanquishedAdapter(Adapter):
         self.ctl_port = 0
         self.net_port = 0
         self.boots: list[float] = []
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
 
     # ---------------------------------------------------------------- lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -123,6 +127,7 @@ class UnvanquishedAdapter(Adapter):
                     # UFA_BUGS (empty = none, the default runtime has no reader for it)
                     "rt": RT, "home": f"{TOP}/home", "ufa_bugs": []}
         self.cfg.update(config or {})
+        self._fix = enabled_groups(config)
         self._closed = False
         rt = str(self.cfg["rt"])
         r = run_wsl(f"test -x {rt}/bin/sgame-native-exe && test -x {rt}/bin/daemonded && echo ok",
@@ -286,6 +291,16 @@ class UnvanquishedAdapter(Adapter):
             if kind == "out":
                 enemy = e.get("rel") == "enemy"
                 info["friendly_fire"] = not enemy and e.get("rel") == "team"
+                if fix_on(self._fix, "events"):
+                    # adapter fix "events" (synthesis I7): the meter and the reward read
+                    # detail.friendly, and ufa.env.agent_credit_excluded reads detail.kind as the
+                    # relation (enemy, team). The hook's kind is the target's kind (client,
+                    # buildable), so it moves to target_kind and kind carries the relation.
+                    if info["friendly_fire"]:
+                        info["friendly"] = True
+                    if e.get("rel") in ("enemy", "team"):
+                        info["target_kind"] = info.get("kind")
+                        info["kind"] = e.get("rel")
                 if enemy:
                     ev.append(make_event(EV_HIT, t, source=cn, target=e.get("tgt"),
                                          amount=float(e["amt"]), detail=info))
@@ -496,6 +511,9 @@ class UnvanquishedAdapter(Adapter):
 
     # ---------------------------------------------------------------- report
     def capabilities(self) -> dict[str, Any]:
+        return apply_scale_estimate(mark_caps(self._capabilities(), self._fix), "unvanquished", self._fix)
+
+    def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(
             tier="T1", engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "use",
@@ -509,7 +527,9 @@ class UnvanquishedAdapter(Adapter):
                  "self.fov_deg": "derived", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
+            units="game_units",
+            units_per_m=UNITS_PER_M,
+            fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=ASPECT, look=True, target_height=TARGET_HEIGHT,
             notes="Lockstep inside the native sgame: sv_fps 52 (19 ms frames), 7 frames per "
                   "control step, so a step is 133 ms of game time. Reset relaunches the server. "

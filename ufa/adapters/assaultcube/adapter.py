@@ -29,6 +29,7 @@ from typing import Any, Mapping
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, win_to_wsl_path)
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, wrap_deg
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 
 UID = "N0041"
 PORT_BLOCK = (40080, 40099)
@@ -70,6 +71,7 @@ class AssaultCubeAdapter(Adapter):
         self._raw: dict[str, Any] | None = None
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -80,6 +82,7 @@ class AssaultCubeAdapter(Adapter):
                        # empty cause list, so a launch without them is unchanged.
                        "binary": BINARY, "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
+        self._fix = enabled_groups(config)
         if self.config["memory_guard"]:
             for _ in range(10):
                 if _free_gb() >= 6.0:
@@ -156,7 +159,7 @@ class AssaultCubeAdapter(Adapter):
 
     def capabilities(self) -> dict[str, Any]:
         w, h = int(self.config.get("width", 640)), int(self.config.get("height", 480))
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "crouch", "reload", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -166,7 +169,8 @@ class AssaultCubeAdapter(Adapter):
                  "self.ammo_reserve": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
                  "actors.los": "authoritative", "events": "authoritative",
-                 **({"extra.items": "authoritative"} if self.config.get("claim_items") else {})},
+                 **({"extra.items": "authoritative"} if (self.config.get("claim_items")
+                                                           or fix_on(self._fix, "items")) else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=STAND_EYE, aspect=w / h, look=True, target_height=TARGET_HEIGHT,
@@ -182,6 +186,7 @@ class AssaultCubeAdapter(Adapter):
                    "Contract 1.1: look, and every discrete turn and pitch, are applied as a rate of "
                    "one eighth per engine frame over the step's 8 frames; target_height 2.25 is the "
                    "middle of the body hit cylinder; game_time_s is the engine's lastmillis."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, line: str, timeout: float = 60.0) -> dict[str, Any]:
@@ -200,6 +205,10 @@ class AssaultCubeAdapter(Adapter):
         self._ch.sock.sendall((line + "\n").encode())
 
     def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
+        obs = self._to_canonical_census(raw)
+        return apply_fixes(obs, self._fix) if self._fix else obs
+
+    def _to_canonical_census(self, raw: dict[str, Any]) -> dict[str, Any]:
         p = raw["p"]
         ox, oy, oz = p["o"]
         alive = p["state"] == CS_ALIVE
@@ -283,6 +292,46 @@ def _ppm_to_png(src: Path, dst: Path) -> None:
 
 
 ADAPTER_CLASS = AssaultCubeAdapter
+
+
+# ------------------------------------------------------------------ adapter fixes 2026-11-14
+# Off by default (ufa/adapter_fixes.py). Observation only, read from what the hook already sends.
+#: The first argument of the game's own onPickup hook (source/src/entities.cpp, "0: clips, ammo
+#: box, 2: grenade, health, 4: helmet, armour, 6: akimbo", that is e.type - I_CLIPS).
+AC_PICKUP_KINDS = ("clips", "ammo", "grenade", "health", "helmet", "armour", "akimbo")
+MELEE_WEAPONS = ("knife",)    # the knife uses no ammunition, the game keeps a magazine of 1
+
+
+def apply_fixes(obs: dict[str, Any], groups: frozenset[str] | set[str]) -> dict[str, Any]:
+    """The census observation with the switched on fix groups applied (a new dict).
+
+    events : a pickup whose detail has only the hook's item number gets the plain ``kind``, a
+             team hit marked ``friendly_fire`` also carries the contract word ``friendly``, and
+             the knife reports a null magazine and reserve.
+    """
+    out = dict(obs)
+    if fix_on(groups, "events"):
+        evs = []
+        for e in out.get("events") or []:
+            d = e.get("detail")
+            if isinstance(d, dict):
+                nd = dict(d)
+                it = nd.get("item")
+                if (e.get("type") == "pickup" and not nd.get("kind") and isinstance(it, int)
+                        and 0 <= it < len(AC_PICKUP_KINDS)):
+                    nd["kind"] = AC_PICKUP_KINDS[it]
+                if nd.get("friendly_fire") and "friendly" not in nd:
+                    nd["friendly"] = True
+                if nd != d:
+                    e = {**e, "detail": nd}
+            evs.append(e)
+        out["events"] = evs
+        s = dict(out.get("self") or {})
+        if s.get("weapon") in MELEE_WEAPONS:
+            s["ammo_mag"] = None
+            s["ammo_reserve"] = None
+        out["self"] = s
+    return out
 
 
 def _bugs_str(v: Any) -> str:

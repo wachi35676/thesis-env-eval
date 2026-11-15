@@ -23,6 +23,7 @@ from typing import Any, Mapping
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import Action, make_event, wrap_deg
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row, apply_scale_estimate
 
 HERE = Path(__file__).resolve().parent
 PORT_BLOCK = (41260, 41280)
@@ -33,6 +34,14 @@ DEV = Path(r"D:\fps-slr\adapters\work\R61990\dev")
 EYE = 0.5
 TARGET_HEIGHT = 0.41    # measured soldier world-bound centre above the floor (pos z 0), see ADAPTER.md "Contract 1.1 pass"
 MAIN = "engine.service.Ardor3DGameServiceProvider"
+#: Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+#: items. The reply carries no item list today. The consumer below turns a reply field
+#: "items" (rows {"id", "kind", "x", "z"} read from the level's collectibleObjectsList, see
+#: the queued hook patch) into extra.items. The capability claim waits for that rebuilt
+#: hook: set HOOK_SENDS_ITEMS True in the same change that pins the new overlay jar.
+HOOK_SENDS_ITEMS = False
+#: Adapter fixes group scale_estimate: the estimate, its source line and its plausibility
+#: check live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
 
 
 class TuerAdapter(Adapter):
@@ -48,10 +57,12 @@ class TuerAdapter(Adapter):
         self._prev_t = 0.0
         self.config: dict[str, Any] = {}
         self.relaunches = 0     # fresh-launch resets done by reset() (ruling H17)
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         # With many games sharing WSL, a first GL or wsl.exe call can fail or stall; retry whole.
+        self._fix = enabled_groups(config)
         last: Exception | None = None
         for attempt in range(3):
             try:
@@ -160,7 +171,7 @@ class TuerAdapter(Adapter):
         self._xvfb = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "reload", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -169,12 +180,17 @@ class TuerAdapter(Adapter):
                  "self.weapon": "authoritative", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "derived", "events": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units",
+            units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=EYE, aspect=640 / 360, turn_deg={"slow": 9.167, "fast": 27.5},
             look=True, target_height=TARGET_HEIGHT,
             notes="Xvfb + llvmpipe, virtual clock, 8 frames per step, drawing skipped between screenshots. No jump, and crouch and use are empty in "
                   "the shipped game. The episode starts as shipped, unarmed; config preroll=1 is an opt-in diagnostic that scripts "
                   "the pickup of ammunition and two weapons on reset.")
+        if fix_on(self._fix, "items") and HOOK_SENDS_ITEMS:
+            caps["obs"]["extra.items"] = "authoritative"
+        return apply_scale_estimate(mark_caps(caps, self._fix), "tuer_truly_unusual_experience_of_revolut", self._fix)
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._ch is None or self._xvfb is None:
@@ -214,7 +230,7 @@ class TuerAdapter(Adapter):
         actors = [{"id": e["id"], "kind": "enemy_ai", "team": None, "pos": [e["x"], -e["z"], 0.0],
                    "hp": float(e["hp"]), "alive": bool(e["alive"]), "hostile": True, "los": e["los"]}
                   for e in raw["enemies"]]
-        return {
+        obs = {
             "tick": tick, "game_time_s": t,
             "self": {"pos": pos, "yaw_deg": wrap_deg(math.degrees(math.atan2(-dz, dx))),
                      "pitch_deg": math.degrees(math.asin(max(-1.0, min(1.0, dy)))), "vel": vel,
@@ -228,6 +244,18 @@ class TuerAdapter(Adapter):
                       "shots": raw.get("shots"), "hits": raw.get("hits"),
                       "enemy_shots": raw.get("enemy_shots"), "eye_height_now": y},
         }
+        if fix_on(self._fix, "items") and isinstance(raw.get("items"), list):
+            obs["extra"]["items"] = self._items(raw["items"])
+        return obs
+
+    @staticmethod
+    def _items(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Hook item rows to contract 1.3 rows. Game (x, z) maps to canonical (x, -z, 0), as
+        for the soldiers. The hook lists only nodes still in the level, so every listed row
+        is available (a collected node leaves the list, which the coach reads as gone)."""
+        return [item_row(r["id"], str(r["kind"]), [float(r["x"]), -float(r["z"]), 0.0],
+                         r.get("available", True), label=r.get("label"))
+                for r in rows]
 
     @staticmethod
     def _events(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:

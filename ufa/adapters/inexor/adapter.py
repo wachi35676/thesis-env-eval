@@ -26,6 +26,7 @@ from typing import Any, Mapping
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, win_to_wsl_path)
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, wrap_deg
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 
 UID = "R01045"
 PORT_BLOCK = (40600, 40619)
@@ -62,6 +63,7 @@ class InexorAdapter(Adapter):
         self._steps = 0
         self._warm = False
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -73,6 +75,7 @@ class InexorAdapter(Adapter):
                        # empty cause list, so a launch without them is unchanged.
                        "bin_dir": ".", "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
+        self._fix = enabled_groups(config)
         if self.config["memory_guard"]:
             for _ in range(10):
                 if _free_gb() >= 6.0:
@@ -177,7 +180,7 @@ class InexorAdapter(Adapter):
 
     def capabilities(self) -> dict[str, Any]:
         w, h = int(self.config.get("width", 640)), int(self.config.get("height", 480))
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -188,7 +191,8 @@ class InexorAdapter(Adapter):
                  "self.crouched": "absent", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "authoritative",
                  "events": "authoritative",
-                 **({"extra.items": "authoritative"} if self.config.get("claim_items") else {})},
+                 **({"extra.items": "authoritative"} if (self.config.get("claim_items")
+                                                           or fix_on(self._fix, "items")) else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=UNITS_PER_M, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=w / h, look=True, target_height=TARGET_HEIGHT,
@@ -199,6 +203,7 @@ class InexorAdapter(Adapter):
                    "observers on the server's N_DAMAGE and N_DIED messages; pickup from pickupeffects; "
                    "weapon_fired and respawn are derived per engine frame. Same seed and actions reproduce "
                    "exactly with render_every 0, also across a relaunch. See ADAPTER.md section 4."))
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _call(self, line: str, timeout: float = 60.0) -> dict[str, Any]:
@@ -221,6 +226,10 @@ class InexorAdapter(Adapter):
         return [float(o[0]), -float(o[1]), float(o[2]) - eh]
 
     def _to_canonical(self, raw: dict[str, Any]) -> dict[str, Any]:
+        obs = self._to_canonical_census(raw)
+        return apply_fixes(obs, self._fix) if self._fix else obs
+
+    def _to_canonical_census(self, raw: dict[str, Any]) -> dict[str, Any]:
         p = raw["p"]
         alive = p["state"] == CS_ALIVE
         eh = float(p.get("eyeheight", EYE_HEIGHT))
@@ -299,6 +308,46 @@ def _ppm_to_png(src: Path, dst: Path) -> None:
 
 
 ADAPTER_CLASS = InexorAdapter
+
+
+# ------------------------------------------------------------------ adapter fixes 2026-11-14
+# Off by default (ufa/adapter_fixes.py). Observation only, read from what the hook already sends.
+#: The game's own item names (src/inexor/fpsgame/guns.hpp itemstats[], the ``name`` column) as plain
+#: words. The hook passes the short names through, and the coach's health words never match ``H``.
+ITEM_PLAIN_KINDS = {"SG": "ammo_shotgun", "CG": "ammo_chaingun", "RL": "ammo_rocketlauncher",
+                    "RI": "ammo_rifle", "GL": "ammo_grenadelauncher", "PI": "ammo_pistol",
+                    "H": "health", "MH": "health_boost", "GA": "armour_green",
+                    "YA": "armour_yellow", "Q": "quad_damage",
+                    "BO": "ammo_bomb", "BR": "bomb_radius", "BD": "bomb_delay"}
+MELEE_WEAPONS = ("fist",)   # the fist uses no ammunition but the game keeps ammo[GUN_FIST] = 1
+
+
+def apply_fixes(obs: dict[str, Any], groups: frozenset[str] | set[str]) -> dict[str, Any]:
+    """The census observation with the switched on fix groups applied (a new dict).
+
+    items  : ``extra.items`` kinds become plain words, the game's short name kept as ``code``.
+    events : a pickup's kind becomes the same plain word (short name kept as ``code``), and the
+             fist reports a null magazine instead of the game's constant 1.
+    """
+    out = dict(obs)
+    ex = dict(out.get("extra") or {})
+    out["extra"] = ex
+    if fix_on(groups, "items") and isinstance(ex.get("items"), list):
+        ex["items"] = [({**r, "kind": ITEM_PLAIN_KINDS[r["kind"]], "code": r["kind"]}
+                       if r.get("kind") in ITEM_PLAIN_KINDS else r) for r in ex["items"]]
+    if fix_on(groups, "events"):
+        evs = []
+        for e in out.get("events") or []:
+            d = e.get("detail")
+            if e.get("type") == "pickup" and isinstance(d, dict) and d.get("kind") in ITEM_PLAIN_KINDS:
+                e = {**e, "detail": {**d, "kind": ITEM_PLAIN_KINDS[d["kind"]], "code": d["kind"]}}
+            evs.append(e)
+        out["events"] = evs
+        s = dict(out.get("self") or {})
+        if s.get("weapon") in MELEE_WEAPONS:
+            s["ammo_mag"] = None
+        out["self"] = s
+    return out
 
 
 def _bugs_str(v: Any) -> str:

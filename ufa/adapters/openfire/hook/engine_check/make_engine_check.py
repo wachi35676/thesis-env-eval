@@ -1,0 +1,185 @@
+"""Engine only check of the OpenFire look bridge's inserted lines (fix pass 2026-11-15, review P1-1, P1-2).
+
+    bridges/piqueserver/.venv/Scripts/python.exe ufa/adapters/openfire/hook/engine_check/make_engine_check.py --out DIR
+
+writes into DIR (which must be empty or absent) exactly two files, ``project.godot`` and
+``check.gd``, and prints the Godot command and the expected output. Nothing else is written.
+
+WHAT IT CHECKS, AND WHAT IT CANNOT. The project in DIR is empty: no main scene, no autoload, no
+file of OpenFire or of any other game. ``check.gd`` extends SceneTree, so Godot runs its
+``_init`` and quits; no scene is loaded and no game loop of any game runs. It carries, VERBATIM
+(taken from ``look_hook.EDITS``, indentation shifted only), the constant, the three state lines,
+the message parse block and the override block that the look bridge adds. So one run of the same
+engine binary the adapter launches (Godot 4.6.2) proves that those lines compile and shows what
+``JSON.parse_string`` gives for the exact lines the adapter now sends (fixed notation), and, for
+information, for the exponent form lines the old wire would have sent. It cannot compile the
+whole ``of_bridge.gd``, which needs the game's autoloads.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+
+from ufa.adapters.openfire import adapter as M          # noqa: E402
+from ufa.adapters.openfire import look_hook as LH       # noqa: E402
+
+GODOT = Path(r"C:\Users\wasif\Documents\GitHub\thesis\vendor\godot\Godot_v4.6.2-stable_win64_console.exe")
+_T = "\t"
+
+
+def _edit(name: str) -> tuple[str, str]:
+    for n, find, repl in LH.EDITS:
+        if n == name:
+            return find, repl
+    raise KeyError(name)
+
+
+def inserted_blocks() -> dict[str, list[str]]:
+    """The added lines of each edit, as they stand in the derived bridge."""
+    out = {}
+    for name in ("state", "parse", "apply"):
+        find, repl = _edit(name)
+        f, r = find.split("\n")[:-1], repl.split("\n")[:-1]
+        if name == "parse":         # anchor = first line (``_:``) and last line (the frozen call)
+            out[name] = r[1:-1]
+            assert [r[0], r[-1]] == f, name
+        elif name == "apply":       # anchor = first line (turn table end) and last line (a_move)
+            out[name] = r[1:-1]
+            assert [r[0], r[-1]] == f, name
+        else:                       # anchor = the first line
+            out[name] = r[1:]
+            assert r[0] == f[0], name
+    return out
+
+
+def _shift(lines: list[str], drop: int) -> list[str]:
+    res = []
+    for ln in lines:
+        assert ln.startswith(_T * drop), ln
+        res.append(ln[drop:])
+    return res
+
+
+def cases() -> list[dict]:
+    """Each case: the exact line, how it was made, and what the bridge lines must give."""
+    fixed_looks = [(0.0025, 0.0), (0.0, 0.0002), (0.01, -0.003), (2.5e-5 * 8, 1e-6 * 8), (5.0, 2.0),
+                   (-1.3, 0.7), (400.0 / 7.5, 0.0), (300.0, -20.0)]
+    out = []
+    for lk in fixed_looks:
+        w = M.look_rate(lk)
+        line = M.step_line(12, w)[:-1]
+        out.append({"form": "fixed (adapter.step_line, sent now)", "line": line, "look_deg": lk,
+                    "want": _bridge_model(json.loads(line))})
+    old = [[4.363323129985824e-05, -8.726646259971648e-07], [-0.0, 0.0001], [5e-324, 0.0],
+           [1.7453292519943295e-06, 1e-300]]
+    for v in old:
+        line = json.dumps({"cmd": "step", "a": 12, "ads": False, "look": v})
+        out.append({"form": "exponent or signed zero (json.dumps, the OLD wire, information only)",
+                    "line": line, "want": _bridge_model(json.loads(line))})
+    out.append({"form": "no look field (frozen path)", "line": json.dumps({"cmd": "step", "a": 12, "ads": False}),
+                "want": _bridge_model({"a": 12})})
+    out.append({"form": "verb id with a look (ignored)", "line": M.step_line(53, M.look_rate((5.0, 2.0)))[:-1],
+                "want": [True, 0.0, 0.0]})
+    return out
+
+
+def _bridge_model(msg: dict) -> list:
+    """What the inserted lines compute: [look_on, yaw_delta, pitch_delta] for a core id 12 (turn 1
+    gives the frozen 0.02 when no look) or a verb id (deltas 0, pitch verbs aside)."""
+    look_on, ly, lp = False, 0.0, 0.0
+    lk = msg.get("look")
+    if isinstance(lk, list) and len(lk) >= 2 and all(isinstance(v, (int, float)) for v in lk[:2]):
+        ly, lp = float(lk[0]), float(lk[1])
+        look_on = math.isfinite(ly) and math.isfinite(lp)
+    a = int(msg.get("a", 0))
+    yaw, pitch = (0.02 if a < 50 and (a % 10) // 2 == 1 else 0.0), 0.0
+    if look_on and a < 50:
+        mag = math.hypot(ly, lp)
+        k = LH.LOOK_CAP_TICK / mag if mag > LH.LOOK_CAP_TICK else 1.0
+        yaw, pitch = ly * k, lp * k
+    return [look_on, yaw, pitch]
+
+
+def check_gd() -> str:
+    b = inserted_blocks()
+    L = ["extends SceneTree",
+         "## Engine only check, generated by make_engine_check.py. Loads no scene, starts no game.",
+         "## The lines between BEGIN and END markers are copied verbatim from the look bridge."]
+    L += ["## BEGIN state (edit 1)"] + b["state"] + ["## END state"]
+    L += ["", "func _parse_step(msg: Dictionary) -> void:", _T + "## BEGIN parse (edit 3)"]
+    L += _shift(b["parse"], 2) + [_T + "## END parse"]
+    L += ["", "func _deltas(a: int) -> Array:",
+          _T + "var pitch_delta := 0.0",
+          _T + "var turn := (a % 10) / 2 if a < 50 else 0",
+          _T + "var yaw_delta := 0.0",
+          _T + "match turn:",
+          _T * 2 + "1: yaw_delta = 0.02",
+          _T * 2 + "2: yaw_delta = -0.02",
+          _T * 2 + "3: yaw_delta = 0.06",
+          _T * 2 + "4: yaw_delta = -0.06",
+          _T + "## BEGIN apply (edit 4)"]
+    L += b["apply"] + [_T + "## END apply", _T + "return [yaw_delta, pitch_delta]", ""]
+    L += ["func _init() -> void:", _T + "var lines: Array = ["]
+    for c in cases():
+        L.append(_T * 2 + json.dumps(c["line"]) + ",")
+    L += [_T + "]",
+          _T + "var i := 0",
+          _T + "for line in lines:",
+          _T * 2 + "_look_on = false",
+          _T * 2 + "var parsed = JSON.parse_string(line)",
+          _T * 2 + "if not (parsed is Dictionary):",
+          _T * 3 + "print(\"CASE %d PARSE_FAIL\" % i)",
+          _T * 2 + "else:",
+          _T * 3 + "_parse_step(parsed)",
+          _T * 3 + "var d: Array = _deltas(int(parsed.get(\"a\", 0)))",
+          _T * 3 + "var t0 := -1",
+          _T * 3 + "if parsed.has(\"look\") and parsed[\"look\"] is Array and parsed[\"look\"].size() >= 2:",
+          _T * 4 + "t0 = typeof(parsed[\"look\"][0])",
+          _T * 3 + "print(\"CASE %d OK look_on=%s yaw=%.15f pitch=%.15f type=%d\" % [i, str(_look_on), d[0], d[1], t0])",
+          _T * 2 + "i += 1",
+          _T + "print(\"ENGINE_CHECK_DONE %d\" % i)",
+          _T + "quit(0)", ""]
+    return "\n".join(L)
+
+
+PROJECT = ("; Engine only check project (generated). No main scene, no autoload, no game file.\n"
+           "config_version=5\n\n[application]\n\nconfig/name=\"ufa_openfire_engine_check\"\n")
+
+
+def expected() -> list[str]:
+    out = []
+    for i, c in enumerate(cases()):
+        on, y, p = c["want"]
+        has = "look" in json.loads(c["line"])
+        out.append(f"CASE {i} OK look_on={'true' if on else 'false'} yaw={y:.15f} pitch={p:.15f} "
+                   f"type={3 if has else -1}")
+    out.append(f"ENGINE_CHECK_DONE {len(cases())}")
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+    d = Path(args.out)
+    if d.exists() and any(d.iterdir()):
+        print(f"refused: {d} is not empty")
+        return 2
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "project.godot").write_text(PROJECT, encoding="utf-8", newline="\n")
+    (d / "check.gd").write_text(check_gd(), encoding="utf-8", newline="\n")
+    print("run:")
+    print(f'  "{GODOT}" --headless --path "{d}" --script res://check.gd')
+    print("expected (the type 3 is TYPE_FLOAT; the exponent cases are information only):")
+    for i, (c, e) in enumerate(zip(cases() + [None], expected())):
+        print(f"  {e}    <- {c['form'] if c else 'end'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

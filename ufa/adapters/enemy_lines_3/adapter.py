@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities, run_wsl
 from ufa.contract import Action, make_event, validate_obs, wrap_deg, STEP_S
 
@@ -48,6 +49,10 @@ ET_NAMES = {0: "none", 1: "player", 2: "monster", 3: "monster2", 4: "gladiator",
             14: "supercharge_jump", 15: "supercharge_laser", 16: "floating",
             17: "skip_kills", 18: "skip_time", 19: "skip_keys", 20: "skip_defend"}
 COMBATANT_TYPES = {2, 3, 4}
+# Adapter fixes 2026-11-14, group items: the game's own pick test is ``type > ET_FALLING``
+# within 1.0 of the player while the entity is active (entity.cc Entity::act lines 154 to
+# 163), so exactly those entities are collectable items.
+ET_FALLING = 5
 LEVEL_TYPES = {0: "none", 1: "kills", 2: "time", 3: "keys", 4: "defend"}
 SUPERCHARGE = {0: "none", 1: "life", 2: "jump", 3: "laser", 4: "wire", 5: "freeze", 6: "nolaser"}
 DIFFICULTY = {"easy": 1, "medium": 2, "hard": 4, "nightmare": 10}
@@ -103,9 +108,11 @@ class EnemyLines3Adapter(Adapter):
         self._ms0 = 0            # hook game ms at the reset observation
         self._steps = 0
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self.config = {"width": 480, "height": 360, "difficulty": "easy", "render": False,
                        "settle_steps": 20, "max_steps": 0, "port_block": PORT_BLOCK,
                        "display": XVFB_DISPLAY, "connect_timeout": 60.0, "log_path": None,
@@ -208,7 +215,8 @@ class EnemyLines3Adapter(Adapter):
                  "self.ammo_reserve": "absent", "self.armor": "absent",
                  "self.crouched": "absent", "self.fov_deg": "authoritative",
                  "actors": "authoritative", "actors.los": "derived",
-                 "events": "authoritative", "episode": "authoritative"},
+                 "events": "authoritative", "episode": "authoritative",
+                 **({"extra.items": "authoritative"} if fix_on(self._fix, "items") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="game_units", units_per_m=None, fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, look=True, target_height=TARGET_HEIGHT,
@@ -224,7 +232,7 @@ class EnemyLines3Adapter(Adapter):
         # Pass 3: the only weapon, the laser, fires once per mouse button down (game.cc
         # handle_game_event); the hook presses only on the fire 0 to 1 edge.
         caps["fire_release"] = True
-        return caps
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:
@@ -258,12 +266,20 @@ class EnemyLines3Adapter(Adapter):
         rx, ry, _rz = raw["rot"]
         alive = bool(raw["alive"])
         actors, items = [], []
+        fix_items = fix_on(self._fix, "items")
         for eid, et, ex, ey, ez, active, los, eyaw in raw["ents"]:
             p = self._pos(ex, ey, ez)
             if et in COMBATANT_TYPES:
                 actors.append({"id": int(eid), "kind": "enemy_ai", "team": "robots", "pos": p,
                                "hp": 1.0 if active else 0.0, "alive": bool(active),
                                "hostile": True, "los": bool(los)})
+            elif fix_items:
+                # contract 1.3 row (kind, available), collectable entities only; the old
+                # type, active and los keys stay beside them
+                if int(et) > ET_FALLING:
+                    items.append(item_row(int(eid), ET_NAMES.get(et, str(et)), p, bool(active),
+                                          type=ET_NAMES.get(et, str(et)), active=bool(active),
+                                          los=bool(los)))
             else:
                 items.append({"id": int(eid), "type": ET_NAMES.get(et, str(et)), "pos": p,
                               "active": bool(active), "los": bool(los)})

@@ -35,6 +35,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
@@ -197,11 +198,13 @@ class OperationIronholdAdapter(Adapter):
         self._steps = 0
         self.config: dict[str, Any] = {}
         self._bugs: list[str] = []
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
         self.config = {"max_steps": 0, "width": 1280, "height": 720,
                        "boot_timeout": 180.0, "log_path": None, **(config or {})}
+        self._fix = enabled_groups(config)     # adapter fixes of 2026-11-14, empty = census behaviour
         # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the
         # game (the hook-only, patched or sabotage tree of an armed set) instead of the default
         # working copy, which is then neither rebuilt nor touched. ``ufa_bugs`` is the single
@@ -331,7 +334,9 @@ class OperationIronholdAdapter(Adapter):
                  "self.weapon": "authoritative", "self.ammo_mag": "authoritative",
                  "self.ammo_reserve": "authoritative", "self.crouched": "authoritative",
                  "self.fov_deg": "authoritative", "actors": "authoritative",
-                 "actors.los": "authoritative", "events": "authoritative"},
+                 "actors.los": "authoritative", "events": "authoritative",
+                 # fix group events (A6): the game's reload state under the approved key
+                 **({"extra.reload_active": "authoritative"} if fix_on(self._fix, "events") else {})},
             speed="lockstep", determinism="expected", headless=True,
             units="m", units_per_m=1.0, fov_deg=True, los=True,
             eye_height=STAND_EYE, look=True, target_height=1.20, aspect=float(self.config.get("width", 1280)) / float(self.config.get("height", 720)),
@@ -341,7 +346,7 @@ class OperationIronholdAdapter(Adapter):
                    "reloads the page. Eye height is reported live in extra.eye_height_now. All ten "
                    "enemies are listed every step (los marks the visible ones)."))
         caps["fire_release"] = True   # shotgun, pistol, sniper fire once per press
-        return caps
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:
@@ -373,7 +378,7 @@ class OperationIronholdAdapter(Adapter):
         reason = None
         if done:
             reason = "death" if p["dead"] else ("victory" if raw["kills"] >= 10 else "time_limit")
-        return {
+        obs = {
             "tick": fr, "game_time_s": float(raw.get("elapsed", fr / FPS)),
             "self": {"pos": [float(x3), float(-z3), float(y3)],
                      "yaw_deg": wrap_deg(90.0 + math.degrees(p["yaw"])),
@@ -391,6 +396,10 @@ class OperationIronholdAdapter(Adapter):
                       "reloading": raw["reloading"], "on_ground": p["onGround"],
                       "sprint": p["sprint"], "ads": p["ads"]},
         }
+        if fix_on(self._fix, "events"):
+            # the hook's reloading is player.reloadT > 0 (hook/ufa_hook.js), the game's own reload timer
+            obs["extra"]["reload_active"] = bool(raw["reloading"])
+        return obs
 
     # ------------------------------------------------------------------ optional
     def screenshot(self, path: str | os.PathLike[str]) -> bool:

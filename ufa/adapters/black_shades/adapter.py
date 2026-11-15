@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import Action, STEP_S, make_event, wrap_deg
@@ -39,6 +40,8 @@ TARGET_HEIGHT = 4.75
 # ticks) plus the 15 tick gun raise, at 8 ticks per step. See ADAPTER.md, Fire timing.
 READY_AFTER_STEPS = -(-(89 + 15) // TICKS_PER_STEP)   # 13
 EYE_HEIGHT = 6.5                          # measured at rest: eye z 7.51, pos z 1.0; game units
+# Adapter fixes group scale_estimate: the estimate, its source line and its plausibility check
+# live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
 
 WEAPONS = {0: "none", 1: "sniper_rifle", 2: "assault_rifle", 3: "magnum", 4: "handgun",
            5: "grenade", 6: "knife", 7: "shotgun"}
@@ -58,8 +61,13 @@ def _who(i: int) -> Any:
     return "self" if i == 0 else i
 
 
-def _detail(text: str) -> Any:
-    """Turn the hook's comma separated marks into a dict, for filtering by a reader."""
+def _detail(text: str, friendly_key: bool = False) -> Any:
+    """Turn the hook's comma separated marks into a dict, for filtering by a reader.
+
+    ``friendly_key`` (adapter fixes group ``events``, SYNTHESIS I7): also set the shared
+    ``friendly`` key that ufa/env.py and ufa/coach/acceptance.py read, beside the game's own
+    ``friendly_fire`` mark. Off by default, so the census output is unchanged.
+    """
     if not text:
         return None
     parts = text.split(",")
@@ -67,6 +75,8 @@ def _detail(text: str) -> Any:
     for mark in parts:
         if mark == "friendly_fire":
             out["friendly_fire"] = True
+            if friendly_key:
+                out["friendly"] = True
         elif mark == "corpse":
             out["corpse"] = True
         elif mark == "bleed":
@@ -94,9 +104,11 @@ class BlackShadesAdapter(Adapter):
         self._last: dict[str, Any] | None = None
         self._time0 = 0.0                 # level timer at the reset observation
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter fixes 2026-11-14, empty = census
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         self.config = {"port_block": PORT_BLOCK, "display": XVFB_DISPLAY, "mission": 0,
                        "connect_timeout": 60.0, "work_inst": f"{WORK_WSL}/inst", "ufa_bugs": [],
                        **(config or {})}
@@ -188,14 +200,15 @@ class BlackShadesAdapter(Adapter):
 
     def capabilities(self) -> dict[str, Any]:
         auth = "authoritative"
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "crouch", "reload", "use"],
             obs={"self.pos": auth, "self.yaw_deg": auth, "self.pitch_deg": auth,
                  "self.hp": auth, "self.fov_deg": auth, "actors": auth,
                  "actors.los": auth, "events": "derived", "extra.reload_active": auth},
             speed="lockstep", determinism="expected", headless=False,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units", units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, aspect=WIDTH / HEIGHT,
             look=True, target_height=TARGET_HEIGHT,
             ready_after_steps=READY_AFTER_STEPS,
@@ -206,6 +219,9 @@ class BlackShadesAdapter(Adapter):
                   "gun from a body when crouched. game_time_s reads the level timer. "
                   "Bots target the VIP, never the player, and a bullet that strikes the "
                   "player is absorbed by the game: see ADAPTER.md.")
+        caps = mark_caps(caps, self._fix)
+        caps = apply_scale_estimate(caps, "black_shades", self._fix)
+        return caps
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._xvfb is None:
@@ -241,8 +257,9 @@ class BlackShadesAdapter(Adapter):
                            "hp": float(a["health"]),
                            "hostile": t in ("assassin", "zombie"),
                            "los": a["los"] == 1})
+        fk = fix_on(self._fix, "events")
         events = [make_event(e["type"], e["tick"], _who(e["source"]), _who(e["target"]),
-                             e["amount"], _detail(e["detail"])) for e in raw["events"]]
+                             e["amount"], _detail(e["detail"], fk)) for e in raw["events"]]
         reason = raw.get("reason") or None
         # The game's own clock: Tick() lowers timeremaining by the frame multiplier.
         game_time = self._time0 - float(raw["timeremaining"])

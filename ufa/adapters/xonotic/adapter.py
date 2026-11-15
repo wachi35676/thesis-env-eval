@@ -23,6 +23,7 @@ import subprocess
 import time
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import (IS_WINDOWS, Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import Action, make_event, wrap_deg
@@ -49,6 +50,33 @@ IMPULSE_RELOAD = 20                    # common/impulses/all.qh weapon_reload
 
 #: common/resources/all.inc netname -> index in the hook's ammo array
 AMMO_INDEX = {"shells": 0, "bullets": 1, "rockets": 2, "cells": 3, "fuel": 4}
+#: adapter fix "events" (coach review xonotic note 2): the health a body spawns with,
+#: g_balance_health_start 100 in the shipped balance-xonotic.cfg. The hook's health_limit is
+#: g_balance_health_limit 200, the overheal cap, which halves the meaning of a health fraction.
+HEALTH_START = 100.0
+
+
+def pickup_kinds(prev: Mapping[str, Any] | None, now: Mapping[str, Any] | None) -> list[str]:
+    """adapter fix "events" (coach review xonotic X2): what a pickup event was, from the step's
+    change in the fields the hook already sends. The hook's pickup detail is null. The tests
+    are the hook's own (weapons set, items bits, the five ammo pools, health or armor up by 5
+    or more), read across the step instead of across one frame."""
+    if not prev or not now:
+        return []
+    kinds: list[str] = []
+    if any(int(b) & ~int(a) for a, b in zip(prev.get("weapons") or [], now.get("weapons") or [])):
+        kinds.append("weapon")
+    if float(now.get("armor") or 0) >= float(prev.get("armor") or 0) + 5:
+        kinds.append("armor")
+    if float(now.get("health") or 0) >= float(prev.get("health") or 0) + 5:
+        kinds.append("health")
+    for name, i in AMMO_INDEX.items():
+        a, b = (prev.get("ammo") or [])[i:i + 1], (now.get("ammo") or [])[i:i + 1]
+        if a and b and float(b[0]) > float(a[0]):
+            kinds.append("ammo_" + name)
+    if int(now.get("items") or 0) & ~int(prev.get("items") or 0):
+        kinds.append("item")
+    return kinds
 
 #: Console text for one game: lockstep settings first, then the shipped deathmatch rules.
 LOCKSTEP_CVARS = ("sys_ticrate 0.0166667; cl_maxfps 0; cl_maxidlefps 0; "
@@ -82,6 +110,8 @@ class XonoticAdapter(Adapter):
         self._t0: float | None = None
         self.config: dict[str, Any] = {}
         self.progs_sha256: str | None = None
+        self._fix: frozenset[str] = frozenset()      # adapter fixes 2026-11-14, empty = census behaviour
+        self._fx_prev: dict[str, Any] | None = None   # the last raw player fields, for pickup kinds
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -89,6 +119,7 @@ class XonoticAdapter(Adapter):
                        "warm_frames": 60, "max_steps": 0,
                        "mode": "fraglimit_override 0; timelimit_override 0; g_warmup 0",
                        "connect_timeout": 180.0, "render": False, **(config or {})}
+        self._fix = enabled_groups(config)
         if "yes" not in run_wsl(f"test -x {BINARY} && echo yes", timeout=30).stdout:
             raise RuntimeError(f"hooked binary missing: run python ufa/adapters/xonotic/hook/apply.py apply ({BINARY})")
         _memguard()
@@ -166,6 +197,7 @@ class XonoticAdapter(Adapter):
         self._steps = 0
         self._last_self = None
         self._ended = False
+        self._fx_prev = None
         # game_time_s is the engine's own sv.time since this reset (contract 1.1 pass)
         self._t0 = float(raw["sv_time"]) if raw.get("sv_time") is not None else None
         obs = self._to_canonical(raw)
@@ -228,6 +260,9 @@ class XonoticAdapter(Adapter):
                 for r in raw.get("it") or [] if isinstance(r, dict)]
 
     def capabilities(self) -> dict[str, Any]:
+        return mark_caps(self._capabilities(), self._fix)
+
+    def _capabilities(self) -> dict[str, Any]:
         A = "authoritative"
         return make_capabilities(
             tier=self.tier, engine=self.engine,
@@ -282,13 +317,19 @@ class XonoticAdapter(Adapter):
         if s is not None:
             dead = bool(s["deadflag"]) or s["health"] <= 0 or s["cn"] != "player"
             ang = s["v_angle"]
+            if fix_on(self._fix, "aim_target") and s.get("cl_angle"):
+                # adapter fix "aim_target" (coach review xonotic X1, waits for question 8): the
+                # client view cl.viewangles [pitch, yaw], which the hook already sends, instead of
+                # the server v_angle that trails it by one engine frame. Same pitch convention.
+                ang = [s["cl_angle"][0], s["cl_angle"][1]]
             idx = AMMO_INDEX.get(s.get("aname") or "")
             clip = int(s["clip_size"])
             me = {"pos": [float(v) for v in s["pos"]],
                   "yaw_deg": wrap_deg(float(ang[1])),
                   "pitch_deg": max(-90.0, min(90.0, -wrap_deg(float(ang[0])))),
                   "vel": [float(v) for v in s["vel"]],
-                  "hp": float(s["health"]), "hp_max": float(s["health_limit"]) or None,
+                  "hp": float(s["health"]),
+                  "hp_max": (HEALTH_START if fix_on(self._fix, "events") else float(s["health_limit"]) or None),
                   "armor": float(s["armor"]), "weapon": s.get("wname"),
                   "ammo_mag": int(s["clip_load"]) if clip > 0 else None,
                   "ammo_reserve": None if idx is None else int(s["ammo"][idx]),
@@ -311,6 +352,14 @@ class XonoticAdapter(Adapter):
                   for a in raw.get("actors", [])]
         events = [make_event(e["type"], int(e.get("tick", frame)), e.get("source"), e.get("target"),
                              e.get("amount"), e.get("detail")) for e in raw.get("events", [])]
+        if fix_on(self._fix, "events"):
+            for ev in events:
+                if ev["type"] == "pickup" and ev["detail"] is None:
+                    kinds = pickup_kinds(self._fx_prev, s)
+                    ev["detail"] = {"kind": kinds[0] if kinds else None, "kinds": kinds,
+                                    "derived": "step_delta"}
+        if s is not None:
+            self._fx_prev = s
         done = bool(raw.get("intermission"))
         if done and not self._ended:           # the shipped end of a match, with limits armed
             self._ended = True
@@ -327,7 +376,11 @@ class XonoticAdapter(Adapter):
                       # contract 1.3: the game's own frag counter (totalfrags), as the scoreboard keeps it
                       "score": {"self": None if s is None else s.get("frags"), "kills": None, "teams": None},
                       **({"items": self.item_rows(raw), "item_bits": None if s is None else s.get("items")}
-                         if self.config.get("item_list") else {"items": None if s is None else s.get("items")}),
+                         if self.config.get("item_list") else
+                         # adapter fix "events": the player's item bit field leaves the contract 1.3
+                         # key extra.items and goes to extra.item_bits, as the item_list branch does
+                         {"item_bits": None if s is None else s.get("items")} if fix_on(self._fix, "events") else
+                         {"items": None if s is None else s.get("items")}),
                       "weapons_mask": None if s is None else s.get("weapons"),
                       "weapon_id": None if s is None else s.get("wid"),
                       "switch_weapon_id": None if s is None else s.get("swid"),

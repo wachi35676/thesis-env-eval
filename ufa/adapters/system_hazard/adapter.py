@@ -20,11 +20,15 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, wrap_deg
 
 PORT_BLOCK = (41200, 41219)
 MEMGUARD = r"D:\fps-slr\adapters\memguard.ps1"
+#: Set True once hook/UfaHook.cs sends ``extra.ufa_items`` (queued hook change). Until then
+#: the items group publishes a list only when the field is present and never claims it.
+HOOK_SENDS_ITEMS = False
 SHOT_SIZE = (1280, 720)
 EYE_HEIGHT = 1.783        # measured: camera above the feet, standing
 TARGET_HEIGHT = 1.65      # measured: walker body collider centre above its transform (pos), see ADAPTER.md
@@ -46,6 +50,18 @@ def _memory_guard() -> None:
         raise RuntimeError(f"memory guard refused: {r.stdout.strip()}")
 
 
+def unity_items(rows: list[Any]) -> list[dict[str, Any]]:
+    """adapter_fixes group items: consumer for the queued hook field ``extra.ufa_items``, rows
+    ``{id, kind, pos, available}`` with ``pos`` in Unity (x, y-up, z), converted to the
+    canonical (x, z, y). Inactive until the hook is rebuilt with the field."""
+    out = []
+    for r in rows:
+        if isinstance(r, dict) and isinstance(r.get("pos"), (list, tuple)) and len(r["pos"]) == 3:
+            u = r["pos"]
+            out.append(item_row(r.get("id"), str(r.get("kind")), [u[0], u[2], u[1]], r.get("available")))
+    return out
+
+
 class SystemHazardAdapter(Adapter):
     name = "system_hazard"
     tier = "T1"
@@ -55,9 +71,11 @@ class SystemHazardAdapter(Adapter):
         self._procs: ProcessGroup | None = None
         self._ch: JsonLineChannel | None = None
         self._nographics = False
+        self._fix: frozenset[str] = frozenset()   # adapter_fixes groups, empty = census behaviour
 
     # ---------------------------------------------------------------- lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config)
         cfg = dict(config or {})
         self._nographics = bool(cfg.get("nographics", False))
         bugs = [str(b) for b in (cfg.get("ufa_bugs") or [])]
@@ -161,13 +179,15 @@ class SystemHazardAdapter(Adapter):
         extra = dict(raw["extra"], grounded=bool(raw["grounded"]), map="GamePlay",
                      frames=raw["frames"], eye=v(raw["eye"]),
                      eye_height_now=raw["eye"][1] - raw["feet"], aspect=raw["aspect"])
+        if fix_on(self._fix, "items") and isinstance(extra.get("ufa_items"), list):
+            extra["items"] = unity_items(extra["ufa_items"])
         return {"tick": int(raw["tick"]), "game_time_s": raw["t"], "self": me, "actors": actors,
                 "events": events, "episode": {"done": bool(raw["done"]), "reason": raw["reason"]},
                 "extra": extra}
 
     # ---------------------------------------------------------------- capabilities
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions={"move": True, "turn": True, "pitch": True, "fire": True, "jump": True,
                      "crouch": True, "reload": True, "use": True},
@@ -183,6 +203,13 @@ class SystemHazardAdapter(Adapter):
             look=True, target_height=TARGET_HEIGHT,
             notes=("Windows player in -batchmode, no window. 8 frames of 1/60 s per step. "
                    "One gun, so next_weapon is a no-op."))
+        if fix_on(self._fix, "scale"):
+            # Unity's documented unit is one metre (the coach already assumed 1 for None, so
+            # this only states the scale, it changes no number)
+            caps["units_per_m"] = 1.0
+        if fix_on(self._fix, "items") and HOOK_SENDS_ITEMS:
+            caps["obs"]["extra.items"] = "authoritative"
+        return mark_caps(caps, self._fix)
 
 
 ADAPTER_CLASS = SystemHazardAdapter

@@ -27,6 +27,7 @@ from typing import Any, Mapping
 
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, validate_obs, wrap_deg, STEP_S
+from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
 
 PORT_BLOCK = (40940, 40959)
 XVFB_DISPLAY = 347
@@ -35,6 +36,16 @@ VENV_PY = "/root/pk_venv/bin/python"
 SUBTICKS_PER_STEP = 8
 TARGET_HEIGHT = 1.0       # Enemy centre = pos + Enemy.height (1), the point KnifeProj.collide tests
 EYE_HEIGHT = 0.5          # Movable.apply_camera: translate(0, -height/2), height = 1
+#: Adapter fixes of 2026-11-14 (ufa/adapter_fixes.py), all off by default.
+#: Adapter fixes group scale_estimate: the estimate, its source line and its plausibility
+#: check live in ufa/adapter_fixes.py SCALE_ESTIMATES (ruling H46, eye height over 1.6 m).
+#: events. The pass 3 hook presses on the 0 to 1 edge and throws on the 1 to 0 edge
+#: (hook/ufa_hook.py, the fire_prev block). The pinned notes still describe the older
+#: press and release in one step, so the corrected sentence replaces it under this group.
+_FIRE_NOTE_OLD = "released on button up), so ammo is not modelled; fire is press+release per step. "
+_FIRE_NOTE_NEW = ("released on button up), so ammo is not modelled; fire 1 presses the button on "
+                  "the 0 to 1 edge and holds it, fire 0 releases it, and the knife leaves on the "
+                  "release step. ")
 MEMGUARD = r"D:\fps-slr\adapters\memguard.ps1"
 
 
@@ -62,6 +73,7 @@ class PotatoKillerAdapter(Adapter):
         self._steps = 0
         self._last: dict[str, Any] | None = None
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
@@ -69,6 +81,7 @@ class PotatoKillerAdapter(Adapter):
                        "port_block": PORT_BLOCK, "display": XVFB_DISPLAY,
                        "connect_timeout": 90.0, "log_path": None, "debug_validate": False,
                        **(config or {})}
+        self._fix = enabled_groups(config)
         memory_guard()
         w, h = int(self.config["width"]), int(self.config["height"])
         self._procs = ProcessGroup(label=self.name)
@@ -154,7 +167,9 @@ class PotatoKillerAdapter(Adapter):
                  "actors": "authoritative", "actors.los": "derived",
                  "events": "derived", "episode": "authoritative"},
             speed="lockstep", determinism="expected", headless=True,
-            units="game_units", units_per_m=None, fov_deg=True, los=True,
+            units="game_units",
+            units_per_m=None,
+            fov_deg=True, los=True,
             eye_height=EYE_HEIGHT, look=True, target_height=TARGET_HEIGHT,
             aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
             notes=("Single player vs potato enemies (enemy_ai) that walk straight at the player. "
@@ -170,7 +185,9 @@ class PotatoKillerAdapter(Adapter):
                    "authoritative counters after each of the 8 ticks. look is applied as a rate, 1/8 of "
                    "the step's dyaw and dpitch per tick."))
         caps["fire_release"] = True    # the knife throws on button release, 0.2 s reload
-        return caps
+        if fix_on(self._fix, "events"):
+            caps["notes"] = caps["notes"].replace(_FIRE_NOTE_OLD, _FIRE_NOTE_NEW)
+        return apply_scale_estimate(mark_caps(caps, self._fix), "potato_killer", self._fix)
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:
