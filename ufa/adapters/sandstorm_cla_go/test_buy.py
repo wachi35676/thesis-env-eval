@@ -96,12 +96,19 @@ def bought(item="kevlar", ok=True, s_after="usp"):
             "primary_after": None, "armor": 100 if ok else 0, "helmet": False, "phase": "freeze"}
 
 
+#: The comparison base (auditor relay 2026-11-15 section 3 item 3, "compare with the pin commit, not with HEAD").
+#: 261bdc5e is the last commit whose adapter.py (LF 841abd33...) precedes the buy change, which 58f946c4 committed
+#: (LF 67694094..., the pin of the cleared verdict). The Round 0 census pin 235d8688 (LF 017a6ed7...) predates the
+#: adapter fix groups and cannot be loaded by these tests. Which commit the auditor meant is a question back.
+PIN_COMMIT = "261bdc5eae5f8e1c3acbad6c4c4bc798ac39bab5"
+
+
 def load_head_module():
-    """The adapter as committed at HEAD, loaded under its own module name."""
+    """The adapter as committed at the pin commit, loaded under its own module name."""
     git = shutil.which("git")
     if git is None:
         raise unittest.SkipTest("git missing")
-    r = subprocess.run([git, "-C", str(REPO), "show", f"HEAD:{ADAPTER_REL}"], capture_output=True)
+    r = subprocess.run([git, "-C", str(REPO), "show", f"{PIN_COMMIT}:{ADAPTER_REL}"], capture_output=True)
     if r.returncode != 0:
         raise unittest.SkipTest("HEAD adapter not readable: " + r.stderr.decode(errors="replace"))
     tmp = Path(tempfile.mkdtemp(prefix="sandstorm_head_"))
