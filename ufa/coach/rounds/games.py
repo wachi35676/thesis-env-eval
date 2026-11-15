@@ -141,7 +141,8 @@ def cheapest_first(slugs: list[str]) -> list[str]:
     """Section 17.10: games run cheapest first by the play time of section 15 (ties by G)."""
     return sorted(slugs, key=lambda s: (GAMES[s].minutes if GAMES[s].minutes is not None else 1e9, GAMES[s].G))
 
-#: Section 19.3, the 12 held out games (student ruling H45). No development run in Rounds 2 and 3.
+#: Section 19.3, the 12 held out games (student ruling H45). Rounds 0 and 1 only: from Round 2 on the group is
+#: released (student, 2026-11-15), and round2.development_refusal_r2 refuses parked games alone.
 HELD_OUT: frozenset[str] = frozenset({
     "ballpoint_breach", "cube_2_sauerbraten", "dungeon_of_quake", "g_2_slowa_do_ojca_dyr", "ironsight", "last_line",
     "nquake", "openfire", "quest_for_nothing", "system_hazard", "turf_war_taipei", "world_of_padman"})

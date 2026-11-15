@@ -116,7 +116,9 @@ STATE_ONLY = ["ufa/adapter_fixes.py", "ufa/coach/walkable_denominators_v3.json",
 DRIVER_FILES = ["ufa/coach/rounds/__init__.py", "ufa/coach/rounds/games.py", "ufa/coach/rounds/seeds.py",
                 "ufa/coach/rounds/hashing.py", "ufa/coach/rounds/driver.py",
                 # Round 2 (branch round2-open): the Round 2 path is on the measurement path too
-                "ufa/coach/rounds/round2.py"]
+                "ufa/coach/rounds/round2.py",
+                # the outing is a registered diagnostic run of the driver (review P1-1 of round2-open)
+                "ufa/coach/rounds/outing.py"]
 #: Closure N4. Hashed at every launch and reported when they differ from the pin sheet, never VOID.
 REPORTED_CODE = ["ufa/coach/rounds/extract.py", "ufa/coach/rounds/supervisor.py", "ufa/coach/rounds/report.py",
                  "ufa/coach/rounds/diagnostics.py", "ufa/tests/test_rounds.py", "ufa/tests/test_rounds_tools.py"]
@@ -149,6 +151,11 @@ ROUNDS = {
     # Round 2 (draft section 35 revision, 2026-11-15): Round 1 is not run, coach_v3, layer 1.1, all 59 games
     2: {"layer": "1.1", "coach": "ufa.coach.coach_v3:GenericCoachV3", "coach_file": "ufa/coach/coach_v3.py",
         "games": "all 59; the held out group is released, parked games get no development pass"},
+    # the first closed loop outing of coach_v3 (offset 970) and its crash reproduction (offset 971), diagnostic
+    20: {"layer": "1.1", "coach": "ufa.coach.rounds.outing:TimedCoachV3", "coach_file": "ufa/coach/coach_v3.py",
+         "games": "the 51 games that are not parked, two episodes, faults only"},
+    21: {"layer": "1.1", "coach": "ufa.coach.rounds.outing:TimedCoachV3", "coach_file": "ufa/coach/coach_v3.py",
+         "games": "the outing games whose crash is reproduced on offset 971"},
 }
 #: ``import ufa.coach.acceptance`` loads exactly these ufa.bugs modules (via ufa.bugs.stream).
 BUGS_MODULES_VIA_ACCEPTANCE = frozenset({"ufa.bugs", "ufa.bugs.gates", "ufa.bugs.oracles", "ufa.bugs.params",
@@ -343,6 +350,9 @@ def load_adapter_pins(path: Path = ADAPTER_PINS) -> dict[str, Any]:
 def make_plan(rnd: int, *, extra_games: list[str] | None = None, settings: Mapping[str, Any] | None = None,
               settings_path: Path | None = None, adapter_pins: Mapping[str, Any] | None = None,
               bodies: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    if rnd in (20, 21):
+        from . import outing as O
+        return O.make_outing_plan(rnd)
     if rnd == 2:
         # Round 2 carries its own plan builder (round2.make_plan_r2), with timing classes and run alone marks
         return _round2().make_plan_r2(settings=settings, settings_path=settings_path, adapter_pins=adapter_pins)
@@ -900,7 +910,7 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
     if out_dir(rnd).exists() and any(out_dir(rnd).glob("*/episodes.json")):
         problems.append(f"the round folder {out_dir(rnd)} already holds game records (P1-1)")
     problems += plan_rebuild_problems(rnd, plan)
-    if not predictions_path(rnd).exists():
+    if not predictions_path(rnd).exists() and not plan.get("outing"):
         problems.append(f"no prediction file {rel(predictions_path(rnd))} (section 13, owed item 4)")
     if plan.get("registration_lf_sha256") != norm_sha(rel(REGISTRATION)):
         problems.append("the registration changed since the plan was written, write the plan again")
@@ -918,6 +928,9 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
         problems.append("the orchestrator note on where the hook only trees live (H47) is not in DECISION-LOG.md")
     if problems:
         raise Refused("name refused:\n  " + "\n  ".join(problems))
+    if verify is None and plan.get("outing"):
+        from . import outing as O
+        verify = O.verify_ledger
     ver = (verify or (lambda r: verify_seeds(r)))(rnd)
     if not ver.get("clean"):
         raise Refused(f"name refused: the seed verification is not clean: {ver.get('summary')}")
@@ -1004,7 +1017,8 @@ def append_ledger(rnd: int, plan: Mapping[str, Any], games: Mapping[str, Any], p
         lines += ["# Seed ledger of the coach v3 rounds", "",
                   "Written by `python -m ufa.coach.rounds.driver name`. One section per round, with the date and "
                   "every confirmation group it uses. The ledger sits outside the bug records.", ""]
-    lines += [f"## Round {rnd}, named {now()}", "", "| game | G | groups | launch seeds |", "|---|---|---|---|"]
+    tag = f", {plan['ledger_text']}" if plan.get("ledger_text") else ""
+    lines += [f"## Round {rnd}, named {now()}{tag}", "", "| game | G | groups | launch seeds |", "|---|---|---|---|"]
     for g, gp in plan["games"].items():
         if g not in games:
             continue
@@ -2022,7 +2036,10 @@ class GameRun:
                 "launch_mode": self.gp["launch_mode"], "launch_config": self.gp["launch_config"],
                 "state_folders": self.folders,
                 "episodes": [], "superseded": [], "launches": [], "missing": [], "playability_failures": [],
-                **({"meter": self.plan.get("meter"), "rules4_sha256": norm_sha("ufa/coach/acceptance_rules_v4.json")}
+                **({"meter": self.plan.get("meter"), "rules4_sha256": norm_sha("ufa/coach/acceptance_rules_v4.json"),
+                    "episodes_per_group": int(self.plan.get("episodes_per_group") or EPISODES),
+                    **({"outing": True, "outing_note": "a diagnostic record, never a round result"}
+                       if self.plan.get("outing") else {})}
                    if self.rnd >= 2 else {}),
                 "state_changes": []}
 
@@ -2066,7 +2083,8 @@ class GameRun:
 
     # ---------------------------------------------------------------- cells
     def cells(self) -> list[tuple[str, int, int]]:
-        return [(b["name"], g, k) for b in self.bodies for g in self.gp["groups"] for k in range(EPISODES)]
+        n = int(self.plan.get("episodes_per_group") or EPISODES)
+        return [(b["name"], g, k) for b in self.bodies for g in self.gp["groups"] for k in range(n)]
 
     def body_spec(self, name: str) -> Mapping[str, Any]:
         return next(b for b in self.bodies if b["name"] == name)
@@ -2226,9 +2244,9 @@ class GameRun:
                 from .. import held_fixes as HF
                 bodies = [b["name"] for b in self.plan.get("bodies") or []]
                 hashes = _round2().condition_hashes(self.game)
-                for arm in bodies:
-                    caps_red = _round2().after_launch(self.game, self.gp, held, caps, launch_id=launch_id, arm=arm,
-                                                      hashes=hashes)
+                # review P2-1: once per launch, the conditions checked for every body the plan names
+                caps_red = _round2().after_launch(self.game, self.gp, held, caps, launch_id=launch_id, arms=bodies,
+                                                  hashes=hashes)
                 if inner_caps is not None:
                     inner_caps = HF.redact_caps(self.game, inner_caps, self.gp["adapter_fix_groups"], held)
                 caps = caps_red
@@ -2405,6 +2423,16 @@ class GameRun:
     def play(self, rec: dict[str, Any], layer: Any, caps: Any, geo: Any, upm: float,
              c: tuple[str, int, int], launch_id: str, launch_seed: int, attempt: int,
              position: int, stream_name: str | None = None) -> dict[str, Any]:
+        if self.plan.get("outing"):
+            from . import outing as O
+            return O.play_and_record(self, self._play, rec, layer, caps, geo, upm, c, launch_id, launch_seed,
+                                     attempt, position, stream_name=stream_name)
+        return self._play(rec, layer, caps, geo, upm, c, launch_id, launch_seed, attempt, position,
+                          stream_name=stream_name)
+
+    def _play(self, rec: dict[str, Any], layer: Any, caps: Any, geo: Any, upm: float,
+              c: tuple[str, int, int], launch_id: str, launch_seed: int, attempt: int,
+              position: int, stream_name: str | None = None) -> dict[str, Any]:
         from .. import acceptance as A
         body_name, g, k = c
         cid = stream_name or self.cell_id(c)
@@ -3356,11 +3384,12 @@ def completeness(rec: Mapping[str, Any]) -> dict[str, Any]:
     per = {}
     keys = [(e["arm"], e["group"], e["episode"]) for e in rec["episodes"]]
     dup = len(keys) != len(set(keys))
-    extra = [k for k in keys if k[0] not in names or k[1] not in groups or not 0 <= k[2] < EPISODES]
+    n_ep = int(rec.get("episodes_per_group") or EPISODES)
+    extra = [k for k in keys if k[0] not in names or k[1] not in groups or not 0 <= k[2] < n_ep]
     for b in names:
         have = {(e["group"], e["episode"]) for e in rec["episodes"] if e["arm"] == b}
-        per[b] = len([1 for g in groups for k in range(EPISODES) if (g, k) in have])
-    need = len(groups) * EPISODES
+        per[b] = len([1 for g in groups for k in range(n_ep) if (g, k) in have])
+    need = len(groups) * n_ep
     return {"per_body": per, "needed": need, "duplicates": dup, "extra_records": len(extra),
             "complete": all(v == need for v in per.values()) and not dup and not extra}
 
@@ -3754,8 +3783,9 @@ def run_preconditions(rnd: int, plan: Mapping[str, Any], sheet: Mapping[str, Any
     verification and the dispositions committed and equal to HEAD, a HEAD that descends from the
     commit the sheet names, the plan the sheet pins, and the output folder the sheet names (P2-7)."""
     bad = list(source_tree_problems(root))
-    bad += committed_unmodified([plan_path(rnd), pinsheet_path(rnd), predictions_path(rnd), verification_path(rnd),
-                                 dispositions_path(rnd)], root)
+    need = [plan_path(rnd), pinsheet_path(rnd)] + ([] if plan.get("outing") else
+                                                    [predictions_path(rnd), verification_path(rnd), dispositions_path(rnd)])
+    bad += committed_unmodified(need, root)
     c = sheet.get("commit")
     if not c or git("merge-base", "--is-ancestor", c, "HEAD", cwd=root).returncode != 0:
         bad.append(f"HEAD does not descend from the commit the pin sheet names ({c})")
@@ -3833,6 +3863,10 @@ def main(argv: list[str] | None = None) -> int:
             plan = load_plan(a.round)
             sheet = load_sheet(a.round, a.game)
             bad = run_preconditions(a.round, plan, sheet)
+            if plan.get("outing"):
+                # review P2-4 and P2-5: the exact ledger line, and the crash reproduction before a fix
+                from . import outing as O
+                bad += O.ledger_problems(plan, a.game) + O.crash_rule_problems(plan, a.game)
             if sheet.get("_addendum"):
                 bad += committed_unmodified([addendum_path(a.round)])
             bad += review_gate_problems() + interpreter_problems(plan)
