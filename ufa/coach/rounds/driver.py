@@ -2544,7 +2544,8 @@ class GameRun:
         if coach and self.rnd >= 2:
             guard = body = _round2().CoachGuard(body)
         if coach and rec.get("coach_version") is None:
-            rec["coach_version"] = getattr(sys.modules.get(type(body).__module__), "COACH_VERSION", None)
+            rec["coach_version"] = (_round2().coach_version_of(body) if self.rnd >= 2 else
+                                    getattr(sys.modules.get(type(body).__module__), "COACH_VERSION", None))
         sp = self.dir / "streams" / f"{cid}.jsonl.gz"
         tp = self.dir / "traces" / f"{cid}.jsonl.gz" if coach else None
         if tp is not None:
