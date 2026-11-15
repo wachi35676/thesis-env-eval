@@ -1521,18 +1521,19 @@ def outside_tree_row(path: str, gp: Mapping[str, Any], *, hasher=H.hash_any, sca
 def git_facts(path: str, hasher=H.hash_any) -> dict[str, Any]:
     """Section 32 item 5. What git can prove about a host tree outside the named roots: whether it lies in a git
     work tree, its HEAD, whether every tracked file under it equals HEAD, and the entries under it that git
-    ignores or does not track, each hashed by the tree rule and labelled as not proven against upstream."""
+    ignores or does not track, each hashed by the tree rule and labelled as not proven against upstream. Every git
+    call carries ``--no-optional-locks`` (section 33), so git never rewrites the shipped clone's index."""
     c = H.canon(path)
     if H.is_guest(c):
         return {"work_tree": False, "note": "a guest path, git facts not read"}
     base = c if Path(c).is_dir() else str(Path(c).parent)
     if not Path(base).is_dir():
         return {"work_tree": False}
-    top = git("rev-parse", "--show-toplevel", cwd=Path(base))
+    top = git("--no-optional-locks", "rev-parse", "--show-toplevel", cwd=Path(base))
     if top.returncode != 0:
         return {"work_tree": False}
-    head = git("rev-parse", "HEAD", cwd=Path(base)).stdout.strip()
-    st = git("status", "--porcelain=v1", "--untracked-files=normal", "--ignored=traditional", "--", ".",
+    head = git("--no-optional-locks", "rev-parse", "HEAD", cwd=Path(base)).stdout.strip()
+    st = git("--no-optional-locks", "status", "--porcelain=v1", "--untracked-files=normal", "--ignored=traditional", "--", ".",
              cwd=Path(base))
     if st.returncode != 0:
         return {"work_tree": True, "head": head, "tracked_clean": False, "tracked_changes": ["git status failed"]}
