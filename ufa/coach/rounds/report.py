@@ -151,6 +151,16 @@ def counted(rec: Mapping[str, Any], ev: Mapping[str, Any], rules: str) -> bool:
     return ev[rules]["verdict"] == "ACCEPTED"
 
 
+def held_out_label(rnd: int, game: str) -> str | None:
+    """The held out line of a game. From Round 2 on the held out group is released (student, 2026-11-15) and
+    is not a category, so no line is printed and no held out tally is made."""
+    return "Held out game (section 19)." if rnd < 2 and game in HELD_OUT else None
+
+
+def held_out_tallies(rnd: int) -> bool:
+    return rnd < 2
+
+
 def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str, Any],
                 sheet_games: Mapping[str, Any] | None = None, diag: Mapping[str, Any] | None = None) -> str:
     sheet_games = sheet_games or {}
@@ -206,8 +216,8 @@ def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str,
     comp = ev["completeness"]
     lines.append(f"Episodes per body {comp['per_body']} of {comp['needed']}, duplicates {comp.get('duplicates')}, "
                  f"extra records {comp.get('extra_records')}.")
-    if game in HELD_OUT:
-        lines.append("Held out game (section 19).")
+    if held_out_label(rnd, game):
+        lines.append(held_out_label(rnd, game))
     if game in PARKED:
         lines.append("Parked game (section 19.5).")
     lines.append("")
@@ -454,8 +464,9 @@ def report(rnd: int) -> str:
     head.append(f"No verdict in the round, of {len(rows)}: " + ("; ".join(f"{g} ({k})" for g, k in sorted(run_nv.items()))
                                                                  or "none") + ".")
     head.append(f"All games: {tally(lambda g: True)}.")
-    head.append(f"The 12 held out games: {tally(lambda g: g in HELD_OUT)}.")
-    head.append(f"The other games: {tally(lambda g: g not in HELD_OUT)}.")
+    if held_out_tallies(rnd):
+        head.append(f"The 12 held out games: {tally(lambda g: g in HELD_OUT)}.")
+        head.append(f"The other games: {tally(lambda g: g not in HELD_OUT)}.")
     head.append(f"The parked games: {tally(lambda g: g in PARKED)}.")
     lk = D.ROUNDS_DOCS / "LIFE-KIND.json"
     kinds = (json.loads(lk.read_text(encoding="utf-8")).get("games") if lk.exists() else None) or G.life_kinds(plan["games"])
