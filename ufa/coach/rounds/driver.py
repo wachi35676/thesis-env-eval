@@ -749,6 +749,15 @@ def derive_hook_eol(plan: Mapping[str, Any], root: Path = REPO, finder=None) -> 
     return rows
 
 
+def hook_eol_differs(plan: Mapping[str, Any], fresh: list[dict[str, Any]], held: list[dict[str, Any]]) -> bool:
+    """Section 32 item 4 at ``name``: the list derived again now against the list on file. Section 35 item 5: the
+    list on file is derived once over the 59 games and a round names only its own games, so only the entries of
+    the plan's games are compared. Round 1 (15 games) would otherwise always differ."""
+    held = [r for r in held if r.get("game") in plan["games"]]
+    key = lambda rows: sorted((r["file"], r.get("form"), r.get("sha256")) for r in rows)  # noqa: E731
+    return key(fresh) != key(held)
+
+
 def hook_eol_attribute_lines(rows: list[dict[str, Any]]) -> list[str]:
     """The lines of the worktree's attributes file that the rule derives: a file served as CRLF gets eol=crlf.
     The index holds LF, so a file served as LF needs no line."""
@@ -828,6 +837,12 @@ def prediction_of_record(rnd: int, root: Path = REPO) -> dict[str, Any]:
                     "first draft do not apply to it, and a later edit of the file is ignored and reported"}
 
 
+#: The keys of a smoke record the pin sheet copies. Section 35 item 3 adds the driver state (review P2-8 of the
+#: Round 0 naming review), the interpreter and the retry reason.
+SMOKE_PIN_KEYS = ("at", "attempt", "passed", "steps_answered", "commit", "driver_digest", "interpreter",
+                  "retry_reason", "build_identity_exposed", "state_changes", "episodes")
+
+
 def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
                verify: Callable[[int], dict[str, Any]] | None = None, write: bool = True,
                tree_check: Callable[[], list[str]] | None = None, smoke_required: bool = True,
@@ -855,8 +870,7 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
         if hook_eol_path().exists():
             fresh = derive_hook_eol(plan)
             held = (json.loads(hook_eol_path().read_text(encoding="utf-8")) or {}).get("entries") or []
-            key = lambda rows: sorted((r["file"], r.get("form"), r.get("sha256")) for r in rows)  # noqa: E731
-            if key(fresh) != key(held):
+            if hook_eol_differs(plan, fresh, held):
                 problems.append(f"{rel(hook_eol_path())} differs from the rule derived again now (section 32 item 4)")
     if not DECISION_LOG.exists() or "H47" not in DECISION_LOG.read_text(encoding="utf-8", errors="replace"):
         problems.append("the orchestrator note on where the hook only trees live (H47) is not in DECISION-LOG.md")
@@ -882,8 +896,7 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
                     if carry:
                         why.append(f"its smoke ran from commit {sr.get('commit')} and does not carry to this one "
                                    f"(section 25.4): {carry[0]}")
-                pin["smoke"] = {k: sr.get(k) for k in ("at", "attempt", "passed", "steps_answered", "commit",
-                                                       "build_identity_exposed", "state_changes", "episodes")}
+                pin["smoke"] = {k: sr.get(k) for k in SMOKE_PIN_KEYS}
                 # section 31 item 1: the reported trees outside the named roots, proven again now
                 outs = []
                 for r0 in sr.get("reported_outside_trees") or []:
@@ -1163,6 +1176,24 @@ def machine_problems(game: str, procs: list[dict[str, Any]] | None) -> list[str]
 # ====================================================================== the environment
 #: P1-4. The only UFA_* variables a launch may see. Any other one refuses the launch.
 ALLOWED_UFA_ENV = frozenset({"UFA_ROUNDS_OUT"})
+
+
+def interpreter_record() -> dict[str, Any]:
+    """Section 35 item 3 (review P2-2 of the Round 0 naming review). The interpreter a smoke or a launch ran
+    under, stored in its own record and not only in the job log."""
+    return {"executable": sys.executable, "version": sys.version, "prefix": sys.prefix,
+            "base_prefix": sys.base_prefix}
+
+
+def screen_problems(game: str, allow_screen: bool) -> list[str]:
+    """Section 35 item 4 (review P2-1). The free screen rule of 26.5 item 4 and 26.8 item 12, applied by the
+    driver itself to a smoke and to a run alike, so that no runner can start a screen game without the flag
+    that says the student confirmed a free screen."""
+    if NEEDS_SCREEN.get(game) and not allow_screen:
+        return [f"{game} needs a free screen ({NEEDS_SCREEN[game]}) and is started only with --allow-screen after "
+                "the student has confirmed that the computer is free (sections 26.5 item 4 and 26.8 item 12). "
+                "Not started for a machine reason"]
+    return []
 
 
 def env_record() -> dict[str, Any]:
@@ -1797,7 +1828,9 @@ class GameRun:
                  memory: Callable[..., dict[str, Any]] | None = None, log: Callable[[str], None] | None = None,
                  check_machine: bool = True, hasher=H.hash_any, max_steps: int | None = None,
                  bugs_guard: bool = True, manifester=None, state_any=None, scanner=H.scan_any,
-                 hook_eol_check: bool = True, linker=None, many=None, real_below=None) -> None:
+                 hook_eol_check: bool = True, linker=None, many=None, real_below=None,
+                 screen_free: bool = False) -> None:
+        self.screen_free = bool(screen_free)
         self.linker = linker or H.links_any
         self.state_any = state_any
         self.scanner = scanner
@@ -2065,7 +2098,8 @@ class GameRun:
                   "reported_code": {f: (text_hashes(REPO / f) or {}).get("lf") for f in REPORTED_CODE},
                   "imported_code": code, "imported_code_sha256": H.provenance_digest(code),
                   "ufa_bugs_modules_loaded": sorted(m for m in sys.modules if m.startswith("ufa.bugs")),
-                  "python": sys.version.split()[0], "pid": os.getpid(), "commit": head_commit()}
+                  "python": sys.version.split()[0], "interpreter": interpreter_record(),
+                  "screen_free_confirmed": self.screen_free, "pid": os.getpid(), "commit": head_commit()}
             write_json_atomic(self.dir / "launches" / f"{launch_id}.json", lr)
             rec["launches"].append({k: lr[k] for k in ("launch_id", "at", "launch_seed", "wall_s", "layer_class",
                                                        "layer_version", "units_per_m", "humanlike_active",
@@ -2665,6 +2699,25 @@ def latest_smoke(rnd: int, game: str, root: Path | None = None) -> dict[str, Any
     return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
 
 
+def smoke_digest(rnd: int, game: str, h: Mapping[str, Any], root: Path | None = None) -> str | None:
+    """The driver state of one smoke history line. Lines from section 35 on carry it, earlier ones are read
+    from their record."""
+    if h.get("driver_digest"):
+        return h["driver_digest"]
+    f = smoke_dir(rnd, game, root) / str(h.get("record") or "")
+    if not h.get("record") or not f.exists():
+        return None
+    try:
+        return (json.loads(f.read_text(encoding="utf-8")) or {}).get("driver_digest")
+    except ValueError:
+        return None
+
+
+def same_state_smokes(rnd: int, game: str, digest: str, root: Path | None = None) -> list[dict[str, Any]]:
+    """Section 35 item 3. The smoke history lines of a game made under the driver state ``digest``."""
+    return [h for h in smoke_history(rnd, game, root) if smoke_digest(rnd, game, h, root) == digest]
+
+
 def append_smoke_ledger(rnd: int, game: str, res: Mapping[str, Any], path: Path = SEED_LEDGER) -> None:
     """Closure N5. One line per smoke, appended. The smoke uses a development group only."""
     head = []
@@ -2702,7 +2755,8 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
                adapter_factory: Callable[[], Any] | None = None, memory=None, check_machine: bool = True,
                hasher=H.hash_any, bugs_guard: bool = True, steps: int = SMOKE_STEPS,
                manifester=None, ledger: Path | None = None, state_any=None, scanner=H.scan_any,
-               reviews: Path | None = None, linker=None, many=None) -> dict[str, Any]:
+               reviews: Path | None = None, linker=None, many=None, retry_reason: str | None = None,
+               screen_free: bool = False) -> dict[str, Any]:
     """Section 23 P0-1 and section 24 (closure N2, N5). The same launch path as ``run``: settings,
     layer, guards, the RecordingLayer proxy and ``acceptance.run_episode``, with a no op body in place
     of the coach and the random body. Two episodes of at most ``steps`` control steps in ONE launch,
@@ -2725,6 +2779,16 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
     retry = smoke_retry_problems(rnd, game, plan, out_root, hasher, check_trees=False, reviews=reviews)
     if retry:
         raise Refused(f"{game}: a new smoke is not allowed (section 26, P1-4): " + "; ".join(retry), EXIT_REFUSED)
+    # section 35 item 3 (section 33 item 4b): a smoke of a game that already has a smoke under the same driver
+    # state needs a written reason, stored in its record, so the machine change of 26.5 item 1 is on record
+    digest_now = driver_digest()
+    same_state = same_state_smokes(rnd, game, digest_now, out_root)
+    reason = (retry_reason or "").strip()
+    if same_state and not reason:
+        raise Refused(f"{game}: it already has {len(same_state)} smoke(s) under this driver state "
+                      f"({digest_now[:12]}), attempts {[h.get('attempt') for h in same_state]}, so a new smoke needs "
+                      "--retry-reason naming the change of machine state or environment (section 33 item 4b)",
+                      EXIT_REFUSED)
     last0 = latest_smoke(rnd, game, out_root)
     retry_basis = last0 if last0 is not None and not last0.get("passed") else None
     if check_machine:
@@ -2744,9 +2808,11 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
                            "ep_seeds": ep_seeds, "launch_seed": launch_seed, "steps_asked_per_episode": steps,
                            "launched": False, "first_observation": False, "steps_answered": 0,
                            "episodes": [], "clean_exit": False, "launch_failure": False,
-                           "error": None, "commit": head_commit(), "driver_digest": driver_digest(),
-                           "environment": env_record(),
-                           "interpreter": {"executable": sys.executable, "version": sys.version},
+                           "error": None, "commit": head_commit(), "driver_digest": digest_now,
+                           "environment": env_record(), "interpreter": interpreter_record(),
+                           "retry_reason": reason or None,
+                           "retry_of_attempts": [h.get("attempt") for h in same_state],
+                           "screen_free_confirmed": bool(screen_free),
                            "reported_code": {f: (text_hashes(REPO / f) or {}).get("lf") for f in REPORTED_CODE},
                            "trees_before": {p: (tree_hash(p, gp, hasher) or {}).get("sha256") for p in trees},
                            "state_before": gr.manifester(gr.folders)}
@@ -2922,7 +2988,8 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
     write_json_atomic(d / name, res)
     with open(d / "smoke-history.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps({"attempt": attempt, "at": res["at"], "record": name, "passed": res["passed"],
-                            "sha256": H.sha256_file(d / name)}) + "\n")
+                            "sha256": H.sha256_file(d / name), "driver_digest": res["driver_digest"],
+                            "retry_reason": res["retry_reason"]}) + "\n")
     append_smoke_ledger(rnd, game, res, ledger or SEED_LEDGER)
     (d / "heartbeat.json").unlink(missing_ok=True)
     return res
@@ -3520,6 +3587,11 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--round", type=int, required=True)
         if c in ("run", "smoke"):
             p.add_argument("--game", required=True)
+            p.add_argument("--allow-screen", action="store_true",
+                           help="the student has confirmed a free screen (26.5 item 4, 26.8 item 12)")
+        if c == "smoke":
+            p.add_argument("--retry-reason", default=None,
+                           help="required when the game already has a smoke under this driver state (33 item 4b)")
         if c == "plan":
             p.add_argument("--add-games", nargs="*", default=[])
         if c == "smoke-status":
@@ -3564,7 +3636,10 @@ def main(argv: list[str] | None = None) -> int:
                 bad += committed_unmodified([addendum_path(a.round)])
             if bad:
                 raise Refused("run refused: " + "; ".join(bad), EXIT_PIN)
-            rec = GameRun(a.round, a.game, plan, sheet).run()
+            scr = screen_problems(a.game, a.allow_screen)
+            if scr:
+                raise Refused("run refused: " + "; ".join(scr), EXIT_REFUSED)
+            rec = GameRun(a.round, a.game, plan, sheet, screen_free=a.allow_screen).run()
             if rec.get("stopped"):
                 why = rec["stopped"]["why"]
                 if why.startswith("launch failure"):
@@ -3573,9 +3648,10 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "smoke":
             plan = load_plan(a.round)
             bad = source_tree_problems() + settings_problems() + registered_pin_problems()
+            bad += screen_problems(a.game, a.allow_screen)
             if bad:
                 raise Refused("smoke refused: " + "; ".join(bad))
-            r = smoke_game(a.round, a.game, plan)
+            r = smoke_game(a.round, a.game, plan, retry_reason=a.retry_reason, screen_free=a.allow_screen)
             print(json.dumps({k: r.get(k) for k in ("game", "passed", "launched", "first_observation",
                                                     "steps_answered", "clean_exit", "trees_unchanged", "error")}))
             if r["passed"]:

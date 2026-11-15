@@ -162,14 +162,21 @@ def foreign_slot_jobs(own_pids: set[int]) -> list[str]:
 
 
 def heartbeat_age(hb: Path, started: float) -> float | None:
-    """Section 34. The age of a running game's heartbeat, from the file's modified time alone. The file is
-    never opened: the driver replaces it with ``os.replace`` many times a second, and on Windows a reader
-    holding it open makes that replace fail with PermissionError, which aborted episodes of arena and
-    sandstorm_cla_go in Round 0. ``os.stat`` asks for attributes only and does not block the replace."""
+    """Sections 34 and 35 item 1. The age of a running game's heartbeat, from its modified time in a listing
+    of its folder. Neither the file nor its attributes are opened: the driver replaces it with ``os.replace``
+    many times a second, and on Windows a reader holding it open makes that replace fail with PermissionError,
+    which aborted episodes of arena and sandstorm_cla_go in Round 0. ``os.stat`` still takes a short attribute
+    handle on the file, measured to make about 0.6 per cent of replaces fail (34.2 item 3). A listing by
+    ``os.scandir`` reads the folder, and ``DirEntry.stat`` of a plain file on Windows answers from that
+    listing without a call on the file, measured to make none fail (``tools/coach_rounds/heartbeat_stress.py``)."""
     try:
-        return time.time() - max(os.stat(hb).st_mtime, started)
+        with os.scandir(hb.parent) as it:
+            for e in it:
+                if e.name == hb.name:
+                    return time.time() - max(e.stat(follow_symlinks=False).st_mtime, started)
     except OSError:
         return None
+    return None
 
 
 def _popen(cmd: list[str], **kw: Any) -> Any:
@@ -202,6 +209,10 @@ class Supervisor:
         self.s: dict[str, Any] = {"streak": 0, "held": {}, "unknown_exits": {}, "fleet_last_seen": 0.0,
                                   "own_last_end": 0.0, "launch_failures_in_a_row": [], "tripped": False}
         self.breaker_path = self.root / "CIRCUIT-BREAKER.md"
+        #: section 35 item 2, the driver state the smoke mode smokes under, read once at the start of the loop
+        self.digest: str | None = None
+        self._smoke_seen: dict[str, tuple[int, bool]] = {}
+        self.needs_reason: dict[str, list[Any]] = {}
 
     def log(self, msg: str, r: dict[str, Any] | None = None, kind: str | None = None) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
@@ -225,7 +236,11 @@ class Supervisor:
             if D.NEEDS_SCREEN.get(g) and not self.allow_screen:
                 continue                       # waits for a free screen, listed at the end, never started here
             if self.mode == "smoke":
-                if not D.smoke_history(self.rnd, g):
+                # section 35 item 2: every ready game with no smoke under the current driver state is smoked. A
+                # game whose smoke under this state passed is done. A game whose smoke under this state failed
+                # is never retried here (26.5 item 1): a person reruns it by name with --retry-reason, and the
+                # retry gate of section 32 item 8 is applied by the driver to every start
+                if self.smoke_needed(g):
                     out.append(g)
                 continue
             p = D.out_dir(self.rnd, g) / "episodes.json"
@@ -239,6 +254,21 @@ class Supervisor:
                     continue
             out.append(g)
         return out
+
+    def smoke_needed(self, g: str) -> bool:
+        digest = self.digest or D.driver_digest()
+        hist = D.smoke_history(self.rnd, g)
+        seen = self._smoke_seen.get(g)
+        if seen is not None and seen[0] == len(hist):
+            return seen[1]
+        same = [h for h in hist if D.smoke_digest(self.rnd, g, h) == digest]
+        need = not same
+        if same and not any(h.get("passed") for h in same):
+            self.needs_reason[g] = [h.get("attempt") for h in same]
+        else:
+            self.needs_reason.pop(g, None)
+        self._smoke_seen[g] = (len(hist), need)
+        return need
 
     def start_game(self, g: str) -> bool:
         """Start one game job. Returns False and starts nothing when a pre start check fails."""
@@ -260,6 +290,12 @@ class Supervisor:
         log.parent.mkdir(parents=True, exist_ok=True)
         cmd = [interp, "-B", str(SLOT_RUN), str(log), "--", interp, "-B", "-m", "ufa.coach.rounds.driver", self.mode,
                "--round", str(self.rnd), "--game", g]
+        if D.NEEDS_SCREEN.get(g):
+            if not self.allow_screen:
+                self.log(f"NOT STARTED {g}: it needs a free screen and the supervisor runs without --allow-screen",
+                         kind="not_started")
+                return False
+            cmd.append("--allow-screen")            # section 35 item 4, the driver checks the same rule
         env = dict(os.environ, PYTHONPATH=str(D.REPO))
         env.pop("UFA_ADAPTER_FIXES", None)
         p = self.spawn(cmd, cwd=str(D.REPO), env=env)
@@ -350,6 +386,12 @@ class Supervisor:
     def loop(self) -> int:
         plan = D.load_plan(self.rnd)
         bad = D.env_problems()
+        if self.mode == "smoke":
+            # section 35 item 2: the smoke mode smokes only under a driver state a recorded review cleared
+            self.digest = D.driver_digest()
+            if self.digest not in {r.get("driver_digest") for r in D.load_reviews()}:
+                bad.append(f"the driver state {self.digest} has no recorded review in SMOKE-REVIEWS.json "
+                           "(section 32 item 8 and section 35 item 2), so the smoke mode starts nothing")
         if bad:
             self.log("EXIT: " + "; ".join(bad), kind="exit")
             return 2
@@ -369,8 +411,9 @@ class Supervisor:
             if a == "done":
                 screen = [g for g in plan["games"] if D.NEEDS_SCREEN.get(g) and not self.allow_screen
                           and not plan["games"][g].get("waits")]
-                self.log(f"EXIT: nothing left to start, held {self.s['held']}, waiting for a free screen {screen}",
-                         r, kind="done")
+                self.log(f"EXIT: nothing left to start, held {self.s['held']}, waiting for a free screen {screen}"
+                         + (f", failed under this driver state and rerun only by a person with --retry-reason "
+                            f"{self.needs_reason}" if self.needs_reason else ""), r, kind="done")
                 return 0
             if a == "pause":
                 self.stop_file.write_text(f"written by the rounds supervisor at {D.now()}\n", encoding="utf-8")
@@ -434,10 +477,12 @@ class StandInJob:
         if self.mode == "smoke":
             d = D.smoke_dir(self.rnd, self.game)
             d.mkdir(parents=True, exist_ok=True)
-            (d / "smoke-001.json").write_text(json.dumps({"passed": True, "stand_in": True, "attempt": 1}),
-                                              encoding="utf-8")
+            dg = D.driver_digest()
+            (d / "smoke-001.json").write_text(json.dumps({"passed": True, "stand_in": True, "attempt": 1,
+                                                          "driver_digest": dg}), encoding="utf-8")
             with open(d / "smoke-history.jsonl", "a", encoding="utf-8") as f:
-                f.write(json.dumps({"attempt": 1, "record": "smoke-001.json", "passed": True, "stand_in": True}) + "\n")
+                f.write(json.dumps({"attempt": 1, "record": "smoke-001.json", "passed": True, "stand_in": True,
+                                    "driver_digest": dg}) + "\n")
         else:
             d = D.out_dir(self.rnd, self.game)
             d.mkdir(parents=True, exist_ok=True)
@@ -464,7 +509,14 @@ def stand_in(rnd: int, out: Path, max_lanes: int, allow_screen: bool, mode: str)
         return j
     sv = Supervisor(rnd, max_lanes, allow_screen, mode, spawn=spawn, memory_fn=lambda: (64 * GiB, 32 * GiB),
                     period=0.05, holder_wait=0.0)
-    rc = sv.loop()
+    real_reviews = D.load_reviews
+    if mode == "smoke":
+        # the stand-in exercises the loop under whatever driver state the worktree holds, cleared for it alone
+        D.load_reviews = lambda path=None: [{"driver_digest": D.driver_digest(), "review": "stand-in only"}]
+    try:
+        rc = sv.loop()
+    finally:
+        D.load_reviews = real_reviews
     plan = D.load_plan(rnd)
     expect = [g for g, gp in plan["games"].items() if not gp.get("waits")
               and (allow_screen or not D.NEEDS_SCREEN.get(g))]
