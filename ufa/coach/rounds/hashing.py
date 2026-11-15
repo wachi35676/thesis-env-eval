@@ -311,8 +311,10 @@ def state_op(op, folders, snap_root, skip_dirs, skip_suffixes, skip_names, cap_b
     """Sections 26.1 and 28. Self contained, sent to the guest like ``tree_digest``.
 
     ``folders`` is a list of [path, mode]. Mode "all" (a home or a prefix) copies every file. Mode
-    "unpinned" (a hook only root, pinned by its tree hash) copies only the files the tree rule skips.
-    Directories ``.git``, ``logs`` and ``log`` are never walked.
+    "hook" (a hook only root, section 31) copies every file too, and reports a put back file that the
+    tree hash pins in ``restored_pinned``. Mode "unpinned" (the rule of sections 26 to 30, kept for the
+    snapshots written under it) copies only the files the tree rule skips. Directories ``.git``,
+    ``logs`` and ``log`` are never walked.
 
     Section 28 rules.
     (1) A file whose name ends in ``.log`` is a log. Logs are copied, put back where possible and reported,
@@ -351,10 +353,17 @@ def state_op(op, folders, snap_root, skip_dirs, skip_suffixes, skip_names, cap_b
         return bool(j and j(path))
 
     def link_text(path):
+        """Section 31. A reparse point that is not a symbolic link or a junction (for example the WSL
+        symbolic link tag 0xA000001D on an NTFS drive) makes ``readlink`` raise ValueError. It is still a
+        link, recorded by its tag, and never followed."""
         try:
             return _os.readlink(path)
-        except OSError:
-            return "<reparse point>"
+        except (OSError, ValueError):
+            try:
+                tag = getattr(_os.lstat(path), "st_reparse_tag", 0)
+            except OSError:
+                tag = 0
+            return "<reparse point tag 0x%x>" % tag if tag else "<reparse point>"
 
     def is_log(rel):
         return rel.lower().endswith(".log")
@@ -465,7 +474,7 @@ def state_op(op, folders, snap_root, skip_dirs, skip_suffixes, skip_names, cap_b
         if op == "snapshot":
             if _os.path.exists(meta_p):
                 return {"ok": False, "why": "a snapshot exists already, it is never replaced"}
-            meta = {"folders": [], "cap_bytes": cap_bytes, "cap_files": cap_files, "rules": "section 28"}
+            meta = {"folders": [], "cap_bytes": cap_bytes, "cap_files": cap_files, "rules": "sections 28 and 31"}
             total_b = total_n = 0
             for i, (root, mode) in enumerate(folders):
                 files, links, dirs = walk(root)
@@ -498,7 +507,7 @@ def state_op(op, folders, snap_root, skip_dirs, skip_suffixes, skip_names, cap_b
         with open(meta_p, encoding="utf-8") as fh:
             meta = _j.load(fh)
         out = {"ok": True, "sha256": sha(meta_p), "restored": [], "removed": [], "unrestorable": [],
-               "mismatch": [], "logs_reset": [], "logs_not_reset": [], "links_changed": []}
+               "mismatch": [], "logs_reset": [], "logs_not_reset": [], "links_changed": [], "restored_pinned": []}
         for i, f in enumerate(meta["folders"]):
             root = f["path"]
             if f.get("missing"):
@@ -535,6 +544,8 @@ def state_op(op, folders, snap_root, skip_dirs, skip_suffixes, skip_names, cap_b
                             _os.makedirs(_os.path.dirname(dst) or ".", exist_ok=True)
                             _sh.copy2(src, dst)
                             (out["logs_reset"] if is_log(rel) else out["restored"]).append(root + "/" + rel)
+                            if f.get("mode") == "hook" and not is_log(rel) and not unpinned(rel):
+                                out["restored_pinned"].append(root + "/" + rel)
                         except OSError as e:
                             (out["logs_not_reset"] if is_log(rel) else out["unrestorable"]).append(
                                 "%s/%s (%s)" % (root, rel, type(e).__name__))
@@ -558,7 +569,8 @@ def state_op(op, folders, snap_root, skip_dirs, skip_suffixes, skip_names, cap_b
             for rel in sorted(set(dirs) ^ set(f["dirs"])):
                 out["mismatch"].append(root + "/" + rel + "/")
         out["ok"] = not out["mismatch"] and not out["unrestorable"] and not out["links_changed"]
-        for k in ("restored", "removed", "unrestorable", "mismatch", "logs_reset", "logs_not_reset", "links_changed"):
+        for k in ("restored", "removed", "unrestorable", "mismatch", "logs_reset", "logs_not_reset", "links_changed",
+                  "restored_pinned"):
             out[k + "_count"] = len(out[k])
             out[k] = out[k][:200]
         return out
