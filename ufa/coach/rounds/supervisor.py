@@ -161,6 +161,17 @@ def foreign_slot_jobs(own_pids: set[int]) -> list[str]:
     return out
 
 
+def heartbeat_age(hb: Path, started: float) -> float | None:
+    """Section 34. The age of a running game's heartbeat, from the file's modified time alone. The file is
+    never opened: the driver replaces it with ``os.replace`` many times a second, and on Windows a reader
+    holding it open makes that replace fail with PermissionError, which aborted episodes of arena and
+    sandstorm_cla_go in Round 0. ``os.stat`` asks for attributes only and does not block the replace."""
+    try:
+        return time.time() - max(os.stat(hb).st_mtime, started)
+    except OSError:
+        return None
+
+
 def _popen(cmd: list[str], **kw: Any) -> Any:
     return subprocess.Popen(cmd, creationflags=FLAGS, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, close_fds=True, **kw)
@@ -260,12 +271,7 @@ class Supervisor:
         for g, j in list(self.jobs.items()):
             rc = j["proc"].poll()
             hb = (D.smoke_dir(self.rnd, g) if self.mode == "smoke" else D.out_dir(self.rnd, g)) / "heartbeat.json"
-            age = None
-            if hb.exists():
-                try:
-                    age = time.time() - max(float(json.loads(hb.read_text(encoding="utf-8"))["t"]), j["started"])
-                except (ValueError, KeyError, OSError, TypeError):
-                    pass
+            age = heartbeat_age(hb, j["started"])
             if rc is None:
                 ref = age if age is not None else time.time() - j["started"]
                 if ref > STALL_S and not j["stall_reported"]:
