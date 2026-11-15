@@ -114,7 +114,9 @@ STATE_ONLY = ["ufa/adapter_fixes.py", "ufa/coach/walkable_denominators_v3.json",
               "ufa/coach/acceptance_v3.py"]
 #: Closure N4. The measurement path. A change of one of these with a recorded cell makes the game VOID.
 DRIVER_FILES = ["ufa/coach/rounds/__init__.py", "ufa/coach/rounds/games.py", "ufa/coach/rounds/seeds.py",
-                "ufa/coach/rounds/hashing.py", "ufa/coach/rounds/driver.py"]
+                "ufa/coach/rounds/hashing.py", "ufa/coach/rounds/driver.py",
+                # Round 2 (branch round2-open): the Round 2 path is on the measurement path too
+                "ufa/coach/rounds/round2.py"]
 #: Closure N4. Hashed at every launch and reported when they differ from the pin sheet, never VOID.
 REPORTED_CODE = ["ufa/coach/rounds/extract.py", "ufa/coach/rounds/supervisor.py", "ufa/coach/rounds/report.py",
                  "ufa/coach/rounds/diagnostics.py", "ufa/tests/test_rounds.py", "ufa/tests/test_rounds_tools.py"]
@@ -127,6 +129,9 @@ ROUNDS = {
     0: {"layer": "1.0", "coach": COACH_V2_REF, "coach_file": "ufa/coach/coach_v2.py", "games": "all 59"},
     1: {"layer": "1.1", "coach": COACH_V2_REF, "coach_file": "ufa/coach/coach_v2.py",
         "games": "the 15 trigger fault games"},
+    # Round 2 (draft section 35 revision, 2026-11-15): Round 1 is not run, coach_v3, layer 1.1, all 59 games
+    2: {"layer": "1.1", "coach": "ufa.coach.coach_v3:GenericCoachV3", "coach_file": "ufa/coach/coach_v3.py",
+        "games": "all 59; the held out group is released, parked games get no development pass"},
 }
 #: ``import ufa.coach.acceptance`` loads exactly these ufa.bugs modules (via ufa.bugs.stream).
 BUGS_MODULES_VIA_ACCEPTANCE = frozenset({"ufa.bugs", "ufa.bugs.gates", "ufa.bugs.oracles", "ufa.bugs.params",
@@ -1509,6 +1514,9 @@ def import_measuring_code(plan: Mapping[str, Any]) -> None:
     for b in plan.get("bodies") or []:
         importlib.import_module(str(b["ref"]).split(":")[0])
     from . import evaluate3  # noqa: F401
+    if plan.get("round", 0) >= 2:
+        from .. import acceptance_v4, handicap_conditions, held_fixes, meter_v4  # noqa: F401
+        from . import round2  # noqa: F401
 
 
 def check_bugs_modules() -> list[str]:
@@ -1946,7 +1954,8 @@ class GameRun:
         if sheet is not None and game in (sheet.get("waiting") or {}):
             raise Refused(f"{game} waits in the pin sheet and is not run: {sheet['waiting'][game].get('waits')}")
         if plan.get("kind") == "development":
-            why = development_refusal(game)
+            # Round 2: the held out group is released (student, 2026-11-15), only parked games are refused
+            why = development_refusal(game) if rnd < 2 else _round2().development_refusal_r2(game)
             if why:
                 raise Refused(why)
         self.bodies = list(plan["bodies"])
@@ -1980,6 +1989,8 @@ class GameRun:
                 "launch_mode": self.gp["launch_mode"], "launch_config": self.gp["launch_config"],
                 "state_folders": self.folders,
                 "episodes": [], "superseded": [], "launches": [], "missing": [], "playability_failures": [],
+                **({"meter": self.plan.get("meter"), "rules4_sha256": norm_sha("ufa/coach/acceptance_rules_v4.json")}
+                   if self.rnd >= 2 else {}),
                 "state_changes": []}
 
     def save(self, rec: Mapping[str, Any]) -> None:
@@ -2130,6 +2141,11 @@ class GameRun:
             mem = self.preflight()
         cfg = dict(self.gp["launch_config"])
         version = self.plan["humanlike_layer"]
+        r2 = self.rnd >= 2
+        if r2:
+            # Round 2: the effective fix groups (plan groups less the auditor's held groups) and the cleared keys
+            held = _round2_held(self.plan)
+            cfg = _round2().launch_config(self.game, self.gp, held)
         if self.hook_eol_check:
             eol_bad = hook_eol_problems(self.game)
             if eol_bad:
@@ -2143,7 +2159,7 @@ class GameRun:
         try:
             layer.launch(launch_seed, cfg)
             caps = layer.capabilities()
-            if "adapter_fixes" in caps:
+            if "adapter_fixes" in caps and not r2:
                 raise Refused(f"the capabilities carry an adapter_fixes mark {caps['adapter_fixes']}")
             hl = caps.get("humanlike_layer") or {}
             if version == "1.1" and hl.get("version") != "1.1":
@@ -2171,8 +2187,21 @@ class GameRun:
             if extra_bugs:
                 raise Refused(f"ufa.bugs modules loaded beyond the fixed set: {extra_bugs}")
             inner_caps = adapter.capabilities() if hasattr(adapter, "capabilities") else None
+            rec_cfg = cfg
+            if r2:
+                # relay section 4: check the groups, seal the full capabilities, keep only the redacted form
+                from .. import held_fixes as HF
+                bodies = [b["name"] for b in self.plan.get("bodies") or []]
+                hashes = _round2().condition_hashes(self.game)
+                for arm in bodies:
+                    caps_red = _round2().after_launch(self.game, self.gp, held, caps, launch_id=launch_id, arm=arm,
+                                                      hashes=hashes)
+                if inner_caps is not None:
+                    inner_caps = HF.redact_caps(self.game, inner_caps, self.gp["adapter_fix_groups"], held)
+                caps = caps_red
+                rec_cfg = _round2().recorded_config(self.game, self.gp, held, cfg)
             code = H.imported_code()
-            lr = {"launch_id": launch_id, "at": now(), "launch_seed": launch_seed, "config": cfg,
+            lr = {"launch_id": launch_id, "at": now(), "launch_seed": launch_seed, "config": rec_cfg,
                   "wall_s": round(time.time() - t0, 1), "memory": dict(mem), "layer_class": type(layer).__name__,
                   "layer_version": version, "capabilities": caps, "inner_capabilities": inner_caps,
                   "units_per_m": upm, "units_per_m_declared": caps.get("units_per_m"),
@@ -2360,8 +2389,10 @@ class GameRun:
                               "ep_seed": ep_seed, "launch_seed": launch_seed, "launch_id": launch_id,
                               "attempt": attempt, "layer_version": self.plan["humanlike_layer"],
                               "units_per_m": upm, "step_cap": self.max_steps, "pinsheet_sha256": self.sheet_sha})
-        proxy = RecordingLayer(layer, w, beat=lambda t: self.beat(cell=cid, step=t, attempt=attempt),
-                               check=STREAM_CHECKS.get(self.game))
+        if self.rnd >= 2:
+            _round2().install_meter(self.plan)
+        chk = _round2().step_check(self.game, self.gp) if self.rnd >= 2 else STREAM_CHECKS.get(self.game)
+        proxy = RecordingLayer(layer, w, beat=lambda t: self.beat(cell=cid, step=t, attempt=attempt), check=chk)
         cpu0, proc0 = cpu_times(), time.process_time()
         try:
             r = A.run_episode(proxy, body, ep_seed, self.max_steps, geo, upm, tp)
@@ -3301,9 +3332,26 @@ def completeness(rec: Mapping[str, Any]) -> dict[str, Any]:
             "complete": all(v == need for v in per.values()) and not dup and not extra}
 
 
+def _round2() -> Any:
+    from . import round2
+    return round2
+
+
+def _round2_held(plan: Mapping[str, Any]) -> dict[str, Any]:
+    """The auditor's held fix list, read by the driver only, refused unless its hash is the plan's."""
+    from .. import held_fixes as HF
+    rec = (plan.get("adapter_fixes") or {}).get("held_fix_input") or {}
+    p = REPO / str(rec.get("held_fix_input"))
+    if HF.input_sha256(p) != rec.get("sha256_lf"):
+        raise Refused("the held fix input differs from the hash in the plan")
+    return HF.load(p)
+
+
 def evaluate_game(rec: Mapping[str, Any], denominators: str | Mapping[str, Any] = "none") -> dict[str, Any]:
     """Both readings. The evaluator sees the bodies named coach and random (a Round 2 coach_v2 arm
     would be evaluated by renaming it to coach in a copy)."""
+    if rec.get("round", 0) >= 2:
+        return _round2().evaluate_game_r2(rec, None if denominators == "none" else denominators)
     from . import evaluate3 as E
     comp = completeness(rec)
     eps = [e for e in rec["episodes"] if e["arm"] in ("coach", "random")]
