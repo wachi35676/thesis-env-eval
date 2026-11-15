@@ -135,7 +135,9 @@ ROUND2_PINNED = ["ufa/coach/coach_v3.py", "ufa/coach/acceptance_v4.py", "ufa/coa
                  "ufa/coach/reader_list_r2.json", "ufa/coach/walkable_denominators_v3.json",
                  "ufa/nav/denominators.py", "ufa/nav/graph.py", "ufa/nav/readers.py", "ufa/nav/source.py",
                  "ufa/nav/specs.py", "ufa/nav/fam_boxes.py", "ufa/nav/fam_bsp29.py", "ufa/nav/fam_code_graph.py",
-                 "ufa/nav/fam_frogbot.py", "ufa/nav/fam_godot.py", "ufa/nav/fam_tiles.py"]
+                 "ufa/nav/fam_frogbot.py", "ufa/nav/fam_godot.py", "ufa/nav/fam_tiles.py",
+                 # review P1-C: the probe results, pinned when they exist (absent means no game has a passed probe)
+                 "docs/fps-expansion/coach-v3/rounds/round2/PROBES.json"]
 
 
 def pinned_files(rnd: int) -> list[str]:
