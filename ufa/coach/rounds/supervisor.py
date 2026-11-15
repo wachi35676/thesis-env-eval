@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from . import driver as D
-from .games import GAMES
+from .games import GAMES, timing_class
 
 GiB = 1024 ** 3
 START_COMMIT, START_PHYS = 13 * GiB, 8 * GiB
@@ -116,8 +116,18 @@ def decide(r: dict[str, Any], s: dict[str, Any], max_lanes: int = 1) -> tuple[st
     return ("hold" if r.get("own_running") else "wait"), 0
 
 
-def pick(todo: list[str], running_families: set[str], n: int, allow_screen: bool, held: set[str]) -> list[str]:
+def shares_machine(g: str) -> bool:
+    """Section 35 item 9. Lockstep and timescale games may share the machine with other games. A real time game,
+    or one whose class is unknown, runs with nothing beside it."""
+    return timing_class(g) in ("lockstep", "timescale")
+
+
+def pick(todo: list[str], running_families: set[str], n: int, allow_screen: bool, held: set[str],
+         running: list[str] | None = None) -> list[str]:
     out, fams = [], set(running_families)
+    running = list(running or [])
+    if any(not shares_machine(r) for r in running):
+        return []                                    # a real time game runs alone
     for g in todo:
         if len(out) >= n:
             break
@@ -126,6 +136,10 @@ def pick(todo: list[str], running_families: set[str], n: int, allow_screen: bool
         f = GAMES[g].family
         if f in fams:
             continue
+        if not shares_machine(g):
+            if running or out:
+                continue                             # it waits until nothing else runs
+            return [g]
         out.append(g)
         fams.add(f)
     return out
@@ -209,6 +223,8 @@ class Supervisor:
         self.s: dict[str, Any] = {"streak": 0, "held": {}, "unknown_exits": {}, "fleet_last_seen": 0.0,
                                   "own_last_end": 0.0, "launch_failures_in_a_row": [], "tripped": False}
         self.breaker_path = self.root / "CIRCUIT-BREAKER.md"
+        self.check_eol = True
+        self.screen_confirmation: str | None = None
         #: section 35 item 2, the driver state the smoke mode smokes under, read once at the start of the loop
         self.digest: str | None = None
         self._smoke_seen: dict[str, tuple[int, bool]] = {}
@@ -272,6 +288,12 @@ class Supervisor:
 
     def start_game(self, g: str) -> bool:
         """Start one game job. Returns False and starts nothing when a pre start check fails."""
+        if self.digest is not None and D.driver_digest() != self.digest:
+            # section 35 item 7: the driver files changed while the supervisor ran, so nothing more starts
+            self.s["digest_moved"] = True
+            self.log(f"NOT STARTED {g}: the driver state moved from {self.digest} to {D.driver_digest()} while the "
+                     "supervisor ran", kind="digest_moved")
+            return False
         if not SLOT_RUN.exists():
             self.log(f"NOT STARTED {g}: the slot tool {SLOT_RUN} is missing", kind="not_started")
             return False
@@ -295,7 +317,11 @@ class Supervisor:
                 self.log(f"NOT STARTED {g}: it needs a free screen and the supervisor runs without --allow-screen",
                          kind="not_started")
                 return False
-            cmd.append("--allow-screen")            # section 35 item 4, the driver checks the same rule
+            if not (self.screen_confirmation or "").strip():
+                self.log(f"NOT STARTED {g}: --allow-screen needs --screen-confirmation (review P2-3)",
+                         kind="not_started")
+                return False
+            cmd += ["--allow-screen", "--screen-confirmation", self.screen_confirmation]
         if self.mode == "run":
             cmd += ["--started-by", "supervisor"]   # section 35 item 3, recorded by the driver, never blocks
         env = dict(os.environ, PYTHONPATH=str(D.REPO))
@@ -388,12 +414,18 @@ class Supervisor:
     def loop(self) -> int:
         plan = D.load_plan(self.rnd)
         bad = D.env_problems()
-        if self.mode == "smoke":
-            # section 35 item 2: the smoke mode smokes only under a driver state a recorded review cleared
-            self.digest = D.driver_digest()
-            if self.digest not in {r.get("driver_digest") for r in D.load_reviews()}:
-                bad.append(f"the driver state {self.digest} has no recorded review in SMOKE-REVIEWS.json "
-                           "(section 32 item 8 and section 35 item 2), so the smoke mode starts nothing")
+        # sections 35 items 2 and 7: the supervisor starts games only under a driver state a recorded review
+        # cleared, in both modes, and checks before every start that it has not moved
+        self.digest = D.driver_digest()
+        if self.digest not in {r.get("driver_digest") for r in D.load_reviews()}:
+            bad.append(f"the driver state {self.digest} has no recorded review in SMOKE-REVIEWS.json "
+                       "(section 32 item 8 and section 35 items 2 and 7), so the supervisor starts nothing")
+        if self.check_eol:
+            # section 35 item 10: the hook line end attributes are checked for every game before anything starts
+            eol = [x for g, gp in plan["games"].items() if not gp.get("waits") for x in D.hook_eol_problems(g)]
+            if eol:
+                bad.append("the hook line end attributes are not applied in this worktree (section 35 item 10): "
+                           + "; ".join(eol[:5]))
         if bad:
             self.log("EXIT: " + "; ".join(bad), kind="exit")
             return 2
@@ -402,6 +434,9 @@ class Supervisor:
         last = None
         while True:
             self.poll_jobs()
+            if self.s.get("digest_moved"):
+                self.log("EXIT: the driver state moved while the supervisor ran (section 35 item 7)", kind="exit")
+                return 4
             if self.s["tripped"]:
                 self.log("EXIT: circuit breaker tripped", kind="exit")
                 return 3
@@ -430,7 +465,7 @@ class Supervisor:
                 self.log("no game runs, STOP file removed", r, kind="stop_cleared")
             elif a == "start":
                 fams = {GAMES[g].family for g in self.jobs}
-                for g in pick(r["todo"], fams, n, self.allow_screen, set(self.s["held"])):
+                for g in pick(r["todo"], fams, n, self.allow_screen, set(self.s["held"]), list(self.jobs)):
                     if self.start_game(g):
                         self.log(f"RESUME: started {g}", r, kind="resume")
             if a != last and a not in ("pause", "pause_at_body", "clear_stop", "start"):
@@ -442,7 +477,7 @@ class Supervisor:
             time.sleep(self.period)
 
 
-def detach(rnd: int, max_lanes: int, allow_screen: bool, mode: str = "run") -> int:
+def detach(rnd: int, max_lanes: int, allow_screen: bool, mode: str = "run", confirmation: str | None = None) -> int:
     root = D.out_dir(rnd)
     root.mkdir(parents=True, exist_ok=True)
     out = open(root / "supervisor.out", "a", encoding="utf-8")
@@ -450,7 +485,8 @@ def detach(rnd: int, max_lanes: int, allow_screen: bool, mode: str = "run") -> i
     si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     si.wShowWindow = 0
     cmd = [sys.executable, "-B", "-m", "ufa.coach.rounds.supervisor", "--round", str(rnd), "--max-lanes",
-           str(max_lanes), "--mode", mode] + (["--allow-screen"] if allow_screen else [])
+           str(max_lanes), "--mode", mode] + (["--allow-screen", "--screen-confirmation", str(confirmation)]
+                                              if allow_screen else [])
     p = subprocess.Popen(cmd, cwd=str(D.REPO), env=dict(os.environ, PYTHONPATH=str(D.REPO)), stdout=out,
                          stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=FLAGS, startupinfo=si,
                          close_fds=True)
@@ -512,9 +548,10 @@ def stand_in(rnd: int, out: Path, max_lanes: int, allow_screen: bool, mode: str)
     sv = Supervisor(rnd, max_lanes, allow_screen, mode, spawn=spawn, memory_fn=lambda: (64 * GiB, 32 * GiB),
                     period=0.05, holder_wait=0.0)
     real_reviews = D.load_reviews
-    if mode == "smoke":
-        # the stand-in exercises the loop under whatever driver state the worktree holds, cleared for it alone
-        D.load_reviews = lambda path=None: [{"driver_digest": D.driver_digest(), "review": "stand-in only"}]
+    sv.check_eol = False                   # the stand-in exercises the loop, not the worktree's attributes
+    sv.screen_confirmation = "stand-in, no game is started"
+    # the stand-in exercises the loop under whatever driver state the worktree holds, cleared for it alone
+    D.load_reviews = lambda path=None: [{"driver_digest": D.driver_digest(), "review": "stand-in only"}]
     try:
         rc = sv.loop()
     finally:
@@ -533,6 +570,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--round", type=int, required=True)
     ap.add_argument("--max-lanes", type=int, default=1)
     ap.add_argument("--allow-screen", action="store_true")
+    ap.add_argument("--screen-confirmation", default=None, help="where the student's confirmation is recorded")
     ap.add_argument("--detach", action="store_true")
     ap.add_argument("--mode", choices=("run", "smoke"), default="run")
     ap.add_argument("--stand-in", metavar="SCRATCH_DIR", help="run the loop with stand-in jobs in this folder")
@@ -542,8 +580,14 @@ def main(argv: list[str] | None = None) -> int:
     if a.stand_in:
         return stand_in(a.round, Path(a.stand_in), a.max_lanes, a.allow_screen, a.mode)
     if a.detach:
-        return detach(a.round, a.max_lanes, a.allow_screen, a.mode)
-    return Supervisor(a.round, a.max_lanes, a.allow_screen, a.mode).loop()
+        if a.allow_screen and not (a.screen_confirmation or "").strip():
+            raise SystemExit("--allow-screen needs --screen-confirmation (review P2-3)")
+        return detach(a.round, a.max_lanes, a.allow_screen, a.mode, a.screen_confirmation)
+    if a.allow_screen and not (a.screen_confirmation or "").strip():
+        raise SystemExit("--allow-screen needs --screen-confirmation (review P2-3)")
+    sv = Supervisor(a.round, a.max_lanes, a.allow_screen, a.mode)
+    sv.screen_confirmation = a.screen_confirmation
+    return sv.loop()
 
 
 if __name__ == "__main__":

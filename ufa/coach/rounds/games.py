@@ -7,6 +7,9 @@ game runs in). ``screen`` marks the two games the registration says need the rea
 """
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 from dataclasses import dataclass
 
 
@@ -102,6 +105,22 @@ TRIGGER15: list[str] = [g.slug for g in sorted(GAMES.values(), key=lambda g: g.G
 #: Declared difference 3: one launch per episode (ruling H24 (4)).
 ONE_LAUNCH_PER_EPISODE: frozenset[str] = frozenset({"et_legacy", "openfire", "battle_of_bottles", "vortex_arena"})
 #: Section 14: Greywatch needs the real GPU and irr chung an interactive session.
+#: Section 35 item 9. The timing class of a game, read from the ``speed`` its adapter declares in its
+#: capabilities source: lockstep (the game waits for every control step), timescale (the game runs a scaled clock)
+#: or real time. A game whose adapter declares none, or more than one, is "unknown" and is treated as real time.
+TIMING_CLASSES = {"lockstep": "lockstep", "timescale": "timescale", "realtime": "real time", "real_time": "real time"}
+
+
+def timing_class(slug: str, root: Path | None = None) -> str:
+    p = (root or Path(__file__).resolve().parents[3]) / "ufa" / "adapters" / slug / "adapter.py"
+    try:
+        found = set(re.findall(r'speed\s*=\s*["\']([a-z_ ]+)["\']', p.read_text(encoding="utf-8", errors="replace")))
+    except OSError:
+        return "unknown"
+    kinds = {TIMING_CLASSES.get(x, "unknown") for x in found}
+    return kinds.pop() if len(kinds) == 1 else "unknown"
+
+
 NEEDS_SCREEN: dict[str, str] = {"greywatch": "needs the real GPU", "irr_chung": "needs an interactive session"}
 
 assert len(MEASURED) == 59 and len(TRIGGER15) == 15 and len(GAMES) == 65

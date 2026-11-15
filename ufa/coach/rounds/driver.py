@@ -55,6 +55,7 @@ from typing import Any, Callable, Mapping
 from . import hashing as H
 from . import seeds as S
 from .games import (GAMES, MEASURED, NEEDS_SCREEN, ONE_LAUNCH_PER_EPISODE, TRIGGER15, cheapest_first,
+                    timing_class,
                     development_refusal)
 
 REPO = H.REPO
@@ -371,6 +372,7 @@ def make_plan(rnd: int, *, extra_games: list[str] | None = None, settings: Mappi
         "bodies": bodies or [{"name": "coach", "ref": R["coach"], "coach": True},
                              {"name": "random", "ref": RANDOM_REF, "coach": False}],
         "adapter_fixes": "off", "denominators": "none",
+        "interpreter": {"executable": sys.executable, "version": sys.version},
         "step_cap": STEP_CAP, "episodes_per_group": EPISODES,
         "predictions": rel(predictions_path(rnd)),
         "games_rule": R["games"] + (f", plus {extra_games} whose replay proof failed" if extra_games else ""),
@@ -1185,6 +1187,61 @@ def interpreter_record() -> dict[str, Any]:
             "base_prefix": sys.base_prefix}
 
 
+def review_gate_problems(reviews: Path | None = None) -> list[str]:
+    """Section 35 item 7 (review P1-3). ``smoke``, ``name`` and ``run`` start only under a driver state that a
+    recorded review cleared, listed in ``rounds/SMOKE-REVIEWS.json`` by the orchestrator."""
+    d = driver_digest()
+    if d in {r.get("driver_digest") for r in load_reviews(reviews)}:
+        return []
+    return [f"the driver state {d} has no cleared entry in {rel(reviews or SMOKE_REVIEWS)} (section 35 item 7), "
+            "so no smoke, name or run starts under it"]
+
+
+def interpreter_problems(plan: Mapping[str, Any]) -> list[str]:
+    """Section 35 item 11 (review P2-5). A plan written from section 35 on names the interpreter it was written
+    under, and every smoke and run of the round must use that interpreter. An older plan names none."""
+    want = plan.get("interpreter")
+    if not want:
+        return []
+    have = {"executable": sys.executable, "version": sys.version}
+    if os.path.normcase(str(want.get("executable"))) != os.path.normcase(have["executable"]) \
+            or want.get("version") != have["version"]:
+        return [f"the plan names the interpreter {want}, this process runs {have} (section 35 item 11)"]
+    return []
+
+
+def cpu_times() -> tuple[float, float] | None:
+    """Section 35 item 8. The machine's idle and busy time in seconds (GetSystemTimes), None where it cannot be
+    read. A reported field only, never part of a row."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        idle, kern, user = wintypes.FILETIME(), wintypes.FILETIME(), wintypes.FILETIME()
+        if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user)):
+            return None
+        f = lambda t: ((t.dwHighDateTime << 32) | t.dwLowDateTime) / 1e7      # noqa: E731
+        return f(idle), f(kern) + f(user) - f(idle)
+    except Exception:                                            # noqa: BLE001
+        return None
+
+
+def timing_summary(step_s: list[float], cpu0: Any, cpu1: Any, proc0: float, proc1: float) -> dict[str, Any]:
+    """Section 35 item 8. Per episode, the wall time of each control step and the machine's CPU load over the
+    episode. Reported beside the episode, never read by the evaluator and never a reason a cell fails."""
+    xs = sorted(step_s)
+
+    def q(f: float) -> float | None:
+        return round(xs[min(len(xs) - 1, int(f * len(xs)))], 5) if xs else None
+    load = None
+    if cpu0 and cpu1:
+        di, db = cpu1[0] - cpu0[0], cpu1[1] - cpu0[1]
+        load = round(db / (di + db), 4) if di + db > 0 else None
+    return {"steps": len(xs), "step_wall_s_mean": round(sum(xs) / len(xs), 5) if xs else None,
+            "step_wall_s_p50": q(0.5), "step_wall_s_p95": q(0.95), "step_wall_s_max": round(xs[-1], 5) if xs else None,
+            "machine_cpu_load": load, "driver_cpu_s": round(proc1 - proc0, 3),
+            "note": "reported only, section 35 item 8"}
+
+
 def screen_problems(game: str, allow_screen: bool) -> list[str]:
     """Section 35 item 4 (review P2-1). The free screen rule of 26.5 item 4 and 26.8 item 12, applied by the
     driver itself to a smoke and to a run alike, so that no runner can start a screen game without the flag
@@ -1309,6 +1366,7 @@ class RecordingLayer:
         self._w = writer
         self._prev: Any = None
         self._t = 0
+        self.step_s: list[float] = []
         self._beat = beat
         self.error_events: list[Any] = []
 
@@ -1347,7 +1405,9 @@ class RecordingLayer:
         return obs
 
     def step(self, action: Any) -> Any:
+        t0 = time.perf_counter()
         nobs, ev = self._layer.step(action)
+        self.step_s.append(time.perf_counter() - t0)               # section 35 item 8, reported only
         self._guard(nobs)
         self._errors(ev)
         applied = self._layer.last_applied
@@ -1453,9 +1513,15 @@ def adapter_report(inner: Any) -> dict[str, Any]:
     return out
 
 
+def _fold(p: str) -> str:
+    """Review P2-1. Windows drive paths compare without case, guest paths are case sensitive."""
+    c = H.canon(p)
+    return c if H.is_guest(c) else c.lower()
+
+
 def _inside_roots(c: str, trees: list[str]) -> bool:
-    roots = [H.canon(t).lower() for t in trees]
-    c = H.canon(c).lower()
+    roots = [_fold(t) for t in trees]
+    c = _fold(c)
     return any(c == r or c.startswith(r + "/") for r in roots)
 
 
@@ -1829,8 +1895,10 @@ class GameRun:
                  check_machine: bool = True, hasher=H.hash_any, max_steps: int | None = None,
                  bugs_guard: bool = True, manifester=None, state_any=None, scanner=H.scan_any,
                  hook_eol_check: bool = True, linker=None, many=None, real_below=None,
-                 screen_free: bool = False, started_by: str = "person") -> None:
+                 screen_free: bool = False, started_by: str = "person",
+                 screen_confirmation: str | None = None) -> None:
         self.screen_free = bool(screen_free)
+        self.screen_confirmation = screen_confirmation
         self.started_by = started_by
         self.linker = linker or H.links_any
         self.state_any = state_any
@@ -2273,11 +2341,13 @@ class GameRun:
                               "units_per_m": upm, "step_cap": self.max_steps, "pinsheet_sha256": self.sheet_sha})
         proxy = RecordingLayer(layer, w, beat=lambda t: self.beat(cell=cid, step=t, attempt=attempt),
                                check=STREAM_CHECKS.get(self.game))
+        cpu0, proc0 = cpu_times(), time.process_time()
         try:
             r = A.run_episode(proxy, body, ep_seed, self.max_steps, geo, upm, tp)
             proxy.finish()
         finally:
             w.close()
+        timing = timing_summary(proxy.step_s, cpu0, cpu_times(), proc0, time.process_time())
         why = crash_report(r, proxy.error_events, getattr(layer, "inner", None))
         if why:
             raise GameCrash(why)
@@ -2288,7 +2358,8 @@ class GameRun:
                  attempt=attempt, position_in_launch=position, pinsheet_sha256=self.sheet_sha,
                  error_events=proxy.error_events, stream=sp.relative_to(self.dir).as_posix(), stream_rows=w.n,
                  stream_sha256=H.sha256_file(sp), trace=(tp.relative_to(self.dir).as_posix() if tp else None),
-                 trace_sha256=(H.sha256_file(tp) if tp and tp.exists() else None),
+                 trace_sha256=(H.sha256_file(tp) if tp and tp.exists() else None), timing=timing,
+                 timing_class=timing_class(self.game),
                  pinsheet_addendum_sha256=((self.sheet or {}).get("_addendum") or {}).get("sha256"))
         return r
 
@@ -2465,6 +2536,12 @@ class GameRun:
         if not self.ep_path.exists() and self.ledger_rows():
             raise Refused("the launch ledger names launches of this game but its folder holds no record (P2-8)",
                           EXIT_PIN)
+        scr = screen_problems(self.game, self.screen_free)
+        if scr:
+            # review P2-3: the rule is enforced in the run itself and not only in the command line
+            raise Refused("; ".join(scr), EXIT_REFUSED)
+        if NEEDS_SCREEN.get(self.game):
+            rec.setdefault("screen_confirmations", []).append({"at": now(), "confirmation": self.screen_confirmation})
         if (self.sheet or {}).get("_addendum"):
             # section 34.8 item 3.2, orchestrator ruling of 2026-11-15 on review 2 P2-A: one run. A resume of the SAME
             # run under the same addendum and driver state is allowed, with the replay rules of 9 and 27.2. Refused
@@ -2762,7 +2839,7 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
                hasher=H.hash_any, bugs_guard: bool = True, steps: int = SMOKE_STEPS,
                manifester=None, ledger: Path | None = None, state_any=None, scanner=H.scan_any,
                reviews: Path | None = None, linker=None, many=None, retry_reason: str | None = None,
-               screen_free: bool = False) -> dict[str, Any]:
+               screen_free: bool = False, screen_confirmation: str | None = None) -> dict[str, Any]:
     """Section 23 P0-1 and section 24 (closure N2, N5). The same launch path as ``run``: settings,
     layer, guards, the RecordingLayer proxy and ``acceptance.run_episode``, with a no op body in place
     of the coach and the random body. Two episodes of at most ``steps`` control steps in ONE launch,
@@ -2778,6 +2855,9 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
     gp = plan["games"][game]
     if gp.get("waits"):
         raise Refused(f"{game} waits and is not smoked: {gp['waits']}")
+    scr = screen_problems(game, screen_free)
+    if scr:
+        raise Refused("; ".join(scr), EXIT_REFUSED)              # review P2-3, enforced in the smoke itself
     smoke_plan = dict(plan, games={game: dict(gp)})
     gr = GameRun(rnd, game, smoke_plan, None, out_root=out_root, adapter_factory=adapter_factory, memory=memory,
                  check_machine=False, hasher=hasher, bugs_guard=bugs_guard, manifester=manifester,
@@ -2819,6 +2899,7 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
                            "retry_reason": reason or None,
                            "retry_of_attempts": [h.get("attempt") for h in same_state],
                            "screen_free_confirmed": bool(screen_free),
+                           "screen_confirmation": screen_confirmation,
                            "reported_code": {f: (text_hashes(REPO / f) or {}).get("lf") for f in REPORTED_CODE},
                            "trees_before": {p: (tree_hash(p, gp, hasher) or {}).get("sha256") for p in trees},
                            "state_before": gr.manifester(gr.folders)}
@@ -3595,6 +3676,8 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--game", required=True)
             p.add_argument("--allow-screen", action="store_true",
                            help="the student has confirmed a free screen (26.5 item 4, 26.8 item 12)")
+            p.add_argument("--screen-confirmation", default=None,
+                           help="where the student's confirmation is recorded, required with --allow-screen")
         if c == "run":
             p.add_argument("--started-by", choices=("person", "supervisor"), default="person",
                            help="recorded with every start (section 35 item 3), never a reason to refuse")
@@ -3612,6 +3695,10 @@ def main(argv: list[str] | None = None) -> int:
     rp.add_argument("--from-round", type=int, default=0)
     rp.add_argument("--games", nargs="+", required=True)
     a = ap.parse_args(argv)
+    if getattr(a, "allow_screen", False) and NEEDS_SCREEN.get(getattr(a, "game", ""))             and not (a.screen_confirmation or "").strip():
+        print("REFUSED: --allow-screen needs --screen-confirmation naming where the student's confirmation is "
+              "recorded (review P2-3)", file=sys.stderr, flush=True)
+        return EXIT_REFUSED
     try:
         if a.cmd == "plan":
             plan = make_plan(a.round, extra_games=a.add_games)
@@ -3626,6 +3713,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"round {a.round}: clean {r['clean']}. {r['summary']}")
             return EXIT_OK if r["clean"] else EXIT_REFUSED
         elif a.cmd == "name":
+            bad = review_gate_problems() + interpreter_problems(load_plan(a.round))
+            if bad:
+                raise Refused("name refused: " + "; ".join(bad))
             s = name_round(a.round)
             print(f"pin sheet written {rel(pinsheet_path(a.round))}, {len(s['games'])} games named, "
                   f"{len(s['waiting'])} wait")
@@ -3643,12 +3733,18 @@ def main(argv: list[str] | None = None) -> int:
             bad = run_preconditions(a.round, plan, sheet)
             if sheet.get("_addendum"):
                 bad += committed_unmodified([addendum_path(a.round)])
+            bad += review_gate_problems() + interpreter_problems(plan)
             if bad:
                 raise Refused("run refused: " + "; ".join(bad), EXIT_PIN)
+            eol = hook_eol_problems(a.game)
+            if eol:
+                raise Refused("run refused before any record, the hook line end attributes are not applied in "
+                              "this worktree (section 35 item 10): " + "; ".join(eol), EXIT_PIN)
             scr = screen_problems(a.game, a.allow_screen)
             if scr:
                 raise Refused("run refused: " + "; ".join(scr), EXIT_REFUSED)
-            rec = GameRun(a.round, a.game, plan, sheet, screen_free=a.allow_screen, started_by=a.started_by).run()
+            rec = GameRun(a.round, a.game, plan, sheet, screen_free=a.allow_screen, started_by=a.started_by,
+                          screen_confirmation=a.screen_confirmation).run()
             if rec.get("stopped"):
                 why = rec["stopped"]["why"]
                 if why.startswith("launch failure"):
@@ -3658,9 +3754,14 @@ def main(argv: list[str] | None = None) -> int:
             plan = load_plan(a.round)
             bad = source_tree_problems() + settings_problems() + registered_pin_problems()
             bad += screen_problems(a.game, a.allow_screen)
+            bad += review_gate_problems() + interpreter_problems(plan)
+            # section 35 item 10: refused before any smoke record is written, so a worktree without the
+            # attributes never leaves a failed smoke in the history
+            bad += hook_eol_problems(a.game)
             if bad:
                 raise Refused("smoke refused: " + "; ".join(bad))
-            r = smoke_game(a.round, a.game, plan, retry_reason=a.retry_reason, screen_free=a.allow_screen)
+            r = smoke_game(a.round, a.game, plan, retry_reason=a.retry_reason, screen_free=a.allow_screen,
+                           screen_confirmation=a.screen_confirmation)
             print(json.dumps({k: r.get(k) for k in ("game", "passed", "launched", "first_observation",
                                                     "steps_answered", "clean_exit", "trees_unchanged", "error")}))
             if r["passed"]:
