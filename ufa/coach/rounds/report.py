@@ -19,6 +19,7 @@ from typing import Any, Mapping
 from . import driver as D
 from . import hashing as H
 from . import diagnostics as G
+from . import judged as J
 from .games import GAMES, HELD_OUT, PARKED
 
 ROWS = ("fire_given_los", "discrimination_D", "aim_within_20", "kills_per_episode", "kd_ge_1_groups")
@@ -329,6 +330,29 @@ def game_report(rnd: int, game: str, rec: Mapping[str, Any], preds: Mapping[str,
     return "\n".join(lines)
 
 
+JUDGED_LEDGER = D.ROUNDS_DOCS / "JUDGED-ROUNDS.json"
+
+
+def judged_block(rnd: int, ledger: Path | None = None) -> list[str]:
+    """R2D 10.5 and 10.6. The table of judged rounds in every report from Round 2 on, and the called off
+    report when this round was stopped by the go rule (record ``GO-RULE.json`` in the round's folder)."""
+    if rnd < 2:
+        return []
+    out = ["", "### Judged rounds (R2D 10.6)", ""]
+    rows = J.load(ledger or JUDGED_LEDGER)
+    if not any(r["round"] == rnd for r in rows):
+        out.append(f"**Round {rnd} is not in the ledger of judged rounds.** A round with no opening commit is not "
+                   "a judged round and its numbers are exploratory.")
+    out.append(J.table(rows) if rows else "The ledger of judged rounds is empty.")
+    gp = D.round_docs(rnd) / "GO-RULE.json"
+    if gp.exists():
+        g = json.loads(gp.read_text(encoding="utf-8"))
+        if g.get("stop"):
+            out += ["", J.called_off_report(rnd, g.get("regression_set") or {}, g.get("regressions") or {},
+                                            g.get("per_group"), g.get("empty_gun_share"))]
+    return out
+
+
 def report(rnd: int) -> str:
     plan = D.load_plan(rnd)
     head = [f"# Round {rnd} report", ""]
@@ -449,6 +473,7 @@ def report(rnd: int) -> str:
         head.append("The breadth sample counts need `rounds/BREADTH-SAMPLE.json` (a list of game names), not supplied.")
     head.append("Void and provisional games are never counted as accepted. The census reading of 2 in 59 is a census "
                 "reading.")
+    head += judged_block(rnd)
     if rnd == 1:
         rp = D.round_docs(1) / "REPLAY-PROOF.json"
         head.append("The 44 games Round 1 does not play stand on the replay proof " +
