@@ -1295,13 +1295,30 @@ def rounds_jobs(procs: list[dict[str, Any]], rnd: int, *, own_pids: set[int] | N
     return out
 
 
+def _created(p: Mapping[str, Any] | None) -> Any:
+    v = (p or {}).get("Created")
+    try:
+        return _dt.datetime.fromisoformat(str(v)) if v else None
+    except ValueError:
+        return None
+
+
 def own_ancestry(procs: list[dict[str, Any]], pid: int | None = None) -> set[int]:
-    """This process and its ancestors, from the process listing's parent ids (the launcher stub, slot_run)."""
-    by = {p.get("ProcessId"): p.get("ParentProcessId") for p in procs}
+    """This process and its ancestors, from the process listing's parent ids (the launcher stub, slot_run).
+    Review P2-E: a parent is accepted only if it was created before its child, so a reused pid of a dead parent
+    cannot hide another job. A parent with no readable creation time is not accepted."""
+    rows = {p.get("ProcessId"): p for p in procs}
     out, cur = set(), pid if pid is not None else os.getpid()
     while cur is not None and cur not in out:
         out.add(cur)
-        cur = by.get(cur)
+        child = rows.get(cur)
+        par = (child or {}).get("ParentProcessId")
+        if par is None or par not in rows:
+            break
+        tc, tp = _created(child), _created(rows[par])
+        if tc is None or tp is None or not tp <= tc:
+            break
+        cur = par
     return out
 
 
