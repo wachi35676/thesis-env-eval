@@ -1369,6 +1369,7 @@ class RecordingLayer:
         self._prev: Any = None
         self._t = 0
         self.step_s: list[float] = []
+        self.fire_by_weapon: dict[str, dict[str, int]] = {}
         self._beat = beat
         self.error_events: list[Any] = []
 
@@ -1410,6 +1411,7 @@ class RecordingLayer:
         t0 = time.perf_counter()
         nobs, ev = self._layer.step(action)
         self.step_s.append(time.perf_counter() - t0)               # section 35 item 8, reported only
+        self._count_fire(action, ev)
         self._guard(nobs)
         self._errors(ev)
         applied = self._layer.last_applied
@@ -1420,6 +1422,23 @@ class RecordingLayer:
         if self._beat and self._t % 50 == 0:
             self._beat(self._t)
         return nobs, ev
+
+    def _count_fire(self, action: Any, ev: Any) -> None:
+        """Section 35 item 14, ruled 2026-11-15. Per weapon in hand on the step the body acted on, the steps, the
+        steps whose applied action held the trigger, and the agent's own shot events. Reported only."""
+        try:
+            sv = (self._prev or {}).get("self") or {}
+            w = str(sv.get("weapon")) if sv.get("weapon") is not None else "unknown"
+            applied = self._layer.last_applied
+            fire = bool(getattr(applied if applied is not None else action, "fire", 0))
+            shots = sum(1 for e in ev or [] if isinstance(e, dict) and e.get("type") == "weapon_fired"
+                        and e.get("source") in ("self", None))
+            row = self.fire_by_weapon.setdefault(w, {"steps": 0, "trigger_steps": 0, "shots": 0})
+            row["steps"] += 1
+            row["trigger_steps"] += int(fire)
+            row["shots"] += shots
+        except Exception:                                        # noqa: BLE001, a print never stops an episode
+            self.fire_by_weapon.setdefault("unreadable", {"steps": 0, "trigger_steps": 0, "shots": 0})["steps"] += 1
 
     def finish(self) -> None:
         self._w.row({"t": self._t, "final_obs": self._prev})
@@ -2361,7 +2380,7 @@ class GameRun:
                  error_events=proxy.error_events, stream=sp.relative_to(self.dir).as_posix(), stream_rows=w.n,
                  stream_sha256=H.sha256_file(sp), trace=(tp.relative_to(self.dir).as_posix() if tp else None),
                  trace_sha256=(H.sha256_file(tp) if tp and tp.exists() else None), timing=timing,
-                 timing_class=self.gp.get("timing_class", "not in the plan"),
+                 timing_class=self.gp.get("timing_class", "not in the plan"), fire_by_weapon=proxy.fire_by_weapon,
                  pinsheet_addendum_sha256=((self.sheet or {}).get("_addendum") or {}).get("sha256"))
         return r
 
