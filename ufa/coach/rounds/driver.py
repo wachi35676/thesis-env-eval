@@ -934,7 +934,8 @@ SMOKE_PIN_KEYS = ("at", "attempt", "passed", "steps_answered", "commit", "driver
 def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
                verify: Callable[[int], dict[str, Any]] | None = None, write: bool = True,
                tree_check: Callable[[], list[str]] | None = None, smoke_required: bool = True,
-               smoke_root: Path | None = None, hook_eol_check: bool = True) -> dict[str, Any]:
+               smoke_root: Path | None = None, hook_eol_check: bool = True,
+               procs_fn: Callable[[], Any] | None = None) -> dict[str, Any]:
     """Section 17.2 ``name``. Checks the clean worktree and every pin, re-runs the seed verification,
     runs the launch check for every game, writes the pin sheet and the seed ledger, and lists every
     game that waits with its reason. Starts no game."""
@@ -946,6 +947,11 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
     if out_dir(rnd).exists() and any(out_dir(rnd).glob("*/episodes.json")):
         problems.append(f"the round folder {out_dir(rnd)} already holds game records (P1-1)")
     problems += plan_rebuild_problems(rnd, plan)
+    if rnd >= 2:
+        # review P1-E: name refuses beside a supervisor or driver of another round too
+        procs = (procs_fn or processes)()
+        problems += (["the process query failed, so other rounds cannot be ruled out"] if procs is None else
+                     rounds_jobs(procs, rnd, own_pids=own_ancestry(procs)))
     if not predictions_path(rnd).exists() and not plan.get("outing"):
         problems.append(f"no prediction file {rel(predictions_path(rnd))} (section 13, owed item 4)")
     if plan.get("registration_lf_sha256") != norm_sha(rel(REGISTRATION)):
@@ -1226,7 +1232,7 @@ QUERY_FAILED = object()
 def processes(names: tuple[str, ...] = ("python.exe", "wsl.exe")) -> list[dict[str, Any]] | None:
     """The processes of these names, or None when the query failed (callers fail closed, P1-7)."""
     flt = " or ".join(f"Name='{n}'" for n in names)
-    rows = _ps_json(f"Get-CimInstance Win32_Process -Filter \"{flt}\" | Select-Object ProcessId,Name,CommandLine,"
+    rows = _ps_json(f"Get-CimInstance Win32_Process -Filter \"{flt}\" | Select-Object ProcessId,ParentProcessId,Name,CommandLine,"
                     "@{n='Created';e={$_.CreationDate.ToString('o')}} | ConvertTo-Json -Compress")
     if rows is QUERY_FAILED:
         return None
@@ -1253,11 +1259,53 @@ def wsl_holder(procs: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
             and "tail -f /dev/null" in str(p.get("CommandLine"))]
 
 
-def machine_problems(game: str, procs: list[dict[str, Any]] | None) -> list[str]:
-    """Busy reasons for a game job. A failed process query is busy (fails closed)."""
+_ROUND_ARG = re.compile(r"--round[ =](\d+)")
+
+
+def rounds_jobs(procs: list[dict[str, Any]], rnd: int, *, own_pids: set[int] | None = None,
+                one_at_a_time: bool = False) -> list[str]:
+    """Review P1-E: rounds supervisors and drivers that block a job of round ``rnd``. Any other round's supervisor or
+    driver blocks; with ``one_at_a_time`` (an outing round) another driver of the same round blocks too. The job's own
+    process and its ancestors are never counted."""
+    skip = set(own_pids or ())
+    out = []
+    for p in procs:
+        cmd = str(p.get("CommandLine") or "")
+        pid = p.get("ProcessId")
+        if pid in skip:
+            continue
+        sup, drv = "ufa.coach.rounds.supervisor" in cmd, "ufa.coach.rounds.driver" in cmd
+        if not (sup or drv):
+            continue
+        m = _ROUND_ARG.search(cmd)
+        r = int(m.group(1)) if m else None
+        if r != rnd or (drv and one_at_a_time):
+            out.append(f"pid {pid} {'supervisor' if sup else 'driver'} of round {r}")
+    return out
+
+
+def own_ancestry(procs: list[dict[str, Any]], pid: int | None = None) -> set[int]:
+    """This process and its ancestors, from the process listing's parent ids (the launcher stub, slot_run)."""
+    by = {p.get("ProcessId"): p.get("ParentProcessId") for p in procs}
+    out, cur = set(), pid if pid is not None else os.getpid()
+    while cur is not None and cur not in out:
+        out.add(cur)
+        cur = by.get(cur)
+    return out
+
+
+def machine_problems(game: str, procs: list[dict[str, Any]] | None, rnd: int | None = None,
+                     one_at_a_time: bool = False) -> list[str]:
+    """Busy reasons for a game job. A failed process query is busy (fails closed). From Round 2 on, every hand run,
+    smoke and name refuses while a supervisor or driver of any other round runs (review P1-E)."""
     if procs is None:
         return ["the process query failed, so the machine state is unknown and the job does not start"]
     bad = []
+    if rnd is not None and rnd >= 2:
+        others = rounds_jobs(procs, rnd, own_pids=own_ancestry(procs), one_at_a_time=one_at_a_time)
+        if others:
+            bad.append(f"a supervisor or driver of another round, or another game of this outing, is running: "
+                       f"{others[:3]}")
     if mix_fleet_running(procs):
         bad.append("the OpenFire first look fleet is running, a round game may not run beside it")
     if GAMES[game].family == "WSL" and not wsl_holder(procs):
@@ -2746,7 +2794,7 @@ class GameRun:
             self._restore(rec, "before-the-run")
         self._pins(rec, "before")
         if self.check_machine:
-            bad = machine_problems(self.game, processes())
+            bad = machine_problems(self.game, processes(), self.rnd, one_at_a_time=bool(self.plan.get("outing")))
             if bad:
                 raise Refused("; ".join(bad), EXIT_BUSY)
         self.recover_inflight(rec)
@@ -3038,7 +3086,7 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
     last0 = latest_smoke(rnd, game, out_root)
     retry_basis = last0 if last0 is not None and not last0.get("passed") else None
     if check_machine:
-        bad = machine_problems(game, processes())
+        bad = machine_problems(game, processes(), rnd, one_at_a_time=bool(plan.get("outing")))
         if bad:
             raise Refused("; ".join(bad), EXIT_BUSY)
     d = smoke_dir(rnd, game, out_root)
