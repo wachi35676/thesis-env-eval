@@ -148,7 +148,7 @@ def pinned_files(rnd: int) -> list[str]:
     acceptance module loads and, from Round 2 on, ROUND2_PINNED."""
     files = [f for f in REGISTERED_PINS if f not in DOC_PIN_KEYS] + DRIVER_FILES + EVALUATOR_FILES + BUGS_MODULE_FILES
     from . import outing as O                    # the S3 check puts the fighter's file on its measurement path
-    return files + (ROUND2_PINNED if rnd >= 2 else []) + (O.CHECK_PINNED if O.is_check(rnd) else [])
+    return files + (ROUND2_PINNED if rnd >= 2 else []) + O.check_pinned(rnd)
 
 ROUNDS = {
     0: {"layer": "1.0", "coach": COACH_V2_REF, "coach_file": "ufa/coach/coach_v2.py", "games": "all 59"},
@@ -2565,6 +2565,8 @@ class GameRun:
         guard = None
         if coach and self.rnd >= 2:
             guard = body = _round2().CoachGuard(body)
+        if coach and self.rnd >= 2:                          # review P2-L: the version of every coach body
+            rec.setdefault("coach_versions", {}).setdefault(body_name, _round2().coach_version_of(body))
         if coach and rec.get("coach_version") is None:
             rec["coach_version"] = (_round2().coach_version_of(body) if self.rnd >= 2 else
                                     getattr(sys.modules.get(type(body).__module__), "COACH_VERSION", None))
@@ -2587,6 +2589,10 @@ class GameRun:
             proxy.finish()
         finally:
             w.close()
+            if self.plan.get("outing"):
+                from . import outing as O
+                O.note_final(proxy._prev)            # the episode's last observation, for the counters
+
         timing = timing_summary(proxy.step_s, cpu0, cpu_times(), proc0, time.process_time())
         if guard is not None and guard.error is not None:
             r.update(_round2().coach_error_fields(guard, self.game, c))

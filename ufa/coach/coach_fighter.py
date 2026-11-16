@@ -152,9 +152,24 @@ REVISION R3 (spec section 8, the open faults of the night stop).
         ``readings()`` returns the coach's own counters (below).
   R3-5  the posture switches are not for a game run, see the top of this docstring.
 
-READINGS (R3-4).  ``readings()`` returns a JSON serialisable dict of the coach's own
-counters for the episode so far, reset by ``reset``, and an empty dict with every switch
-off (nothing is counted then). It holds no position, no enemy id and no event detail.
+REVISION R4 (spec section 9, counters only). No decision changes: every counter lives in a
+method named ``_cnt_...`` (or in ``CommonCounter`` of ``coach_v3_counting.py``), writes
+only to the counters, which no decision reads, draws nothing from the coach's random
+generator and calls nothing with side effects. A test replaces them all with no ops and
+compares the actions, and a fixture holds the action hashes recorded before R4.
+  R4-1  ``legs_held_by_reason``.  R4-2  ``search_trips.dropped_by_reason``.
+  R4-3  ``readings(final_obs=None)``.  R4-5  the ``common`` block, shared with
+  ``CountingCoachV3`` (R4-4) by importing its counting code.
+
+READINGS (R3-4, R4).  ``readings(final_obs=None)`` returns a JSON serialisable dict of the
+coach's own counters for the episode so far, with exactly the keys of ``READINGS_KEYS`` (a
+closed list), reset by ``reset``, and an empty dict with every switch off (nothing is
+counted then). Counts only: no position, no enemy id, no event detail, no text from the
+game. Every key below the top level is one of the coach's own fixed words. With
+``final_obs``, the last observation of the episode, a death it shows that the coach has
+not seen while it last saw itself alive is added once (to ``own_deaths_by_posture`` under
+the posture of the last decision, and to ``common.own_deaths``). The call changes nothing,
+so calling it twice never counts twice.
   alive_steps_by_posture   alive steps by the posture chosen on that step
   aim_offered_steps        steps on which the coach's own action offered aim with an enemy
                            perceived and the weapon ok (the fire_working reading of R2-9)
@@ -163,7 +178,11 @@ off (nothing is counted then). It holds no position, no enemy id and no event de
                            turned), ended_by_enemy (a new enemy in view), cancelled (any
                            other end: a hurt, the step guard, a new life). A life look
                            round whose quiet wait was cancelled (R1-a) never started
-  search_trips             started, reached, dropped (any other end, a death included)
+  search_trips             started, reached, dropped (any other end, a death included), and
+                           dropped_by_reason, every end by the coach's own reason word
+                           (SEARCH_END_REASONS, reached included, "new_life" for a trip a
+                           death or new life cleared, "other" for any word not on the list),
+                           so its values sum to reached plus dropped
   own_hurts_by_posture     damage_taken events while alive, by the posture in force when
                            they arrived (the one chosen on the step before)
   own_deaths_by_posture    own deaths seen (alive going false, or a death event with target
@@ -173,6 +192,18 @@ off (nothing is counted then). It holds no position, no enemy id and no event de
                            cells after it count again
   scale                    {"source", "units_per_m", "unknown"}
   death_cost               the belief at the time of the call
+  legs_held_by_reason      alive steps with an enemy perceived on which the engage rung kept
+                           the legs (rule R3_ENGAGE, posture not travel_aiming), by the FIRST
+                           of LEGS_REASONS that held at the decision: near (inside threat_m),
+                           closing (closing_mps above closing_mps_min), hurt_named (a
+                           damage_taken naming the nearest enemy within threat_memory),
+                           hurt_unnamed (a damage_taken with source None while it was
+                           perceived, within threat_memory), fire_working (the belief is
+                           "yes"), two_channel_off (the switch is off, v3's rule held), other
+  common                   the block of coach_v3_counting.CommonCounter, the same code as
+                           CountingCoachV3: alive_steps, dead_steps, enemy_perceived_steps,
+                           aim_offered_steps, move_commanded_steps, still_steps, own_hurts,
+                           own_deaths, new_cells, steps_by_rule (see that file)
 
 POSTURES (F4 to F6) refine the engage rung, so their rule id stays R3_ENGAGE and the
 posture names the refinement: "step_back" (F5), "close_in" and "hold" (F6),
@@ -240,9 +271,11 @@ from ..contract import (MOVE_BACK, MOVE_LEFT, MOVE_NONE, MOVE_RIGHT, STEP_S, TUR
 from . import coach_v2 as V2
 from . import coach_v3 as V3
 from .coach_v2 import _num, _xyz, bearing, visible_enemies
+from . import coach_v3_counting as VC
 from .coach_v3 import _MOVE_OFFSET, GenericCoachV3, NavHint, is_env_label
+from .coach_v3_counting import OTHER, CommonCounter, cell_probe, entered_new
 
-COACH_VERSION = "general-fighter-s2.3"
+COACH_VERSION = "general-fighter-s2.4"
 
 #: Switch name -> default (all off). ``ALL_ON`` has every switch on.
 SWITCHES: dict[str, bool] = {
@@ -293,12 +326,29 @@ PARAMS_F: dict[str, Any] = {
     "keepaway_m": 12.0,           # F5, F3a: step back from a closing enemy nearer than this
 }
 
+#: R4: the keys of ``readings()``, a closed list. A new key needs a code change and a fresh clearance.
+READINGS_KEYS: tuple[str, ...] = (
+    "alive_steps_by_posture", "aim_offered_steps", "travel_aiming_steps", "look_rounds", "search_trips",
+    "own_hurts_by_posture", "own_deaths_by_posture", "new_cells_by_posture", "scale", "death_cost",
+    "legs_held_by_reason", "common")
+#: R4-1: the reasons the fight held the legs, in the fixed order they are tried.
+LEGS_REASONS: tuple[str, ...] = ("near", "closing", "hurt_named", "hurt_unnamed", "fire_working",
+                                 "two_channel_off", "other")
+#: R4-2: the coach's own reason words for the end of a search trip. Any other word reads "other".
+#: "new_life" is a trip cleared without a drop (a death, a respawn, a new round or level).
+SEARCH_END_REASONS: tuple[str, ...] = (
+    "reached", "timeout", "no_progress", "blocked", "hazard", "item_gone", "none", "target_killed",
+    "retreat_over", "preempted_by_enemy", "preempted_by_hazard", "preempted_by_health",
+    "preempted_by_objective", "preempted_by_item", "preempted_by_supply", "preempted_by_search", "new_life")
+
 
 def coach_fingerprint() -> str:
-    """sha256 of this file, ``coach_v3.py`` and ``coach_v2.py`` (the fighter runs both)."""
+    """sha256 of this file, ``coach_v3.py``, ``coach_v2.py`` (the fighter runs both) and
+    ``coach_v3_counting.py`` (its counters, R4)."""
     h = hashlib.sha256(Path(__file__).read_bytes())
     h.update(Path(V3.__file__).read_bytes())
     h.update(Path(V2.__file__).read_bytes())
+    h.update(Path(VC.__file__).read_bytes())
     return h.hexdigest()
 
 
@@ -377,8 +427,11 @@ class GeneralFighter(GenericCoachV3):
         self.f_rd: dict[str, Any] = {                     # R3-4: the coach's own counters
             "alive_steps_by_posture": {}, "aim_offered_steps": 0, "travel_aiming_steps": 0,
             "look_rounds": {"outside": _look_counts(), "life": _look_counts()},
-            "search_trips": {"started": 0, "reached": 0, "dropped": 0},
-            "own_hurts_by_posture": {}, "own_deaths_by_posture": {}, "new_cells_by_posture": {}}
+            "search_trips": {"started": 0, "reached": 0, "dropped": 0, "dropped_by_reason": {}},
+            "own_hurts_by_posture": {}, "own_deaths_by_posture": {}, "new_cells_by_posture": {},
+            "legs_held_by_reason": {}}
+        self.f_common = CommonCounter(V3.RULES + RULES_F)  # R4-5: counters only
+        self.f_cnt_probe: tuple[Any, Any] | None = None   # R4-5: read by the counters only
         self.f_first = True                               # R2-4: the first alive step is a new life
         self.f_dead = False                               # R2-4: an own death seen, not yet alive again
         self.f_life_sweep = True                          # F3b: a look round is due this life
@@ -435,18 +488,76 @@ class GeneralFighter(GenericCoachV3):
         if self.sw["one_life"]:
             self.params["low_health_frac"] = (self.pf["low_health_costly"] if self.f_death_cost == "costly"
                                               else V2.PARAMS["low_health_frac"])
-        cell = self.cell(pos) if (alive and pos is not None) else None
-        before = None if cell is None else self.visits.get(cell)
+        probe = cell_probe(self, obs)                     # R3-4, R4-5: read only
         b = super().perceive(obs)
-        if cell is not None and not before and self.visits.get(cell, 0) > 0:
-            self._f_count("new_cells_by_posture", self.f_posture)   # R3-4: posture in force on entry
+        self._cnt_cell(probe)
         self._f_model(obs, s, evs, alive)
         return b
 
-    def _f_count(self, key: str, posture: str, n: int = 1) -> None:
-        """R3-4: add ``n`` to a by posture counter."""
+    # ------------------------------------------------------------------ counters only (R3-4, R4)
+    # Every method named _cnt_ writes only to the counters (f_rd, f_common, f_search_obj,
+    # f_cnt_probe), which no decision reads. A test replaces them all with no ops.
+    def _cnt_by_posture(self, key: str, posture: str, n: int = 1) -> None:
+        """R3-4: add ``n`` to a by posture (or by reason) counter."""
         d = self.f_rd[key]
         d[posture] = d.get(posture, 0) + n
+
+    def _cnt_cell(self, probe: tuple[Any, Any]) -> None:
+        """R3-4: a new cell by the posture in force on entry. R4-5: keep the probe."""
+        self.f_cnt_probe = probe
+        if entered_new(self, probe):
+            self._cnt_by_posture("new_cells_by_posture", self.f_posture)
+
+    def _cnt_look(self, kind: str, outcome: str) -> None:
+        self.f_rd["look_rounds"][kind][outcome] += 1
+
+    def _cnt_search_start(self) -> None:
+        self.f_search_obj = self.intention                # this trip is counted
+        self.f_rd["search_trips"]["started"] += 1
+
+    def _cnt_search_end(self, reason: str) -> None:
+        st = self.f_rd["search_trips"]
+        st["reached" if reason == "reached" else "dropped"] += 1
+        word = reason if reason in SEARCH_END_REASONS else OTHER          # R4-2
+        st["dropped_by_reason"][word] = st["dropped_by_reason"].get(word, 0) + 1
+        self.f_search_obj = None
+
+    def _cnt_drop(self, reason: str) -> None:
+        if getattr(self, "f_search_obj", None) is not None and self.intention is self.f_search_obj:
+            self._cnt_search_end(reason)
+
+    def _cnt_legs_reason(self) -> str:
+        """R4-1: the first reason the fight held the legs, in the order of LEGS_REASONS. A
+        pure query, called after the decision (so the step it decided on is ``t - 1``)."""
+        pf, t, k = self.pf, self.t - 1, self.f_near
+        c = self.f_closing.get(k) if k is not None else None
+        if self.b["enemy"]["dist_m"] < pf["threat_m"]:
+            return "near"
+        if c is not None and c > pf["closing_mps_min"]:
+            return "closing"
+        if k is not None and t - self.f_named.get(k, -10 ** 9) <= pf["threat_memory"]:
+            return "hurt_named"
+        if k is not None and t - self.f_anon.get(k, -10 ** 9) <= pf["threat_memory"]:
+            return "hurt_unnamed"
+        if self.f_fire == "yes":
+            return "fire_working"
+        if not self.sw["two_channel"]:
+            return "two_channel_off"
+        return "other"
+
+    def _cnt_act(self, obs: Mapping[str, Any] | None, a: Action) -> None:
+        """R3-4 and R4: the counters of one step, after the decision."""
+        b, rd = self.b, self.f_rd
+        if self.f_search_obj is not None and self.intention is not self.f_search_obj:
+            self._cnt_search_end("new_life")              # cleared without a drop (a death, a new life)
+        if b.get("alive"):
+            self._cnt_by_posture("alive_steps_by_posture", self.f_posture)
+            rd["aim_offered_steps"] += int(self.f_offered)
+            rd["travel_aiming_steps"] += int(self.f_posture == "travel_aiming")
+            if (b.get("enemy") is not None and self.last_trace.get("rule") == "R3_ENGAGE"
+                    and self.f_posture != "travel_aiming"):
+                self._cnt_by_posture("legs_held_by_reason", self._cnt_legs_reason())   # R4-1
+        self.f_common.step(self, obs, a, self.f_cnt_probe)                         # R4-5
 
     def _f_scale_sample(self, pos: tuple[float, float, float] | None, alive: bool) -> None:
         """F1 (R2-3, R3-2): one own step length per alive step that moved at least
@@ -527,7 +638,7 @@ class GeneralFighter(GenericCoachV3):
         death_ev = any(e.get("type") == "death" and e.get("target") == "self" for e in evs)
         if not alive or death_ev:
             if not self.f_dead and (death_ev or self.f_was_alive is True):
-                self._f_count("own_deaths_by_posture", self.f_posture)   # R3-4: an own death seen
+                self._cnt_by_posture("own_deaths_by_posture", self.f_posture)   # R3-4: an own death seen
             self.f_dead = True
         # events
         landed_on: list[Any] = []                         # targets of own hit events this step
@@ -558,7 +669,7 @@ class GeneralFighter(GenericCoachV3):
                 outside = True                            # R2-5: a body seen before, not in view now
         self.f_hurt_now, self.f_hurt_found = hurt, found
         if n_hurt:
-            self._f_count("own_hurts_by_posture", self.f_posture, n_hurt)   # R3-4
+            self._cnt_by_posture("own_hurts_by_posture", self.f_posture, n_hurt)   # R3-4
         if hurt:
             self.f_hurt_t = t
         if outside:
@@ -689,11 +800,11 @@ class GeneralFighter(GenericCoachV3):
                      "yaw": self.b["yaw"], "turned": 0.0, "steps": 0, "guard": guard,
                      "ids": set(self.f_ids_now)}
         self.f_look_t = self.t                            # R2-5: only the fighter's own look rounds
-        self.f_rd["look_rounds"][kind]["started"] += 1
+        self._cnt_look(kind, "started")
 
     def _f_end_sweep(self, outcome: str) -> None:
         if self.f_sw is not None:
-            self.f_rd["look_rounds"][self.f_sw["kind"]][outcome] += 1
+            self._cnt_look(self.f_sw["kind"], outcome)
         self.f_sw = None
         self.sweep_left = 0
 
@@ -751,15 +862,13 @@ class GeneralFighter(GenericCoachV3):
         pos = self.f_sight.pop(sid)["pos"]
         self._drop("preempted_by_search") if self.intention is not None else None
         self._commit("search", pos, sid=sid)
-        self.f_search_obj = self.intention                # R3-4: this trip is counted
-        self.f_rd["search_trips"]["started"] += 1
+        self._cnt_search_start()                          # R3-4: this trip is counted
         self.f_posture, self.why = "search", "searching where an enemy was last seen"
         return "F3C_SEARCH", "search_last_seen", esc or self._go_to(pos)
 
     def _drop(self, reason: str) -> None:
-        if self.f_on and getattr(self, "f_search_obj", None) is not None and self.intention is self.f_search_obj:
-            self.f_rd["search_trips"]["reached" if reason == "reached" else "dropped"] += 1   # R3-4
-            self.f_search_obj = None
+        if self.f_on:
+            self._cnt_drop(reason)                        # R3-4, R4-2: counters only
         super()._drop(reason)
 
     # ------------------------------------------------------------------ F4 to F6 (postures)
@@ -883,16 +992,24 @@ class GeneralFighter(GenericCoachV3):
                 "look_round": None if sw is None else {"kind": sw["kind"], "turned_deg": round(sw["turned"], 2),
                                                        "steps": sw["steps"], "slow": sw["slow"]}}
 
-    def readings(self) -> dict[str, Any]:
-        """R3-4: the coach's own counters for the episode so far (see READINGS in the
-        module docstring). An empty dict with every switch off."""
+    def readings(self, final_obs: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """R3-4 and R4: the coach's own counters for the episode so far (see READINGS in the
+        module docstring), with exactly the keys of ``READINGS_KEYS``. An empty dict with
+        every switch off. R4-3: ``final_obs``, the last observation of the episode, adds a
+        death it shows that the coach has not seen, under the posture of the last decision.
+        Calling it changes nothing, so calling it twice never counts twice."""
         if not self.f_on:
             return {}
-        out = json.loads(json.dumps(self.f_rd))
-        out["scale"] = {"source": self.f_scale_source, "units_per_m": round(self.upm, 6),
-                        "unknown": self.f_scale_unknown}
-        out["death_cost"] = self.f_death_cost
-        return out
+        rd = json.loads(json.dumps(self.f_rd))
+        if self.f_common.final_death(final_obs):
+            d = rd["own_deaths_by_posture"]
+            d[self.f_posture] = d.get(self.f_posture, 0) + 1
+        rd["scale"] = {"source": self.f_scale_source, "units_per_m": round(self.upm, 6),
+                       "unknown": self.f_scale_unknown}
+        rd["death_cost"] = self.f_death_cost
+        rd["common"] = self.f_common.readings(final_obs)
+        assert set(rd) == set(READINGS_KEYS)
+        return {k: rd[k] for k in READINGS_KEYS}
 
     def act(self, obs: Mapping[str, Any] | None) -> Action:
         a = super().act(obs)
@@ -900,14 +1017,7 @@ class GeneralFighter(GenericCoachV3):
             b = self.b
             self.f_offered = bool(a.aim == 1 and b.get("enemy") is not None and b.get("weapon_state") == "ok")
             self.f_offered_id = self.f_near
-            rd = self.f_rd                                 # R3-4: the coach's own counters
-            if self.f_search_obj is not None and self.intention is not self.f_search_obj:
-                rd["search_trips"]["dropped"] += 1         # cleared without a drop (a death)
-                self.f_search_obj = None
-            if b.get("alive"):
-                self._f_count("alive_steps_by_posture", self.f_posture)
-                rd["aim_offered_steps"] += int(self.f_offered)
-                rd["travel_aiming_steps"] += int(self.f_posture == "travel_aiming")
+            self._cnt_act(obs, a)                          # R3-4, R4: counters only
             self.last_trace["fighter"] = {"switches": self.switches_on(), "model": self.model(),
                                           "posture": self.f_posture,
                                           "why": self.f_why or ("as coach v3: " + (self.why or self.last_trace["rule"]))}
