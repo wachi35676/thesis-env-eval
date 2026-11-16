@@ -2567,6 +2567,11 @@ class GameRun:
             guard = body = _round2().CoachGuard(body)
         if coach and self.rnd >= 2:                          # review P2-L: the version of every coach body
             rec.setdefault("coach_versions", {}).setdefault(body_name, _round2().coach_version_of(body))
+            if self.plan.get("outing"):                      # review P2-R: the counting wrapper's own version
+                from . import outing as O
+                wv = O.wrapper_versions(body)
+                if wv:
+                    rec.setdefault("wrapper_versions", {}).setdefault(body_name, wv)
         if coach and rec.get("coach_version") is None:
             rec["coach_version"] = (_round2().coach_version_of(body) if self.rnd >= 2 else
                                     getattr(sys.modules.get(type(body).__module__), "COACH_VERSION", None))
