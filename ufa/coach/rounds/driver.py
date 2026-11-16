@@ -2360,7 +2360,7 @@ class GameRun:
                 # relay section 4: check the groups, seal the full capabilities, keep only the redacted form
                 from .. import held_fixes as HF
                 bodies = [b["name"] for b in self.plan.get("bodies") or []]
-                hashes = _round2().condition_hashes(self.game)
+                hashes = _round2().condition_hashes(self.game, gp=self.gp, hasher=self.hasher)
                 # review P2-1: once per launch, the conditions checked for every body the plan names
                 caps_red = _round2().after_launch(self.game, self.gp, held, caps, launch_id=launch_id, arms=bodies,
                                                   hashes=hashes)
