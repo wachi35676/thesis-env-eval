@@ -417,7 +417,8 @@ def report(rnd: int) -> str:
     lkg = (json.loads(lkp.read_text(encoding="utf-8")).get("games") if lkp.exists() else {}) or {}
 
     def life_of(g: str) -> str:
-        return lkg.get(g) or G.life_kind(g)
+        # sixth review: the committed LIFE-KIND.json is the only source; no guess from adapter text
+        return lkg.get(g) or "not in LIFE-KIND.json"
     homes = sorted(g for g, gp in plan["games"].items()
                    if any(f["on_change"] == "void" and not str(f.get("why", "")).startswith("hook only root")
                           for f in D.state_folders(gp)))
@@ -472,7 +473,9 @@ def report(rnd: int) -> str:
         head.append(f"The other games: {tally(lambda g: g not in HELD_OUT)}.")
     head.append(f"The parked games: {tally(lambda g: g in PARKED)}.")
     lk = D.ROUNDS_DOCS / "LIFE-KIND.json"
-    kinds = (json.loads(lk.read_text(encoding="utf-8")).get("games") if lk.exists() else None) or G.life_kinds(plan["games"])
+    kinds = dict((json.loads(lk.read_text(encoding="utf-8")).get("games") if lk.exists() else None) or {})
+    for g in plan["games"]:
+        kinds.setdefault(g, "not in LIFE-KIND.json")
     head.append(f"One life games, by the static list of section 27: {tally(lambda g: kinds[g] == 'one life')}.")
     head.append(f"Respawn games: {tally(lambda g: kinds[g] == 'respawn')}.")
     head.append(f"Games with the limits shown in force: {tally(lambda g: (diags.get(g) or {}).get('limits', {}).get('state') == 'limits shown in force')}.")
