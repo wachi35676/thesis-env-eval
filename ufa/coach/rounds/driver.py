@@ -147,7 +147,8 @@ def pinned_files(rnd: int) -> list[str]:
     """The measurement path of a round: the registered pins, the driver, the evaluator, the bugs modules the
     acceptance module loads and, from Round 2 on, ROUND2_PINNED."""
     files = [f for f in REGISTERED_PINS if f not in DOC_PIN_KEYS] + DRIVER_FILES + EVALUATOR_FILES + BUGS_MODULE_FILES
-    return files + (ROUND2_PINNED if rnd >= 2 else [])
+    from . import outing as O                    # the S3 check puts the fighter's file on its measurement path
+    return files + (ROUND2_PINNED if rnd >= 2 else []) + (O.CHECK_PINNED if O.is_check(rnd) else [])
 
 ROUNDS = {
     0: {"layer": "1.0", "coach": COACH_V2_REF, "coach_file": "ufa/coach/coach_v2.py", "games": "all 59"},
@@ -1679,6 +1680,8 @@ def import_measuring_code(plan: Mapping[str, Any]) -> None:
     from .. import acceptance, acceptance_v2  # noqa: F401
     for b in plan.get("bodies") or []:
         importlib.import_module(str(b["ref"]).split(":")[0])
+        if b.get("module"):                      # a body's coach module the wrapper imports lazily (S3 check)
+            importlib.import_module(str(b["module"]))
     from . import evaluate3  # noqa: F401
     if plan.get("round", 0) >= 2:
         from .. import acceptance_v4, handicap_conditions, held_fixes, meter_v4  # noqa: F401
@@ -2260,7 +2263,7 @@ class GameRun:
         """``MAX_ATTEMPTS`` failed attempts make the cell missing (section 9 as changed by section 27). The
         other body's cell stands."""
         fails = self.failures(c)
-        if len(fails) < MAX_ATTEMPTS:
+        if len(fails) < int(self.plan.get("max_attempts") or MAX_ATTEMPTS):   # the S3 check: one repeat
             return False
         if any(tuple(m["cell_t"]) == tuple(c) for m in rec.get("missing", [])):
             return True
