@@ -1,6 +1,7 @@
 """The general fighter: ``GenericCoachV3`` with switchable fight rules (stages S0 to S2,
 with revision R1 of spec section 6, revision R2 of spec section 7, revision R3 of spec
-section 8, revision R4 of spec section 9 and revision R5 of spec section 10).
+section 8, revision R4 of spec section 9, revision R5 of spec section 10, revision R7
+of spec sections 14, 14.2 and 15.10 and revision R8 of spec section 15.12).
 
 NOT FOR A GAME RUN (R3-5).  The two posture switches ``posture_back`` (F5) and
 ``posture_close`` (F6) are not for use in a game run until the evidence named in
@@ -24,8 +25,12 @@ rest with v3's source line by line. ``FIRST_CHECK`` is the set for the first clo
 check (R2-13): ``scale``, ``one_life``, ``awareness`` and ``two_channel`` on, the two
 posture switches off and the three R5 switches off. ``SECOND_CHECK`` is ``FIRST_CHECK``
 with the three R5 switches on (``near_by_motion``, ``no_outside_look``,
-``search_needs_route``). ``ALL_ON`` has every switch on. ``ALL_ON_S24`` is exactly the six
-switches of s2.4, every one on, the set the s2.4 fixture recorded as ``all_on``.
+``search_needs_route``). ``THIRD_CHECK`` is ``SECOND_CHECK`` with ``hint_guard`` (R7-3) on,
+the set for a round with route hints. ``FOURTH_CHECK`` is ``THIRD_CHECK`` with the two R8
+switches on (``near_by_motion_undeclared``, ``life_look_needs_fast_turn``), the body of the
+standard round. ``ALL_ON`` has every switch on. ``ALL_ON_S24`` is
+exactly the six switches of s2.4, every one on, the set the s2.4 fixture recorded as
+``all_on``.
 
 THE MIX.  About one action in ten is replaced by a random one and the coach is not told.
 Every counter and belief below is built from observations and events. The one place the
@@ -116,6 +121,24 @@ ADAPTER CONTRACT.  What each rule needs the adapter to report, and what it does 
                        data, whose route(own position,           list of positions, or that raises,
                        sighting) answers a path when the trip    is the same as no hint. Sightings
                        would start                               are still remembered
+  R7-1  search_needs_  nothing more (the same hint)               no routed trip exists, so the rule
+        route                                                    is silent
+  R7-3  hint_guard     nothing. The hint comes from the driver,   absent a hint the rule is silent.
+                       and the rule acts on a step where its      A walkable answer of None, any
+                       walkable answer for the coach's own        value other than False, or an
+                       position is exactly False                  exception is no answer, so silent
+  R8-1  near_by_motion_ nothing. It acts only when capabilities()     with a declared scale the rule is
+        undeclared     declare no scale (F1's test for "not      silent. With near_by_motion off it
+                       declared") and needs near_by_motion on.   does nothing. Without unique ids or
+                       Then from the first step, also while the  damage events nothing but the
+                       scale source is still assumed_1, a        fire_working belief holds the legs
+                       threat needs a closing speed or a hurt,
+                       as under R5-1
+  R8-2  life_look_     self.fov_deg (and humanlike.aspect when   without fov_deg the rule is silent
+        needs_fast_    there is one). When R2-7's test says the  and the life start look round runs
+        turn           slow turn would be needed, the life       as before, with R2-7's turn
+                       start look round does not start for that
+                       life
 
 REVISION R1 (spec section 6, after the first closed loop run on the fight kit).
   R1-a  F3b waits ``life_look_wait`` alive steps of the new life with no enemy perceived
@@ -200,6 +223,42 @@ new switch, off by default. The six switches of s2.4, ``FIRST_CHECK`` and
         hinted route, and ends by the reason words of today. Without a hint, or when the
         route is None or raises, no trip starts and nothing is dropped or forgotten.
 
+REVISION R8 (spec section 15.12, two obvious and easily fixed problems). Each is a new
+switch, off by default, and every older set decides exactly as before. ``FOURTH_CHECK`` and
+``GeneralFighterFourthCheck`` add both to ``THIRD_CHECK``. No readings key and no parameter
+was added.
+  R8-1  ``near_by_motion_undeclared``. Where the capabilities declare no scale (the same
+        test F1 uses), R5-1's rule applies from the first step, also while the scale source
+        is still ``assumed_1``: an enemy is a threat only by closing or by a hurt, not by
+        distance. Before, "near" was judged on the assumed scale, the fight held the legs
+        from the first step, the body never walked and the scale was never estimated. It
+        needs ``near_by_motion`` on. A declared scale switches it off.
+  R8-2  ``life_look_needs_fast_turn``. The look round at the start of a life starts only
+        when R2-7's own test of the view width does not call for the slow turn. When it
+        does, no life look round starts for that life and the ladder decides. Before, a
+        full circle at the slow turn took about 40 steps of every life in a narrow view.
+        Without ``fov_deg`` the rule is silent. v2's own choice of the slow turn (a turn
+        cap, not a view width) does not suppress the look round.
+
+REVISION R7 (spec sections 14, 14.1, 14.2 and 15.10). With no hint set nothing decides
+differently: ``THIRD_CHECK`` then decides exactly as ``SECOND_CHECK``.
+  R7-1  under ``search_needs_route``, while a routed search trip is active its status is
+        always the routed test of R5-3 (``_intention_status`` is overridden for that one
+        intention), whichever rule of the ladder asks, the tracking rule right after an
+        enemy is lost included. Before, the tracking rule judged it by v2's test against
+        the current waypoint, which read "reached" at a middle waypoint, so the body stood
+        there until tracking ended. Arrival stays as R5-3 built it: the last waypoint
+        within ``item_reach_m``.
+  R7-2  ``common.own_hit_steps``, counters only (in ``coach_v3_counting.py``).
+  R7-3  ``hint_guard``. On a step where the hint answers exactly False to "can a body
+        stand here" for the coach's own position, the coach does not believe the hint's
+        walkable answers on that step. ``_walk_ok`` then tests only the coach's own hazard
+        cells, so v3's move veto, ``_back_ok`` and the frontier filter refuse nothing
+        because of the hint, in every state, and F6's known ground takes no walkable True
+        from it. Routes are still asked for. Deadly ground the coach learned itself is
+        respected exactly as before. ``coach_v3.py`` is pinned, so this is an override.
+  R7-4  ``hint_use``, counters only (see READINGS).
+
 READINGS (R3-4, R4).  ``readings(final_obs=None)`` returns a JSON serialisable dict of the
 coach's own counters for the episode so far, with exactly the keys of ``READINGS_KEYS`` (a
 closed list), reset by ``reset``, and an empty dict with every switch off (nothing is
@@ -245,7 +304,23 @@ so calling it twice never counts twice.
   common                   the block of coach_v3_counting.CommonCounter, the same code as
                            CountingCoachV3: alive_steps, dead_steps, enemy_perceived_steps,
                            aim_offered_steps, move_commanded_steps, still_steps, own_hurts,
-                           own_deaths, new_cells, steps_by_rule (see that file)
+                           own_deaths, new_cells, steps_by_rule, own_hit_steps (alive
+                           steps with at least one damage_dealt, hit or kill event whose
+                           source is "self", counted once per step, revision R7-2; see
+                           that file)
+  hint_use                 R7-4, what the navigation hint did, keys HINT_USE_KEYS in order:
+                           present (bool, a hint object is set on the coach at the time of
+                           the call), routes_asked (calls of the hint's route, by the
+                           explorer's frontier choice and by the search trip start),
+                           routes_given (of those, the answers the coach used: for the
+                           explorer a non empty answer, which v3 takes as its path, for the
+                           search a non empty list of positions), moves_refused (steps on
+                           which v3's move veto dropped the coach's move and the cell
+                           checked ahead is not one of its own hazard cells, so the hint's
+                           walkable answer caused it. A back step ``_back_ok`` refused is not
+                           a move dropped and is not counted), own_ground_denied_steps
+                           (alive steps on which the hint answered exactly False for the
+                           coach's own position). No position, no id, no answer of the hint
 
 POSTURES (F4 to F6) refine the engage rung, so their rule id stays R3_ENGAGE and the
 posture names the refinement: "step_back" (F5), "close_in" and "hold" (F6),
@@ -295,6 +370,11 @@ READINGS OF THE SPEC where it was open, each the conservative choice.
   * R5-1 "while the scale source is own_steps" is read on every step from the belief, so
     before the estimate is fixed (``assumed_1``) and with a declared scale distance still
     makes a threat.
+  * R8-1 "the capabilities declare no scale" is F1's own test in ``configure`` (no positive
+    ``units_per_m``), kept as ``f_scale_declared``. It does not need the ``scale`` switch.
+  * R8-2 "the existing test of R2-7" is its view width part, ``_f_view_needs_slow``, the one
+    ``_f_start_sweep`` uses. The life look round of that life is consumed when it is
+    suppressed, so it is not tried again later in the same life.
   * R5-3 "the way the explorer follows a hinted route": a waypoint is passed when the body
     stands in its cell or within 0.35 of a cell of it (v3's explorer), and the go to aims
     at the current waypoint. The trip is "reached" only at the last waypoint, within v2's
@@ -330,7 +410,7 @@ from . import coach_v3_counting as VC
 from .coach_v3 import _MOVE_OFFSET, GenericCoachV3, NavHint, is_env_label
 from .coach_v3_counting import OTHER, CommonCounter, cell_probe, entered_new
 
-COACH_VERSION = "general-fighter-s2.5"
+COACH_VERSION = "general-fighter-s2.8"
 
 #: Switch name -> default (all off). ``ALL_ON`` has every switch on.
 SWITCHES: dict[str, bool] = {
@@ -343,6 +423,9 @@ SWITCHES: dict[str, bool] = {
     "near_by_motion": False,  # R5-1: under an own step scale distance makes no threat
     "no_outside_look": False,  # R5-2: F3a, the look round when hit from outside, never starts
     "search_needs_route": False,  # R5-3: a search trip needs a route from the navigation hint
+    "hint_guard": False,      # R7-3: a hint that denies the ground underfoot is not believed on that step
+    "near_by_motion_undeclared": False,  # R8-1: with no declared scale R5-1 holds from the first step
+    "life_look_needs_fast_turn": False,  # R8-2: no life start look round where R2-7 would need the slow turn
 }
 ALL_ON: dict[str, bool] = {k: True for k in SWITCHES}
 #: R5 (spec 10.1): exactly the six switches of s2.4, every one on. The s2.4 fixture's "all_on".
@@ -353,6 +436,11 @@ FIRST_CHECK: dict[str, bool] = {k: k in ("scale", "one_life", "awareness", "two_
 #: R5 (spec 10.1): the set for the recheck, FIRST_CHECK plus the three repairs.
 SECOND_CHECK: dict[str, bool] = {**FIRST_CHECK, "near_by_motion": True, "no_outside_look": True,
                                  "search_needs_route": True}
+#: R7 (spec 15.10): the set for the practice round with route hints, SECOND_CHECK plus the guard.
+THIRD_CHECK: dict[str, bool] = {**SECOND_CHECK, "hint_guard": True}
+#: R8 (spec 15.12): the body of the standard round, THIRD_CHECK plus the two R8 switches.
+FOURTH_CHECK: dict[str, bool] = {**THIRD_CHECK, "near_by_motion_undeclared": True,
+                                 "life_look_needs_fast_turn": True}
 
 #: The fighter's rule ids, added to v3's ``RULES``.
 RULES_F: tuple[str, ...] = (
@@ -394,7 +482,7 @@ PARAMS_F: dict[str, Any] = {
 READINGS_KEYS: tuple[str, ...] = (
     "alive_steps_by_posture", "aim_offered_steps", "travel_aiming_steps", "look_rounds", "search_trips",
     "own_hurts_by_posture", "own_deaths_by_posture", "new_cells_by_posture", "scale", "death_cost",
-    "legs_held_by_reason", "common")
+    "legs_held_by_reason", "common", "hint_use")
 #: R4-1: the reasons the fight held the legs, in the fixed order they are tried.
 LEGS_REASONS: tuple[str, ...] = ("near", "closing", "hurt_named", "hurt_unnamed", "fire_working",
                                  "two_channel_off", "other")
@@ -404,6 +492,9 @@ SEARCH_END_REASONS: tuple[str, ...] = (
     "reached", "timeout", "no_progress", "blocked", "hazard", "item_gone", "none", "target_killed",
     "retreat_over", "preempted_by_enemy", "preempted_by_hazard", "preempted_by_health",
     "preempted_by_objective", "preempted_by_item", "preempted_by_supply", "preempted_by_search", "new_life")
+#: R7-4: the keys of ``readings()["hint_use"]``, in order. Counts only, and one bool.
+HINT_USE_KEYS: tuple[str, ...] = ("present", "routes_asked", "routes_given", "moves_refused",
+                                  "own_ground_denied_steps")
 
 
 def coach_fingerprint() -> str:
@@ -428,6 +519,28 @@ def _look_counts() -> dict[str, int]:
 def _key(aid: Any) -> str | None:
     """The string key of an actor id, None for a missing id."""
     return None if aid is None else str(aid)
+
+
+class _RouteCount:
+    """R7-4: the navigation hint as v3's explorer sees it while it picks a frontier. Every
+    call goes to the hint unchanged, with its answer or its exception. After each ``route``
+    call the coach's counter is told whether an answer came back that v3 takes (a non empty
+    one). Counters only: nothing here is read by a decision."""
+
+    def __init__(self, hint: Any, note: Any) -> None:
+        self._hint, self._note = hint, note
+
+    def walkable(self, pos: Any) -> Any:
+        return self._hint.walkable(pos)
+
+    def route(self, src: Any, dst: Any) -> Any:
+        try:
+            r = self._hint.route(src, dst)
+        except Exception:
+            self._note(False)
+            raise
+        self._note(bool(r))
+        return r
 
 
 class GeneralFighter(GenericCoachV3):
@@ -464,7 +577,8 @@ class GeneralFighter(GenericCoachV3):
         asp = _num(hl.get("aspect"))
         self.f_aspect = asp if asp is not None and asp > 0 else None
         self.f_scale_mode = None
-        if upm is not None and upm > 0:
+        self.f_scale_declared = upm is not None and upm > 0   # F1's test, also read by R8-1
+        if self.f_scale_declared:
             self.f_scale_source = "declared"
         else:                                             # F1 (R2-3): own steps only
             self.f_scale_source = "assumed_1"
@@ -493,7 +607,9 @@ class GeneralFighter(GenericCoachV3):
             "look_rounds": {"outside": _look_counts(), "life": _look_counts()},
             "search_trips": {"started": 0, "reached": 0, "dropped": 0, "dropped_by_reason": {}},
             "own_hurts_by_posture": {}, "own_deaths_by_posture": {}, "new_cells_by_posture": {},
-            "legs_held_by_reason": {}}
+            "legs_held_by_reason": {},
+            "hint_use": {k: 0 for k in HINT_USE_KEYS if k != "present"}}             # R7-4
+        self.f_own_denied = False                         # R7-3: the hint said not walkable underfoot this step
         self.f_common = CommonCounter(V3.RULES + RULES_F)  # R4-5: counters only
         self.f_cnt_probe: tuple[Any, Any] | None = None   # R4-5: read by the counters only
         self.f_first = True                               # R2-4: the first alive step is a new life
@@ -554,6 +670,7 @@ class GeneralFighter(GenericCoachV3):
                                               else V2.PARAMS["low_health_frac"])
         probe = cell_probe(self, obs)                     # R3-4, R4-5: read only
         b = super().perceive(obs)
+        self.f_own_denied = self._f_own_ground_denied(b)  # R7-3, R7-4
         self._cnt_cell(probe)
         self._f_model(obs, s, evs, alive)
         return b
@@ -609,12 +726,30 @@ class GeneralFighter(GenericCoachV3):
             return "two_channel_off"
         return "other"
 
+    def _cnt_route(self, given: bool) -> None:
+        """R7-4: the hint was asked for a route, and whether the coach got one it uses."""
+        hu = self.f_rd["hint_use"]
+        hu["routes_asked"] += 1
+        hu["routes_given"] += int(bool(given))
+
+    def _cnt_refused(self, kw: Mapping[str, int]) -> None:
+        """R7-4: v3's move veto dropped the move ``kw`` carried. Counted only when the hint's
+        walkable answer caused it, that is when the cell checked ahead is not one of the
+        coach's own hazard cells (the point is the one ``_safe`` checks)."""
+        me = tuple(self.b["pos"])
+        r = math.radians(self.b["yaw"] + _MOVE_OFFSET[kw.get("move", MOVE_NONE)])
+        d = self.m(self.params["safe_look_m"])
+        q = (me[0] + d * math.cos(r), me[1] + d * math.sin(r), me[2])
+        if self.cell(q) not in self.hazard:                # type: ignore[arg-type]
+            self.f_rd["hint_use"]["moves_refused"] += 1
+
     def _cnt_act(self, obs: Mapping[str, Any] | None, a: Action) -> None:
         """R3-4 and R4: the counters of one step, after the decision."""
         b, rd = self.b, self.f_rd
         if self.f_search_obj is not None and self.intention is not self.f_search_obj:
             self._cnt_search_end("new_life")              # cleared without a drop (a death, a new life)
         if b.get("alive"):
+            rd["hint_use"]["own_ground_denied_steps"] += int(self.f_own_denied)   # R7-4
             self._cnt_by_posture("alive_steps_by_posture", self.f_posture)
             rd["aim_offered_steps"] += int(self.f_offered)
             rd["travel_aiming_steps"] += int(self.f_posture == "travel_aiming")
@@ -817,8 +952,13 @@ class GeneralFighter(GenericCoachV3):
 
     def _f_near_counts(self) -> bool:
         """R5-1: False while ``near_by_motion`` is on and the scale source is ``own_steps``,
-        then distance makes no threat. True otherwise (F4 as written)."""
-        return not (self.sw["near_by_motion"] and self.f_scale_source == "own_steps")
+        then distance makes no threat. R8-1: also False from the first step when
+        ``near_by_motion_undeclared`` is on as well and the capabilities declare no scale.
+        True otherwise (F4 as written)."""
+        if not self.sw["near_by_motion"]:
+            return True
+        return not (self.f_scale_source == "own_steps"
+                    or (self.sw["near_by_motion_undeclared"] and not self.f_scale_declared))   # R8-1
 
     def _f_is_threat(self, enemy: Mapping[str, Any]) -> bool:
         p, k = self.pf, self.f_near
@@ -850,16 +990,23 @@ class GeneralFighter(GenericCoachV3):
         if self.f_life_sweep and self.f_life_quiet > p["life_look_wait"]:
             self.f_life_sweep = False                     # R1-a: once per life, after the quiet wait
             if enemy is None and self.can["turn"]:
+                if self.sw["life_look_needs_fast_turn"] and self._f_view_needs_slow():
+                    return None                           # R8-2: the slow turn would be needed, no look round this life
                 self._f_start_sweep("life")
                 return self._f_sweep_step()
         return None
 
+    def _f_view_needs_slow(self) -> bool:
+        """R2-7: True when the view width the game reports (fov_deg times the declared aspect,
+        else the vertical value) is narrower than ``look_turns_in_view`` fast turns. False when
+        fov_deg is not reported. Read by ``_f_start_sweep`` and by R8-2."""
+        width = None if self.f_fov is None else self.f_fov * (self.f_aspect or 1.0)
+        return width is not None and self.pf["look_turns_in_view"] * self.f_turn_fast > width
+
     def _f_start_sweep(self, kind: str) -> None:
         """R2-7: the turn and the step guard of a fighter look round."""
         self._start_sweep()                               # v2's direction flip and periodic schedule
-        width = None if self.f_fov is None else self.f_fov * (self.f_aspect or 1.0)
-        slow = self.sweep_turn == "slow" or (
-            width is not None and self.pf["look_turns_in_view"] * self.f_turn_fast > width)
+        slow = self.sweep_turn == "slow" or self._f_view_needs_slow()
         size = self.f_turn_slow if slow else self.f_turn_fast
         left = self.sweep_sign > 0
         key = (TURN_LEFT_SLOW if left else TURN_RIGHT_SLOW) if slow else (TURN_LEFT_FAST if left else TURN_RIGHT_FAST)
@@ -952,12 +1099,13 @@ class GeneralFighter(GenericCoachV3):
         try:
             r = self.nav.route(me, dst)                   # type: ignore[arg-type]
         except Exception:                                 # a faulty hint must never stop the coach
+            self._cnt_route(False)                        # R7-4: counters only
             return None
-        if not isinstance(r, (list, tuple)) or not r:
+        path = [_xyz(q) for q in r] if isinstance(r, (list, tuple)) and r else None
+        if path is None or any(q is None for q in path):
+            self._cnt_route(False)                        # R7-4: counters only
             return None
-        path = [_xyz(q) for q in r]
-        if any(q is None for q in path):
-            return None
+        self._cnt_route(True)                             # R7-4: counters only
         return path                                       # type: ignore[return-value]
 
     def _f_route_status(self) -> str | None:
@@ -989,10 +1137,68 @@ class GeneralFighter(GenericCoachV3):
             return "no_progress"
         return None
 
+    def _intention_status(self) -> str | None:
+        """R7-1, behind ``search_needs_route``: while a routed search trip is active its
+        status is always the routed test, whichever rule of the ladder asks (the tracking
+        rule right after an enemy is lost included), so a middle waypoint never reads
+        "reached". Every other intention, and every other set, is v3's own test."""
+        it = self.intention
+        if (self.f_on and self.sw["search_needs_route"] and it is not None
+                and it.get("kind") == "search" and "path" in it):
+            return self._f_route_status()
+        return super()._intention_status()
+
     def _drop(self, reason: str) -> None:
         if self.f_on:
             self._cnt_drop(reason)                        # R3-4, R4-2: counters only
         super()._drop(reason)
+
+    # ------------------------------------------------------------------ the navigation hint (R7-3, R7-4)
+    def _f_own_ground_denied(self, b: Mapping[str, Any]) -> bool:
+        """R7-3: True when a hint is set, the body is alive and the hint answers exactly
+        False to "can a body stand here" for the coach's own position this step. An answer
+        of None, any other value, or an exception is no answer, so False. A pure query of
+        the hint (``NavHint`` methods are pure). Read by ``_walk_ok`` under ``hint_guard``
+        and by the counters."""
+        if self.nav is None or not b.get("alive"):
+            return False
+        try:
+            return self.nav.walkable(tuple(b["pos"])) is False   # type: ignore[arg-type]
+        except Exception:                                 # a faulty hint is treated as no answer
+            return False
+
+    def _f_guarded(self) -> bool:
+        """R7-3: on this step the hint's walkable answers are not believed."""
+        return self.f_on and self.sw["hint_guard"] and self.f_own_denied
+
+    def _walk_ok(self, pos: Any) -> bool:
+        """R7-3: under ``hint_guard``, on a step where the hint denied the ground underfoot,
+        only the coach's own hazard cells make a position not walkable. So no move (v3's
+        move veto) and no back step (``_back_ok``) is refused because of the hint, and no
+        frontier is skipped because of it. Otherwise v3's own test."""
+        if self._f_guarded():
+            return self.cell(pos) not in self.hazard
+        return super()._walk_ok(pos)
+
+    def _safe(self, kw: dict[str, int]) -> dict[str, int]:
+        """v3's move veto, unchanged. R7-4: a veto the hint caused is counted."""
+        out = super()._safe(kw)
+        if self.f_on and out.get("move", MOVE_NONE) != kw.get("move", MOVE_NONE):
+            self._cnt_refused(kw)                         # R7-4: counters only
+        return out
+
+    def _pick_frontier(self):                             # type: ignore[override]
+        """v3's frontier choice, unchanged. R7-4: while it runs the hint is seen through
+        ``_RouteCount``, which passes every call and answer through and counts the routes
+        asked. With no hint set nothing is wrapped."""
+        if not self.f_on or self.nav is None:
+            return super()._pick_frontier()
+        hint = self.nav
+        self.nav = _RouteCount(hint, self._cnt_route)    # type: ignore[assignment]
+        try:
+            return super()._pick_frontier()
+        finally:
+            self.nav = hint
 
     # ------------------------------------------------------------------ F4 to F6 (postures)
     def _f_keepaway(self) -> float:
@@ -1014,7 +1220,7 @@ class GeneralFighter(GenericCoachV3):
         c = self.cell(q)
         if c == self.cell(tuple(self.b["pos"])) or self.visits.get(c, 0) > 0:  # type: ignore[arg-type]
             return True
-        if self.nav is not None:
+        if self.nav is not None and not self._f_guarded():   # R7-3: not believed on a guarded step
             try:
                 return self.nav.walkable(q) is True
             except Exception:                             # a faulty hint is treated as unknown
@@ -1131,7 +1337,8 @@ class GeneralFighter(GenericCoachV3):
                        "unknown": self.f_scale_unknown}
         rd["death_cost"] = self.f_death_cost
         rd["common"] = self.f_common.readings(final_obs)
-        assert set(rd) == set(READINGS_KEYS)
+        rd["hint_use"] = {"present": self.nav is not None, **rd["hint_use"]}            # R7-4
+        assert set(rd) == set(READINGS_KEYS) and tuple(rd["hint_use"]) == HINT_USE_KEYS
         return {k: rd[k] for k in READINGS_KEYS}
 
     def act(self, obs: Mapping[str, Any] | None) -> Action:
@@ -1368,3 +1575,23 @@ class GeneralFighterSecondCheck(GeneralFighter):
     def __init__(self, caps: Mapping[str, Any] | None = None, seed: int = 0,
                  keep_trace: bool = False, nav_hint: NavHint | None = None) -> None:
         super().__init__(caps, seed=seed, keep_trace=keep_trace, nav_hint=nav_hint, switches=SECOND_CHECK)
+
+
+class GeneralFighterThirdCheck(GeneralFighter):
+    """R7 (spec 15.10): the fighter with ``THIRD_CHECK``, for a driver that accepts only a
+    coach class. ``SECOND_CHECK`` plus ``hint_guard``. With no hint set it decides exactly
+    as ``SECOND_CHECK``. The posture switches stay off."""
+
+    def __init__(self, caps: Mapping[str, Any] | None = None, seed: int = 0,
+                 keep_trace: bool = False, nav_hint: NavHint | None = None) -> None:
+        super().__init__(caps, seed=seed, keep_trace=keep_trace, nav_hint=nav_hint, switches=THIRD_CHECK)
+
+
+class GeneralFighterFourthCheck(GeneralFighter):
+    """R8 (spec 15.12): the fighter with ``FOURTH_CHECK``, for a driver that accepts only a
+    coach class. ``THIRD_CHECK`` plus ``near_by_motion_undeclared`` and
+    ``life_look_needs_fast_turn``. The posture switches stay off."""
+
+    def __init__(self, caps: Mapping[str, Any] | None = None, seed: int = 0,
+                 keep_trace: bool = False, nav_hint: NavHint | None = None) -> None:
+        super().__init__(caps, seed=seed, keep_trace=keep_trace, nav_hint=nav_hint, switches=FOURTH_CHECK)

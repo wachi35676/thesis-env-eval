@@ -1462,6 +1462,11 @@ class OracleKeyInStream(Exception):
     pass
 
 
+class StopGame(Exception):
+    """A fault that stops the game at once, like an oracle key in the stream: the cell is set aside, never retried
+    (change B, the auditor's condition 3: a hint presence or hint map mismatch)."""
+
+
 class GameCrash(RuntimeError):
     """The adapter reported a crash or an abnormal end of the shipped game (P1-3)."""
 
@@ -1600,6 +1605,8 @@ class RecordingLayer:
         self._w.row({"t": 0, "reset_seed": seed, "reset_obs": obs})
         # the map the game itself reports at reset (effective map amendment of 2026-11-17, condition 2)
         self.reported_map = ((obs or {}).get("extra") or {}).get("map") if isinstance(obs, Mapping) else None
+        if getattr(self, "on_reset", None) is not None:      # change B: the hint's map gate hears the report
+            self.on_reset(obs)
         self._prev, self._t = obs, 0
         return obs
 
@@ -2158,7 +2165,13 @@ class GameRun:
                     why = None
             if why:
                 raise Refused(why)
-        self.bodies = list(plan["bodies"])
+        # change B: a game may skip a body of the plan (the no hint copy runs in the hint games only)
+        skip = set((((plan.get("games") or {}).get(game)) or {}).get("skip_bodies") or ())
+        if skip:                                    # review section 29, P2-BV: only a check round with route hints
+            from . import outing as O
+            if not (plan.get("outing") and O.is_check(rnd) and O.check_cfg(rnd).get("hints")):
+                raise Refused(f"{game}: skip_bodies is a key of the practice round with route hints only")
+        self.bodies = [b for b in plan["bodies"] if b["name"] not in skip]
         self.dir = out_dir(rnd, game, out_root)
         self.round_dir = out_dir(rnd, None, out_root)
         self.adapter_factory = adapter_factory
@@ -2623,6 +2636,9 @@ class GameRun:
         chk = _round2().step_check(self.game, self.gp) if self.rnd >= 2 else STREAM_CHECKS.get(self.game)
         proxy = RecordingLayer(layer, w, beat=lambda t: self.beat(cell=cid, step=t, attempt=attempt), check=chk)
         proxy.coach_guard = guard
+        if self.plan.get("outing"):
+            from . import outing as O
+            proxy.on_reset = O.note_reset
         cpu0, proc0 = cpu_times(), time.process_time()
         try:
             r = A.run_episode(proxy, body, ep_seed, self.max_steps, geo, upm, tp)
@@ -2952,10 +2968,18 @@ class GameRun:
                 position += 1
                 try:
                     r = self.play(rec, layer, caps, geo, upm, c, cur_launch, ls, attempt, position)
-                except OracleKeyInStream as e:
+                except (OracleKeyInStream, StopGame) as e:
                     (self.dir / "inflight.json").unlink(missing_ok=True)
                     self.set_aside(c, attempt)
-                    raise Refused(f"{self.cell_id(c)}: {e}; the game is stopped", EXIT_DEFECT) from e
+                    # review section 30, P1-BX: the stop survives a rerun. The attempt is recorded as failed and the
+                    # game is held for a ruling, so no later run replays the cell over the set aside attempt
+                    why = f"{self.cell_id(c)}: {e}; the game is stopped"
+                    self.add_attempt({"cell": self.cell_id(c), "attempt": attempt, "result": "failed",
+                                      "kind": "stopped", "phase": "episode", "error": f"{type(e).__name__}: {e}"[:600],
+                                      "at": now(), "launch_id": cur_launch})
+                    rec["held"] = {"at": now(), "why": why[:600], "kind": type(e).__name__}
+                    self.save(rec)
+                    raise Refused(why, EXIT_DEFECT) from e
                 except KeyboardInterrupt:
                     raise
                 except BaseException as e:                       # noqa: BLE001
