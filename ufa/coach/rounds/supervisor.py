@@ -565,9 +565,12 @@ class StandInJob:
         self.ticks = 0
 
 
-def stand_in(rnd: int, out: Path, max_lanes: int, allow_screen: bool, mode: str) -> int:
+def stand_in(rnd: int, out: Path, max_lanes: int, allow_screen: bool, mode: str,
+             procs_fn: Any = None) -> int:
     """Run the real loop end to end with every game job and holder replaced by ``StandInJob``, memory read as
-    plentiful, and the real process list, against the scratch output folder ``out``. Starts nothing."""
+    plentiful, and the real process list unless ``procs_fn`` is given (review P2-AA: a test passes an empty list, so
+    a round running on the machine does not decide the test), against the scratch output folder ``out``. Starts
+    nothing."""
     out = Path(out)
     if out.resolve() == Path(D.OUT_ROOT).resolve():
         raise SystemExit("the stand-in needs its own output folder, never the round's")
@@ -580,7 +583,7 @@ def stand_in(rnd: int, out: Path, max_lanes: int, allow_screen: bool, mode: str)
             started.append(j.game)
         return j
     sv = Supervisor(rnd, max_lanes, allow_screen, mode, spawn=spawn, memory_fn=lambda: (64 * GiB, 32 * GiB),
-                    period=0.05, holder_wait=0.0)
+                    procs_fn=procs_fn, period=0.05, holder_wait=0.0)
     real_reviews = D.load_reviews
     sv.check_eol = False                   # the stand-in exercises the loop, not the worktree's attributes
     sv.screen_confirmation = "stand-in, no game is started"
