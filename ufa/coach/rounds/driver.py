@@ -3017,6 +3017,43 @@ class NoOpBody:
         return self._a()
 
 
+#: Ruling [O-1] condition (orchestrator 2026-11-16, owed item built 2026-11-17): OpenFire's smoke must show its smooth
+#: look working, "look_audit mismatch 0 with checked above 0". A no op body commands no look, so for these games the
+#: smoke's first episode is played by LookScriptBody instead: a fixed script of looks only, no fire, no move, no coach.
+SMOKE_LOOK_AUDIT = frozenset({"openfire"})
+
+
+class LookScriptBody(NoOpBody):
+    """A smoke body for SMOKE_LOOK_AUDIT games: a fixed, repeating script of look commands (the look_probe's own
+    looks, no fire and no move), so the adapter's look audit has steps to check. It reads nothing in the observation."""
+
+    SCRIPT = ((0.0, 0.0),) * 2 + ((4.0, 0.0),) * 5 + ((-1.3, 0.7),) * 5 + ((0.0, 0.0),) * 3 + ((2.5, 2.5),) * 5         + ((0.0, -6.0),) * 4
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._t = 0
+
+    def reset(self, seed: int) -> None:
+        self._t = 0
+
+    def __call__(self, obs: Any) -> Any:
+        yaw, pitch = self.SCRIPT[self._t % len(self.SCRIPT)]
+        self._t += 1
+        return self._a(look=(yaw, pitch)) if (yaw or pitch) else self._a()
+
+
+def look_audit_problems(audit: Any) -> list[str]:
+    """The [O-1] smoke condition on the launch tally the adapter publishes as ``extra.look_audit.launch``."""
+    if not isinstance(audit, Mapping):
+        return ["no look_audit in the smoke's last observation"]
+    bad = []
+    if audit.get("mismatch") != 0:
+        bad.append(f"look_audit mismatch {audit.get('mismatch')!r}, want 0")
+    if not isinstance(audit.get("checked"), int) or audit["checked"] <= 0:
+        bad.append(f"look_audit checked {audit.get('checked')!r}, want above 0")
+    return bad
+
+
 def smoke_dir(rnd: int, game: str, root: Path | None = None) -> Path:
     return (root or OUT_ROOT) / "smoke" / f"round{rnd}" / game
 
@@ -3192,8 +3229,14 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
                                                                               step=t),
                                        check=STREAM_CHECKS.get(game))
                 try:
-                    r = A.run_episode(proxy, NoOpBody(), ep_seed, int(steps), geo, upm, None)
+                    look = game in SMOKE_LOOK_AUDIT and n == 1 and k == 0
+                    r = A.run_episode(proxy, LookScriptBody() if look else NoOpBody(), ep_seed, int(steps), geo, upm,
+                                      None)
                     proxy.finish()
+                    if look:                                     # ruling [O-1]: the launch tally after the looks
+                        la = (((proxy._prev or {}).get("extra") or {}).get("look_audit") or {}).get("launch")
+                        res["look_audit"] = la
+                        res["look_audit_problems"] = look_audit_problems(la)
                 finally:
                     w.close()
                 why = crash_report(r, proxy.error_events, inner)
@@ -3329,6 +3372,10 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
     if nw:
         res["error"] = res["error"] or (f"the game wrote in a root it must not write (section 25), "
                                         f"{[(c['path'], (c.get('changed') or []) + (c.get('added') or [])) for c in nw]}")
+    if game in SMOKE_LOOK_AUDIT and res.get("launched") and "look_audit_problems" not in res:
+        res["look_audit_problems"] = ["the look script did not run"]
+    if res.get("look_audit_problems"):
+        res["error"] = res["error"] or ("ruling [O-1] smoke condition: " + "; ".join(res["look_audit_problems"]))
     res["passed"] = bool(res["launched"] and res["first_observation"] and len(res["episodes"]) == 2
                          and len(res["launches"]) == 2 and res.get("restore_reproduces")
                          and all(e["steps"] >= 1 and not e["crash"] for x in res["launches"] for e in x["episodes"])
