@@ -124,6 +124,8 @@ DRIVER_FILES = ["ufa/coach/rounds/__init__.py", "ufa/coach/rounds/games.py", "uf
                 "ufa/coach/rounds/hashing.py", "ufa/coach/rounds/driver.py",
                 # Round 2 (branch round2-open): the Round 2 path is on the measurement path too
                 "ufa/coach/rounds/round2.py",
+                # the alignment probe holds the student's pass mark, so the review gate covers it (section 26 P2-BJ)
+                "ufa/coach/rounds/probe.py",
                 # the outing is a registered diagnostic run of the driver (review P1-1 of round2-open)
                 "ufa/coach/rounds/outing.py"]
 #: Closure N4. Hashed at every launch and reported when they differ from the pin sheet, never VOID.
