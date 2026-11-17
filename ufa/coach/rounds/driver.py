@@ -2971,7 +2971,15 @@ class GameRun:
                 except (OracleKeyInStream, StopGame) as e:
                     (self.dir / "inflight.json").unlink(missing_ok=True)
                     self.set_aside(c, attempt)
-                    raise Refused(f"{self.cell_id(c)}: {e}; the game is stopped", EXIT_DEFECT) from e
+                    # review section 30, P1-BX: the stop survives a rerun. The attempt is recorded as failed and the
+                    # game is held for a ruling, so no later run replays the cell over the set aside attempt
+                    why = f"{self.cell_id(c)}: {e}; the game is stopped"
+                    self.add_attempt({"cell": self.cell_id(c), "attempt": attempt, "result": "failed",
+                                      "kind": "stopped", "phase": "episode", "error": f"{type(e).__name__}: {e}"[:600],
+                                      "at": now(), "launch_id": cur_launch})
+                    rec["held"] = {"at": now(), "why": why[:600], "kind": type(e).__name__}
+                    self.save(rec)
+                    raise Refused(why, EXIT_DEFECT) from e
                 except KeyboardInterrupt:
                     raise
                 except BaseException as e:                       # noqa: BLE001
