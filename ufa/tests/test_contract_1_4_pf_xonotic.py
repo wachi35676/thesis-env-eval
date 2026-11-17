@@ -101,8 +101,8 @@ class Xonotic14(unittest.TestCase):
                     for o in o_on:
                         self.assertEqual(v(o), [], end)
                     self.assertTrue(o_on[-1]["episode"]["done"])
-                    self.assertEqual(o_on[-1]["episode"]["outcome"], "unknown")
-                    self.assertTrue(all(o["episode"]["outcome"] is None for o in o_on[:-1]))
+                    self.assertNotIn("outcome", o_on[-1]["episode"])          # ruling: not claimed
+                    self.assertTrue(all("outcome" not in o["episode"] for o in o_on))
 
     def test_on_ground_is_the_fl_onground_bit(self):
         new = _load_new(GAME)

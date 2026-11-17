@@ -109,9 +109,7 @@ class RindDiff(unittest.TestCase):
                         # on_ground is the game's own isGrounded, as sent
                         self.assertEqual(ex["move_state"]["on_ground"], ex["grounded"])
                         # inside only from the game's own inHealZone flag, never resolved to a region
-                        self.assertEqual(ex["zone"]["inside"],
-                                         [{"id": "heal_zone", "kind": "other", "name": "heal zone"}]
-                                         if ex["in_heal_zone"] else [])
+                        self.assertIsNone(ex["zone"]["inside"])           # ruling: null, never a class row
                         self.assertEqual([r["center"] for r in ex["zone"]["regions"]], ex["heal_zones"])
                         self.assertTrue(all(r["radius"] is None and r["min"] is None and r["shape"] is None
                                             for r in ex["zone"]["regions"]))

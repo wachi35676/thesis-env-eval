@@ -13,13 +13,14 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
   source/qcsrc/common/physics/movetypes/walk.qc:61 and 177; both paths keep the same bit. Null when the hook
   sends ``self`` null. No wall contact or ladder state is sent, so both are null and ``mode`` is not
   given.
-* ``episode.outcome``: "unknown" at every end, null while the episode runs. The episode ends at the
+* ``episode.outcome``: NOT CLAIMED (orchestrator ruling of 2026-11-17: a field that is always
+  "unknown" is not claimed). Background: The episode ends at the
   game's intermission (hook ``intermission``, cl.intermission, hook/ufa_hook.c:385-386) or at the
   adapter's ``max_steps`` cap. The launched mode sets fraglimit_override 0 and timelimit_override 0,
   so the match has no frag or time limit end there (other intermissions, such as a map exit, are
   not excluded), and the hook sends no winner at any intermission (the QuakeC's own winner was not
   searched); deciding one
-  here from frags would be a value computed in Python, so the outcome stays "unknown" (ruling 2).
+  here from frags would be a value computed in Python, so no outcome is claimed (ruling 2).
 * Not claimed: zone, objective, streak, buys, dropped_by (not sent). zoom=False and drop=False: the
   game has a zoom whose fov change would have to be proven live in a pilot (ruling 6), and no input is
   mapped for it or for a drop, and none is added.
@@ -37,8 +38,6 @@ FL_ONGROUND = 512          # source/qcsrc/common/constants.qh:76, source/darkpla
 CLAIMS = {
     "extra.move_state": ("on_ground from bit FL_ONGROUND (512) of the player edict's flags (hook self.flags), "
                          "wall_contact and on_ladder null (not sent)"),
-    "episode.outcome": ("unknown at every end (game intermission or adapter max_steps); the hook sends "
-                        "no winner"),
 }
 
 
@@ -48,13 +47,11 @@ def on(adapter: Any) -> bool:
 
 def caps(c: dict[str, Any]) -> dict[str, Any]:
     return mark_caps_1_4(c, claims=CLAIMS, zoom=False, drop=False,
-                         notes="Xonotic: move_state and outcome (always unknown). No zoom, no drop.")
+                         notes="Xonotic: move_state only. No outcome claim (no winner sent), no zoom, no drop.")
 
 
 def post_obs(raw: Mapping[str, Any], obs: dict[str, Any]) -> dict[str, Any]:
     s = raw.get("self")
     on_ground = bool(int(s["flags"]) & FL_ONGROUND) if isinstance(s, Mapping) and "flags" in s else None
     obs["extra"]["move_state"] = {"on_ground": on_ground, "wall_contact": None, "on_ladder": None}
-    ep = obs["episode"]
-    ep["outcome"] = "unknown" if ep.get("done") else None
     return obs

@@ -66,7 +66,10 @@ from ufa.contract_1_4 import mark_caps_1_4
 
 GROUP = "contract_1_4"
 #: maps whose shipped BSP holds no func_ending entity (game/nzp/maps), so the game over is the loss
-NO_ENDING_MAPS = frozenset({"nzp_warehouse"})
+#: EMPTY by the orchestrator ruling of 2026-11-17: the evidence must come from the progs in the RUN
+#: tree, which a blind worker may not read. Until a non blind reader confirms it, every end is
+#: "unknown". The candidate, from the pristine nightly, is {"nzp_warehouse"}.
+NO_ENDING_MAPS: frozenset[str] = frozenset()
 
 CLAIMS = {
     "extra.objective": ("round row: count from the QuakeC global rounds, with Total_Zombies, Current_Zombies, "

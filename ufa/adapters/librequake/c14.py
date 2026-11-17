@@ -33,10 +33,8 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
       installed as its ``th_die`` at monsters/shub.qc:311).
     - 3 is SVC_CUTSCENE, a camera cutscene (src/qcsrc/lq1/cutscene_camera.qc:176 to :177, "Tell the
       engine to turn on intermission 3"), which is not a level end, so it is "unknown".
-  DOUBT: that SVC_INTERMISSION sets ``cl.intermission`` to 1 and SVC_FINALE to 2 is the standard
-  Quake client (cl_parse.c), which is not in the game source read here (only the QuakeC and an
-  engine binary are); only the value 3 is stated by the game's own QuakeC. A reviewer should confirm
-  the 1 and 2 against the Ironwail cl_parse.c before relying on "won".
+  CHECKED 2026-11-17: Ironwail Quake/cl_parse.c at the pinned commit 08d5781 sets cl.intermission to 1
+  on svc_intermission (lines 1311-1312) and 2 on svc_finale (lines 1318-1319); see WON_INTERMISSIONS.
   There is no game "lost" end: a death restarts the map through the game's own ``restart``
   (client.qc:441) and does not end the episode. A map change the adapter detects by name
   (reason "level_change", the exit of a NO_INTERMISSION trigger or any other ``changelevel``) is an
@@ -55,12 +53,13 @@ GROUP = "contract_1_4"
 FL_INWATER = 16       # src/qcsrc/defs.qc:267
 FL_ONGROUND = 512     # src/qcsrc/defs.qc:272
 #: cl.intermission values that would end a level as the game's own win (1 exit intermission, 2 finale).
-#: EMPTY by the orchestrator's rule of 2026-11-17 ("check the game source first, leave unknown if it does
-#: not say so"): the QuakeC shows SVC_INTERMISSION after the exit and SVC_FINALE at the episode end, but
-#: that the ENGINE maps them to cl.intermission 1 and 2 is in Ironwail's cl_parse.c, which is not in the
-#: game source folder read here. Until that file is checked every intermission end reads "unknown".
-#: Re-enable as (1, 2) only with that citation.
-WON_INTERMISSIONS: tuple[int, ...] = ()
+#: Checked 2026-11-17 in the engine the adapter builds and runs, Ironwail at the pinned commit 08d5781
+#: (clean working copy D:\fps-slr\adapters\work\R00045\ironwail): Quake/cl_parse.c line 1311-1312
+#: ``case svc_intermission: cl.intermission = 1;``, line 1318-1319 ``case svc_finale: cl.intermission = 2;``,
+#: line 1330-1331 ``case svc_cutscene: cl.intermission = 3;``. With the QuakeC (SVC_INTERMISSION only
+#: after the exit, client.qc 330/341 and 387; SVC_FINALE at the episode end) 1 and 2 are the game's
+#: own level and episode completion, 3 (cutscene) is not.
+WON_INTERMISSIONS: tuple[int, ...] = (1, 2)
 
 CLAIMS = {
     "extra.move_state": ("on_ground from FL_ONGROUND (512, qcsrc/defs.qc:272) of the player edict's flags "

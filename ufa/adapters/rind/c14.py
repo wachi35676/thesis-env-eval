@@ -17,11 +17,10 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
     ``min`` and ``max`` are null; no size is assumed here. ``kind`` is "other" (a heal pad, none of the
     fixed kinds fits better), ``state`` and ``damage_per_s`` null. The id is the zone's position as
     text (a zone never moves), with a suffix on a repeat, the same naming as the items group.
-  - ``inside``: from the game's own membership flag ``Player::inHealZone`` (Player.cpp lines 561 to
-    584, sent as ``heal_zone``, UfaHook.cpp line 219). The game keeps a yes or no, not WHICH zone, so
-    while the flag is set ``inside`` holds one class row, id "heal_zone", that deliberately matches no
-    region id, and ``[]`` while it is clear. Which region the body is in is never resolved from
-    positions here (ruling 1).
+  - ``inside``: null (orchestrator ruling of 2026-11-17). The game keeps only a yes or no
+    (``Player::inHealZone``, Player.cpp lines 561 to 584, sent as ``heal_zone`` and already in the
+    1.3 extra as ``in_heal_zone``), not WHICH zone, and a row that names no region is not used.
+    Which region the body is in is never resolved from positions here (ruling 1).
 * ``episode.outcome``: "lost" when the game's own ``Player::isDead`` is set (Player.cpp lines 1094 to
   1096, the "You Died" screen; read by the hook through ``PlayerAccess::dead``, UfaHook.cpp lines 68
   and 209, as ``alive``), which the adapter maps to done with reason "death". The game has endless
@@ -38,13 +37,12 @@ from ufa.adapter_fixes import fix_on
 from ufa.contract_1_4 import mark_caps_1_4
 
 GROUP = "contract_1_4"
-HEAL_ZONE_INSIDE_ID = "heal_zone"
 
 CLAIMS = {
     "extra.move_state": ("on_ground from the game's CharacterEntity::isGrounded() (hook grounded, includes "
                          "the game's coyote time), wall_contact and on_ladder null"),
     "extra.zone": ("regions: the game's TempTrigger world positions (hook zones), extent not sent so null; "
-                   "inside: the game's own Player::inHealZone flag (hook heal_zone), a class row, not which zone"),
+                   "inside null: the game keeps a yes or no (Player::inHealZone), not which zone"),
     "episode.outcome": "lost from the game's own Player::isDead (hook alive); no win end; max_steps unknown",
 }
 
@@ -81,10 +79,7 @@ def post_obs(raw: Mapping[str, Any], obs: dict[str, Any]) -> dict[str, Any]:
     ex = obs["extra"]
     ex["move_state"] = {"on_ground": bool(raw["grounded"]) if "grounded" in raw else None,
                         "wall_contact": None, "on_ladder": None}
-    inside = None
-    if "heal_zone" in raw:
-        inside = ([{"id": HEAL_ZONE_INSIDE_ID, "kind": "other", "name": "heal zone"}]
-                  if raw["heal_zone"] else [])
+    inside = None           # the game says yes or no, not which zone (ruling of 2026-11-17)
     ex["zone"] = {"inside": inside,
                   "regions": _regions(raw["zones"]) if raw.get("zones") is not None else None}
     ep = obs["episode"]

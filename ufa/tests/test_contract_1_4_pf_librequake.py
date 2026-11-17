@@ -47,9 +47,9 @@ def lq_raw(t: int, *, intermission: int = 0, map_: str = MAP, self_none: bool = 
 def _seq(end: str) -> tuple[list[dict[str, Any]], int, str]:
     raws = [lq_raw(0), lq_raw(1, flags=512 | 16), lq_raw(2, flags=8), lq_raw(3, self_none=True), lq_raw(4)]
     if end == "exit":            # SVC_INTERMISSION: the player touched the exit
-        return raws + [lq_raw(5, intermission=1)], 0, "unknown"   # won held back, see c14.WON_INTERMISSIONS
+        return raws + [lq_raw(5, intermission=1)], 0, "won"       # cl_parse.c 1311-1312
     if end == "finale":          # SVC_FINALE: the episode end
-        return raws + [lq_raw(5, intermission=2)], 0, "unknown"
+        return raws + [lq_raw(5, intermission=2)], 0, "won"       # cl_parse.c 1318-1319
     if end == "cutscene":        # SVC_CUTSCENE: not a level end
         return raws + [lq_raw(5, intermission=3)], 0, "unknown"
     if end == "level_change":    # a map change the adapter detects by name
