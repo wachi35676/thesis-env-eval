@@ -40,6 +40,7 @@ from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
 from ufa.adapters.operation_ironhold.hook import apply_hook
+from ufa.adapters.operation_ironhold import c14 as _c14
 
 PORT_BLOCK = (40900, 40919)
 EDGE_CANDIDATES = [
@@ -285,6 +286,9 @@ class OperationIronholdAdapter(Adapter):
         raw = json.loads(cdp.eval("JSON.stringify(__ufa.reset({}))"))
         self._steps = 0
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.reset_state(self)
+            _c14.post_obs(self, raw, obs)
         self._last = obs
         return obs
 
@@ -301,6 +305,8 @@ class OperationIronholdAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "time_limit"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(self, raw, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -346,7 +352,8 @@ class OperationIronholdAdapter(Adapter):
                    "reloads the page. Eye height is reported live in extra.eye_height_now. All ten "
                    "enemies are listed every step (los marks the visible ones)."))
         caps["fire_release"] = True   # shotgun, pistol, sniper fire once per press
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:

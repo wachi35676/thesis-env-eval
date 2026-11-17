@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, STEP_S, make_event, wrap_deg
 
@@ -29,6 +30,11 @@ HARD_FREE_GB = 4.0
 SHOT_SIZE = (1280, 720)
 TARGET_HEIGHT = 0.1       # torso centre above an enemy's pos (rigidbody position), see ADAPTER.md
 EYE_HEIGHT = 0.5          # measured: camera minus body centre, in game units
+# Opt-in adapter fix switch (ufa/adapter_fixes.py). This game has no 2026-11-14 fix, so the
+# census groups (items, scale, events, scale_estimate, aim_target) must leave it exactly as
+# before: no stamp and no change. Only the group this adapter honours is kept, contract_1_4,
+# which today stamps the capabilities and changes nothing else. An unknown group still raises.
+_FIX_GROUPS = frozenset({"contract_1_4"})
 
 
 def _load_apply() -> Any:
@@ -75,9 +81,11 @@ class KeepFiring3DAdapter(Adapter):
         self._ch: JsonLineChannel | None = None
         self._nographics = False
         self._last_tick = 0
+        self._fix: frozenset[str] = frozenset()   # adapter fixes, empty = census behaviour
 
     # ---------------------------------------------------------------- lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config) & _FIX_GROUPS   # see _FIX_GROUPS, first so a bad name stops here
         cfg = dict(config or {})
         self._nographics = bool(cfg.get("nographics", False))
         bugs = [str(b) for b in (cfg.get("ufa_bugs") or [])]
@@ -178,7 +186,7 @@ class KeepFiring3DAdapter(Adapter):
 
     # ---------------------------------------------------------------- capabilities
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions={"move": True, "turn": True, "pitch": True, "fire": True, "jump": True},
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -192,6 +200,7 @@ class KeepFiring3DAdapter(Adapter):
             fov_deg=True, los=True, eye_height=EYE_HEIGHT, aspect=SHOT_SIZE[0] / SHOT_SIZE[1],
             notes=("Windows player in -batchmode, no window. 8 frames of 1/60 s per step. "
                    "The game has no ammo, reload, crouch, use or weapon switch."))
+        return mark_caps(caps, self._fix)
 
 
 ADAPTER_CLASS = KeepFiring3DAdapter

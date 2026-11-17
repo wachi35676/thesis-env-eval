@@ -24,6 +24,7 @@ from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, mak
 from ufa.contract import (PITCH_DEG, TURN_DEG, Action, make_event, validate_obs, wrap_deg)
 
 from ufa.adapters.fps2_unfa.hook import apply as hook_apply
+from ufa.adapters.fps2_unfa import c14 as _c14
 
 GODOT = Path(r"D:\fps-slr\tools\godot\3.0.6\Godot_v3.0.6-stable_win64.exe")
 PORT_BLOCK = (40520, 40539)
@@ -87,6 +88,8 @@ class Fps2UnfaAdapter(Adapter):
         game = Path(self.config["game_root"]) if self.config.get("game_root") else hook_apply.GAME
         if not (game / "project.godot").exists():
             raise FileNotFoundError(f"no project.godot under game_root {game}")
+        if _c14.on(self):          # fix group contract_1_4 (off by default): private copy, c14 hook
+            game, hook = _c14.prepare(self, game, hook, hook_apply.GAME)
         bugs = self.config.get("ufa_bugs") or []
         if isinstance(bugs, str):
             bugs = [b for b in bugs.split(",") if b]
@@ -183,7 +186,8 @@ class Fps2UnfaAdapter(Adapter):
         caps["fire_release"] = True
         if fix_on(self._fix, "items"):
             caps["obs"]["extra.items"] = "authoritative"   # hook pickups: name, active, position
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps, self) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _recent_shooter(self, victim: str) -> str | None:
@@ -306,6 +310,8 @@ class Fps2UnfaAdapter(Adapter):
         }
         if fix_on(self._fix, "items"):
             obs["extra"]["items"] = items_from_pickups(raw.get("pickups"))
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)
             if probs:

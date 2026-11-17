@@ -39,6 +39,7 @@ from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
 from ufa.adapters.theasis.hook import apply_hook
+from ufa.adapters.theasis import c14 as _c14
 
 PORT_BLOCK = (41240, 41259)
 EDGE_CANDIDATES = [
@@ -427,6 +428,8 @@ class TheasisAdapter(Adapter):
         self._steps = 0
         obs = self._to_canonical(raw)
         obs["extra"]["reset_check"] = info
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs
 
@@ -443,6 +446,8 @@ class TheasisAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "time_limit"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -480,7 +485,8 @@ class TheasisAdapter(Adapter):
                    "listed every step with the game's own occlusion test. Health never ends the game, so "
                    "the adapter ends the episode at health <= 0. Every reset reloads the page."))
         caps["fire_release"] = True    # the game fires from pointer-down only, once per press, every weapon
-        return apply_scale_estimate(mark_caps(caps, self._fix), "theasis", self._fix)
+        caps = apply_scale_estimate(mark_caps(caps, self._fix), "theasis", self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:

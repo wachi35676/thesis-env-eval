@@ -30,6 +30,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, wrap_deg
 
@@ -43,6 +44,11 @@ TICKS_PER_STEP = 8          # 60 Hz ticks; 8 ticks = 133.3 ms
 SIM_DT = 1.0 / 60.0
 TARGET_HEIGHT = 0.0         # see ADAPTER.md: the game hits a 1.5 sphere around the zombie FEET point
 EYE_HEIGHT = 2.0            # camera y is clamped to >= 2 by the game and never changes
+# Opt-in adapter fix switch (ufa/adapter_fixes.py). This game has no 2026-11-14 fix, so the
+# census groups (items, scale, events, scale_estimate, aim_target) must leave it exactly as
+# before: no stamp and no change. Only the group this adapter honours is kept, contract_1_4,
+# which today stamps the capabilities and changes nothing else. An unknown group still raises.
+_FIX_GROUPS = frozenset({"contract_1_4"})
 
 
 def memory_guard(log=print) -> None:
@@ -125,9 +131,11 @@ class ZombieSurvivalAdapter(Adapter):
         self._steps = 0
         self._profile: Path | None = None
         self.config: dict[str, Any] = {}
+        self._fix: frozenset[str] = frozenset()   # adapter fixes, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config) & _FIX_GROUPS   # see _FIX_GROUPS, first so a bad name stops here
         self.config = {"width": 1280, "height": 720, "connect_timeout": 120.0,
                        "max_steps": 0, "log_dir": str(WORK / "logs"), **(config or {})}
         # Bug tools (ufa/bugs, rollout 2026-11-08). ``src_root`` serves a private copy of the game
@@ -258,7 +266,7 @@ class ZombieSurvivalAdapter(Adapter):
                    "look is applied as a rate over the 8 ticks. The rifle is single shot per press, "
                    "so fire_release is declared (the hook presses on the 0 to 1 edge and holds)."))
         caps["fire_release"] = True
-        return caps
+        return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
     def _js(self, expr: str) -> dict[str, Any]:

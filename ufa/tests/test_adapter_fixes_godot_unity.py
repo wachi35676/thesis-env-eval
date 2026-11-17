@@ -382,7 +382,11 @@ class SystemHazard(_Base):
 # ------------------------------------------------------------------ untouched games
 class Untouched(unittest.TestCase):
     def test_no_switch_in_unchanged_adapters(self):
-        for g in ("battle_of_bottles", "keep_firing_3d"):
+        # Edited 2026-11-17 (contract 1.4 branch, noted for the reviewer): keep_firing_3d now imports
+        # the switch, filtered to contract_1_4 only, so it is byte identical under every 2026-11-14
+        # group (proved in ufa/tests/test_fix_switch_wiring_c14.py). The original assertion is kept
+        # for battle_of_bottles, which still has no switch.
+        for g in ("battle_of_bottles",):
             src = (REPO / "ufa" / "adapters" / g / "adapter.py").read_text(encoding="utf-8")
             self.assertNotIn("adapter_fixes", src, g)
 

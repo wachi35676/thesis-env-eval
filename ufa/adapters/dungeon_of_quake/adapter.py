@@ -21,6 +21,7 @@ from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_est
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import STEP_S, Action, make_event
+from ufa.adapters.dungeon_of_quake import c14 as _c14
 
 PORT_BLOCK = (40380, 40399)
 DISPLAY = 319
@@ -121,6 +122,8 @@ class DungeonOfQuakeAdapter(Adapter):
     def reset(self, seed: int) -> dict[str, Any]:
         raw = self._call({"cmd": "reset", "seed": int(seed)})
         self._last = self._to_canonical(raw, reset=True)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -135,6 +138,8 @@ class DungeonOfQuakeAdapter(Adapter):
                "jump": int(action.jump), "next_weapon": int(action.next_weapon)}
         raw = self._call(msg)
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last, self._last["events"]
 
     def close(self) -> None:
@@ -176,7 +181,7 @@ class DungeonOfQuakeAdapter(Adapter):
                   "from game state inside the hook.")
         caps = mark_caps(caps, self._fix)
         caps = apply_scale_estimate(caps, "dungeon_of_quake", self._fix)
-        return caps
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         """Draw one frame, grab it from the virtual display, then put the simulation back."""

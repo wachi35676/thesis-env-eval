@@ -40,6 +40,7 @@ from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
 from ufa.adapters.astra_floor.hook import apply_hook
+from ufa.adapters.astra_floor import c14 as _c14
 
 HERE = Path(__file__).resolve().parent
 HOOK_JS = HERE / "hook" / "ufa_hook.js"
@@ -372,11 +373,15 @@ class AstraFloorAdapter(Adapter):
                 raise TimeoutError(f"game did not boot (window.__ufa missing): {err}")
             time.sleep(0.25)
         opts = {"difficulty": self.config["difficulty"], "buy": shop_buy_list(self.config)}
+        if _c14.on(self):          # fix group contract_1_4 (off by default): page script, no file
+            _c14.install(cdp)
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.reset({json.dumps(opts)}))"))
         self._steps = 0
         self._tick0 = int(raw["frame"])
         self._clock0 = float(raw["clock"])
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs
 
@@ -396,6 +401,8 @@ class AstraFloorAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "time_limit"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -444,7 +451,8 @@ class AstraFloorAdapter(Adapter):
             caps["handicap_fixes"] = {"version": HANDICAP_FIXES_VERSION,
                                       "keys": {SHOP_AMMO_KEY: True},
                                       "shop_buy": shop_buy_list(self.config)}
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:

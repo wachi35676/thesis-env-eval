@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa.adapters.open_quartz import c14 as _c14
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import Action, make_event, wrap_deg
@@ -199,6 +200,8 @@ class OpenQuartzAdapter(Adapter):
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, None, "self", None,
                                            {"map": raw.get("map"), "seed": int(seed)}))
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -220,6 +223,8 @@ class OpenQuartzAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "max_steps"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -247,7 +252,8 @@ class OpenQuartzAdapter(Adapter):
                 for r in raw.get("it") or [] if isinstance(r, dict)]
 
     def capabilities(self) -> dict[str, Any]:
-        return mark_caps(self._capabilities(), self._fix)
+        caps = mark_caps(self._capabilities(), self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def _capabilities(self) -> dict[str, Any]:
         A = "authoritative"

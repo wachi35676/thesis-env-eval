@@ -33,6 +33,7 @@ from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, EVENT_TYPES, PITCH_DEG, TURN_DEG, make_event, wrap_deg
 
 from ufa.adapters.greywatch.cdp import CDP
+from ufa.adapters.greywatch import c14 as _c14
 from ufa.adapters.greywatch.hook import apply_hook
 
 PORT_BLOCK = (40560, 40579)
@@ -191,6 +192,8 @@ class GreywatchAdapter(Adapter):
         self._steps = 0
         self._last = None
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -211,6 +214,8 @@ class GreywatchAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "time_limit"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -264,7 +269,8 @@ class GreywatchAdapter(Adapter):
                               "every step the aim macro drives the view (a non empty look), released "
                               "while a bolt is held shut, in a vehicle and while dead. self.fov_deg "
                               "is the live camera fov and narrows with the sight.")
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     @staticmethod
     def ads_wanted(action: Action) -> bool:

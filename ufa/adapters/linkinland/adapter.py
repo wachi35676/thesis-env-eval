@@ -28,6 +28,7 @@ from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, find_free_port, ma
                       win_to_wsl_path)
 from ufa.contract import Action, make_event, validate_obs, wrap_deg, STEP_S
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row, apply_scale_estimate
+from ufa.adapters.linkinland import c14 as _c14
 
 MEMGUARD = "D:/fps-slr/adapters/memguard.ps1"
 PORT_BLOCK = (40720, 40740)
@@ -122,6 +123,8 @@ class LinkinLandAdapter(Adapter):
         self._prev_tick = 0
         self._steps = 0
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -136,6 +139,8 @@ class LinkinLandAdapter(Adapter):
         raw = self._cmd(line)
         self._steps += 1
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last, self._last["events"]
 
     def close(self) -> None:
@@ -179,7 +184,8 @@ class LinkinLandAdapter(Adapter):
                    "ammo. Reset rebuilds the game object, which reloads the scene."))
         if fix_on(self._fix, "items"):
             caps["obs"]["extra.items"] = "authoritative"
-        return apply_scale_estimate(mark_caps(caps, self._fix), "linkinland", self._fix)
+        caps = apply_scale_estimate(mark_caps(caps, self._fix), "linkinland", self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:

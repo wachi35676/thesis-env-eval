@@ -39,6 +39,7 @@ from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
 from ufa.adapters.ashworth_station.hook import apply_hook
+from ufa.adapters.ashworth_station import c14 as _c14
 
 PORT_BLOCK = (40060, 40079)
 EDGE_CANDIDATES = [
@@ -311,6 +312,8 @@ class AshworthStationAdapter(Adapter):
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.reset({json.dumps({'casual': bool(self.config['casual'])})}))"))
         self._steps = 0
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs
 
@@ -329,6 +332,8 @@ class AshworthStationAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "time_limit"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -387,7 +392,8 @@ class AshworthStationAdapter(Adapter):
             notes=("Browser game in headless Edge, hook in the game's scope. No crouch and no use "
                    "action exist in the game. Single player against zombie waves; the episode ends "
                    "on death (gameOver) or victory after wave 15. Every reset reloads the page."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:

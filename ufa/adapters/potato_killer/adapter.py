@@ -28,6 +28,7 @@ from typing import Any, Mapping
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, validate_obs, wrap_deg, STEP_S
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
+from ufa.adapters.potato_killer import c14 as _c14
 
 PORT_BLOCK = (40940, 40959)
 XVFB_DISPLAY = 347
@@ -119,6 +120,8 @@ class PotatoKillerAdapter(Adapter):
         self._prev_pos = None
         self._steps = 0
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -132,6 +135,8 @@ class PotatoKillerAdapter(Adapter):
                             f"{action.jump} {render}")
         self._steps += 1
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last, self._last["events"]
 
     def close(self) -> None:
@@ -187,7 +192,8 @@ class PotatoKillerAdapter(Adapter):
         caps["fire_release"] = True    # the knife throws on button release, 0.2 s reload
         if fix_on(self._fix, "events"):
             caps["notes"] = caps["notes"].replace(_FIRE_NOTE_OLD, _FIRE_NOTE_NEW)
-        return apply_scale_estimate(mark_caps(caps, self._fix), "potato_killer", self._fix)
+        caps = apply_scale_estimate(mark_caps(caps, self._fix), "potato_killer", self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:

@@ -16,6 +16,7 @@ from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_po
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import Action, make_event
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
+from ufa.adapters.g_2_slowa_do_ojca_dyr import c14 as _c14
 
 PORT_BLOCK = (40000, 40020)
 DISPLAY = 300
@@ -212,7 +213,8 @@ class TwoSlowaAdapter(Adapter):
                 "on": True, "version": "g2-aim-eye-level-2026-11-15",
                 "basis": "two dimensional shot test (ComponentPlay.getPlayerShotedBy, x and y only), "
                          "so enemy actors publish aim_height = eye z - pos z; same repair as bserene_alifegames"}
-        return apply_scale_estimate(mark_caps(caps, self._fix), "g_2_slowa_do_ojca_dyr", self._fix)
+        caps = apply_scale_estimate(mark_caps(caps, self._fix), "g_2_slowa_do_ojca_dyr", self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._ch is None:
@@ -251,7 +253,7 @@ class TwoSlowaAdapter(Adapter):
                              "self" if tg == 0 and t != "objective" else (None if tg < 0 else tg),
                              a, d)
                   for t, tk, s, tg, a, d in raw["events"]]
-        return {
+        obs = {
             "tick": ticks, "game_time_s": float(raw["gtime"]),
             "self": {"pos": pos, "yaw_deg": wrap180(90.0 - math.degrees(xy)),
                      "pitch_deg": max(-90.0, min(90.0, math.degrees(lz) - 90.0)),
@@ -264,6 +266,9 @@ class TwoSlowaAdapter(Adapter):
                       "gifts": [{"pos": g[:3], "owner": None if g[3] < 0 else g[3]}
                                 for g in raw["gifts"]]},
         }
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
+        return obs
 
 
 ADAPTER_CLASS = TwoSlowaAdapter

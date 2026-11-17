@@ -29,6 +29,7 @@ from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_po
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, validate_obs, wrap_deg
 
 from ufa.adapters.phantom_overload.hook import apply as hook_apply
+from ufa.adapters.phantom_overload import c14 as _c14
 
 GODOT_WIN = Path(r"D:\fps-slr\tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe")
 GODOT_LINUX = Path(r"D:\fps-slr\tools\godot\4.7.2-linux\Godot_v4.7.2-stable_linux.x86_64")
@@ -94,6 +95,12 @@ class PhantomOverloadAdapter(Adapter):
         else:
             hook_apply.apply()
             game_dir = hook_apply.GAME
+        hook_script = "res://ufa_hook.gd"
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            if self.config["render"]:
+                _c14.render_record(self)    # render plays the shared copy's mirror: base hook only
+            else:                           # headless: private copy, c14 hook
+                game_dir, hook_script = _c14.prepare(self, game_dir, hook_script, hook_apply.GAME)
         self.game_dir = game_dir
         bugs = self.config.get("ufa_bugs") or []
         if isinstance(bugs, str):
@@ -120,7 +127,7 @@ class PhantomOverloadAdapter(Adapter):
             self._proc = self._procs.start(argv, wsl=True, env=env, log_path=log)
         else:
             argv = [str(GODOT_WIN), "--headless", "--path", str(game_dir),
-                    "--fixed-fps", "60", "--audio-driver", "Dummy", "-s", "res://ufa_hook.gd"]
+                    "--fixed-fps", "60", "--audio-driver", "Dummy", "-s", hook_script]
             self._proc = self._procs.start(argv, cwd=str(hook_apply.WORK), env=env, log_path=log)
         proc = self._proc
         self._ch = JsonLineChannel.connect("127.0.0.1", port,
@@ -207,7 +214,8 @@ class PhantomOverloadAdapter(Adapter):
         caps["fire_release"] = True   # shipped Player._input fires on the press event only: one press, one shot
         if fix_on(self._fix, "items"):
             caps["obs"]["extra.items"] = "authoritative"   # hook pickups_world (Pickups/Pickup.gd)
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps, self) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
@@ -307,6 +315,8 @@ class PhantomOverloadAdapter(Adapter):
         }
         if fix_on(self._fix, "items"):
             obs["extra"]["items"] = items_from_world(raw.get("pickups_world"))
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)
             if probs:

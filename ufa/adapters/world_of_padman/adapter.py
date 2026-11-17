@@ -27,6 +27,7 @@ import time
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa.adapters.world_of_padman import c14 as _c14
 from ufa.base import (Adapter, IS_WINDOWS, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import (Action, EV_DAMAGE_DEALT, EV_DAMAGE_TAKEN, EV_DEATH, EV_HIT, EV_KILL,
@@ -372,6 +373,8 @@ class WorldOfPadmanAdapter(Adapter):
         obs = self._to_canonical(st, evs)
         if not self._v13 and not fix_on(self._fix, "items"):
             obs["extra"]["items"] = self._items
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(st, obs)
         return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -380,6 +383,8 @@ class WorldOfPadmanAdapter(Adapter):
         self._tick += int(self.cfg["kticks"])
         self._last = st
         obs = self._to_canonical(st, self._events(st))
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(st, obs)
         return obs, obs["events"]
 
     # ---------------------------------------------------------------- conversion
@@ -636,7 +641,7 @@ class WorldOfPadmanAdapter(Adapter):
         if self._li:
             caps["layer_inputs"] = {"version": LAYER_INPUTS_VERSION,
                                     "fov_deg": "follows the Speedy powerup widening (cg_view.c 592 to 606)"}
-        return caps
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(

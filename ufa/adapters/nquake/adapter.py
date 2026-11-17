@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa.adapters.nquake import c14 as _c14
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, make_capabilities, run_wsl,
                       win_to_wsl_path)
 from ufa.contract import (ACTION_FIELDS, MOVE_BACK, MOVE_FORWARD, MOVE_LEFT, MOVE_RIGHT, PITCH_DEG,
@@ -151,6 +152,8 @@ class NQuakeAdapter(Adapter):
         self.last = None
         obs = self._to_canonical(self.first)
         obs["events"] = [make_event("round_start", 0, detail={"map": self.first["map"], "seed": seed})]
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(self.first, obs)
         return obs
 
     def step(self, action: Action, pace: int = 0) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -169,6 +172,8 @@ class NQuakeAdapter(Adapter):
                       10 if action.next_weapon else 0, pace, 0])
         raw = self.ch.recv(timeout=60)
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -226,7 +231,8 @@ class NQuakeAdapter(Adapter):
                 for x in r.get("it") or [] if isinstance(x, dict)]
 
     def capabilities(self) -> dict[str, Any]:
-        return mark_caps(self._capabilities(), self._fix)
+        caps = mark_caps(self._capabilities(), self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(
