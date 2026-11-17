@@ -89,6 +89,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     config: dict[str, Any] = {"adapter_fixes": groups}
     if args.game == "sandstorm_cla_go" and args.buy:
         config["buy"] = ["kevlar"]
+    # the adapter's own step cap, so a capped episode ends with done and an "unknown" outcome
+    config["max_steps"] = args.steps
     if args.mode == "fov":
         config.update({"mode": "range"})
     if args.extra_config:
@@ -168,7 +170,12 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             examples["last"] = info.get("obs_1_4")
             rec["examples"] = examples
             if args.mode == "fov":
-                rec["fov_check"] = zoom_fov_check(fovs)
+                # ruling 6: held steps against the steps BEFORE the first zoom only (camera.fov is damped
+                # and a release passes scope level 2, so steps after a release can still read narrow)
+                first = next((i for i, (a, _f) in enumerate(fovs) if a.get("zoom")), len(fovs))
+                held_awp = [(a, f) for a, f in fovs if a.get("zoom") and f["self"]["weapon"] == "awp"]
+                rec["fov_check"] = zoom_fov_check(fovs[:first] + held_awp)
+                rec["fov_check"]["baseline"] = "steps before the first zoom, held steps with the AWP"
                 rec["fov_trace"] = [{"step": i, "zoom": a.get("zoom", 0), "drop": a.get("drop", 0),
                                      "fov": f["self"]["fov_deg"], "weapon": f["self"]["weapon"],
                                      "c14_zoom": f["extra"].get("c14_zoom"),
@@ -195,12 +202,23 @@ def fov_script(env: Any, inner: Any):
     plan += [Action14()] * 6
     plan += [Action14(zoom=1)] * 10
     plan += [Action14()] * 6
-    state = {"phase": 0, "k": 0}
+    state = {"phase": -1, "k": 0, "base": 0}
 
     def step(n: int, obs: dict[str, Any]) -> Action14 | None:
-        if n < len(plan):
-            return plan[n]
         w = (obs.get("self") or {}).get("weapon")
+        if state["phase"] == -1:                      # cycle until the AWP is in hand
+            if w == "awp":
+                state["phase"], state["base"] = -2, n
+            else:
+                state["k"] += 1
+                if state["k"] > 40:
+                    return None
+                return Action14(next_weapon=1) if state["k"] % 3 == 1 else Action14()
+        if state["phase"] == -2:                      # the fixed zoom plan
+            i = n - state["base"]
+            if i < len(plan):
+                return plan[i]
+            state["phase"], state["k"] = 0, 0
         if state["phase"] == 0:                       # cycle to the knife
             if w == "knife":
                 state["phase"], state["k"] = 1, 0
