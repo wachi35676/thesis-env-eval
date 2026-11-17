@@ -1055,6 +1055,10 @@ def name_round(rnd: int, *, hasher=H.hash_any, scanner=H.scan_any,
         if why:
             waiting[g] = {"waits": why, **pin}
         else:
+            if rnd >= 2:                                 # the effective map and its source (amendment 2026-11-17)
+                from .. import denominators_r2 as DR
+                eff, src = DR.effective_map(g, gp.get("map"))
+                pin["effective_map"] = {"map": eff, "source": src, "plan_map": gp.get("map")}
             games[g] = pin
     changed = [g for g, w in waiting.items() if not plan["games"][g].get("waits")
                and any("the record says" in x for x in w["waits"])]
@@ -1594,6 +1598,8 @@ class RecordingLayer:
         self._guard(obs)
         self._errors((obs or {}).get("events"))
         self._w.row({"t": 0, "reset_seed": seed, "reset_obs": obs})
+        # the map the game itself reports at reset (effective map amendment of 2026-11-17, condition 2)
+        self.reported_map = ((obs or {}).get("extra") or {}).get("map") if isinstance(obs, Mapping) else None
         self._prev, self._t = obs, 0
         return obs
 
@@ -2642,7 +2648,11 @@ class GameRun:
                  stream_sha256=H.sha256_file(sp), trace=(tp.relative_to(self.dir).as_posix() if tp else None),
                  trace_sha256=(H.sha256_file(tp) if tp and tp.exists() else None), timing=timing,
                  timing_class=self.gp.get("timing_class", "not in the plan"), fire_by_weapon=proxy.fire_by_weapon,
-                 pinsheet_addendum_sha256=((self.sheet or {}).get("_addendum") or {}).get("sha256"))
+                 pinsheet_addendum_sha256=((self.sheet or {}).get("_addendum") or {}).get("sha256"),
+                 reported_map=getattr(proxy, "reported_map", None))
+        if self.rnd >= 2:                                    # the effective map record (amendment of 2026-11-17)
+            from .. import denominators_r2 as DR
+            r["map_check"] = DR.map_check(self.game, self.gp.get("map"), [r["reported_map"]])
         return r
 
     # ---------------------------------------------------------------- the game
