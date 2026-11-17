@@ -68,7 +68,11 @@ LAUNCH_SETTINGS = DOCS / "LAUNCH-SETTINGS.json"
 #: 304dd16a651b6840dc2a8a8fa130c0cd4b35c45127c09aaafc3d12d9a69e9fec.
 #: Section 32 item 3. ex_astris set to waits, because our own first smoke overwrote two recorded files of its
 #: hook only root. The file of section 25 was c325e89d6d799f29a6db3a6f83aff5e35c75c551476d9da826d300421147e743.
-LAUNCH_SETTINGS_SHA256 = "ca0060739768022f0f74b133292823fa09a69cdf690b3ea7dda5067cdac83912"
+#: Orchestrator ruling of 2026-11-17 (EX-ASTRIS-HOOK-ROOT-REBUILD-2026-11-17.md): the auditor rebuilt ex_astris's hook
+#: only root from the pristine source; it is re-recorded as 809881dc (67746de2 superseded), its run/map.bmp and
+#: run/map.pvs listed as runtime written files under rule H34 (2), and its waits lifted. The file of section 32 item 3
+#: was ca0060739768022f0f74b133292823fa09a69cdf690b3ea7dda5067cdac83912.
+LAUNCH_SETTINGS_SHA256 = "076babb59e64cb6f04f612714aefd054eda0404489d4e75dfd95046e51bcd221"
 DECISION_LOG = REPO / "docs" / "fps-expansion" / "DECISION-LOG.md"
 #: Kinds a launch key may have (the auditor's names and the registration's first sorting).
 OK_KINDS = {"game_setting", "machine", "capability_claim", "build_path", "setting", "path"}
@@ -2125,6 +2129,10 @@ class GameRun:
         if plan.get("kind") == "development":
             # Round 2: the held out group is released (student, 2026-11-15), only parked games are refused
             why = development_refusal(game) if rnd < 2 else _round2().development_refusal_r2(game)
+            if why and rnd >= 2:
+                from . import outing as O               # section 19.5 lifted for readings only practice (H103 ruling)
+                if O.parked_practice_allowed(plan, game):
+                    why = None
             if why:
                 raise Refused(why)
         self.bodies = list(plan["bodies"])
@@ -3234,6 +3242,8 @@ def _smoke_game(rnd: int, game: str, plan: Mapping[str, Any], *, out_root: Path 
                                       None)
                     proxy.finish()
                     if look:                                     # ruling [O-1]: the launch tally after the looks
+                        res["look_script"] = ("launch 1, episode 0 was played by LookScriptBody (look commands only, "
+                                              "ruling [O-1]); every other smoke episode by the no op body")   # P2-AI
                         la = (((proxy._prev or {}).get("extra") or {}).get("look_audit") or {}).get("launch")
                         res["look_audit"] = la
                         res["look_audit_problems"] = look_audit_problems(la)
