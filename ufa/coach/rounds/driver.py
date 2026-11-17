@@ -179,7 +179,13 @@ ROUNDS = {
     50: {"layer": "1.1", "coach": "ufa.coach.rounds.probe:RoundProbeBody", "coach_file": "ufa/coach/rounds/probe.py",
          "games": "the applicable games of the frozen reader list, one walk each, no coach"},
     51: {"layer": "1.1", "coach": "ufa.coach.rounds.probe:RoundProbeBody", "coach_file": "ufa/coach/rounds/probe.py",
-         "games": "only the games whose walk on offset 930 was cut by the game"},
+         "games": "not used (ruling of 2026-11-17, the repeats moved to round 53)"},
+    # after the round 50 incident (orchestrator ruling of 2026-11-17): round 52 on 932, the ten games round 50 did not
+    # judge, one walk each under the same rule; round 53 on 933, the repeats of walks cut in round 50 or 52
+    52: {"layer": "1.1", "coach": "ufa.coach.rounds.probe:RoundProbeBody", "coach_file": "ufa/coach/rounds/probe.py",
+         "games": "the ten games round 50 did not judge, one walk each, no coach"},
+    53: {"layer": "1.1", "coach": "ufa.coach.rounds.probe:RoundProbeBody", "coach_file": "ufa/coach/rounds/probe.py",
+         "games": "only the games whose walk in round 50 or 52 was cut by the game"},
 }
 #: ``import ufa.coach.acceptance`` loads exactly these ufa.bugs modules (via ufa.bugs.stream).
 BUGS_MODULES_VIA_ACCEPTANCE = frozenset({"ufa.bugs", "ufa.bugs.gates", "ufa.bugs.oracles", "ufa.bugs.params",
@@ -374,7 +380,7 @@ def load_adapter_pins(path: Path = ADAPTER_PINS) -> dict[str, Any]:
 def make_plan(rnd: int, *, extra_games: list[str] | None = None, settings: Mapping[str, Any] | None = None,
               settings_path: Path | None = None, adapter_pins: Mapping[str, Any] | None = None,
               bodies: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    if 20 <= rnd < 52:                         # the outing series, and the alignment probes 50 and 51
+    if 20 <= rnd < 54:                         # the outing series, and the alignment probes 50 to 53
         from . import outing as O
         return O.make_outing_plan(rnd, extra_games)
     if rnd == 2:
