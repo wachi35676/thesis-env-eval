@@ -22,7 +22,9 @@ import unittest
 from ufa.adapter_fixes import FIXES_VERSION, GROUPS, enabled_groups
 from ufa.contract import declared_extra_keys, validate_extra, validate_obs
 
-ALL = frozenset(GROUPS)
+#: The 2026-11-14 groups. contract_1_4 (2026-11-17) is left out: it is tested with its own
+#: no-op proofs (ufa/tests/test_contract_1_4_*.py), and the games it is rolled out to do use it.
+ALL = frozenset(GROUPS) - {"contract_1_4"}
 
 
 def digest(x) -> str:
