@@ -23,6 +23,7 @@ from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_est
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import Action, STEP_S, make_event, wrap_deg
+from ufa.adapters.black_shades import c14 as _c14
 
 PORT_BLOCK = (40180, 40199)
 XVFB_DISPLAY = 309
@@ -112,6 +113,8 @@ class BlackShadesAdapter(Adapter):
         self.config = {"port_block": PORT_BLOCK, "display": XVFB_DISPLAY, "mission": 0,
                        "connect_timeout": 60.0, "work_inst": f"{WORK_WSL}/inst", "ufa_bugs": [],
                        **(config or {})}
+        if _c14.on(self):          # fix group contract_1_4 (off by default): fail closed before any start
+            _c14.check_launch(config, self.config, WORK_WSL)
         lo, hi = self.config["port_block"]
         port = find_free_port(lo, hi)
         self._procs = ProcessGroup(label=self.name)
@@ -135,6 +138,8 @@ class BlackShadesAdapter(Adapter):
         env = {**self._xvfb.env(), "UFA_BS_PORT": str(port), "ALSOFT_DRIVERS": "null",
                "XDG_CONFIG_HOME": f"{HOME_WSL}/config", "XDG_DATA_HOME": f"{HOME_WSL}/data",
                "LIBGL_ALWAYS_SOFTWARE": "1"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.env(env)
         # Rollout 2026-11-08 (ufa/bugs): work_inst selects the install prefix of a build
         # (hook-only, patched or sabotage); UFA_BUGS, the single guard list, is set only
         # when the list is not empty, so every guarded branch takes the shipped path.
@@ -165,6 +170,8 @@ class BlackShadesAdapter(Adapter):
                           "mission": int(self.config.get("mission", 0))})
         self._time0 = float(raw["timeremaining"])
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -180,6 +187,8 @@ class BlackShadesAdapter(Adapter):
             msg["look_pitch"] = float(action.look[1])
         raw = self._call(msg)
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last, self._last["events"]
 
     def close(self) -> None:
@@ -221,7 +230,7 @@ class BlackShadesAdapter(Adapter):
                   "player is absorbed by the game: see ADAPTER.md.")
         caps = mark_caps(caps, self._fix)
         caps = apply_scale_estimate(caps, "black_shades", self._fix)
-        return caps
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._xvfb is None:
