@@ -72,7 +72,10 @@ LAUNCH_SETTINGS = DOCS / "LAUNCH-SETTINGS.json"
 #: only root from the pristine source; it is re-recorded as 809881dc (67746de2 superseded), its run/map.bmp and
 #: run/map.pvs listed as runtime written files under rule H34 (2), and its waits lifted. The file of section 32 item 3
 #: was ca0060739768022f0f74b133292823fa09a69cdf690b3ea7dda5067cdac83912.
-LAUNCH_SETTINGS_SHA256 = "076babb59e64cb6f04f612714aefd054eda0404489d4e75dfd95046e51bcd221"
+#: Orchestrator ruling of 2026-11-17 (round 38, option a): ex_astris's tree record is the driver rule hash ef86a504
+#: (runtime files of H34 (2) skipped, 1,172 files, confirmed by the auditor), with the whole tree 809881dc kept beside
+#: it. The file of the rebuild change was 076babb59e64cb6f04f612714aefd054eda0404489d4e75dfd95046e51bcd221.
+LAUNCH_SETTINGS_SHA256 = "c71aaa751677e248008d72dc7b96cd371edb7a976f8ab9e5e9992abbd809204d"
 DECISION_LOG = REPO / "docs" / "fps-expansion" / "DECISION-LOG.md"
 #: Kinds a launch key may have (the auditor's names and the registration's first sorting).
 OK_KINDS = {"game_setting", "machine", "capability_claim", "build_path", "setting", "path"}
