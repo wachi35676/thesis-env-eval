@@ -2261,7 +2261,11 @@ class GameRun:
 
     def mark_missing_if_spent(self, rec: dict[str, Any], c: tuple[str, int, int]) -> bool:
         """``MAX_ATTEMPTS`` failed attempts make the cell missing (section 9 as changed by section 27). The
-        other body's cell stands."""
+        other body's cell stands. A plan may lower the count with ``max_attempts`` (the checks: 2).
+
+        Review P2-M, in the record's words: one repeat per game, then hold. The crash hold of sections 26 and 28
+        (CRASH_HOLD abnormal game deaths) counts every crash of the GAME, so a later cell's first crash holds the
+        game without a repeat of its own."""
         fails = self.failures(c)
         if len(fails) < int(self.plan.get("max_attempts") or MAX_ATTEMPTS):   # the S3 check: one repeat
             return False
@@ -2684,7 +2688,12 @@ class GameRun:
         write_json_atomic(last_p, now_m)
 
     def repeat_cell(self) -> tuple[str, int, int]:
-        """Section 27. The first confirmation cell of the coach."""
+        """Section 27. The first confirmation cell of the coach: of the FIRST coach body when a plan has several.
+
+        Review P2-L (recorded reason, 2026-11-17): the repeat asks whether the game replays the same from the same
+        seed, a property of the game, its adapter and its seed path, not of the body, so one body answers it. A second
+        body's repeat would only add a launch per game. Whether two runs of one body agree on the same seeds is measured
+        directly where it matters, by the noise copy B0b of round 34, recorded per game and episode."""
         coach = next(b["name"] for b in self.bodies if b["coach"])
         return (coach, int(self.gp["groups"][0]), 0)
 
