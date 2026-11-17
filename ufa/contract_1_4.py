@@ -33,7 +33,9 @@ OBS_SOURCES value, normally "authoritative"; a claimed key is present in every o
                       gives min and max null and optional footprint_min_xy and footprint_max_xy)
   extra.move_state    {"on_ground": bool|null, "wall_contact": bool|null, "on_ladder": bool|null,
                        optional "mode": str|null}
-  extra.objective     [ {id, kind, progress, timer_s, owner, state} ]
+  extra.objective     [ {id, kind, progress, timer_s, owner, state} ], optional count and goal (ints,
+                      the game's own counter and target of a count goal; progress stays null rather
+                      than a ratio computed here)
   extra.streak        {"life_kills": int|null, "death_streak": int|null, "announced": [str]}
   extra.items[*].dropped_by   (claim "extra.items.dropped_by", needs "extra.items" claimed too)
   pickup events with detail.via == "buy", detail.item (str), detail.price (number or null)
@@ -362,6 +364,10 @@ def _validate_objective(v: Any) -> list[str]:
             p.append(f"extra.objective[{i}].owner must be an actor id, a team name or null")
         if r.get("state") is not None and not isinstance(r["state"], str):
             p.append(f"extra.objective[{i}].state must be str or null")
+        for k in ("count", "goal"):
+            # optional: the game's own counter and target for a count goal (kills, waves, items)
+            if r.get(k) is not None and not (_is_int(r[k]) and r[k] >= 0):
+                p.append(f"extra.objective[{i}].{k} must be a non negative int or null")
     return p
 
 

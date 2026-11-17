@@ -31,6 +31,7 @@ from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_po
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, wrap_deg
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa.adapters.cube import c14 as _c14
 
 UID = "R61859"
 PORT_BLOCK = (40300, 40319)
@@ -116,6 +117,8 @@ class CubeAdapter(Adapter):
         self._steps = 0
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, detail={"map": c["map"], "mode": c["mode"]}))
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs
 
@@ -135,6 +138,8 @@ class CubeAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "max_steps"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -181,7 +186,8 @@ class CubeAdapter(Adapter):
                    "0.2 when dead; no stances. look, and the discrete turn and pitch verbs, are applied "
                    "as a rate over the step's 8 engine frames (delta/8 per frame, no snap); "
                    "target_height 1.95 is the hit box centre of a bscale 10 monster above its feet."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, line: str, timeout: float = 60.0) -> dict[str, Any]:

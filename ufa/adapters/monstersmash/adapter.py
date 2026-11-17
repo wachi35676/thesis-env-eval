@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
+from ufa.adapters.monstersmash import c14 as _c14
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities,
                       run_wsl, win_to_wsl_path)
 from ufa.contract import STEP_S, Action, make_event
@@ -128,6 +129,8 @@ class MonsterSmashAdapter(Adapter):
         self._prev_pos = None
         self._actions = []
         self._last = self._to_canonical(st)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(st, self._last)
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -141,6 +144,8 @@ class MonsterSmashAdapter(Adapter):
         self._actions.append(a)
         st = self._call(msg)
         obs = self._to_canonical(st)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(st, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -181,7 +186,7 @@ class MonsterSmashAdapter(Adapter):
         caps["fire_release"] = True
         caps = mark_caps(caps, self._fix)
         caps = apply_scale_estimate(caps, "monstersmash", self._fix)
-        return caps
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def screenshot(self, path: str | Path) -> bool:
         """Replay this episode in the render binary (real GL through OSMesa) and save its view."""
