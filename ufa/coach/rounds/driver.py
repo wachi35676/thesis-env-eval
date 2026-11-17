@@ -172,6 +172,12 @@ ROUNDS = {
     **{21 + 2 * k: {"layer": "1.1", "coach": "ufa.coach.rounds.outing:TimedCoachV3",
                     "coach_file": "ufa/coach/coach_v3.py",
                     "games": "only the games named for crash reproduction"} for k in range(15)},
+    # the alignment probes of Round 2 (R2D section 8, ruling B5; navigation amendment of 2026-11-17): round 50 on
+    # offset 930, one walk per applicable game of the frozen reader list; round 51 on 931, walks cut by the game only
+    50: {"layer": "1.1", "coach": "ufa.coach.rounds.probe:RoundProbeBody", "coach_file": "ufa/coach/rounds/probe.py",
+         "games": "the applicable games of the frozen reader list, one walk each, no coach"},
+    51: {"layer": "1.1", "coach": "ufa.coach.rounds.probe:RoundProbeBody", "coach_file": "ufa/coach/rounds/probe.py",
+         "games": "only the games whose walk on offset 930 was cut by the game"},
 }
 #: ``import ufa.coach.acceptance`` loads exactly these ufa.bugs modules (via ufa.bugs.stream).
 BUGS_MODULES_VIA_ACCEPTANCE = frozenset({"ufa.bugs", "ufa.bugs.gates", "ufa.bugs.oracles", "ufa.bugs.params",
@@ -366,7 +372,7 @@ def load_adapter_pins(path: Path = ADAPTER_PINS) -> dict[str, Any]:
 def make_plan(rnd: int, *, extra_games: list[str] | None = None, settings: Mapping[str, Any] | None = None,
               settings_path: Path | None = None, adapter_pins: Mapping[str, Any] | None = None,
               bodies: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    if 20 <= rnd < 50:
+    if 20 <= rnd < 52:                         # the outing series, and the alignment probes 50 and 51
         from . import outing as O
         return O.make_outing_plan(rnd, extra_games)
     if rnd == 2:
