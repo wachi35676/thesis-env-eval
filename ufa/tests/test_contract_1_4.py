@@ -551,3 +551,17 @@ class Pins(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SandstormPageScriptOffline(unittest.TestCase):
+    """ufa/tests/js/test_c14_sandstorm.js runs the c14 page script against a fake page under node."""
+
+    def test_page_script(self):
+        import shutil
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        js = Path(__file__).resolve().parent / "js" / "test_c14_sandstorm.js"
+        r = subprocess.run([node, str(js)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("ALL_OK", r.stdout)

@@ -227,7 +227,43 @@ def fov_script(env: Any, inner: Any):
     return step
 
 
+#: The pairs the batch must make equal (stripped stream hashes), and the press runs whose stripped
+#: stream must equal a noop run because the game declares neither zoom nor drop (recorded no-op).
+EQUAL_PAIRS = [("gsf_noop_off_off", "gsf_noop_off_on"), ("gsf_noop_def_off", "gsf_noop_def_on"),
+               ("gsf_noop_def_off", "gsf_press_def_on"),
+               ("unv_noop_off_off", "unv_noop_off_on"), ("unv_noop_dse_off", "unv_noop_dse_on"),
+               ("unv_noop_dse_off", "unv_press_dse_on"),
+               ("ssc_noop_off_off", "ssc_noop_off_on"), ("ssc_noop_def_off", "ssc_noop_def_on")]
+
+
+def compare(d: Path) -> dict[str, Any]:
+    """Read every run record in ``d`` and check the equal pairs, validation, shared copies and fov."""
+    recs = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in d.glob("*.json")}
+    out: dict[str, Any] = {"pairs": [], "runs": {}}
+    for a, b in EQUAL_PAIRS:
+        if a in recs and b in recs:
+            ha, hb = recs[a]["obs_hashes"], recs[b]["obs_hashes"]
+            first = next((i for i, (x, y) in enumerate(zip(ha, hb)) if x != y), None)
+            out["pairs"].append({"a": a, "b": b, "equal": ha == hb, "steps": [len(ha), len(hb)],
+                                 "first_difference": first})
+        else:
+            out["pairs"].append({"a": a, "b": b, "equal": None, "missing": [x for x in (a, b) if x not in recs]})
+    for k, r in recs.items():
+        out["runs"][k] = {"steps": r.get("steps"), "wall_s": r.get("wall_s"),
+                          "validator_problem_count": r.get("validator_problem_count"),
+                          "caps_problems_1_4": r.get("caps_problems_1_4"), "claims": r.get("claims"),
+                          "outcome": r.get("outcome"), "zeroed": r.get("zeroed_counts"),
+                          "shared_unchanged": r.get("shared_unchanged"), "fov_check": r.get("fov_check")}
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "compare":
+        res = compare(Path(argv[1]))
+        print(json.dumps(res, indent=1, default=str))
+        return 0 if all(p["equal"] for p in res["pairs"]) else 1
     ap = argparse.ArgumentParser()
     ap.add_argument("game")
     ap.add_argument("--mode", choices=("noop", "press", "fov"), default="noop")
