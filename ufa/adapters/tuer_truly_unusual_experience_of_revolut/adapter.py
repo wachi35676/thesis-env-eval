@@ -24,6 +24,7 @@ from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_po
                       make_capabilities, run_wsl)
 from ufa.contract import Action, make_event, wrap_deg
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row, apply_scale_estimate
+from ufa.adapters.tuer_truly_unusual_experience_of_revolut import c14 as _c14
 
 HERE = Path(__file__).resolve().parent
 PORT_BLOCK = (41260, 41280)
@@ -146,7 +147,10 @@ class TuerAdapter(Adapter):
     def _reset_once(self, seed: int) -> dict[str, Any]:
         raw = self._call({"cmd": "reset", "seed": int(seed) & 0x7FFFFFFF}, float(self.config["boot_timeout"]))
         self._prev_pos, self._prev_t = None, 0.0
-        return self._to_canonical(raw)
+        obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
+        return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         d = action.to_dict()
@@ -154,7 +158,10 @@ class TuerAdapter(Adapter):
         msg: dict[str, Any] = {"cmd": "step", "a": a}
         if action.look is not None:     # contract 1.1: applied by the hook as a rate over 8 frames
             msg["look"] = [float(action.look[0]), float(action.look[1])]
-        obs = self._to_canonical(self._call(msg, float(self.config.get("step_timeout", 60.0))))
+        raw = self._call(msg, float(self.config.get("step_timeout", 60.0)))
+        obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -190,7 +197,8 @@ class TuerAdapter(Adapter):
                   "the pickup of ammunition and two weapons on reset.")
         if fix_on(self._fix, "items") and HOOK_SENDS_ITEMS:
             caps["obs"]["extra.items"] = "authoritative"
-        return apply_scale_estimate(mark_caps(caps, self._fix), "tuer_truly_unusual_experience_of_revolut", self._fix)
+        caps = apply_scale_estimate(mark_caps(caps, self._fix), "tuer_truly_unusual_experience_of_revolut", self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._ch is None or self._xvfb is None:

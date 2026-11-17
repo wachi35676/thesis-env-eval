@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
+from ufa.adapters.rind import c14 as _c14
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities,
                       win_to_wsl_path)
 from ufa.contract import Action, make_event, validate_obs, STEP_S
@@ -153,7 +154,10 @@ class RindAdapter(Adapter):
         self._gt0 = float(raw["gt"])
         self._steps = 0
         self._fire_held = False
-        return self._to_canonical(raw)
+        obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
+        return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         render = 1 if self.config.get("render") else 0
@@ -177,6 +181,8 @@ class RindAdapter(Adapter):
                         f"{punch} {action.use} {grenade} {render}{tail}")
         self._steps += 1
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -223,7 +229,8 @@ class RindAdapter(Adapter):
                    "8 ticks. fire is one press when it goes 0 to 1, as the shipped mouse gives; "
                    "fire_release is declared so the aim macro clicks."))
         caps["fire_release"] = True
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:

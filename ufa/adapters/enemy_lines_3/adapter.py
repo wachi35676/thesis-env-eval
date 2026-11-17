@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
+from ufa.adapters.enemy_lines_3 import c14 as _c14
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port, make_capabilities, run_wsl
 from ufa.contract import Action, make_event, validate_obs, wrap_deg, STEP_S
 
@@ -173,6 +174,8 @@ class EnemyLines3Adapter(Adapter):
         self._prev_pos = None
         self._steps = 0
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -188,6 +191,8 @@ class EnemyLines3Adapter(Adapter):
         raw = self._cmd(cmd)
         self._steps += 1
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last, self._last["events"]
 
     def close(self) -> None:
@@ -232,7 +237,8 @@ class EnemyLines3Adapter(Adapter):
         # Pass 3: the only weapon, the laser, fires once per mouse button down (game.cc
         # handle_game_event); the hook presses only on the fire 0 to 1 edge.
         caps["fire_release"] = True
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _cmd(self, line: str) -> dict[str, Any]:

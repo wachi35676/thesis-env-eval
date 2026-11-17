@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
+from ufa.adapters.ex_astris import c14 as _c14
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import Action, MOVE_BACK, MOVE_FORWARD, MOVE_LEFT, MOVE_RIGHT, make_event
@@ -212,6 +213,8 @@ class ExAstrisAdapter(Adapter):
         self._tick = 0
         self._prev_raw = None
         obs = self._to_canonical(raw, first=True)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs
 
@@ -255,6 +258,8 @@ class ExAstrisAdapter(Adapter):
         raw = self._raw_step(cmd)
         self._tick += 1
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -295,7 +300,7 @@ class ExAstrisAdapter(Adapter):
                    "authoritative counters on the server. Every reset relaunches both processes."))
         caps = mark_caps(caps, self._fix)
         caps = apply_scale_estimate(caps, "ex_astris", self._fix)
-        return caps
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _raw_step(self, cmd: dict[str, Any]) -> dict[str, Any]:

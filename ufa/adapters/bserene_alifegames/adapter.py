@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa.adapters.bserene_alifegames import c14 as _c14
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import STEP_S, Action, make_event
 
@@ -117,6 +118,8 @@ class BsereneAdapter(Adapter):
                           "max_steps": int(self.config["max_steps"])})
         self._prev_pos = None
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -133,6 +136,8 @@ class BsereneAdapter(Adapter):
             msg["look_dyaw"] = float(look[0])
         raw = self._call(msg)
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last, self._last["events"]
 
     def close(self) -> None:
@@ -173,7 +178,8 @@ class BsereneAdapter(Adapter):
                 "on": True, "version": "bserene-aim-eye-level-2026-11-15",
                 "basis": "no pitch and a two dimensional hit test (Projectile::HasCollidedWithMonster, "
                          "x and z only), so enemy actors publish aim_height = eye z - pos z"}
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:

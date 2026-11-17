@@ -22,6 +22,7 @@ import time
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
+from ufa.adapters.alien_arena import c14 as _c14
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import (Action, EV_DAMAGE_DEALT, EV_DAMAGE_TAKEN, EV_DEATH, EV_HIT, EV_KILL,
@@ -227,6 +228,8 @@ class AlienArenaAdapter(Adapter):
         obs = self._to_canonical(st, evs)
         if not self.cfg.get("item_list") and not self._static_items_on():
             obs["extra"]["items"] = self._items
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(st, obs)
         return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -235,6 +238,8 @@ class AlienArenaAdapter(Adapter):
         self._last = st
         self._tick = int(st["f"]) - self._f0
         obs = self._to_canonical(st, self._events(st))
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(st, obs)
         return obs, obs["events"]
 
     # ---------------------------------------------------------------- conversion
@@ -438,7 +443,8 @@ class AlienArenaAdapter(Adapter):
 
     # ---------------------------------------------------------------- report
     def capabilities(self) -> dict[str, Any]:
-        return mark_caps(self._capabilities(), self._fix)
+        caps = mark_caps(self._capabilities(), self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(

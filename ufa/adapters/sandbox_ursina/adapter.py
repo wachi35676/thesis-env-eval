@@ -21,6 +21,7 @@ from typing import Any, Mapping
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, validate_obs
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa.adapters.sandbox_ursina import c14 as _c14
 
 HERE = Path(__file__).resolve().parent
 WORK_ROOT = Path(r"D:\fps-slr\adapters\work\R26578")
@@ -94,11 +95,15 @@ class SandboxUrsinaAdapter(Adapter):
     def reset(self, seed: int) -> dict[str, Any]:
         raw = self._call({"cmd": "reset", "seed": int(seed)})
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(self._last)
         return self._last
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         raw = self._call({"cmd": "step", "action": action.to_dict()})
         self._last = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(self._last)
         return self._last, self._last["events"]
 
     def close(self) -> None:
@@ -138,7 +143,8 @@ class SandboxUrsinaAdapter(Adapter):
                   "(about metres for the 1x1.3 player cube, scale unconfirmed). No ammo, armour, crouch, "
                   "reload or use in this game. Player bullets are hit-scan-like projectiles aimed by the "
                   "game's own mouse-hover logic, so hits land a few steps after the shot.")
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
