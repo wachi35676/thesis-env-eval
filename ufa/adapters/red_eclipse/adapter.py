@@ -25,6 +25,7 @@ from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_por
     make_capabilities, run_wsl, win_to_wsl_path
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa.adapters.red_eclipse import c14 as _c14
 
 PORT_BLOCK = (41020, 41039)
 XVFB_DISPLAY = 351
@@ -117,6 +118,8 @@ class RedEclipseAdapter(Adapter):
                        # upper half of the game's own block so the two never pick the same port
                        "port_range": list(PORT_BLOCK), **(config or {})}
         self._fix = enabled_groups(config)
+        if _c14.on(self):          # fix group contract_1_4 (off by default): fail closed before any start
+            _c14.check_launch(config, self.config)
         if self.config["memory_guard"]:
             r = subprocess.run(["powershell", "-NoProfile", "-File", MEMGUARD], capture_output=True,
                                text=True, timeout=660)
@@ -140,6 +143,8 @@ class RedEclipseAdapter(Adapter):
                "LIBGL_ALWAYS_SOFTWARE": "1",
                "UFA_AUTORESPAWN": "1" if self.config.get("autorespawn") else "0",
                "UFA_BUGS": _bugs_str(self.config.get("ufa_bugs"))}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.env(env)
         proc = self._procs.start(
             ["setarch", "x86_64", "-R", f"{game_dir}/bin/redeclipse_ufa", f"-h{home_dir}", "-df0", f"-dw{w}", f"-dh{h}", f"-x{init}"],
             cwd=game_dir, env=env, wsl=True, log_path=self.config.get("log_path"))
@@ -162,6 +167,8 @@ class RedEclipseAdapter(Adapter):
         self._press_pending = False
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, detail={"map": raw.get("map"), "seed": int(seed)}))
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs, self.config)
         self._last = obs
         return obs
 
@@ -183,6 +190,8 @@ class RedEclipseAdapter(Adapter):
         if any(e.get("type") == "weapon_fired" for e in raw.get("events", [])):
             self._press_pending = False
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs, self.config)
         self._last = obs
         return obs, obs["events"]
 
@@ -239,7 +248,8 @@ class RedEclipseAdapter(Adapter):
             fov_deg=True, los=True,
             eye_height=27.0 / UNITS_PER_M, look=True, target_height=TARGET_HEIGHT_M, aspect=float(self.config.get("width", 640)) / float(self.config.get("height", 480)),
             notes="see ADAPTER.md")
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps, self.config) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ io
     def _send_text(self, line: str) -> None:
