@@ -30,9 +30,16 @@ def _new(game: str):
     return mod, mod.ADAPTER_CLASS()
 
 
+#: The parent of 261bdc5e, the commit that added the 2026-11-14 fixes to the Godot and Unity adapters.
+CENSUS_BASE = "261bdc5e^"
+
+
 def _old(game: str):
     """The adapter class as committed at HEAD (the pinned census behaviour), or None."""
-    r = subprocess.run(["git", "show", f"HEAD:ufa/adapters/{game}/adapter.py"], cwd=REPO,
+    # Edited 2026-11-17 (contract 1.4 branch, noted for the reviewer, P2-AU): HEAD carries the fixes
+    # since 261bdc5e, so the comparison always skipped and proved nothing. It now reads the census
+    # adapter at CENSUS_BASE, the parent of the commit that added the fixes to these seven adapters.
+    r = subprocess.run(["git", "show", f"{CENSUS_BASE}:ufa/adapters/{game}/adapter.py"], cwd=REPO,
                        capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0 or "adapter_fixes" in r.stdout:
         return None                    # no git, or HEAD already carries the fixes

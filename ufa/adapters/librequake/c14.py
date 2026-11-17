@@ -44,6 +44,7 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import fix_on
@@ -86,7 +87,32 @@ def _int(v: Any) -> int | None:
     return None if v is None else int(v)
 
 
-def post_obs(raw: Mapping[str, Any], obs: dict[str, Any]) -> dict[str, Any]:
+#: Ruling of 2026-11-17 (reviewer condition 2): the exit and finale intermissions mean the level or
+#: episode was completed only in single player. In deathmatch or coop the game also reaches an
+#: intermission through NextLevel from CheckRules (client.qc 1163-1164), so there "won" is refused
+#: and every end reads "unknown". A configuration is single player unless it sets one of these keys
+#: truthy or carries them as console settings.
+MULTIPLAYER_KEYS = ("deathmatch", "coop", "teamplay")
+
+
+def single_player(config: Mapping[str, Any] | None) -> bool:
+    c = config or {}
+    for k in MULTIPLAYER_KEYS:
+        v = c.get(k)
+        if v not in (None, False, 0, "0", ""):
+            return False
+    for k in ("cvars", "set", "args", "extra_args"):
+        v = c.get(k)
+        text = " ".join(map(str, v.items() if isinstance(v, dict) else v)) if isinstance(v, (list, tuple, dict)) else str(v or "")
+        for m in MULTIPLAYER_KEYS:
+            for hit in re.finditer(m + r"\W+(\S+)", text):
+                if hit.group(1).strip("'\"),)") not in ("0", ""):
+                    return False
+    return True
+
+
+def post_obs(raw: Mapping[str, Any], obs: dict[str, Any],
+             config: Mapping[str, Any] | None = None) -> dict[str, Any]:
     s = raw.get("self")
     flags = s.get("flags") if isinstance(s, Mapping) else None
     if flags is None:
@@ -105,7 +131,8 @@ def post_obs(raw: Mapping[str, Any], obs: dict[str, Any]) -> dict[str, Any]:
     ep = obs["episode"]
     if not ep.get("done"):
         ep["outcome"] = None
-    elif ep.get("reason") == "intermission" and int(raw.get("intermission") or 0) in WON_INTERMISSIONS:
+    elif (ep.get("reason") == "intermission" and int(raw.get("intermission") or 0) in WON_INTERMISSIONS
+          and single_player(config)):
         ep["outcome"] = "won"
     else:
         ep["outcome"] = "unknown"

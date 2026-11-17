@@ -190,7 +190,7 @@ class LibreQuakeAdapter(Adapter):
         obs["events"].insert(0, make_event("round_start", 0, None, "self", None,
                                            {"map": raw.get("map"), "seed": int(seed)}))
         if _c14.on(self):          # fix group contract_1_4 (off by default)
-            _c14.post_obs(raw, obs)
+            _c14.post_obs(raw, obs, self.config)
         return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -211,7 +211,7 @@ class LibreQuakeAdapter(Adapter):
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "max_steps"}
         if _c14.on(self):          # fix group contract_1_4 (off by default)
-            _c14.post_obs(raw, obs)
+            _c14.post_obs(raw, obs, self.config)
         return obs, obs["events"]
 
     def close(self) -> None:

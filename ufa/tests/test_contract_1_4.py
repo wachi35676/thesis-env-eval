@@ -702,13 +702,17 @@ class PilotCompare(unittest.TestCase):
             {"weapon": "knife", "zoom": 1, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z},
             {"weapon": "awp", "zoom": 0, "drop": 1, "events": [], "fov": 73.7, "c14_zoom": z},
             {"weapon": "usp", "zoom": 0, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z}])
+        recs["astra_noop_def_off"] = {"obs_hashes": h, "groups": [], "shared_unchanged": True, "steps": 2}
+        recs["astra_noop_def_on"] = dict(recs["ssc_noop_def_on"], obs_hashes=h, buy_events_total=0, config={},
+                                         claims=sorted(P.EXPECTED_CLAIMS["astra"]),
+                                         caps={"actions_1_4": P.DECLARES["astra"]})
         with tempfile.TemporaryDirectory() as td:
             for k, r in recs.items():
                 Path(td, k + ".json").write_text(json.dumps(r))
             res = P.compare(Path(td))
             self.assertEqual(res["verdicts"]["FAIL"], 0, [c for c in res["checks"] if c["verdict"] != "PASS"])
             self.assertEqual(res["verdicts"]["MISSING"], 0)
-            self.assertEqual({c["check"] for c in res["checks"]}, set(range(1, 11)))
+            self.assertEqual({c["check"] for c in res["checks"]}, set(range(1, 12)))
             bad = dict(recs["gsf_noop_off_on"], obs_hashes=["a", "x", "c"])
             Path(td, "gsf_noop_off_on.json").write_text(json.dumps(bad))
             res = P.compare(Path(td))

@@ -131,7 +131,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     body = RandomBody14(None, args.seed) if args.mode == "press" else RandomBody(None, args.seed)
     t0 = time.monotonic()
     hashes, full_hashes, actions, actions13 = [], [], [], []
-    c14_steps, zoom_presses = 0, 0
+    c14_steps, zoom_presses, buy_events = 0, 0, 0
     examples: dict[str, Any] = {}
     fovs: list[tuple[dict[str, Any], dict[str, Any]]] = []
     try:
@@ -168,6 +168,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 full_hashes.append(sha(full))
                 val(full)
                 fovs.append((info.get("action_1_4") or {}, full))
+                buy_events += sum(1 for e in full.get("events", []) if isinstance(e.get("detail"), dict)
+                                  and e["detail"].get("via") == "buy")
                 cz = (full.get("extra") or {}).get("c14_zoom")
                 if isinstance(cz, dict):
                     c14_steps += 1
@@ -190,6 +192,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         # (RandomBody14) of one seed when the 1.4 random body reproduces the 1.3 one (check 7)
         rec["actions13_sha256"] = sha(actions13)
         rec["c14_block_steps"] = c14_steps
+        rec["buy_events_total"] = buy_events
         rec["zoom_presses_total"] = zoom_presses
         if use14:
             rec["full_stream_sha256"] = sha(full_hashes)
@@ -293,11 +296,12 @@ def fov_script(env: Any, inner: Any):
 #: the adapter's cap, won or lost at the game's own end) and the sandstorm purchase is a buy pickup.
 GAMES = {"gsf": "godot_small_fps", "unv": "unvanquished", "ssc": "sandstorm_cla_go"}
 DECLARES = {"gsf": {"zoom": False, "drop": False}, "unv": {"zoom": False, "drop": False},
-            "ssc": {"zoom": True, "drop": True}}
+            "ssc": {"zoom": True, "drop": True}, "astra": {"zoom": False, "drop": False}}
 EXPECTED_CLAIMS = {
     "gsf": {"extra.move_state", "episode.outcome"},
     "unv": {"extra.move_state", "episode.outcome"},
     "ssc": {"extra.zone", "extra.move_state", "extra.objective", "events.pickup.via_buy", "episode.outcome"},
+    "astra": {"extra.objective", "events.pickup.via_buy", "episode.outcome"},
 }
 BASEG = {"gsf": "def", "unv": "dse", "ssc": "def"}
 
@@ -406,6 +410,16 @@ def compare(d: Path) -> dict[str, Any]:
         add(10, f"{g} random body 1.3 actions reproduce by seed", "PASS" if ok else
             ("FAIL" if x.get("steps") == y.get("steps") else "MISSING"),
             f"steps {x.get('steps')} and {y.get('steps')} (a sandstorm press run may end earlier; then compare by step {n})")
+    # 11. (ruling 6 of 2026-11-17) astra_floor buys only from an explicit list: with no list nothing is
+    #     bought, and the group-on stream equals the group-off stream after stripping
+    a_off, a_on = recs.get("astra_noop_def_off"), recs.get("astra_noop_def_on")
+    if a_off is None or a_on is None:
+        add(11, "astra_floor buys nothing without a list", "MISSING", "astra runs absent")
+    else:
+        ok = (a_on.get("buy_events_total") == 0 and a_on["obs_hashes"] == a_off["obs_hashes"]
+              and not (a_on.get("config") or {}).get("buy") and len(a_on["obs_hashes"]) > 1)
+        add(11, "astra_floor buys nothing without a list", "PASS" if ok else "FAIL",
+            f"buy events {a_on.get('buy_events_total')}, stripped equal {a_on['obs_hashes'] == a_off['obs_hashes']}")
     return {"checks": checks, "verdicts": {v: sum(1 for c in checks if c["verdict"] == v)
                                            for v in ("PASS", "FAIL", "MISSING")}}
 

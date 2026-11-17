@@ -107,7 +107,7 @@ class TwoSlowaDiff(unittest.TestCase):
         new = _load_new(GAME)
         o, _s, _c = run_g2(new, frozenset({"contract_1_4"}), "gift_stolen")
         owners = [[r["owner"] for r in x["extra"]["objective"]] for x in o]
-        self.assertEqual(owners, [[None, None], [None, None], [2, None], [2, None], [None, None], ["self", 1]])
+        self.assertEqual(owners, [[None, None], [None, None], [2, None], [2, None], [None, None], [None, 1]])        # owner 0 null by the ruling of 2026-11-17
         self.assertEqual([r["id"] for r in o[0]["extra"]["objective"]], ["gift0", "gift1"])
 
 

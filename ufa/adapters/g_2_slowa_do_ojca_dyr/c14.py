@@ -66,7 +66,8 @@ def caps(c: dict[str, Any]) -> dict[str, Any]:
 
 def _owner(o: Any) -> Any:
     o = int(o)
-    return None if o < 0 else ("self" if o == 0 else o)
+    # Ruling of 2026-11-17: owner 0 stays null until a source line confirms it means the agent.
+    return None if o <= 0 else o
 
 
 def post_obs(raw: Mapping[str, Any], obs: dict[str, Any]) -> dict[str, Any]:

@@ -11,7 +11,11 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
 * ``episode.outcome``: "lost" when the game itself kills the player: Character.gd ``kill()`` (lines
   60 to 71) emits ``died`` and sets ``state_alive`` false, ``death()`` (lines 28 to 32) plays the death
   animation, Player.gd ``damage()`` line 63 plays the Death sound, and Player.gd lines 202, 221 and 301
-  stop all input. The hook sends ``state_alive`` as ``player.alive``. Every other end is "unknown":
+  stop all input. The death is final in the shipped game (ruling of 2026-11-17, no continuation):
+  ``state_alive`` is set true only at its declaration (Character.gd line 20) and nothing in the game's
+  .gd scripts respawns, revives, reloads or changes the scene (a search of every .gd file of the
+  game for respawn, revive, reload_current_scene and change_scene finds nothing).
+  The hook sends ``state_alive`` as ``player.alive``. Every other end is "unknown":
   the game has NO victory state (World.tscn, Test01.gd, HUD.gd and HUD.tscn hold none), so
   ``all_enemies_dead`` is the adapter's own end, and ``fell_out_of_world`` and ``max_steps`` are adapter
   ends too (ruling 2).
