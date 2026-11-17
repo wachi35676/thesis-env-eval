@@ -33,6 +33,7 @@ from typing import Any, Mapping
 from ufa.adapter_fixes import enabled_groups, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, wrap_deg
+from ufa.adapters.zombie_survival_fps import c14 as _c14
 
 HERE = Path(__file__).resolve().parent
 WORK = Path(r"D:\fps-slr\adapters\work\R31169")
@@ -208,6 +209,8 @@ class ZombieSurvivalAdapter(Adapter):
         self._steps = 0
         obs = self._to_canonical(raw)
         obs["events"] = [make_event("round_start", 0, None, None, None, {"seed": int(seed)})]
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -217,6 +220,8 @@ class ZombieSurvivalAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "max_steps"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -266,7 +271,8 @@ class ZombieSurvivalAdapter(Adapter):
                    "look is applied as a rate over the 8 ticks. The rifle is single shot per press, "
                    "so fire_release is declared (the hook presses on the 0 to 1 edge and holds)."))
         caps["fire_release"] = True
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _js(self, expr: str) -> dict[str, Any]:

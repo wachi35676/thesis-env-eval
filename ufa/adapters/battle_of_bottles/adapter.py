@@ -23,9 +23,12 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from ufa.adapter_fixes import enabled_groups, mark_caps
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import Action, make_event, validate_obs, wrap_deg
+
+from ufa.adapters.battle_of_bottles import c14 as _c14
 
 UID = "R63380"
 PORT_BLOCK = (40160, 40180)          # TCP hook 40160..40169, UDP ENet 40170..40179
@@ -39,6 +42,12 @@ TICK_HZ = 60
 TICKS_PER_STEP = 8
 TARGET_HEIGHT = -0.107242            # zombie body capsule centre relative to the node origin
 EYE_HEIGHT = 1.06402                 # Rotation_Helper offset in Player.tscn
+# Opt-in adapter fix switch (ufa/adapter_fixes.py). This game has no 2026-11-14 fix, so the
+# census groups (items, scale, events, scale_estimate, aim_target) must leave it exactly as
+# before: no stamp and no change. Only the group this adapter honours is kept, contract_1_4,
+# which stamps the capabilities and turns on the contract 1.4 fields of c14.py (2026-11-17).
+# An unknown group still raises.
+_FIX_GROUPS = frozenset({"contract_1_4"})
 
 
 def _free_gb() -> float:
@@ -105,9 +114,11 @@ class BattleOfBottlesAdapter(Adapter):
         self.config: dict[str, Any] = {}
         self.armed: list[str] = []
         self.build_info: dict[str, Any] | None = None
+        self._fix: frozenset[str] = frozenset()   # adapter fixes, empty = census behaviour
 
     # ------------------------------------------------------------------ lifecycle
     def launch(self, seed: int, config: Mapping[str, Any] | None = None) -> None:
+        self._fix = enabled_groups(config) & _FIX_GROUPS   # see _FIX_GROUPS, first so a bad name stops here
         self.config = {"max_steps": 0, "connect_timeout": 120.0, "render": False, "ufa_bugs": [],
                        "resolution": "960x540", "display": XVFB_DISPLAY,
                        "log_path": str(WORK / "game.log"), **(config or {})}
@@ -120,6 +131,8 @@ class BattleOfBottlesAdapter(Adapter):
             time.sleep(60)
         if _free_gb() < 4.0:
             raise RuntimeError("memory guard: less than 4 GB free, not starting the game")
+        if _c14.on(self):          # fix group contract_1_4 (off by default): private copy, own mirror, c14 hook
+            _c14.prepare(self, WORK / "game")
         # Build selection for the bug tools (ufa/bugs): config "tree" names a game copy on D:
         # (hook-only, patched or sabotage) and "mirror" its own ext4 mirror; without them the
         # adapter runs the hook-only working copy WORK/game from MIRROR, as before.
@@ -195,7 +208,7 @@ class BattleOfBottlesAdapter(Adapter):
             self._procs = None
 
     def capabilities(self) -> dict[str, Any]:
-        return make_capabilities(
+        caps = make_capabilities(
             tier=self.tier, engine=self.engine,
             actions=["move", "turn", "pitch", "fire", "jump", "reload", "next_weapon"],
             obs={"self.pos": "authoritative", "self.yaw_deg": "authoritative",
@@ -214,6 +227,8 @@ class BattleOfBottlesAdapter(Adapter):
                    "map (shipped PvE waves). No crouch or use in the game; ammo reserve is "
                    "unlimited (null). Events derived per physics tick from authoritative "
                    "counters (ammo, health, dead flag, zombie health)."))
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps, self) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any], timeout: float = 60.0) -> dict[str, Any]:
@@ -264,6 +279,8 @@ class BattleOfBottlesAdapter(Adapter):
                       # player (the hook has always sent it; observation only)
                       "zombie_target_self": {f"z{z['id']}": bool(z.get("target_self")) for z in raw["zombies"]}},
         }
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)
             if probs:

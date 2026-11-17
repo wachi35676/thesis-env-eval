@@ -32,6 +32,7 @@ from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, mak
 from ufa.contract import Action, validate_obs
 
 from ufa.adapters.arena.hook import apply_work
+from ufa.adapters.arena import c14 as _c14
 
 HERE = Path(__file__).resolve().parent
 HOOK = HERE / "hook" / "arena_hook.mjs"
@@ -115,6 +116,9 @@ class ArenaAdapter(Adapter):
             self._last = self._bugs_obs(self._last)
         elif self._fix:
             self._last = self._apply_fixes(self._last)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.reset(self)
+            _c14.post_obs(self, self._last)
         return self._last
 
     @staticmethod
@@ -168,6 +172,8 @@ class ArenaAdapter(Adapter):
         cap = int(self.config.get("max_steps") or 0)
         if cap and self._steps >= cap and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "max_steps"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(self, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -211,7 +217,8 @@ class ArenaAdapter(Adapter):
                    "Sprint and aim-down-sights are game inputs outside the contract and stay off. "
                    "Reserve ammo is infinite by design (ammo_reserve null). fov_deg is the "
                    "shipped default vertical FOV 80 (settings.fov)."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:

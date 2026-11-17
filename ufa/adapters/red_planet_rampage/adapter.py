@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, item_row
+from ufa.adapters.red_planet_rampage import c14 as _c14
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, wrap_deg
 
@@ -125,7 +126,10 @@ class RedPlanetRampageAdapter(Adapter):
         raw = self._ch.request({"cmd": "reset", "seed": int(seed), "map": self._map})
         if "error" in raw:
             raise RuntimeError(raw["error"])
-        return self._to_canonical(raw)
+        obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(self, raw, obs, first=True)
+        return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         a = [action.move, action.turn, action.pitch, action.fire, action.jump, action.crouch]
@@ -138,6 +142,8 @@ class RedPlanetRampageAdapter(Adapter):
         if "error" in raw:
             raise RuntimeError(raw["error"])
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(self, raw, obs, first=False)
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -211,7 +217,8 @@ class RedPlanetRampageAdapter(Adapter):
             caps["units_per_m"] = 1.0
         if fix_on(self._fix, "items") and HOOK_SENDS_ITEMS:
             caps["obs"]["extra.items"] = "authoritative"
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
 
 ADAPTER_CLASS = RedPlanetRampageAdapter

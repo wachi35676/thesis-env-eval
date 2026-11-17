@@ -38,6 +38,8 @@ from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, validate_obs
 
+from ufa.adapters.dust_corridor import c14 as _c14
+
 HERE = Path(__file__).resolve().parent
 UID = "R26664"
 PRISTINE = Path(r"D:\fps-slr\games\R26664-dust-corridor\src")
@@ -99,10 +101,16 @@ class DustCorridorAdapter(Adapter):
         self._info = self._call({"cmd": "info"})
 
     def reset(self, seed: int) -> dict[str, Any]:
-        return self._check(self._apply_fixes(self._call({"cmd": "reset", "seed": int(seed)})))
+        obs = self._check(self._apply_fixes(self._call({"cmd": "reset", "seed": int(seed)})))
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.reset(self)
+            _c14.post_obs(self, obs)
+        return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         obs = self._check(self._apply_fixes(self._call({"cmd": "step", "action": action.to_dict()})))
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(self, obs)
         return obs, obs["events"]
 
     def _apply_fixes(self, obs: dict[str, Any]) -> dict[str, Any]:
@@ -159,7 +167,8 @@ class DustCorridorAdapter(Adapter):
                    "grenade in hand (the game's only weapon switch, key B). Actors are every AI "
                    "combatant (6 hostiles, team B), visible or not; los is the game's own BVH "
                    "occlusion ray from the eye to the chest joint. Map is fixed (WORLD_SEED)."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         try:

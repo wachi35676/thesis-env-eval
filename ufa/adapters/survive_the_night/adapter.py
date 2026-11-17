@@ -32,6 +32,7 @@ from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, mak
 from ufa.contract import Action, validate_obs
 
 from ufa.adapters.survive_the_night.hook import apply_work
+from ufa.adapters.survive_the_night import c14 as _c14
 
 HERE = Path(__file__).resolve().parent
 HOOK = HERE / "hook" / "stn_hook.mjs"
@@ -95,6 +96,8 @@ class SurviveTheNightAdapter(Adapter):
         self._steps = 0
         self._last = self._call({"cmd": "reset", "seed": int(seed), "config": game_cfg})
         self._bug_obs(self._last)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(self._last)
         return self._last
 
     def _bug_obs(self, obs: dict[str, Any]) -> None:
@@ -110,6 +113,8 @@ class SurviveTheNightAdapter(Adapter):
         cap = int(self.config.get("max_steps") or 0)
         if cap and self._steps >= cap and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "max_steps"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -154,7 +159,8 @@ class SurviveTheNightAdapter(Adapter):
                    "(1.62 standing, 1.05 crouched, 0.55 downed). Sprint, aim-down-sights, building, crafting "
                    "and inventory actions are outside the contract and stay off. Events are derived by "
                    "wrapping the game's damage and kill methods on the Game instance."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:

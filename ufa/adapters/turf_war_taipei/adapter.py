@@ -43,6 +43,7 @@ from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
 from ufa.adapters.turf_war_taipei.hook import apply_hook
+from ufa.adapters.turf_war_taipei import c14 as _c14
 
 HERE = Path(__file__).resolve().parent
 PORT_BLOCK = (41280, 41299)
@@ -330,7 +331,10 @@ class TurfWarTaipeiAdapter(Adapter):
             raise TimeoutError(f"game did not deploy after {attempts} attempts (last page state: {diag})")
         raw = json.loads(cdp.eval("JSON.stringify(__ufa.reset())", timeout=120))
         self._steps = 0
-        return self._to_canonical(raw)
+        obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
+        return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         cdp = self._need()
@@ -347,6 +351,8 @@ class TurfWarTaipeiAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "time_limit"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -394,7 +400,8 @@ class TurfWarTaipeiAdapter(Adapter):
                    "damage and hazards marked in detail. Eye height is reported live in extra.eye_height_now. "
                    "Aim down sights is not an action. All other soldiers are listed every step (los marks the "
                    "visible ones)."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:

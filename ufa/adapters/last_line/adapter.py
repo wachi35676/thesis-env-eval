@@ -34,6 +34,7 @@ from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, mak
 from ufa.contract import Action, EVENT_TYPES, PITCH_DEG, TURN_DEG, make_event, wrap_deg
 
 from ufa.adapters.last_line.hook import apply_hook
+from ufa.adapters.last_line import c14 as _c14
 
 # Handicap fix of 2026-11-15 (student answer to plain question 3, option B). Off by default.
 # Config key ``prelude_full_loot`` (bool, default False): after landing, the game's own bot logic
@@ -146,6 +147,9 @@ class LastLineAdapter(Adapter):
         self._raw = raw
         self._t0 = float(raw["sim_t"])   # engine clock (state.elapsedSeconds) at episode tick 0
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.reset_state(self)
+            _c14.post_obs(self, raw, obs)
         self._last = obs
         return obs
 
@@ -158,6 +162,8 @@ class LastLineAdapter(Adapter):
         self._steps += 1
         self._raw = raw
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(self, raw, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -205,7 +211,8 @@ class LastLineAdapter(Adapter):
                    "holds all 49 other actors; 'los' is the game's hasLineOfSight within 300 m, else null."))
         if self.config.get(FULL_LOOT_KEY) is True:
             caps["handicap_fixes"] = {FULL_LOOT_KEY: FULL_LOOT_VERSION}
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:

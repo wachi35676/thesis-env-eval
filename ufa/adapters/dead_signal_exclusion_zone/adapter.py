@@ -34,6 +34,8 @@ from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, wrap_deg
 
+from ufa.adapters.dead_signal_exclusion_zone import c14 as _c14
+
 HERE = Path(__file__).resolve().parent
 WORK = Path(r"D:\fps-slr\adapters\work\R26875")
 GAME = WORK / "game"
@@ -236,6 +238,8 @@ class DeadSignalAdapter(Adapter):
         self._steps = 0
         obs = self._to_canonical(raw)
         obs["events"] = [make_event("round_start", 0, None, None, None, {"seed": int(seed)})]
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -245,6 +249,8 @@ class DeadSignalAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "max_steps"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -288,7 +294,8 @@ class DeadSignalAdapter(Adapter):
                    "them, visible or not. los is the game's own CollisionWorld.segmentBlocked from the "
                    "player eye to the zombie head. Crouch is a toggle in the game; the adapter presses it "
                    "when the held state differs. Turn and pitch are applied as a rate over the 8 ticks."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _wrap(self, expr: str) -> str:

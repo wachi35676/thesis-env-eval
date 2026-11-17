@@ -259,6 +259,11 @@ class FixSwitchWiring(unittest.TestCase):
                         _same(self, ref, (o_new, e_new, s_new, c_new))   # the switch changes nothing
 
     def test_c14_only_stamps(self):
+        # Narrowed 2026-11-17 when both games gained their c14 fields (step 2, own test
+        # test_contract_1_4_pf_keep_firing_3d_zombie_survival_fps.py): with contract_1_4 on the switch
+        # still sends the game exactly the same messages, stamps groups ["contract_1_4"] only, and every
+        # observation, event and capability equals the base once the 1.4 additions are stripped.
+        from ufa.contract_1_4 import CLAIMS_1_4, strip_1_4
         for game, runs in RUNS.items():
             old, new = self._mods(game)
             for end, run in runs:
@@ -266,15 +271,16 @@ class FixSwitchWiring(unittest.TestCase):
                 for label, cfg, env in C14_SWITCHES:
                     with self.subTest(game=game, end=end, switch=label):
                         o_new, e_new, s_new, c_new = run(new, cfg, env)
-                        _same(self, o_old, o_new)
-                        _same(self, e_old, e_new)
+                        _same(self, o_old, [strip_1_4(o, c_new) for o in o_new])
+                        _same(self, e_old, [strip_1_4({"events": e}, c_new)["events"] if isinstance(e, list) else e
+                                            for e in e_new])
                         _same(self, s_old, s_new)
                         self.assertEqual(c_new["adapter_fixes"],
                                          {"version": FIXES_VERSION, "groups": ["contract_1_4"]})
-                        c_rest = dict(c_new)
-                        del c_rest["adapter_fixes"]
+                        c_rest = {k: v for k, v in c_new.items()
+                                  if k not in ("adapter_fixes", "contract", "actions_1_4", "contract_1_4")}
+                        c_rest["obs"] = {k: v for k, v in c_new["obs"].items() if k not in CLAIMS_1_4}
                         _same(self, c_old, c_rest)
-                        self.assertNotEqual(c_new.get("contract"), "1.4")   # no 1.4 fields in this step
 
     def test_canned_runs_reach_their_ends(self):
         _old, new = self._mods("keep_firing_3d")

@@ -22,6 +22,7 @@ from typing import Any, Mapping
 from ufa.adapter_fixes import enabled_groups, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, STEP_S, make_event, wrap_deg
+from ufa.adapters.keep_firing_3d import c14 as _c14
 
 PORT_BLOCK = (40660, 40679)
 FRAMES_PER_STEP = 8
@@ -125,7 +126,10 @@ class KeepFiring3DAdapter(Adapter):
     def reset(self, seed: int) -> dict[str, Any]:
         raw = self._ch.request({"cmd": "reset", "seed": int(seed)})
         self._last_tick = 0
-        return self._to_canonical(raw)
+        obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
+        return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         a = [action.move, action.turn, action.pitch, action.fire, action.jump]
@@ -137,6 +141,8 @@ class KeepFiring3DAdapter(Adapter):
         if "error" in raw:
             raise RuntimeError(raw["error"])
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -200,7 +206,8 @@ class KeepFiring3DAdapter(Adapter):
             fov_deg=True, los=True, eye_height=EYE_HEIGHT, aspect=SHOT_SIZE[0] / SHOT_SIZE[1],
             notes=("Windows player in -batchmode, no window. 8 frames of 1/60 s per step. "
                    "The game has no ammo, reload, crouch, use or weapon switch."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
 
 ADAPTER_CLASS = KeepFiring3DAdapter

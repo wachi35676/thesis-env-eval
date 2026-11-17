@@ -384,11 +384,15 @@ class Untouched(unittest.TestCase):
     def test_no_switch_in_unchanged_adapters(self):
         # Edited 2026-11-17 (contract 1.4 branch, noted for the reviewer): keep_firing_3d now imports
         # the switch, filtered to contract_1_4 only, so it is byte identical under every 2026-11-14
-        # group (proved in ufa/tests/test_fix_switch_wiring_c14.py). The original assertion is kept
-        # for battle_of_bottles, which still has no switch.
-        for g in ("battle_of_bottles",):
+        # group (proved in ufa/tests/test_fix_switch_wiring_c14.py).
+        # Edited 2026-11-17 (contract 1.4 branch, noted for the reviewer): battle_of_bottles is now
+        # wired the same way (proved no-op in ufa/tests/test_fix_switch_wiring_c14_bob.py), so both
+        # former members of this loop are wired and the loop now asserts the wiring filter instead:
+        # only contract_1_4 is honoured, every census group is dropped.
+        for g in ("keep_firing_3d", "battle_of_bottles"):
             src = (REPO / "ufa" / "adapters" / g / "adapter.py").read_text(encoding="utf-8")
-            self.assertNotIn("adapter_fixes", src, g)
+            self.assertIn('_FIX_GROUPS = frozenset({"contract_1_4"})', src, g)
+            self.assertIn("self._fix = enabled_groups(config) & _FIX_GROUPS", src, g)
 
     def test_init_has_empty_groups(self):
         for g in ("fps2_unfa", "godot_small_fps", "openfire", "phantom_overload", "vortex_arena",

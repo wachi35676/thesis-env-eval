@@ -30,6 +30,8 @@ from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, make_event, wrap_deg, STEP_S
 
+from ufa.adapters.claude_of_duty import c14 as _c14
+
 HERE = Path(__file__).resolve().parent
 HOOK_DIR = HERE / "hook"
 PORT_BLOCK = (40280, 40300)
@@ -111,6 +113,8 @@ class ClaudeOfDutyAdapter(Adapter):
         obs = self._to_canonical(st)
         obs["events"].insert(0, make_event("round_start", 0, detail={"seed": int(seed), "enemies": self._made}))
         obs["extra"]["boot_ms"] = r.get("boot_ms")
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(st, obs)
         self._last = obs
         return obs
 
@@ -122,6 +126,8 @@ class ClaudeOfDutyAdapter(Adapter):
             return obs, []
         st = self._call({"cmd": "step", "action": action.to_dict()}, timeout=120.0)["state"]
         obs = self._to_canonical(st)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(st, obs)
         self._last = obs
         return obs, obs["events"]
 
@@ -165,7 +171,8 @@ class ClaudeOfDutyAdapter(Adapter):
                    "in the shipped world reacts to it. Each reset reloads the page. Events come from the "
                    "game's own event bus; the kill event's self attribution is derived from the last "
                    "damage source on that soldier (player rounds carry no source)."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def screenshot(self, path: str | os.PathLike[str]) -> bool:
         if self._ch is None:

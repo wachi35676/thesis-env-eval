@@ -38,6 +38,7 @@ from ufa.base import Adapter, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import Action, PITCH_DEG, TURN_DEG, make_event, wrap_deg, EVENT_TYPES
 
 from ufa.adapters.ironsight.hook import apply_hook
+from ufa.adapters.ironsight import c14 as _c14
 
 PORT_BLOCK = (40620, 40639)
 EDGE_CANDIDATES = [
@@ -341,7 +342,10 @@ class IronsightAdapter(Adapter):
             self._wait_ready()
         raw = json.loads(cdp.eval(f"JSON.stringify(__ufa.reset({int(seed) & 0x7FFFFFFF}))", timeout=120))
         self._steps = 0
-        return self._to_canonical(raw)
+        obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
+        return obs
 
     def step(self, action: Action) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         cdp = self._need()
@@ -363,6 +367,8 @@ class IronsightAdapter(Adapter):
         ms = int(self.config.get("max_steps") or 0)
         if ms and self._steps >= ms and not obs["episode"]["done"]:
             obs["episode"] = {"done": True, "reason": "time_limit"}
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         return obs, obs["events"]
 
     def close(self) -> None:
@@ -409,7 +415,8 @@ class IronsightAdapter(Adapter):
             notes=("Conquest on Harbour Reach with bots on both teams. No weapon switch exists "
                    "for the player in the shipped game. Episode ends on match end or max_steps; "
                    "the player respawns 5 s after death. Runs headless in Edge."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _need(self) -> _CDP:
