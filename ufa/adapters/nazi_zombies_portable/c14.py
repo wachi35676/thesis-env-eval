@@ -34,12 +34,14 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
   game over is the loss. Any other map is "unknown". ``map_restarted``, an inactive server and
   ``max_steps`` are ends the game does not declare as lost or won: "unknown".
 
-  BUILD CAVEAT. The ``progs.dat`` and ``nzp_warehouse.bsp`` read above are the pristine copy under
-  ``D:/fps-slr/games/N0305-nzp/game/nzp`` (``version.txt`` 2.0.0-indev+20261028135634, a nightly),
-  not the progs built from QuakeC 6ed6305 that the run tree uses (ADAPTER.md), which was not read.
-  The bridge sends no game mode, so the classic mode assumption rests on the run tree config as
-  ADAPTER.md reports it. If a reviewer finds that the run build differs on these points, empty
-  ``NO_ENDING_MAPS`` and every end becomes "unknown".
+  RUN TREE CONFIRMED (auditor note, docs/fps-expansion/coach-v3/relay/C14-AUDITOR-NOTE-2026-11-17.md
+  item 1, BLIND SAFE, written by the non blind auditor who read the progs the run tree actually loads
+  and its source): on ``nzp_warehouse`` in the launched default mode the solo player going down
+  without the revive perk is the game's own game over, which ends the game and moves to the map
+  rotation, so it reads "lost"; the map has no game ending win, so there is never "won". Every other
+  end (the step cap, our own stop) stays "unknown". (The auditor's wording "does not belong in
+  NO_ENDING_MAPS" refers to the empty list of the previous commit; the constant is renamed
+  GAMEOVER_IS_LOSS_MAPS below to say what it means.)
 
 Not filled, and why:
 
@@ -65,11 +67,11 @@ from ufa.adapter_fixes import fix_on
 from ufa.contract_1_4 import mark_caps_1_4
 
 GROUP = "contract_1_4"
-#: maps whose shipped BSP holds no func_ending entity (game/nzp/maps), so the game over is the loss
-#: EMPTY by the orchestrator ruling of 2026-11-17: the evidence must come from the progs in the RUN
-#: tree, which a blind worker may not read. Until a non blind reader confirms it, every end is
-#: "unknown". The candidate, from the pristine nightly, is {"nzp_warehouse"}.
-NO_ENDING_MAPS: frozenset[str] = frozenset()
+#: Maps on which the game's own game over, in the launched default mode, is the loss (no game ending
+#: win exists there): confirmed for the run tree by the auditor's note of 2026-11-17, item 1.
+GAMEOVER_IS_LOSS_MAPS: frozenset[str] = frozenset({"nzp_warehouse"})
+#: The old name, kept so a reader of earlier commits finds it.
+NO_ENDING_MAPS = GAMEOVER_IS_LOSS_MAPS
 
 CLAIMS = {
     "extra.objective": ("round row: count from the QuakeC global rounds, with Total_Zombies, Current_Zombies, "
@@ -117,7 +119,7 @@ def post_obs(raw: Mapping[str, Any], obs: dict[str, Any]) -> dict[str, Any]:
     ep = obs["episode"]
     if not ep.get("done"):
         ep["outcome"] = None
-    elif ep.get("reason") == "gameover" and raw.get("gameover") and raw.get("map") in NO_ENDING_MAPS:
+    elif ep.get("reason") == "gameover" and raw.get("gameover") and raw.get("map") in GAMEOVER_IS_LOSS_MAPS:
         ep["outcome"] = "lost"
     else:
         ep["outcome"] = "unknown"

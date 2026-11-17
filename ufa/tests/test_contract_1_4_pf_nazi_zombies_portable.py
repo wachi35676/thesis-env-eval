@@ -98,7 +98,7 @@ def run_nzp(mod, groups, end: str = "gameover"):
 
 
 class NazizombiesPortableDiff(unittest.TestCase):
-    ENDS = {"gameover": "unknown",   # NO_ENDING_MAPS empty until the run tree progs are checked
+    ENDS = {"gameover": "lost",      # auditor note 2026-11-17 item 1: the solo game over on nzp_warehouse
             "gameover_other_map": "unknown", "restart": "unknown",
             "inactive": "unknown", "cap": "unknown"}
 
