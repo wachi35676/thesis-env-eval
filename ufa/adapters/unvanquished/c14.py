@@ -52,7 +52,9 @@ def post_obs(st: Mapping[str, Any], obs: dict[str, Any], teams: Mapping[int, str
     ep = obs["episode"]
     if not ep.get("done"):
         ep["outcome"] = None
-    elif st.get("intermission"):
+    elif ep.get("reason") == "intermission" and st.get("intermission"):
+        # the game's own end only: an end the adapter supplies (max_steps) reads unknown even
+        # when it falls during the intermission (ruling 5)
         winner = teams.get(st.get("lastwin"))
         mine = obs["extra"].get("team")
         if winner is None or mine is None:

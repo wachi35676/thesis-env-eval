@@ -21,6 +21,7 @@ made from it (or, with config ``tree``, from that private tree, which bug tools 
 """
 from __future__ import annotations
 
+import hashlib
 import shutil
 from pathlib import Path
 from typing import Any, Mapping
@@ -54,31 +55,80 @@ def _sync(src: Path, dst: Path) -> None:
         dst.write_bytes(src.read_bytes())
 
 
-def prepare(game_dir: Path, hook_script: str, config: Mapping[str, Any], shared_game: Path) -> tuple[Path, str]:
-    """The game folder and the ``-s`` script for a group-on launch. A private ``tree`` gets the c14
-    hook added in place. The default launch runs from ``C14_ROOT/game``, a copy of the shared
-    working copy, so the shared copy never gains a file."""
+C14_FILES = (C14_HOOK.name, C14_HOOK_OBSX.name)
+
+
+def tree_digest(root: Path, skip: tuple[str, ...] = ()) -> dict[str, Any]:
+    """sha256 over the sorted relative paths and contents of every file under ``root`` (the c14 hook
+    files named in ``skip`` left out), and the file count."""
+    h = hashlib.sha256()
+    n = 0
+    for f in sorted(x for x in Path(root).rglob("*") if x.is_file()):
+        rel = f.relative_to(root).as_posix()
+        if rel in skip:
+            continue
+        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(f.read_bytes()).digest())
+        n += 1
+    return {"sha256": h.hexdigest(), "files": n}
+
+
+def prepare(adapter: Any, game_dir: Path, hook_script: str, shared_game: Path) -> tuple[Path, str]:
+    """The game folder and the ``-s`` script for a group-on launch.
+
+    * Default launch (``game_dir`` is the shared working copy): run from the private copy
+      ``C14_ROOT/game``. At EVERY launch the private copy (c14 hook files left out) is hashed against
+      the shared copy. When they differ the private copy is deleted and copied again, and the launch is
+      refused if they still differ. Both hashes (and whether a recopy happened) are recorded in
+      ``adapter._c14_copy`` and published in ``capabilities()["contract_1_4"]["private_copy"]``.
+    * Config ``tree`` (a private game copy of the caller): the c14 hook is added in place, but a tree
+      inside the shared work folder (``hook.apply.WORK``: the hook-only copy and the bug tools' copies
+      that other jobs hash or play from) is REFUSED, so no such tree ever gains a file.
+    """
+    config = getattr(adapter, "config", {}) or {}
     obsx = bool(config.get("obsx"))
-    if Path(game_dir).resolve() == Path(shared_game).resolve():
+    shared_game = Path(shared_game)
+    gd = Path(game_dir)
+    rec: dict[str, Any] = {"shared": str(shared_game)}
+    if gd.resolve() == shared_game.resolve():
         private = C14_ROOT / "game"
-        if not (private / "project.godot").exists():
-            shutil.copytree(shared_game, private, dirs_exist_ok=True)
-        for f in ("ufa_hook.gd", "ufa_hook_obsx.gd"):
-            if (Path(shared_game) / f).exists():
-                _sync(Path(shared_game) / f, private / f)
-        rob = Path("Scripts") / "Robot.gd"
-        _sync(Path(shared_game) / rob, private / rob)
-        game_dir = private
-    if obsx:
-        _sync(C14_HOOK_OBSX, Path(game_dir) / C14_HOOK_OBSX.name)
-        return Path(game_dir), "res://" + C14_HOOK_OBSX.name
-    _sync(C14_HOOK, Path(game_dir) / C14_HOOK.name)
-    return Path(game_dir), "res://" + C14_HOOK.name
+        want = tree_digest(shared_game)
+        have = tree_digest(private, C14_FILES) if (private / "project.godot").exists() else None
+        rec.update(shared_digest=want, private_digest_before=have, recopied=False)
+        if have != want:
+            if private.exists():
+                shutil.rmtree(private)
+            private.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(shared_game, private)
+            rec["recopied"] = True
+            have = tree_digest(private, C14_FILES)
+            if have != want:
+                raise RuntimeError(f"contract_1_4: private copy {private} still differs from the shared copy")
+        rec.update(private=str(private), private_digest=have)
+        gd = private
+    else:
+        work = shared_game.parent.resolve()
+        try:
+            gd.resolve().relative_to(work)
+            inside = True
+        except ValueError:
+            inside = False
+        if inside:
+            raise ValueError(f"contract_1_4: config tree {gd} lies inside the shared work folder {work}; "
+                             "the c14 hook would add a file to a tree other jobs use. Copy it elsewhere.")
+        rec.update(tree=str(gd), in_place=True)
+    hook = C14_HOOK_OBSX if obsx else C14_HOOK
+    _sync(hook, gd / hook.name)
+    rec["hook"] = hook.name
+    rec["hook_sha256"] = hashlib.sha256(hook.read_bytes()).hexdigest()
+    adapter._c14_copy = rec
+    return gd, "res://" + hook.name
 
 
-def caps(c: dict[str, Any]) -> dict[str, Any]:
-    return mark_caps_1_4(c, claims=CLAIMS, zoom=False, drop=False,
-                         notes="Godot Small FPS: move_state and outcome only. No zoom (fov fixed at 75), no drop.")
+def caps(c: dict[str, Any], adapter: Any = None) -> dict[str, Any]:
+    c = mark_caps_1_4(c, claims=CLAIMS, zoom=False, drop=False,
+                      notes="Godot Small FPS: move_state and outcome only. No zoom (fov fixed at 75), no drop.")
+    c["contract_1_4"]["private_copy"] = getattr(adapter, "_c14_copy", None)
+    return c
 
 
 def post_obs(raw: Mapping[str, Any], obs: dict[str, Any]) -> dict[str, Any]:

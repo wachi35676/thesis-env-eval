@@ -109,12 +109,24 @@ class Validation(unittest.TestCase):
         self.assertNotEqual(validate_obs_1_4(o, _caps14(), {7}), [])
 
     def test_unclaimed_keys_not_required(self):
-        caps = _caps14(claims=("extra.move_state",))
+        caps = _caps14(claims=("extra.move_state", "extra.items.dropped_by", "events.pickup.via_buy",
+                               "episode.outcome"))
         o = _obs14()
         for k in ("zone", "objective", "streak"):
             o["extra"].pop(k)
-        o["extra"]["zone"] = "an adapter's own meaning"   # unclaimed: a 1.3 name clash is allowed
         self.assertEqual(validate_obs_1_4(o, caps, {7}), [])
+
+    def test_unclaimed_1_4_key_in_a_1_4_record_is_a_problem(self):
+        # review P2: an unclaimed 1.4 key would pass stripping into the policy's 1.3 observation
+        caps = _caps14(claims=("extra.move_state",))
+        o = _obs14()
+        p = validate_obs_1_4(o, caps, {7})
+        for k in ("extra.zone", "extra.objective", "extra.streak", "episode.outcome", "dropped_by"):
+            self.assertTrue(any(k in x for x in p), k)
+        o13 = _obs14()
+        o13["extra"]["zone"] = "an adapter's own meaning"      # a 1.3 record: its own name, no problem
+        o13["episode"].pop("outcome")
+        self.assertEqual([x for x in validate_obs(o13) if "zone" in x], [])
 
     def test_episode_validator_tracks_outcome_step(self):
         v = EpisodeValidator14(_caps14())
@@ -565,3 +577,130 @@ class SandstormPageScriptOffline(unittest.TestCase):
         r = subprocess.run([node, str(js)], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("ALL_OK", r.stdout)
+
+
+class ReviewFixes(unittest.TestCase):
+    """Fixes of the blind review of a986b0b8 (no game)."""
+
+    def test_c14_adapter_validates_every_observation(self):
+        inner = _FakeAdapter(_caps14(zoom=True))
+        bad = _add14(_stream13(1)[0])
+        bad["extra"]["move_state"]["on_ground"] = "yes"
+        inner.reset = lambda seed: bad
+        with self.assertRaises(Exception) as cm:
+            C14Adapter(inner).reset(1)
+        self.assertIn("move_state", str(cm.exception))
+        sh = C14Adapter(inner, strict=False)
+        sh.reset(1)
+        self.assertTrue(sh.validator.problems)
+        sh13 = C14Adapter(_FakeAdapter(_caps13()))                 # a 1.3 record is not validated as 1.4
+        sh13.reset(1)
+        self.assertIsNone(sh13.validator)
+
+    def test_unvanquished_adapter_end_during_intermission_is_unknown(self):
+        from ufa.adapters.unvanquished import c14
+        from ufa.adapters.unvanquished.adapter import TEAMS
+        o = empty_obs()
+        o["extra"]["team"] = "humans"
+        o["episode"] = {"done": True, "reason": "max_steps"}
+        c14.post_obs({"agent": {"spawned": 1, "ground": 1}, "intermission": 1, "lastwin": 2}, o, TEAMS)
+        self.assertEqual(o["episode"]["outcome"], "unknown")
+
+    def test_sandstorm_buy_carries_its_step_tick(self):
+        from ufa.adapters.sandstorm_cla_go import c14
+
+        class A:
+            pass
+        a = A()
+        c14.reset_state(a)
+        o = empty_obs()
+        o["tick"] = 96
+        o["extra"]["team"] = "CT"
+        c14.post_obs(a, {"c14": {"buys": [{"item": "kevlar", "price": 650}], "regions": []}}, o)
+        buys = [e for e in o["events"] if e["detail"].get("via") == "buy"]
+        self.assertEqual([e["tick"] for e in buys], [96])
+
+    def test_godot_private_copy_hashed_recopied_and_tree_refused(self):
+        import tempfile
+        from ufa.adapters.godot_small_fps import c14
+
+        class A:
+            config: dict = {}
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            shared = td / "work" / "game"
+            (shared / "Scripts").mkdir(parents=True)
+            (shared / "project.godot").write_text("p")
+            (shared / "Scripts" / "Robot.gd").write_text("r1")
+            old_root = c14.C14_ROOT
+            c14.C14_ROOT = td / "work-c14"
+            try:
+                a = A()
+                gd, script = c14.prepare(a, shared, "res://ufa_hook.gd", shared)
+                self.assertEqual(script, "res://ufa_hook_c14.gd")
+                r = a._c14_copy
+                self.assertTrue(r["recopied"])
+                self.assertEqual(r["shared_digest"], r["private_digest"])
+                self.assertTrue((gd / "ufa_hook_c14.gd").exists())
+                self.assertFalse((shared / "ufa_hook_c14.gd").exists())       # the shared copy gains nothing
+                c14.prepare(a, shared, "res://ufa_hook.gd", shared)
+                self.assertFalse(a._c14_copy["recopied"])                    # equal: no recopy
+                (shared / "Scripts" / "Robot.gd").write_text("r2")             # the shared copy moved on
+                (gd / "stray.txt").write_text("x")                              # and the private one drifted
+                c14.prepare(a, shared, "res://ufa_hook.gd", shared)
+                r = a._c14_copy
+                self.assertTrue(r["recopied"])
+                self.assertNotEqual(r["private_digest_before"], r["shared_digest"])
+                self.assertEqual(r["private_digest"], r["shared_digest"])
+                self.assertFalse((gd / "stray.txt").exists())
+                inside = td / "work" / "bugs" / "copy1"
+                inside.mkdir(parents=True)
+                with self.assertRaises(ValueError):
+                    c14.prepare(a, inside, "res://ufa_hook.gd", shared)
+                outside = td / "elsewhere"
+                outside.mkdir()
+                gd2, _ = c14.prepare(a, outside, "res://ufa_hook.gd", shared)
+                self.assertEqual(gd2, outside)
+                self.assertTrue((outside / "ufa_hook_c14.gd").exists())
+            finally:
+                c14.C14_ROOT = old_root
+
+
+class PilotCompare(unittest.TestCase):
+    """The batch's seven checks on synthetic run records (no game)."""
+
+    def test_checks(self):
+        import tempfile
+        from ufa import c14_pilot as P
+        h = ["a", "b", "c"]
+        recs: dict[str, dict] = {}
+        for g, b in P.BASEG.items():
+            for grp in ("off", b):
+                for suf in ("base", "off", "on"):
+                    groups = ["contract_1_4"] if suf == "on" else []
+                    recs[f"{g}_noop_{grp}_{suf}"] = {"obs_hashes": h, "groups": groups, "shared_unchanged": True}
+        for k, r in recs.items():
+            g = k.split("_")[0]
+            if "contract_1_4" in r["groups"]:
+                r.update(validator_problem_count=0, caps_problems_1_4=[], claims=sorted(P.EXPECTED_CLAIMS[g]),
+                         caps={"actions_1_4": P.DECLARES[g], "contract_1_4": {"private_copy": {
+                             "private_digest": 1, "shared_digest": 1, "recopied": False}}},
+                         done=True, outcome={"last_episode": {"done": True, "reason": "max_steps", "outcome": "unknown"}})
+        for g in ("gsf", "unv"):
+            recs[f"{g}_press_{P.BASEG[g]}_on"] = dict(recs[f"{g}_noop_{P.BASEG[g]}_on"], zeroed_counts={"zoom": 5, "drop": 7})
+        recs["ssc_press_def_on"] = dict(recs["ssc_noop_def_on"], examples={"buy_event_step": {"step": 3}})
+        recs["ssc_round_def_on"] = dict(recs["ssc_noop_def_on"], outcome={"last_episode": {"reason": "victory", "outcome": "won"}})
+        recs["ssc_fov_def_on"] = dict(recs["ssc_noop_def_on"], fov_check={"ok": True}, fov_trace=[
+            {"weapon": "awp", "zoom": 1, "drop": 0, "events": []}, {"weapon": "knife", "zoom": 1, "drop": 0, "events": []},
+            {"weapon": "awp", "zoom": 0, "drop": 1, "events": []}, {"weapon": "usp", "zoom": 0, "drop": 0, "events": []}])
+        with tempfile.TemporaryDirectory() as td:
+            for k, r in recs.items():
+                Path(td, k + ".json").write_text(json.dumps(r))
+            res = P.compare(Path(td))
+            self.assertEqual(res["verdicts"]["FAIL"], 0, [c for c in res["checks"] if c["verdict"] != "PASS"])
+            self.assertEqual(res["verdicts"]["MISSING"], 0)
+            self.assertEqual({c["check"] for c in res["checks"]}, set(range(1, 8)))
+            bad = dict(recs["gsf_noop_off_on"], obs_hashes=["a", "x", "c"])
+            Path(td, "gsf_noop_off_on.json").write_text(json.dumps(bad))
+            res = P.compare(Path(td))
+            self.assertTrue(any(c["verdict"] == "FAIL" and c["check"] == 2 for c in res["checks"]))

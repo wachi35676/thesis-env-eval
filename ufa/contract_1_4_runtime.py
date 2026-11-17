@@ -19,8 +19,12 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from .contract import Action
-from .contract_1_4 import (CONTRACT_VERSION_1_4, NEW_ACTION_FIELDS, Action14, as_action_1_4,
-                           strip_1_4)
+from .contract_1_4 import (CONTRACT_VERSION_1_4, NEW_ACTION_FIELDS, Action14, EpisodeValidator14,
+                           as_action_1_4, strip_1_4)
+
+
+class C14ValidationError(ValueError):
+    """A 1.4 observation failed ``EpisodeValidator14`` (raised by a strict ``C14Adapter``)."""
 
 
 def innermost(adapter: Any) -> Any:
@@ -52,8 +56,12 @@ def take_buttons(adapter: Any) -> dict[str, int]:
 class C14Adapter:
     """Wraps an adapter for a contract 1.4 caller. See the module note."""
 
-    def __init__(self, adapter: Any) -> None:
+    def __init__(self, adapter: Any, *, strict: bool = True) -> None:
         self.wrapped = adapter
+        #: Every observation of a 1.4 record is validated (mandatory). Strict raises on the first
+        #: problem; non strict keeps them in ``validator.problems``.
+        self.strict = bool(strict)
+        self.validator: EpisodeValidator14 | None = None
         self._pending: dict[str, int] | None = None
         self.last_full: dict[str, Any] | None = None
         self.last_zeroed: list[str] = []
@@ -93,7 +101,17 @@ class C14Adapter:
         self._pending = None
         obs = self.wrapped.reset(seed)
         self.last_full = obs
-        return strip_1_4(obs, self.capabilities())
+        caps = self.capabilities()
+        self.validator = EpisodeValidator14(caps) if caps.get("contract") == CONTRACT_VERSION_1_4 else None
+        self._check(obs)
+        return strip_1_4(obs, caps)
+
+    def _check(self, obs: Any) -> None:
+        if self.validator is None:
+            return
+        p = self.validator(obs)
+        if p and self.strict:
+            raise C14ValidationError(f"contract 1.4 observation {self.validator.steps - 1}: " + "; ".join(p[:5]))
 
     def step(self, action: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         if isinstance(action, Action14):
@@ -121,5 +139,8 @@ class C14Adapter:
             if any(sup.values()):
                 target.c14_buttons = None
         self.last_full = obs
+        if self.validator is None and caps.get("contract") == CONTRACT_VERSION_1_4:
+            self.validator = EpisodeValidator14(caps)
+        self._check(obs)
         s = strip_1_4(obs, caps)
         return s, s.get("events", [])

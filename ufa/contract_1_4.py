@@ -461,6 +461,30 @@ def validate_dropped_by(obs: Any, seen_ids: set[Any] | None = None) -> list[str]
     return p
 
 
+def unclaimed_1_4(obs: Any, caps: Mapping[str, Any] | None) -> list[str]:
+    """For a 1.4 record: a 1.4 key present in the observation but NOT claimed would pass stripping
+    into the 1.3 observation the policy and coach see. Each one is a problem."""
+    if not caps or caps.get("contract") != CONTRACT_VERSION_1_4 or not isinstance(obs, dict):
+        return []
+    claims = set(claimed_1_4(caps))
+    p: list[str] = []
+    ex = obs.get("extra") if isinstance(obs.get("extra"), dict) else {}
+    for k in EXTRA_KEYS_1_4:
+        if k in ex and "extra." + k not in claims:
+            p.append(f"extra.{k} is present but not claimed, so stripping would leave it in the 1.3 observation")
+    ep = obs.get("episode")
+    if isinstance(ep, dict) and "outcome" in ep and "episode.outcome" not in claims:
+        p.append("episode.outcome is present but not claimed")
+    if "extra.items.dropped_by" not in claims and isinstance(ex.get("items"), list) and any(
+            isinstance(r, dict) and "dropped_by" in r for r in ex["items"]):
+        p.append("extra.items[*].dropped_by is present but not claimed")
+    for i, e in enumerate(obs.get("events") or []):
+        d = e.get("detail") if isinstance(e, dict) else None
+        if isinstance(d, dict) and d.get("via") == "buy" and "c14" not in d and "events.pickup.via_buy" not in claims:
+            p.append(f"events[{i}] is a buy pickup but via_buy is not claimed and the event is not marked")
+    return p
+
+
 def validate_obs_1_4(obs: Any, caps: Mapping[str, Any] | None,
                      seen_ids: set[Any] | None = None) -> list[str]:
     """Full 1.4 check of one observation: the 1.3 schema (with the 1.3 extra keys the adapter
@@ -468,6 +492,7 @@ def validate_obs_1_4(obs: Any, caps: Mapping[str, Any] | None,
     from .contract import declared_extra_keys
     p = validate_obs(strip_1_4(obs, caps), declared_extra_keys(caps))
     claims = claimed_1_4(caps)
+    p.extend(unclaimed_1_4(obs, caps))
     ex_keys = [c[len("extra."):] for c in claims if c[len("extra."):] in EXTRA_KEYS_1_4]
     p.extend(validate_extra_1_4(obs, ex_keys, require=True))
     p.extend(validate_buy_events(obs))       # any buy event must be well formed, claimed or not

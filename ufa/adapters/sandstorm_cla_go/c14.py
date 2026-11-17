@@ -145,7 +145,8 @@ def post_obs(adapter: Any, raw: Mapping[str, Any], obs: dict[str, Any]) -> dict[
         if e["type"] == "round_end" and isinstance(e.get("detail"), dict):
             st["winner"] = e["detail"].get("winner")
     for bb in c.get("buys") or []:
-        obs["events"].append(new_event("pickup", st["last_tick"], source="self", target=None, amount=None,
+        # the purchase is made inside this step (before its frames), so it carries this step's tick
+        obs["events"].append(new_event("pickup", obs["tick"], source="self", target=None, amount=None,
                                        detail={"via": "buy", "item": bb.get("item"), "price": bb.get("price")}))
     ep = obs["episode"]
     if not ep.get("done"):

@@ -106,7 +106,7 @@ class GodotSmallFpsAdapter(Adapter):
             _sync_file(OBSX_SRC, game_dir / "ufa_hook_obsx.gd")
             hook_script = "res://ufa_hook_obsx.gd"
         if _c14.on(self):          # fix group contract_1_4 (off by default): private copy, c14 hook
-            game_dir, hook_script = _c14.prepare(game_dir, hook_script, self.config, hook_apply.GAME)
+            game_dir, hook_script = _c14.prepare(self, game_dir, hook_script, hook_apply.GAME)
         self._game_dir = game_dir
         port = find_free_port(*PORT_BLOCK)
         LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -231,7 +231,7 @@ class GodotSmallFpsAdapter(Adapter):
         if fix_on(self._fix, "items"):
             caps["obs"]["extra.items"] = "authoritative"   # hook healthpacks (TheMap/Props/HealthPacks)
         caps = mark_caps(caps, self._fix)
-        return _c14.caps(caps) if _c14.on(self) else caps
+        return _c14.caps(caps, self) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:

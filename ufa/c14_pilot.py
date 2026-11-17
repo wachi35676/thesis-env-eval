@@ -79,6 +79,25 @@ def shared_hashes(game: str) -> dict[str, Any]:
     return out
 
 
+BASE_COMMIT = "38218335"
+
+
+def load_base_adapter_class(game: str) -> type:
+    """The adapter class exactly as it stands at the branch's base commit (``git show``), for the live
+    old-against-new comparison with the group off. Only adapter.py is taken from the base; every other
+    module it imports is unchanged on this branch (the pin test proves it)."""
+    import subprocess
+    import types
+    repo = Path(__file__).resolve().parents[1]
+    src = subprocess.run(["git", "show", f"{BASE_COMMIT}:ufa/adapters/{game}/adapter.py"], cwd=repo,
+                         capture_output=True, check=True).stdout.decode("utf-8")
+    mod = types.ModuleType(f"_base_{game}_adapter")
+    mod.__file__ = str(repo / "ufa" / "adapters" / game / "adapter.py")
+    sys.modules[mod.__name__] = mod
+    exec(compile(src, mod.__file__, "exec"), mod.__dict__)
+    return mod.ADAPTER_CLASS
+
+
 def run(args: argparse.Namespace) -> dict[str, Any]:
     from .coach.coach import RandomBody
     from .env import UfaEnv
@@ -95,7 +114,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         config.update({"mode": "range"})
     if args.extra_config:
         config.update(json.loads(args.extra_config))
-    cls = load_adapter_class(args.game)
+    cls = load_base_adapter_class(args.game) if args.base else load_adapter_class(args.game)
     adapter = cls()
     inner = adapter
     if args.layer:
@@ -104,6 +123,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     rec: dict[str, Any] = {"ufa_contract": CONTRACT_VERSION, "ufa_contract_ext": CONTRACT_VERSION_1_4,
                            "game": args.game, "mode": args.mode, "groups": groups, "seed": args.seed,
                            "steps_cap": args.steps, "layer": bool(args.layer), "config": config,
+                           "adapter_source": f"{BASE_COMMIT}:adapter.py" if args.base else "branch",
                            "pid": os.getpid(), "started": time.strftime("%Y-%m-%d %H:%M:%S"),
                            "shared_before": shared_hashes(args.game)}
     use14 = args.c14
@@ -245,34 +265,99 @@ def fov_script(env: Any, inner: Any):
     return step
 
 
-#: The pairs the batch must make equal (stripped stream hashes), and the press runs whose stripped
-#: stream must equal a noop run because the game declares neither zoom nor drop (recorded no-op).
-EQUAL_PAIRS = [("gsf_noop_off_off", "gsf_noop_off_on"), ("gsf_noop_def_off", "gsf_noop_def_on"),
-               ("gsf_noop_def_off", "gsf_press_def_on"),
-               ("unv_noop_off_off", "unv_noop_off_on"), ("unv_noop_dse_off", "unv_noop_dse_on"),
-               ("unv_noop_dse_off", "unv_press_dse_on"),
-               ("ssc_noop_off_off", "ssc_noop_off_on"), ("ssc_noop_def_off", "ssc_noop_def_on")]
+#: The seven checks the pilot must show, each printed PASS or FAIL (or MISSING when a run is absent):
+#: 1 the branch adapter with the group off plays exactly as the base commit's adapter; 2 group on,
+#: stripped, equals group off; 3 undeclared zoom and drop change nothing and are counted; 4 every
+#: group-on observation validates, with the expected claims and actions; 5 no shared hook-only copy
+#: changes (and godot's private copy equals the shared one); 6 sandstorm zoom narrows the live fov,
+#: the knife does no heavy attack, drop drops the AWP; 7 the outcome is set at every end (unknown at
+#: the adapter's cap, won or lost at the game's own end) and the sandstorm purchase is a buy pickup.
+GAMES = {"gsf": "godot_small_fps", "unv": "unvanquished", "ssc": "sandstorm_cla_go"}
+DECLARES = {"gsf": {"zoom": False, "drop": False}, "unv": {"zoom": False, "drop": False},
+            "ssc": {"zoom": True, "drop": True}}
+EXPECTED_CLAIMS = {
+    "gsf": {"extra.move_state", "episode.outcome"},
+    "unv": {"extra.move_state", "episode.outcome"},
+    "ssc": {"extra.zone", "extra.move_state", "extra.objective", "events.pickup.via_buy", "episode.outcome"},
+}
+BASEG = {"gsf": "def", "unv": "dse", "ssc": "def"}
+
+
+def _eq(recs: dict[str, Any], a: str, b: str) -> tuple[str, str]:
+    if a not in recs or b not in recs:
+        return "MISSING", f"{a} or {b} absent"
+    ha, hb = recs[a]["obs_hashes"], recs[b]["obs_hashes"]
+    first = next((i for i, (x, y) in enumerate(zip(ha, hb)) if x != y), None)
+    ok = ha == hb and len(ha) > 1
+    return ("PASS" if ok else "FAIL"), f"{a} vs {b}: {len(ha)} and {len(hb)} hashes, first difference {first}"
 
 
 def compare(d: Path) -> dict[str, Any]:
-    """Read every run record in ``d`` and check the equal pairs, validation, shared copies and fov."""
-    recs = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in d.glob("*.json")}
-    out: dict[str, Any] = {"pairs": [], "runs": {}}
-    for a, b in EQUAL_PAIRS:
-        if a in recs and b in recs:
-            ha, hb = recs[a]["obs_hashes"], recs[b]["obs_hashes"]
-            first = next((i for i, (x, y) in enumerate(zip(ha, hb)) if x != y), None)
-            out["pairs"].append({"a": a, "b": b, "equal": ha == hb, "steps": [len(ha), len(hb)],
-                                 "first_difference": first})
-        else:
-            out["pairs"].append({"a": a, "b": b, "equal": None, "missing": [x for x in (a, b) if x not in recs]})
-    for k, r in recs.items():
-        out["runs"][k] = {"steps": r.get("steps"), "wall_s": r.get("wall_s"),
-                          "validator_problem_count": r.get("validator_problem_count"),
-                          "caps_problems_1_4": r.get("caps_problems_1_4"), "claims": r.get("claims"),
-                          "outcome": r.get("outcome"), "zeroed": r.get("zeroed_counts"),
-                          "shared_unchanged": r.get("shared_unchanged"), "fov_check": r.get("fov_check")}
-    return out
+    recs = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in d.glob("*.json") if p.stem != "compare"}
+    checks: list[dict[str, Any]] = []
+
+    def add(n: int, name: str, verdict: str, note: str) -> None:
+        checks.append({"check": n, "name": name, "verdict": verdict, "note": note})
+
+    for g in GAMES:
+        b = BASEG[g]
+        for grp in ("off", b):
+            v, n = _eq(recs, f"{g}_noop_{grp}_base", f"{g}_noop_{grp}_off")
+            add(1, f"{g} base adapter = branch adapter, group off ({grp})", v, n)
+        for grp in ("off", b):
+            v, n = _eq(recs, f"{g}_noop_{grp}_off", f"{g}_noop_{grp}_on")
+            add(2, f"{g} group on stripped = group off ({grp})", v, n)
+        if not any(DECLARES[g].values()):
+            v, n = _eq(recs, f"{g}_noop_{b}_off", f"{g}_press_{b}_on")
+            z = (recs.get(f"{g}_press_{b}_on") or {}).get("zeroed_counts") or {}
+            if v == "PASS" and not (z.get("zoom", 0) > 0 and z.get("drop", 0) > 0):
+                v = "FAIL"
+            add(3, f"{g} recorded no-op of undeclared zoom and drop", v, n + f", zeroed {z}")
+    on = {k: r for k, r in recs.items() if "contract_1_4" in r.get("groups", [])}
+    for k, r in sorted(on.items()):
+        g = k.split("_")[0]
+        ok = (r.get("validator_problem_count") == 0 and not r.get("caps_problems_1_4")
+              and set(r.get("claims") or []) == EXPECTED_CLAIMS[g]
+              and (r.get("caps") or {}).get("actions_1_4") == DECLARES[g])
+        add(4, f"{k} validation, capabilities and claims", "PASS" if ok else "FAIL",
+            f"problems {r.get('validator_problem_count')}, caps {r.get('caps_problems_1_4')}, claims {r.get('claims')}")
+    for k, r in sorted(recs.items()):
+        ok = r.get("shared_unchanged") is True
+        note = "shared copies unchanged" if ok else "shared copy changed"
+        if k.startswith("gsf") and "contract_1_4" in r.get("groups", []):
+            pc = ((r.get("caps") or {}).get("contract_1_4") or {}).get("private_copy") or {}
+            same = bool(pc) and pc.get("private_digest") == pc.get("shared_digest")
+            ok = ok and same
+            note += f", private copy equal {same}, recopied {pc.get('recopied')}"
+        add(5, f"{k} shared copies", "PASS" if ok else "FAIL", note)
+    f = recs.get("ssc_fov_def_on")
+    if f is None:
+        add(6, "ssc zoom fov, knife, drop", "MISSING", "ssc_fov_def_on absent")
+    else:
+        tr = f.get("fov_trace") or []
+        knife_melee = any(t["weapon"] == "knife" and t["zoom"] and any(e.endswith("/melee") for e in t["events"])
+                          for t in tr)
+        dropped = any(t["drop"] for t in tr) and bool(tr) and tr[-1]["weapon"] != "awp"
+        ok = bool((f.get("fov_check") or {}).get("ok")) and not knife_melee and dropped
+        add(6, "ssc zoom fov, knife, drop", "PASS" if ok else "FAIL",
+            f"fov {f.get('fov_check')}, knife heavy attack under zoom {knife_melee}, AWP dropped {dropped}")
+    for k, r in sorted(on.items()):
+        if not r.get("done"):
+            continue
+        o = (r.get("outcome") or {}).get("last_episode") or {}
+        ok = o.get("outcome") in ("won", "lost", "unknown")
+        if o.get("reason") in ("time_limit", "max_steps"):
+            ok = ok and o.get("outcome") == "unknown"
+        add(7, f"{k} outcome at the end", "PASS" if ok else "FAIL", f"episode {o}")
+    rr = recs.get("ssc_round_def_on")
+    o = ((rr or {}).get("outcome") or {}).get("last_episode") or {}
+    add(7, "ssc round run reaches the game's own winner", "MISSING" if rr is None else
+        ("PASS" if o.get("outcome") in ("won", "lost") else "FAIL"), f"episode {o}")
+    pr = recs.get("ssc_press_def_on")
+    ex = ((pr or {}).get("examples") or {}).get("buy_event_step")
+    add(7, "ssc buy pickup event", "MISSING" if pr is None else ("PASS" if ex else "FAIL"), str(ex)[:200])
+    return {"checks": checks, "verdicts": {v: sum(1 for c in checks if c["verdict"] == v)
+                                           for v in ("PASS", "FAIL", "MISSING")}}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -280,20 +365,25 @@ def main(argv: list[str] | None = None) -> int:
         argv = sys.argv[1:]
     if argv and argv[0] == "compare":
         res = compare(Path(argv[1]))
-        print(json.dumps(res, indent=1, default=str))
-        return 0 if all(p["equal"] for p in res["pairs"]) else 1
+        for c in res["checks"]:
+            print(f"{c['verdict']:7s} check {c['check']}  {c['name']}  ({c['note']})")
+        print("SUMMARY", json.dumps(res["verdicts"]))
+        return 0 if res["verdicts"]["FAIL"] == 0 and res["verdicts"]["MISSING"] == 0 else 1
     ap = argparse.ArgumentParser()
     ap.add_argument("game")
     ap.add_argument("--mode", choices=("noop", "press", "fov"), default="noop")
     ap.add_argument("--groups", choices=tuple(BASE_GROUPS), default="off")
     ap.add_argument("--c14", action="store_true")
     ap.add_argument("--layer", action="store_true")
+    ap.add_argument("--base", action="store_true", help="adapter.py from the base commit (group must be off)")
     ap.add_argument("--buy", action="store_true", help="sandstorm: opt in armour purchase (press runs)")
     ap.add_argument("--extra-config", default=None)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--steps", type=int, default=150)
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
+    if a.base and a.c14:
+        ap.error("--base runs the base commit's adapter, which has no contract_1_4 group")
     if a.mode in ("press", "fov") and not a.c14:
         ap.error("press and fov need --c14")
     if 200_000 <= a.seed < 1_000_000:
