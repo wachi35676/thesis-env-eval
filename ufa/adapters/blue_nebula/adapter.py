@@ -26,6 +26,7 @@ from ufa.base import Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_por
     make_capabilities, run_wsl, win_to_wsl_path
 from ufa.contract import (Action, PITCH_DEG, STEP_S, TURN_DEG, make_event, wrap_deg)
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa.adapters.blue_nebula import c14 as _c14
 
 PORT_BLOCK = (40220, 40239)
 XVFB_DISPLAY = 311
@@ -105,6 +106,8 @@ class BlueNebulaAdapter(Adapter):
                        "binary": BINARY, "home_dir": HOME_DIR, "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
         self._fix = enabled_groups(config)
+        if _c14.on(self):          # fix group contract_1_4 (off by default): fail closed before any start
+            _c14.check_launch(config, self.config)
         _memory_guard()
         lo, hi = PORT_BLOCK
         port = find_free_port(lo, hi)
@@ -128,6 +131,8 @@ class BlueNebulaAdapter(Adapter):
         bugs = _bugs_str(self.config.get("ufa_bugs"))
         if bugs:
             env["UFA_BUGS"] = bugs        # read once by the guarded game code; absent when nothing is armed
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.env(env)
         log = self.config.get("log_path")
         proc = self._procs.start(
             ["setarch", "x86_64", "-R", str(self.config["binary"]), f"-h{home}", "-df0", f"-dw{w}", f"-dh{h}", f"-x{init}"],
@@ -167,6 +172,8 @@ class BlueNebulaAdapter(Adapter):
         self._press_pending = False
         obs = self._to_canonical(raw)
         obs["events"].insert(0, make_event("round_start", 0, detail={"map": raw.get("map"), "seed": int(seed)}))
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs, self.config)
         self._last = obs
         return obs
 
@@ -188,6 +195,8 @@ class BlueNebulaAdapter(Adapter):
         if any(e.get("type") == "weapon_fired" for e in raw.get("events", [])):
             self._press_pending = False
         obs = self._to_canonical(raw)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs, self.config)
         self._last = obs
         return obs, obs["events"]
 
@@ -259,7 +268,8 @@ class BlueNebulaAdapter(Adapter):
                    "Hit zones are the game's geometric defaults, not animated model tags, because "
                    "rendering is skipped. look (contract 1.1) is applied as a rate over the step's 8 frames. "
                    "See ADAPTER.md sections 4, 6 and 8."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps, self.config) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ io
     def _send_text(self, line: str) -> None:
