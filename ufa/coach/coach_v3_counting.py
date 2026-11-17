@@ -33,6 +33,10 @@ an event detail or any text taken from the game. Reset by ``reset``.
                            that had no entry in its visit map before the step
     steps_by_rule          alive steps by the rule id in ``last_trace["rule"]``, one of the
                            coach's own rule ids (anything else would read "other")
+    own_hit_steps          alive steps whose observation carries at least one event of type
+                           damage_dealt, hit or kill with source "self", the same test the
+                           fighter's fire window uses for own hits (``own_hit``). Several
+                           such events on one step count once (revision R7-2)
 """
 from __future__ import annotations
 
@@ -46,12 +50,15 @@ from . import coach_v3 as V3
 from .coach_v2 import _xyz
 from .coach_v3 import GenericCoachV3, NavHint
 
-COUNTING_VERSION = "counting-coach-v3-r4"
+COUNTING_VERSION = "counting-coach-v3-r7-2"
 
 #: The keys of the common block, a closed list (R4-5).
 COMMON_KEYS: tuple[str, ...] = (
     "alive_steps", "dead_steps", "enemy_perceived_steps", "aim_offered_steps", "move_commanded_steps",
-    "still_steps", "own_hurts", "own_deaths", "new_cells", "steps_by_rule")
+    "still_steps", "own_hurts", "own_deaths", "new_cells", "steps_by_rule", "own_hit_steps")
+#: The event types that are an own hit when their source is "self" (R7-2). The fighter's
+#: fire window tests the same tuple and the same source word, and a test holds the two equal.
+OWN_HIT_TYPES: tuple[str, ...] = ("damage_dealt", "hit", "kill")
 #: The keys of ``CountingCoachV3.readings()``, a closed list.
 READINGS_KEYS: tuple[str, ...] = ("common",)
 #: The word for a rule id or reason that is not on the coach's own list.
@@ -87,6 +94,12 @@ def death_event(evs: Iterable[Mapping[str, Any]]) -> bool:
 
 def respawn_self(evs: Iterable[Mapping[str, Any]]) -> bool:
     return any(e.get("type") == "respawn" and e.get("target") == "self" for e in evs)
+
+
+def own_hit(evs: Iterable[Mapping[str, Any]]) -> bool:
+    """True when at least one event is an own hit: type in ``OWN_HIT_TYPES`` and source
+    exactly "self" (R7-2)."""
+    return any(e.get("type") in OWN_HIT_TYPES and e.get("source") == "self" for e in evs)
 
 
 def hurts(evs: Iterable[Mapping[str, Any]]) -> int:
@@ -154,6 +167,7 @@ class CommonCounter:
         c["still_steps"] += int(enemy and not moved)
         c["own_hurts"] += hurts(evs)
         c["new_cells"] += int(entered_new(coach, probe))
+        c["own_hit_steps"] += int(own_hit(evs))      # R7-2: once per step
         rule = (getattr(coach, "last_trace", None) or {}).get("rule")
         key = rule if rule in self.rules else OTHER
         c["steps_by_rule"][key] = c["steps_by_rule"].get(key, 0) + 1
@@ -240,4 +254,5 @@ class CountingCoachV3:
 
 __all__ = ["CountingCoachV3", "CommonCounter", "COMMON_KEYS", "READINGS_KEYS", "COUNTING_VERSION",
            "cell_probe", "entered_new", "obs_alive", "obs_events", "death_event", "respawn_self", "hurts",
+           "own_hit", "OWN_HIT_TYPES",
            "coach_fingerprint"]

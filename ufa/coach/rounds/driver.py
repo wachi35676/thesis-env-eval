@@ -2158,7 +2158,9 @@ class GameRun:
                     why = None
             if why:
                 raise Refused(why)
-        self.bodies = list(plan["bodies"])
+        # change B: a game may skip a body of the plan (the no hint copy runs in the hint games only)
+        skip = set((((plan.get("games") or {}).get(game)) or {}).get("skip_bodies") or ())
+        self.bodies = [b for b in plan["bodies"] if b["name"] not in skip]
         self.dir = out_dir(rnd, game, out_root)
         self.round_dir = out_dir(rnd, None, out_root)
         self.adapter_factory = adapter_factory
