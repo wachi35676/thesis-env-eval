@@ -667,7 +667,7 @@ class ReviewFixes(unittest.TestCase):
 
 
 class PilotCompare(unittest.TestCase):
-    """The batch's seven checks on synthetic run records (no game)."""
+    """The batch's checks (the reviewer's seven among them) on synthetic run records (no game)."""
 
     def test_checks(self):
         import tempfile
@@ -678,7 +678,9 @@ class PilotCompare(unittest.TestCase):
             for grp in ("off", b):
                 for suf in ("base", "off", "on"):
                     groups = ["contract_1_4"] if suf == "on" else []
-                    recs[f"{g}_noop_{grp}_{suf}"] = {"obs_hashes": h, "groups": groups, "shared_unchanged": True}
+                    recs[f"{g}_noop_{grp}_{suf}"] = {"obs_hashes": h, "groups": groups, "shared_unchanged": True,
+                                                     "steps": 2, "actions13_sha256": "A",
+                                                     "zoom_presses_total": 0, "c14_block_steps": 2}
         for k, r in recs.items():
             g = k.split("_")[0]
             if "contract_1_4" in r["groups"]:
@@ -690,16 +692,23 @@ class PilotCompare(unittest.TestCase):
             recs[f"{g}_press_{P.BASEG[g]}_on"] = dict(recs[f"{g}_noop_{P.BASEG[g]}_on"], zeroed_counts={"zoom": 5, "drop": 7})
         recs["ssc_press_def_on"] = dict(recs["ssc_noop_def_on"], examples={"buy_event_step": {"step": 3}})
         recs["ssc_round_def_on"] = dict(recs["ssc_noop_def_on"], outcome={"last_episode": {"reason": "victory", "outcome": "won"}})
-        recs["ssc_fov_def_on"] = dict(recs["ssc_noop_def_on"], fov_check={"ok": True}, fov_trace=[
-            {"weapon": "awp", "zoom": 1, "drop": 0, "events": []}, {"weapon": "knife", "zoom": 1, "drop": 0, "events": []},
-            {"weapon": "awp", "zoom": 0, "drop": 1, "events": []}, {"weapon": "usp", "zoom": 0, "drop": 0, "events": []}])
+        recs["ssc_press_def_on"]["zoom_presses_total"] = 9
+        z = {"scoped": 0}
+        recs["ssc_fov_def_on"] = dict(recs["ssc_noop_def_on"], fov_check={"ok": True}, steps=6, c14_block_steps=6,
+                                      fov_trace=[
+            {"weapon": "awp", "zoom": 0, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z},
+            {"weapon": "awp", "zoom": 1, "drop": 0, "events": [], "fov": 31.0, "c14_zoom": z},
+            {"weapon": "awp", "zoom": 0, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z},
+            {"weapon": "knife", "zoom": 1, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z},
+            {"weapon": "awp", "zoom": 0, "drop": 1, "events": [], "fov": 73.7, "c14_zoom": z},
+            {"weapon": "usp", "zoom": 0, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z}])
         with tempfile.TemporaryDirectory() as td:
             for k, r in recs.items():
                 Path(td, k + ".json").write_text(json.dumps(r))
             res = P.compare(Path(td))
             self.assertEqual(res["verdicts"]["FAIL"], 0, [c for c in res["checks"] if c["verdict"] != "PASS"])
             self.assertEqual(res["verdicts"]["MISSING"], 0)
-            self.assertEqual({c["check"] for c in res["checks"]}, set(range(1, 8)))
+            self.assertEqual({c["check"] for c in res["checks"]}, set(range(1, 11)))
             bad = dict(recs["gsf_noop_off_on"], obs_hashes=["a", "x", "c"])
             Path(td, "gsf_noop_off_on.json").write_text(json.dumps(bad))
             res = P.compare(Path(td))

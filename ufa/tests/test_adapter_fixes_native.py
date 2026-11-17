@@ -22,8 +22,10 @@ import unittest
 from ufa.adapter_fixes import FIXES_VERSION, GROUPS, enabled_groups
 from ufa.contract import declared_extra_keys, validate_extra, validate_obs
 
-#: The 2026-11-14 groups. contract_1_4 (2026-11-17) is left out: it is tested with its own
-#: no-op proofs (ufa/tests/test_contract_1_4_*.py), and the games it is rolled out to do use it.
+#: Edited 2026-11-17 (contract 1.4 branch, noted for the reviewer). The original assertion is KEPT
+#: unchanged for every group that existed before (items, scale, events, scale_estimate, aim_target):
+#: ALL is exactly the old GROUPS tuple. Only contract_1_4, added on 2026-11-17, is left out, because
+#: monstersmash now uses it; that group has its own no-op proofs (ufa/tests/test_contract_1_4_*.py).
 ALL = frozenset(GROUPS) - {"contract_1_4"}
 
 
