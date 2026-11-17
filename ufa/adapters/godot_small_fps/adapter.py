@@ -28,6 +28,7 @@ from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_po
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, validate_obs, wrap_deg
 
 from ufa.adapters.godot_small_fps.hook import apply as hook_apply
+from ufa.adapters.godot_small_fps import c14 as _c14
 
 GODOT_WIN = Path(r"D:\fps-slr\tools\godot\4.6.3\Godot_v4.6.3-stable_win64_console.exe")
 GODOT_LINUX = Path(r"D:\fps-slr\tools\godot\4.6.3-linux\Godot_v4.6.3-stable_linux.x86_64")
@@ -104,6 +105,8 @@ class GodotSmallFpsAdapter(Adapter):
         if self.config.get("obsx"):
             _sync_file(OBSX_SRC, game_dir / "ufa_hook_obsx.gd")
             hook_script = "res://ufa_hook_obsx.gd"
+        if _c14.on(self):          # fix group contract_1_4 (off by default): private copy, c14 hook
+            game_dir, hook_script = _c14.prepare(game_dir, hook_script, self.config, hook_apply.GAME)
         self._game_dir = game_dir
         port = find_free_port(*PORT_BLOCK)
         LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -227,7 +230,8 @@ class GodotSmallFpsAdapter(Adapter):
         caps["fire_release"] = True   # one ball per press edge (Player.gd is_action_just_pressed)
         if fix_on(self._fix, "items"):
             caps["obs"]["extra.items"] = "authoritative"   # hook healthpacks (TheMap/Props/HealthPacks)
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
@@ -344,6 +348,8 @@ class GodotSmallFpsAdapter(Adapter):
         if "ufa_x" in raw:
             # obsx (bug tools only): read-only game state from hook/ufa_hook_obsx.gd
             obs["extra"]["gsf"] = raw["ufa_x"]
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, obs)
         if self.config.get("debug_validate"):
             probs = validate_obs(obs)
             if probs:

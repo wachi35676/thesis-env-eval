@@ -22,6 +22,7 @@ import time
 from typing import Any, Mapping
 
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps, apply_scale_estimate
+from ufa.adapters.unvanquished import c14 as _c14
 from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_port,
                       make_capabilities, run_wsl)
 from ufa.contract import (Action, EV_DAMAGE_DEALT, EV_DAMAGE_TAKEN, EV_DEATH, EV_HIT,
@@ -391,7 +392,7 @@ class UnvanquishedAdapter(Adapter):
         ms = int(self.cfg.get("max_steps") or 0)
         if ms and self._tick >= ms * int(self.cfg["kticks"]):
             done, reason = True, "max_steps"
-        return {
+        obs = {
             "tick": self._tick,
             "game_time_s": round((int(st["time"]) - self._t0) / 1000.0, 4),
             "self": me, "actors": actors, "events": events,
@@ -411,6 +412,9 @@ class UnvanquishedAdapter(Adapter):
                                           pos=b["pos"], hp=b["hp"])
                                      for b in st.get("buildables") or []]},
         }
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(st, obs, TEAMS)
+        return obs
 
     @staticmethod
     def _rollout_extra(src: Mapping[str, Any]) -> dict[str, Any]:
@@ -511,7 +515,8 @@ class UnvanquishedAdapter(Adapter):
 
     # ---------------------------------------------------------------- report
     def capabilities(self) -> dict[str, Any]:
-        return apply_scale_estimate(mark_caps(self._capabilities(), self._fix), "unvanquished", self._fix)
+        caps = apply_scale_estimate(mark_caps(self._capabilities(), self._fix), "unvanquished", self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     def _capabilities(self) -> dict[str, Any]:
         return make_capabilities(

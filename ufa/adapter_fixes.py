@@ -39,7 +39,10 @@ ENV_KEY = "UFA_ADAPTER_FIXES"
 #:                   for every game (ruling H46 of 2026-11-14, student question 8, see
 #:                   SCALE_ESTIMATES below). Round 2 and later only
 #:   aim_target      adapter side aim point corrections, waiting for question 8
-GROUPS: tuple[str, ...] = ("items", "scale", "events", "scale_estimate", "aim_target")
+#:   contract_1_4    contract 1.4 observation fields and the zoom and drop actions, filled only
+#:                   from the game's own signals (ufa/contract_1_4.py, 2026-11-17). Never in
+#:                   DEFAULT_GROUPS. Each adapter's 1.4 code is in its own c14 file
+GROUPS: tuple[str, ...] = ("items", "scale", "events", "scale_estimate", "aim_target", "contract_1_4")
 DEFAULT_GROUPS: tuple[str, ...] = ("items", "scale", "events")
 
 _TRUE = {"1", "true", "on", "yes", FIXES_VERSION.lower()}
