@@ -6,7 +6,8 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
 * ``extra.move_state.on_ground``: bit FL_ONGROUND (512) of the player edict's own ``flags`` field,
   which the hook sends as ``self.flags`` (hook/ufa_hook.c:326 and :334). The bit is defined by the
   game at src/qcsrc/defs.qc:272 (``#define FL_ONGROUND 512 // standing on something``). ``mode`` is
-  "liquid" while bit FL_INWATER (16, src/qcsrc/defs.qc:267) is set, null otherwise. The game's own
+  "liquid" while bit FL_INWATER (16, src/qcsrc/defs.qc:267) is set, "dry" while it is clear (ruling
+  H262, 2026-11-20), null when the flags are missing. The game's own
   WaterMove (src/qcsrc/client.qc:1016) sets it whenever the player's waterlevel is non zero, in water,
   slime or lava alike (client.qc:1088 to :1100), and clears it when waterlevel is 0 (client.qc:1050
   to :1056), so it says "in some liquid", not which one. Quake
@@ -64,7 +65,7 @@ WON_INTERMISSIONS: tuple[int, ...] = (1, 2)
 
 CLAIMS = {
     "extra.move_state": ("on_ground from FL_ONGROUND (512, qcsrc/defs.qc:272) of the player edict's flags "
-                         "(hook self.flags), mode liquid from FL_INWATER (16, defs.qc:267), wall_contact and "
+                         "(hook self.flags), mode liquid or dry (H262) from FL_INWATER (16, defs.qc:267), wall_contact and "
                          "on_ladder null (not kept by the game)"),
     "extra.objective": ("the game's own level tallies killed_monsters/total_monsters and "
                         "found_secrets/total_secrets (hook counts) as count and goal, not end conditions"),
@@ -120,7 +121,7 @@ def post_obs(raw: Mapping[str, Any], obs: dict[str, Any],
     else:
         f = int(flags)
         ms = {"on_ground": bool(f & FL_ONGROUND), "wall_contact": None, "on_ladder": None,
-              "mode": "liquid" if f & FL_INWATER else None}
+              "mode": "liquid" if f & FL_INWATER else "dry"}
     obs["extra"]["move_state"] = ms
     counts = raw.get("counts") or [None] * 4
     obs["extra"]["objective"] = [

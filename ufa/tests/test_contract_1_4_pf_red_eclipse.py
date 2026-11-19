@@ -289,7 +289,7 @@ class RedEclipseDiff(unittest.TestCase):
         ms = [x["extra"]["move_state"] for x in o]
         self.assertEqual([m["on_ground"] for m in ms], [True, False, True, True, True, True])
         self.assertEqual([m["on_ladder"] for m in ms], [False, True, False, False, False, False])
-        self.assertEqual([m["mode"] for m in ms], [None, None, None, "liquid", None, None])
+        self.assertEqual([m["mode"] for m in ms], ["dry", "dry", "dry", "liquid", "dry", "dry"])   # H262
         self.assertTrue(all(m["wall_contact"] is None for m in ms))
         st = [x["extra"]["streak"] for x in o]
         # spree 2 while dead (the client's stale copy) is null; 0 again after the respawn

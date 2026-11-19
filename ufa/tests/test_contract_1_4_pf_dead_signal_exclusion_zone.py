@@ -156,6 +156,7 @@ class DeadSignalDiff(unittest.TestCase):
             self.assertEqual([r["hunt"]["state"] for r in rows[2:4]], ["tracking", "complete"])
             self.assertEqual([r["extraction"]["state"] for r in rows[3:]], ["available", "landed", "boarded"])
             self.assertEqual([x["extra"]["move_state"]["on_ground"] for x in o[:3]], [True, False, True])
+            self.assertTrue(all(x["extra"]["move_state"]["on_ladder"] is False for x in o))   # H261
             self.assertNotIn("zone", o[0]["extra"])
             self.assertNotIn("extra.zone", c["obs"])
             self.assertNotIn("events.pickup.via_buy", c["obs"])

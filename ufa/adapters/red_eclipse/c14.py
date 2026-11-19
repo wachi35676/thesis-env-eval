@@ -13,8 +13,8 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
 * ``extra.move_state``: ``on_ground`` is the game's own floor test ``physstate >= PHYS_SLOPE``
   (shared/ents.h:126, 166; the same term in game/physics.cpp:745), evaluated by the c14 hook and sent
   as ``c14.floor``; ``on_ladder`` is the game's ``onladder`` (ents.h:162, written by updatematerial,
-  physics.cpp:1057); ``mode`` is "liquid" while the game's ``inliquid`` is set (physics.cpp:1056), null
-  otherwise. ``wall_contact`` is null: the game's parkour impulse is wall run and climb, not every
+  physics.cpp:1057); ``mode`` is "liquid" while the game's ``inliquid`` is set (physics.cpp:1056), "dry" while it
+  is clear (ruling H262, 2026-11-20), null only when the reply lacks the flag. ``wall_contact`` is null: the game's parkour impulse is wall run and climb, not every
   touch, so it is not claimed as contact (plan section 2.1, offered to the reviewer).
 * ``extra.streak``: ``life_kills`` is the agent's ``clientstate::spree`` (game/game.h:638), which the
   server raises on each kill and zeroes on death (server.cpp:4417-4444) and the client copies from the
@@ -63,7 +63,7 @@ OUTCOME = {"youwin": "won", "youlose": "lost", "draw": "unknown"}
 CLAIMS = {
     "extra.move_state": ("on_ground from the game's floor test physstate >= PHYS_SLOPE (ents.h:126, "
                          "physics.cpp:745) evaluated by the c14 hook; on_ladder the game's onladder; mode "
-                         "'liquid' from inliquid; wall_contact null"),
+                         "'liquid' or 'dry' (H262) from inliquid; wall_contact null"),
     "extra.streak": ("life_kills the agent's clientstate::spree (game.h:638, set from N_DIED, client.cpp:2855), "
                      "null while not alive; announced the game's obituary words of the spree and multi-kill "
                      "style bits of the agent's kills this step (game.h:328-334); death_streak null"),
@@ -130,7 +130,7 @@ def post_obs(raw: Mapping[str, Any], obs: dict[str, Any], config: Mapping[str, A
     obs["extra"]["move_state"] = {"on_ground": None if fl is None else bool(fl),
                                   "wall_contact": None,
                                   "on_ladder": None if lad is None else bool(lad),
-                                  "mode": "liquid" if liq else None}
+                                  "mode": None if liq is None else ("liquid" if liq else "dry")}
     sp = m.get("spree")
     an = m.get("announced")
     obs["extra"]["streak"] = {"life_kills": int(sp) if (alive and isinstance(sp, int) and sp >= 0) else None,

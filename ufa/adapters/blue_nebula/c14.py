@@ -16,7 +16,8 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
 * ``extra.move_state``: ``on_ground`` is the game's own floor test ``physstate >= PHYS_SLOPE``
   (shared/ents.h:76, 113; the same term in game/physics.cpp:765), evaluated by the c14 hook and sent
   as ``c14.floor``; ``on_ladder`` is the game's ``onladder`` (ents.h:109, written by updatematerial,
-  physics.cpp); ``mode`` is "liquid" while the game's ``inliquid`` is set, null otherwise.
+  physics.cpp); ``mode`` is "liquid" while the game's ``inliquid`` is set, "dry" while it is clear (ruling
+  H262, 2026-11-20), null only when the reply lacks the flag.
   ``wall_contact`` is null: the game's ``blocked`` is set on any slide, including a steep floor, so it
   is not claimed as wall contact (plan section 3.5).
 * ``extra.streak``: ``life_kills`` is the agent's ``clientstate::spree`` (game/game.h:552), which the
@@ -73,7 +74,7 @@ OUTCOME = {"youwin": "won", "youlose": "lost", "draw": "unknown"}
 CLAIMS = {
     "extra.move_state": ("on_ground from the game's floor test physstate >= PHYS_SLOPE (ents.h:76, 113, "
                          "physics.cpp:765) evaluated by the c14 hook; on_ladder the game's onladder; mode "
-                         "'liquid' from inliquid; wall_contact null"),
+                         "'liquid' or 'dry' (H262) from inliquid; wall_contact null"),
     "extra.streak": ("life_kills the agent's clientstate::spree (game.h:552, set from N_DIED, client.cpp:2486), "
                      "null while not alive; announced the game's obituary words of the spree and multi-kill "
                      "style bits of the agent's kills this step (game.h:274-279); death_streak null"),
@@ -168,7 +169,7 @@ def post_obs(raw: Mapping[str, Any], obs: dict[str, Any], config: Mapping[str, A
     obs["extra"]["move_state"] = {"on_ground": None if fl is None else bool(fl),
                                   "wall_contact": None,
                                   "on_ladder": None if lad is None else bool(lad),
-                                  "mode": "liquid" if liq else None}
+                                  "mode": None if liq is None else ("liquid" if liq else "dry")}
     sp = m.get("spree")
     an = m.get("announced")
     obs["extra"]["streak"] = {"life_kills": int(sp) if (alive and _int(sp) and sp >= 0) else None,

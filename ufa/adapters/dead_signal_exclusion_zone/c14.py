@@ -22,7 +22,10 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
     "available", "called", "landed", "boarded", "failed", mission/Extraction.ts:4, :9). The landing
     countdown is not sent, so ``timer_s`` is null.
 * ``extra.move_state``: ``on_ground`` from the game's own ``Player.grounded`` (player/Player.ts:21, :126,
-  :139; hook ``grounded``). The game keeps no wall contact or ladder state: null.
+  :139; hook ``grounded``). The game keeps no wall contact
+  state: null. ``on_ladder`` is False (ruling H261, 2026-11-20): the shipped player movement has no
+  ladder or climb state (player/Player.ts lines 123 to 144: grounded, crouch, sprint, jump and gravity
+  only); the ladder in world/Level.ts lines 690 to 694 is a decorative mesh.
 * ``episode.outcome``: from the game's own ``Mission.outcome`` (hook ``mission.outcome``), read only when
   the game itself left the playing state (hook ``state`` not "playing").
   - "victory": "won". Set by the game's ``onVictory`` (core/Game.ts:721 to :723) when the living agent
@@ -78,8 +81,8 @@ CLAIMS = {
                         "Mission.outcome; defense: progress = DefenseContract.progress (held in [0, 1] by the "
                         "game, Contracts.ts:22-26), state = its status; hunt: HuntContract.status; extraction: "
                         "ExtractionFSM.state (hook mission block, ufa_hook.ts:154-156)"),
-    "extra.move_state": ("on_ground from the game's own Player.grounded (hook grounded); wall_contact and "
-                         "on_ladder null (not kept)"),
+    "extra.move_state": ("on_ground from the game's own Player.grounded (hook grounded); wall_contact null "
+                         "(not kept); on_ladder False, no ladder or climb state in player/Player.ts 123-144 (H261)"),
     "episode.outcome": ("won or lost from the game's own Mission.outcome once the game leaves the playing "
                         "state: victory (onVictory on boarding, Game.ts:721) is won, dead (Game.ts:698) and "
                         "the game's own deadline timeout (ZONE LOST, FAILURE) are lost; unknown at the "
@@ -132,7 +135,7 @@ def post_obs(raw: Mapping[str, Any], obs: dict[str, Any]) -> dict[str, Any]:
          "state": _str(m.get("extraction"))},
     ]
     g = raw.get("grounded")
-    ex["move_state"] = {"on_ground": None if g is None else bool(g), "wall_contact": None, "on_ladder": None}
+    ex["move_state"] = {"on_ground": None if g is None else bool(g), "wall_contact": None, "on_ladder": False}
     ep = obs["episode"]
     out = m.get("outcome")
     if not ep.get("done"):

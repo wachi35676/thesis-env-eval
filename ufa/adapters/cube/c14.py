@@ -5,7 +5,8 @@ What the game really has, and where each value comes from (ruling 1, nothing reb
 
 * ``extra.move_state.on_ground``: the engine's own ``physent.onfloor`` (hook ``p.onfloor``). The game
   keeps no wall contact or ladder state, so both are null. ``mode`` is "water" while the engine's own
-  ``inwater`` is set, else null.
+  ``inwater`` is set, "dry" while it is clear (ruling H262, 2026-11-20), null only when the
+  hook omits it.
 * ``extra.objective``: the single player monster invasion of the DMSP mode, one row of kind
   "kill_goal" with the game's own counters ``numkilled`` (count) and ``monstertotal`` (goal), and
   ``spawnremain`` (monsters still to spawn) as ``state``-free extra key ``spawn_remaining``. progress
@@ -26,7 +27,7 @@ from ufa.contract_1_4 import mark_caps_1_4
 GROUP = "contract_1_4"
 
 CLAIMS = {
-    "extra.move_state": ("on_ground from physent.onfloor (hook p.onfloor), mode water from p.inwater, "
+    "extra.move_state": ("on_ground from physent.onfloor (hook p.onfloor), mode water or dry (H262) from p.inwater, "
                          "wall_contact and on_ladder null (not kept by the game)"),
     "extra.objective": "kill goal from the game's numkilled and monstertotal, spawnremain beside them",
     "episode.outcome": ("won at the game's own intermission (map cleared), unknown at every adapter end; "
@@ -47,7 +48,7 @@ def post_obs(raw: Mapping[str, Any], obs: dict[str, Any]) -> dict[str, Any]:
     p = raw.get("p") or {}
     obs["extra"]["move_state"] = {"on_ground": bool(p["onfloor"]) if "onfloor" in p else None,
                                   "wall_contact": None, "on_ladder": None,
-                                  "mode": "water" if p.get("inwater") else None}
+                                  "mode": None if p.get("inwater") is None else ("water" if p["inwater"] else "dry")}
     obs["extra"]["objective"] = [{"id": "invasion", "kind": "kill_goal", "progress": None, "timer_s": None,
                                   "owner": None, "state": "cleared" if raw.get("intermission") else None,
                                   "count": int(raw["numkilled"]), "goal": int(raw["monstertotal"]),

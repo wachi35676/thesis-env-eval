@@ -106,7 +106,7 @@ class LibreQuakeDiff(unittest.TestCase):
         new = _load_new(GAME)
         o, _c = run_lq(new, frozenset({"contract_1_4"}), "exit")
         ms = [x["extra"]["move_state"] for x in o]
-        self.assertEqual(ms[0], {"on_ground": True, "wall_contact": None, "on_ladder": None, "mode": None})
+        self.assertEqual(ms[0], {"on_ground": True, "wall_contact": None, "on_ladder": None, "mode": "dry"})   # H262
         self.assertEqual(ms[1]["mode"], "liquid")                    # FL_INWATER
         self.assertIs(ms[2]["on_ground"], False)                    # FL_ONGROUND clear
         self.assertIsNone(ms[3]["on_ground"])                       # self null during the restart
