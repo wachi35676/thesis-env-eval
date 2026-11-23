@@ -151,11 +151,18 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             script = fov_script(env, inner)
         n = 0
         done = False
+        script_end = None
         while n < args.steps and not done:
             if args.mode == "fov":
-                a = script(n, info["obs"])
+                # 2026-11-24 (H398, coordinator ruling): when the script has nothing more to do it no longer ends
+                # the run. The episode runs on with the empty action until it is done, as the first trial's fov
+                # run did, so check 7 can print its row. fov_trace (checks 6 and 9) keeps only the scripted
+                # steps. Was: a = script(n, info["obs"]); if a is None: break
+                a = script(n, info["obs"]) if script_end is None else None
                 if a is None:
-                    break
+                    if script_end is None:
+                        script_end = n
+                    a = Action14()
             else:
                 a = body(info["obs"])
             _v, r, term, trunc, info = env.step(a)
@@ -167,7 +174,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 full = info["obs_1_4"]
                 full_hashes.append(sha(full))
                 val(full)
-                fovs.append((info.get("action_1_4") or {}, full))
+                if script_end is None:    # H398: only the scripted steps go into the fov trace
+                    fovs.append((info.get("action_1_4") or {}, full))
                 buy_events += sum(1 for e in full.get("events", []) if isinstance(e.get("detail"), dict)
                                   and e["detail"].get("via") == "buy")
                 cz = (full.get("extra") or {}).get("c14_zoom")
@@ -182,6 +190,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             n += 1
             done = bool(term or trunc)
         rec["steps"] = n
+        if args.mode == "fov":
+            rec["fov_script_end_step"] = script_end     # H398: the step the script ended, None if it never did
         rec["wall_s"] = round(time.monotonic() - t0, 2)
         rec["done"] = done
         rec["last_obs_episode"] = info["obs"].get("episode")
@@ -255,7 +265,10 @@ def fov_script(env: Any, inner: Any):
                 return plan[i]
             state["phase"], state["k"] = 0, 0
         if state["phase"] == 0:                       # cycle to the knife
-            if w == "knife":
+            # 2026-11-21 (H301, student decision): the game names the player's knife "butterfly"
+            # (pristine src/js/core.js:68 Settings default knife: 'butterfly', actor.js:35 and :77,
+            # weapons.js:33-34), so the script waited for "knife" forever. Was: if w == "knife":
+            if w == "butterfly":
                 state["phase"], state["k"] = 1, 0
                 return Action14(zoom=1)
             state["k"] += 1
@@ -358,7 +371,8 @@ def compare(d: Path) -> dict[str, Any]:
         add(6, "ssc zoom fov, knife, drop", "MISSING", "ssc_fov_def_on absent")
     else:
         tr = f.get("fov_trace") or []
-        knife_melee = any(t["weapon"] == "knife" and t["zoom"] and any(e.endswith("/melee") for e in t["events"])
+        # 2026-11-21 (H301): the knife is "butterfly" in this game (see fov_script). Was: t["weapon"] == "knife"
+        knife_melee = any(t["weapon"] == "butterfly" and t["zoom"] and any(e.endswith("/melee") for e in t["events"])
                           for t in tr)
         dropped = any(t["drop"] for t in tr) and bool(tr) and tr[-1]["weapon"] != "awp"
         ok = bool((f.get("fov_check") or {}).get("ok")) and not knife_melee and dropped

@@ -699,7 +699,8 @@ class PilotCompare(unittest.TestCase):
             {"weapon": "awp", "zoom": 0, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z},
             {"weapon": "awp", "zoom": 1, "drop": 0, "events": [], "fov": 31.0, "c14_zoom": z},
             {"weapon": "awp", "zoom": 0, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z},
-            {"weapon": "knife", "zoom": 1, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z},
+            # 2026-11-21 (H301): the game's knife is "butterfly"; was "knife"
+            {"weapon": "butterfly", "zoom": 1, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z},
             {"weapon": "awp", "zoom": 0, "drop": 1, "events": [], "fov": 73.7, "c14_zoom": z},
             {"weapon": "usp", "zoom": 0, "drop": 0, "events": [], "fov": 73.7, "c14_zoom": z}])
         recs["astra_noop_def_off"] = {"obs_hashes": h, "groups": [], "shared_unchanged": True, "steps": 2}

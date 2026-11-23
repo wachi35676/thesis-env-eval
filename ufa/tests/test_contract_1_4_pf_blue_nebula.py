@@ -287,6 +287,17 @@ class BlueNebulaDiff(unittest.TestCase):
                             # build did, adapter.py), so a claimed extra.items is missing before and after 1.4
                             pre = [validate_obs(x, declared_extra_keys(c_old)) for x in o_old]
                             self.assertEqual(bool(pre[0]), "items" in g)
+                            # 2026-11-24 (H398, RERUN-DEFECTS-DIAGNOSIS-2026-11-24.md B): the live 1.4 runtime is
+                            # strict and refused that 1.3 problem at reset. Under contract_1_4 c14.py now keeps the
+                            # extra.items claim only if the reset reply carried items. So the 1.3 problem is exactly
+                            # the missing items, the 1.4 capabilities drop that one claim, and the 1.4 validator
+                            # finds no problem. Was: self.assertEqual(v(o), pre[k]) for every observation.
+                            self.assertTrue(all(set(x) <= {"extra.items declared but missing"} for x in pre))
+                            self.assertEqual("extra.items" in c_old["obs"], "items" in g)
+                            self.assertNotIn("extra.items", c_on["obs"])
+                            if "items" in g:
+                                self.assertIn("items_claim_dropped", c_on["contract_1_4"])
+                            pre = [[] for _ in pre]
                             v = EpisodeValidator14(c_on)
                             for k, o in enumerate(o_on[:6]):
                                 self.assertEqual(v(o), pre[k])

@@ -40,6 +40,7 @@ var jump_held = false
 var debug_on = false
 var pace_us = 0                 # optional real-time pacing per physics tick
 var last_tick_us = 0
+var detstart_frames = 0         # H365 amendment 2026-11-23: deterministic start, 0 = off
 
 # trackers (reset every episode)
 var balls = {}                  # instance id -> true
@@ -55,6 +56,9 @@ func _initialize():
 		idle_timeout_ms = int(OS.get_environment("UFA_IDLE_TIMEOUT_MS"))
 	if OS.get_environment("UFA_PACE_US") != "":
 		pace_us = int(OS.get_environment("UFA_PACE_US"))
+	# H365 amendment 2026-11-23: deterministic start, switched by UFA_DETSTART_FRAMES, off when unset.
+	if OS.get_environment("UFA_DETSTART_FRAMES") != "":
+		detstart_frames = int(OS.get_environment("UFA_DETSTART_FRAMES"))
 	debug_on = OS.get_environment("UFA_DEBUG") == "1"
 	server = TCPServer.new()
 	var err = server.listen(port, "127.0.0.1")
@@ -347,6 +351,18 @@ func _on_physics_frame():
 func _process(_delta):
 	frames_total += 1
 	if phase == "connect":
+		if detstart_frames > 0:
+			# H365 amendment 2026-11-23: let exactly detstart_frames empty physics ticks run (no scene is
+			# loaded yet), then wait for the connection WITHOUT ticking, so Engine.get_physics_frames()
+			# is the same at every launch. Off (0) leaves the connect phase exactly as before.
+			if Engine.get_physics_frames() < detstart_frames:
+				return false
+			while not server.is_connection_available():
+				if Time.get_ticks_msec() > accept_deadline:
+					print("UFA hook: nobody connected, quitting")
+					quit()
+					return false
+				OS.delay_usec(1000)
 		if server.is_connection_available():
 			peer = server.take_connection()
 			peer.set_no_delay(true)

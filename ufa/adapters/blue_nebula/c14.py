@@ -148,10 +148,20 @@ def caps(c: dict[str, Any], config: Mapping[str, Any] | None) -> dict[str, Any]:
     claims = dict(CLAIMS)
     if outcome_claimed(config):
         claims["episode.outcome"] = OUTCOME_CLAIM
-    return mark_caps_1_4(c, claims=claims, zoom=False, drop=False,
-                         notes="Blue Nebula: move_state, streak and the match clock from the c14 hook; outcome "
-                               "only without a step cap. No zoom (the only zoom weapon is not obtainable in the "
-                               "launched loadout) or drop declared.")
+    out = mark_caps_1_4(c, claims=claims, zoom=False, drop=False,
+                        notes="Blue Nebula: move_state, streak and the match clock from the c14 hook; outcome "
+                              "only without a step cap. No zoom (the only zoom weapon is not obtainable in the "
+                              "launched loadout) or drop declared.")
+    # 2026-11-24 (H398, RERUN-DEFECTS-DIAGNOSIS-2026-11-24.md section B): the adapter claims extra.items whenever
+    # the Round 2 group items is on, but writes it only when the reply carries "items", which only the private
+    # rollout hook build sends. Under contract_1_4 the claim is kept only if the reset reply of this launch carried
+    # it, so contract 1.4 claims only what the running build sends. Nothing is changed when contract_1_4 is off.
+    if isinstance(config, Mapping) and config.get("_c14_items_sent") is False:
+        ob = out.get("obs")
+        if isinstance(ob, dict) and "extra.items" in ob:
+            del ob["extra.items"]
+            out["contract_1_4"]["items_claim_dropped"] = "the running build sends no items field (H398)"
+    return out
 
 
 def _int(x: Any) -> bool:
@@ -163,6 +173,8 @@ def post_obs(raw: Mapping[str, Any], obs: dict[str, Any], config: Mapping[str, A
     if not isinstance(m, dict):
         raise RuntimeError("contract_1_4: the game reply lacks the c14 marker, so the binary does not run "
                            "the c14 hook with UFA_C14 set (fail closed)")
+    if isinstance(config, dict) and "_c14_items_sent" not in config:   # H398: first reply of this launch
+        config["_c14_items_sent"] = "items" in raw
     p = raw.get("p") or {}
     alive = p.get("state") == CS_ALIVE
     fl, lad, liq = m.get("floor"), m.get("ladder"), m.get("liquid")
