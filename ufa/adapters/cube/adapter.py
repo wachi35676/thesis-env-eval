@@ -31,6 +31,7 @@ from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_po
                       make_capabilities, run_wsl, win_to_wsl_path)
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, wrap_deg
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa import items_claim_r20261124 as _items   # erratum 2026-11-24, H417 option C
 from ufa.adapters.cube import c14 as _c14
 
 UID = "R61859"
@@ -86,6 +87,9 @@ class CubeAdapter(Adapter):
                        "binary": BINARY, "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
         self._fix = enabled_groups(config)
+        # erratum 2026-11-24 (H417 option C): the items group claims extra.items only on a build that
+        # sends it. Decided once here from the binary the config names (ufa/items_claim_r20261124.py)
+        self._items_build = _items.decide(self.name, self.config, self._fix, self.config["binary"], WORK_WSL)
         if self.config["memory_guard"]:
             for _ in range(10):
                 gb = _free_gb()
@@ -186,6 +190,7 @@ class CubeAdapter(Adapter):
                    "0.2 when dead; no stances. look, and the discrete turn and pitch verbs, are applied "
                    "as a rate over the step's 8 engine frames (delta/8 per frame, no snap); "
                    "target_height 1.95 is the hit box centre of a bscale 10 monster above its feet."))
+        caps = _items.drop(caps, getattr(self, "_items_build", None))   # erratum 2026-11-24, H417
         caps = mark_caps(caps, self._fix)
         return _c14.caps(caps) if _c14.on(self) else caps
 

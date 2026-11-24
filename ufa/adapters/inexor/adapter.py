@@ -27,6 +27,8 @@ from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_po
                       make_capabilities, win_to_wsl_path)
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, wrap_deg
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa import items_claim_r20261124 as _items   # erratum 2026-11-24, H417 option C
+from ufa.base import run_wsl   # erratum 2026-11-24, H417: hashes the client binary inside WSL at launch
 
 UID = "R01045"
 PORT_BLOCK = (40600, 40619)
@@ -76,6 +78,11 @@ class InexorAdapter(Adapter):
                        "bin_dir": ".", "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
         self._fix = enabled_groups(config)
+        # erratum 2026-11-24 (H417 option C): the items group claims extra.items only on a build that
+        # sends it. Decided once here from the binary the config names (ufa/items_claim_r20261124.py)
+        # (the client writes the state reply, so its binary names the build)
+        self._items_build = _items.decide(self.name, self.config, self._fix,
+                                          f"{self.config.get('bin_dir') or '.'}/inexor-core-client", RUN_WSL, run_wsl)
         if self.config["memory_guard"]:
             for _ in range(10):
                 if _free_gb() >= 6.0:
@@ -203,6 +210,7 @@ class InexorAdapter(Adapter):
                    "observers on the server's N_DAMAGE and N_DIED messages; pickup from pickupeffects; "
                    "weapon_fired and respawn are derived per engine frame. Same seed and actions reproduce "
                    "exactly with render_every 0, also across a relaunch. See ADAPTER.md section 4."))
+        caps = _items.drop(caps, getattr(self, "_items_build", None))   # erratum 2026-11-24, H417
         return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals

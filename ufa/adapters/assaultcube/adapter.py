@@ -30,6 +30,7 @@ from ufa.base import (Adapter, JsonLineChannel, ProcessGroup, Xvfb, find_free_po
                       make_capabilities, win_to_wsl_path)
 from ufa.contract import PITCH_DEG, TURN_DEG, Action, make_event, wrap_deg
 from ufa.adapter_fixes import enabled_groups, fix_on, mark_caps
+from ufa import items_claim_r20261124 as _items   # erratum 2026-11-24, H417 option C
 
 UID = "N0041"
 PORT_BLOCK = (40080, 40099)
@@ -83,6 +84,9 @@ class AssaultCubeAdapter(Adapter):
                        "binary": BINARY, "ufa_bugs": [], "claim_items": False,
                        **(config or {})}
         self._fix = enabled_groups(config)
+        # erratum 2026-11-24 (H417 option C): the items group claims extra.items only on a build that
+        # sends it. Decided once here from the binary the config names (ufa/items_claim_r20261124.py)
+        self._items_build = _items.decide(self.name, self.config, self._fix, self.config["binary"], WORK_WSL)
         if self.config["memory_guard"]:
             for _ in range(10):
                 if _free_gb() >= 6.0:
@@ -186,6 +190,7 @@ class AssaultCubeAdapter(Adapter):
                    "Contract 1.1: look, and every discrete turn and pitch, are applied as a rate of "
                    "one eighth per engine frame over the step's 8 frames; target_height 2.25 is the "
                    "middle of the body hit cylinder; game_time_s is the engine's lastmillis."))
+        caps = _items.drop(caps, getattr(self, "_items_build", None))   # erratum 2026-11-24, H417
         return mark_caps(caps, self._fix)
 
     # ------------------------------------------------------------------ internals
