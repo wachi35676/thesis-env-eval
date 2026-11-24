@@ -31,6 +31,7 @@ from ufa.adapter_fixes import enabled_groups, fix_on, item_row, mark_caps
 from ufa.base import Adapter, JsonLineChannel, ProcessGroup, find_free_port, make_capabilities
 from ufa.contract import (PITCH_DEG, TURN_DEG, Action, empty_obs, make_event, validate_obs,
                           wrap_deg)
+from ufa.adapters.ballpoint_breach import c14 as _c14
 
 HERE = Path(__file__).resolve().parent
 HOOK = HERE / "hook"
@@ -171,6 +172,8 @@ class BallpointBreachAdapter(Adapter):
         self._done = False
         self._last = self._to_canonical(raw)
         self._add_bug_obs(self._last)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         return self._last
 
     def _add_bug_obs(self, obs: dict[str, Any]) -> None:
@@ -213,6 +216,8 @@ class BallpointBreachAdapter(Adapter):
         self._steps += 1
         self._last = self._to_canonical(raw)
         self._add_bug_obs(self._last)
+        if _c14.on(self):          # fix group contract_1_4 (off by default)
+            _c14.post_obs(raw, self._last)
         self._done = self._last["episode"]["done"]
         return self._last, self._last["events"]
 
@@ -272,7 +277,8 @@ class BallpointBreachAdapter(Adapter):
                    "`next_weapon` cycles the weapon wheel. Units are three.js world units, which the game "
                    "scales as metres (eye 1.58, walk 8.4/s). Enemies are AI (`enemy_ai`); all of them are "
                    "listed, los from the game's own ArenaQueries.hasLineOfSight from the camera."))
-        return mark_caps(caps, self._fix)
+        caps = mark_caps(caps, self._fix)
+        return _c14.caps(caps) if _c14.on(self) else caps
 
     # ------------------------------------------------------------------ internals
     def _call(self, msg: dict[str, Any]) -> dict[str, Any]:
