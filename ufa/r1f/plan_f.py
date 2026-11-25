@@ -6,7 +6,8 @@ R-1f is R-1e with two changes only: one network per game and seed (six networks,
 each network starting from ``initial_state(seed)``), and a staged budget that stops a game at the first rung where
 it passes. Rungs after block 1, 2, 4 and 10 of 25 rollouts. At a rung both seeds' frozen rung checkpoints are
 SCREENED on set A; a screening pass is CONFIRMED on a fresh set C of that rung; a confirmed rung is a GO for that
-game ("selected for more training"). The verdict unit is the game. Everything else is R-1e's: inputs, heads, reward,
+game ("decent level reached, selected for use", the decent bar of amendment 1, H451). The verdict unit is the game.
+Everything else is R-1e's: inputs, heads, reward,
 harness, layer 1.1, the turn cap, the aim noise, rollout and block sizes, the visible hit count, the bodies, 36 test
 episodes of 1,000 steps per body, the most likely action at test, and conditions 1 and 2 of the go rule.
 
@@ -16,6 +17,7 @@ analysis refuse when it differs.
 from __future__ import annotations
 
 import hashlib
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +37,9 @@ DECISIONS = {
     "H448": "R-1e result: NO GO, the shared network cleared 0 of 3 training games; the fallback of answer 1 is next",
     "H449": "R-1f design: one network per game and seed, staged budget (rungs after block 1, 2, 4, 10), screening on "
             "set A and confirmation on a fresh set C per rung, verdict per game; the student's words of 2026-11-25",
+    "H451": "R-1f design amendment 1: the decent bar replaces the deciding test of a rung (each seed clearly beats "
+            "random and untrained, p <= 0.05, and the seed mean is at least the game's floor); confirmation runs e_s1, "
+            "e_s2, random and untrained on set C; R-1e's conditions 1 and 2 are a secondary record deciding nothing",
 }
 LAYER_VERSION = "1.1"
 AIM_HELPER_RULE = "2.0"        # the rule aimed copies' helper (R-1d's RULE_VERSION)
@@ -211,13 +216,25 @@ EVAL_BODIES: dict[str, tuple[str, int | None, str]] = {
 FIXED_BODIES = ("random", "untrained", "untrained_rule")
 #: Tested at every rung on set A, from that rung's frozen checkpoints.
 SCREEN_BODIES = ("e_s1", "e_s1_rule", "e_s2", "e_s2_rule")
-#: Tested again on the rung's fresh set C when its screening passed: the five bodies that enter the rule.
-CONFIRM_BODIES = ("e_s1", "e_s1_rule", "e_s2", "e_s2_rule", "untrained_rule")
+#: Tested again on the rung's fresh set C when its screening passed (amendment 1, A1.2): the bodies of the decent
+#: bar. No rule copy and no untrained_rule on set C.
+CONFIRM_BODIES = ("e_s1", "random", "untrained", "e_s2")
 REGISTERED_PAIRS = (("e_s1", "e_s1_rule"), ("e_s2", "e_s2_rule"))
 FIXED_RULE_ARM = "untrained_rule"
 TRAINED = ("e_s1", "e_s2")
 RULE_COPIES = ("e_s1_rule", "e_s2_rule")
-DECISION_BODIES = TRAINED + RULE_COPIES + (FIXED_RULE_ARM,)
+#: The bodies of the decent bar (amendment 1, A1.1), on set A and again on set C.
+DECISION_BODIES = TRAINED + ("random", "untrained")
+#: The bodies of R-1e's strict conditions 1 and 2, computed on set A as a secondary record deciding nothing (A1.3).
+STRICT_BODIES = TRAINED + RULE_COPIES + (FIXED_RULE_ARM,)
+#: Amendment 1 (H451): the minimum hit level per game, visible hits per episode, half of R-1e's untrained_rule.
+FLOORS: dict[str, Fraction] = {"cube_2_sauerbraten": Fraction("5.64"), "open_quartz": Fraction("13.88"),
+                               "dust_corridor": Fraction("2.65")}
+FLOOR_SOURCE = ("half of what R-1e's untrained_rule scored in R-1e (H448): Cube 2 Sauerbraten 11.28, Open Quartz 27.75, "
+                "Dust Corridor 5.31; fixed from those already seen R-1e numbers, from R-1e's own test seeds, before any "
+                "R-1f number")
+#: Each per seed test: the exact one sided permutation test over the 6 seed group means, p at most this.
+P_BAR = Fraction("0.05")
 #: The seed whose initial state the untrained bodies read (R-1e's untrained arm).
 UNTRAINED_SEED = 4401
 
@@ -274,24 +291,30 @@ REGISTERED_COUNT = ("the mean of visible hits per episode over the 36 episodes o
                     "of a body")
 GO_RULE_TEXT = (
     "Per game, at each rung (after block 1, 2, 4 and 10 of 25 rollouts), both seeds' frozen checkpoints of that rung "
-    "are tested. Conditions 1 and 2 of R-1e: (1) the mean of e_s1 and e_s2 is at least the mean of e_s1_rule and "
-    "e_s2_rule, and that rule mean is above zero; (2) the mean of e_s1 and e_s2 is at least the mean of "
-    "untrained_rule, and that mean is above zero. No margin, no further threshold. Screening: on set A of the game (6 "
-    "seed groups of 6 episodes, the same set at every rung) e_s1, e_s1_rule, e_s2 and e_s2_rule of the rung are "
-    "tested, and random, untrained and untrained_rule once per game; the screening passes when conditions 1 and 2 hold "
-    "on set A. Confirmation: when screening passes, e_s1, e_s2, e_s1_rule, e_s2_rule and untrained_rule are tested on "
-    "a fresh set C of that rung (6 new seed groups of 6 episodes, used for nothing else, never reused); the rung "
-    "passes only when conditions 1 and 2 hold on set C alone. A game whose rung passes stops training: GO for that "
-    "game, worded 'selected for more training', at that rung. A game whose screening or confirmation fails continues "
-    "to the next rung. A rung where a rule mean is zero is printed with the words 'a rule mean is zero: this rung "
-    "decides nothing' (H371); it still counts as not passed, so training continues to the next rung. A game that has "
-    "not passed at the top rung is a NO GO for that game. A game ended by the crash "
-    "rule in either lane is not cleared. The verdict unit is the game; R-1e's '2 of 3 games' does not apply. The "
-    "result is the list of games that passed, with their rungs. No training block past a rung starts before that "
-    "rung's decision is made. The confirmation numbers are the ones reported for a pass; the screening numbers are "
-    "printed beside them. Printed beside each rung and deciding nothing: the median aim error of every body, hits per "
-    "shot, shots, the R-1d style count, invisible and corpse hits, null target hits, dead steps, turn cap readings "
-    "and the one sided permutation tests, as in R-1e.")
+    "are tested (amendment 1, H451). THE DECENT BAR on one set of 36 test episodes (6 seed groups of 6), most likely "
+    "action, visible hits only: (1) clearly beats random: for each seed separately, e_s1 and e_s2, its mean visible "
+    "hits per episode is above random's and the exact one sided permutation test over the 6 seed group means gives p "
+    "at most 0.05; (2) clearly beats the untrained network: the same against untrained, for each seed separately; (3) "
+    "minimum hit level: the mean of e_s1 and e_s2 is at least the game's floor (Cube 2 Sauerbraten 5.64, Open Quartz "
+    "13.88, Dust Corridor 2.65 visible hits per episode, half of R-1e's untrained_rule). A set passes when 1, 2 and 3 "
+    "all hold; no other margin. Screening: on set A of the game (6 seed groups of 6 episodes, the same set at every "
+    "rung) e_s1, e_s1_rule, e_s2 and e_s2_rule of the rung are tested, and random, untrained and untrained_rule once "
+    "per game, all three before any screening decides; the decent bar decides the screening. Confirmation: when "
+    "screening passes, e_s1, e_s2, random and untrained are tested again on a fresh set C of that rung (6 new seed "
+    "groups of 6 episodes, used for nothing else, never reused), and the decent bar must hold on set C alone; rule "
+    "copies and untrained_rule are not run on set C. A game whose confirmation passes stops training: GO at that rung, "
+    "worded 'decent level reached, selected for use'. A game whose screening or confirmation fails continues to the "
+    "next rung. A game that has not passed at the top rung is a NO GO for that game. A game ended by the crash rule in "
+    "either lane is not cleared. The verdict unit is the game; R-1e's '2 of 3 games' does not apply. The result is "
+    "the list of games that passed, with their rungs. No training block past a rung starts before that rung's "
+    "decision is made. SECONDARY RECORD, DECIDES NOTHING: R-1e's conditions 1 and 2 (the mean of e_s1 and e_s2 at "
+    "least the mean of the two rule copies, and at least untrained_rule, each rule mean above zero) are computed on "
+    "set A at every rung and printed beside the decision, with the words 'a rule mean is zero: this rung decides "
+    "nothing' (H371) where a rule mean is zero; they never stop or continue a game and the driver never reads them. "
+    "The confirmation numbers are the ones reported for a pass; the screening numbers are printed beside them. "
+    "Printed beside each rung and deciding nothing: the median aim error of every body, hits per shot, shots, the "
+    "R-1d style count, invisible and corpse hits, null target hits, dead steps, turn cap readings and the one sided "
+    "permutation tests, as in R-1e.")
 DUST_CORRIDOR_SENTENCE = ("Dust Corridor: there a hit counts as visible when an enemy was in view in the observation "
                           "before the step, because its clean build gives no hit target id, which is weaker than an id "
                           "match (H446 item 3).")
@@ -305,6 +328,14 @@ LEARNING_RATE_SENTENCE = (
     "Learning rate: R-1e decayed the learning rate linearly over its total plan of 3,072,000 stored steps per network; "
     "a per game network's total plan is the top rung, 1,024,000, so the decay runs over 1,024,000 steps of the "
     "network's own count, and a network that stops at a lower rung stops with its learning rate not fully decayed.")
+DECENT_BAR_SENTENCE = (
+    "The bar (amendment 1, H451, the student's choice of 2026-11-25, made before any R-1f number existed) is much "
+    "weaker than R-1e's: a GO means clearly better than random and untrained, and at least half the plain rule's "
+    "level, not that it aims as well as the rule. The floors are half of R-1e's untrained_rule, fixed from already "
+    "seen R-1e numbers on R-1e's own test seeds, not R-1f's. A false pass needs all four per seed tests (p at most "
+    "0.05 on 6 group means against 6) and the floor to hold on set A and again on a fresh set C; the tests guard "
+    "against test seed luck, and the floor cannot be met by luck at the low levels of the random and untrained bodies. "
+    "R-1e's conditions 1 and 2 are kept as a secondary record that decides nothing.")
 SHARED_STREAMS_SENTENCE = (
     "Shared random streams: the three networks of one seed (one per game) share R-1e's random stream names (the "
     "wander, view noise and random body streams r1e-wander-, r1e-view- and r1e-random-, seeded per episode) and the "
@@ -313,14 +344,15 @@ SHARED_STREAMS_SENTENCE = (
     "change; it is disclosed.")
 DISCLOSURE = (
     "R-1e is a further attempt after the R-1d NO GO, designed after the R-1d numbers were read. Every reward choice "
-    "that answers the diagnosis was made after seeing results. It is a trial that selects a recipe. A go reads "
-    "'selected for more training'. It gives no thesis result by itself. In tests every network part takes its most "
+    "that answers the diagnosis was made after seeing results. It is a trial that selects a recipe. An R-1e go "
+    "read 'selected for more training'; an R-1f GO reads as stated below. It gives no thesis result by itself. In tests every network part takes its most "
     "likely action, a change from R-1d. A drop on an earlier game is reported, nothing is undone for it. "
+    "Both seeds are compared against the same untrained network, the seed 4401 initial state, as in R-1e. "
     "R-1f is R-1e with one network per game and a staged budget, made after the R-1e NO GO (H448). The staged budget "
     "stops a game on a test number, which amends R-1e's rule that no budget is chosen from a number; the amendment is "
     "the student's decision of 2026-11-25, made before any R-1f number existed, and fixed in advance by the ladder and "
     "the confirmation guard. " + SEVERAL_LOOKS_SENTENCE + " " + LEARNING_RATE_SENTENCE + " " + DUST_CORRIDOR_SENTENCE
-    + " " + SHARED_STREAMS_SENTENCE)
+    + " " + SHARED_STREAMS_SENTENCE + " " + DECENT_BAR_SENTENCE)
 HELD_OUT_COACH = ("cube_2_sauerbraten",)
 HELD_OUT_LINE = ("BLIND WALL. Cube 2 Sauerbraten is a held out game of the coach rounds, and nQuake and Ballpoint "
                  "Breach keep the reflex wall. Every R-1f number for Cube 2, including the rung at which it passes or "
@@ -353,7 +385,7 @@ GAME_STATE_TEXT = {
     "complete": "Every training and every evaluation unit of this game is complete",
     "training": "The networks of this game are training toward the next rung",
     "waiting": "Both networks of this game are at a rung; its tests are running or waiting",
-    "go": "GO for this game at the rung named: selected for more training",
+    "go": "GO for this game at the rung named: decent level reached, selected for use",
     "no_go": "NO GO for this game: no rung passed up to the top rung",
 }
 GAME_STATES = ("training", "waiting", "go", "no_go", "crash_rule_end")
@@ -417,6 +449,7 @@ def plan_dict() -> dict[str, Any]:
             "rollout": ROLLOUT, "block_rollouts": BLOCK_ROLLOUTS, "blocks_per_game": BLOCKS_PER_GAME,
             "rungs": RUNGS, "steps_per_game": STEPS_PER_GAME, "eval_bodies": EVAL_BODIES,
             "fixed_bodies": FIXED_BODIES, "screen_bodies": SCREEN_BODIES, "confirm_bodies": CONFIRM_BODIES,
+            "floors": {g: str(v) for g, v in FLOORS.items()}, "floor_source": FLOOR_SOURCE, "p_bar": str(P_BAR),
             "registered_pairs": REGISTERED_PAIRS, "fixed_rule_arm": FIXED_RULE_ARM, "held_out": HELD_OUT,
             "held_out_rule": HELD_OUT_RULE, "visible_hit_unit": VISIBLE_HIT_UNIT, "registered_count": REGISTERED_COUNT,
             "go_rule": GO_RULE_TEXT, "harness": HARNESS, "decisions": DECISIONS, "disclosure": DISCLOSURE,
