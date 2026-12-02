@@ -12,5 +12,5 @@ rm -rf $W/build; cp -a /root/ufa-R48712/build $W/build
 CH=$(rsync -rcni --exclude .git --exclude .vs $SRC/ $CLEANSRC/ | grep -E '^<f' | awk '{print $2}' || true)
 CH="$CH $FORCE src/game/g_main.c src/game/g_cvars.c src/qcommon/version.c"; echo "changed:" $CH
 rm -rf $W/src; mkdir -p $W/src; rsync -a --exclude .git --exclude .vs $SRC/ $W/src/
-unshare -m bash /mnt/d/fps-slr/bugs-2026-12/et_legacy/mkbuild_inner.sh $W $CLEANSRC "$CH"
+unshare -m bash /mnt/d/wt/bugs-et_legacy/bugs-work/mkbuild_inner.sh $W $CLEANSRC "$CH"
 sha256sum $W/build/legacy/qagame.mp.x86_64.so

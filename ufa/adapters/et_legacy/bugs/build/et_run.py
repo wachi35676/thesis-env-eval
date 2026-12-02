@@ -263,5 +263,25 @@ def main(argv=None):
     return 0
 
 
+def batch(path):
+    """Run every entry of a JSON list (each a list of et_run arguments) in ONE process, so the shared launch gate slot is taken once and kept (acquire is idempotent per process).
+    Entries run strictly one after another. A finished entry (its run.json says complete) is skipped, so the batch is resumable."""
+    items = json.load(open(path))
+    for argv in items:
+        out = Path(argv[argv.index("--out") + 1])
+        rj = out / "run.json"
+        if rj.exists() and json.loads(rj.read_text(encoding="utf-8")).get("status") == "complete":
+            print("skip complete", out, flush=True); continue
+        if out.exists() and any(out.iterdir()):
+            out.rename(out.with_name(out.name + ".cut-" + time.strftime("%H%M%S")))
+        try:
+            main(argv)
+        except BaseException as ex:                       # noqa: BLE001
+            print("entry failed", out, repr(ex)[:300], flush=True)
+    return 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--batch":
+        raise SystemExit(batch(sys.argv[2]))
     raise SystemExit(main())
