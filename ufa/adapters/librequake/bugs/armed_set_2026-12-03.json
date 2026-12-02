@@ -14,7 +14,9 @@
     "LQ2-KIL-03": 1,
     "LQ2-RP-06": 2,
     "LQ2-RP-07": 3,
-    "LQ2-KIL-04": 4
+    "LQ2-KIL-04": 4,
+    "LQ2-RP-08": 5,
+    "LQ2-RP-09": 6
    }
   },
   "bugs_key": "ufa_bugs",
@@ -262,6 +264,94 @@
      "anchor": "\t\tkilled_monsters = killed_monsters + 1;",
      "where": "after",
      "block": "\t\tif ((ufa_mask & 16) && attacker.classname == \"player\" && vlen(attacker.velocity - '0 0 1'*attacker.velocity_z) >= 192)\n\t\t\tkilled_monsters = killed_monsters - 1;"
+    }
+   ]
+  },
+  {
+   "id": "LQ2-RP-08",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a fast super shotgun kill on a target 500 units or more away is not counted",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "source": "P prefix the super shotgun pickup, R link a fast (192 units/s) super shotgun killing blow at 500 units or more (ai.qc range thresholds 500 and 1000)",
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ2_FAST_KILL",
+      "weapon": "super_shotgun",
+      "speed": 192,
+      "min_dist": 500
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ_KIL_UNDER",
+    "counter": "killed_monsters",
+    "weapon": "super_shotgun",
+    "source": "killed_monsters combat.qc line 105"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\t\tkilled_monsters = killed_monsters + 1;",
+     "where": "after",
+     "block": "\t\tif ((ufa_mask & 32) && attacker.classname == \"player\" && attacker.weapon == IT_SUPER_SHOTGUN && vlen(attacker.velocity - '0 0 1'*attacker.velocity_z) >= 192 && vlen(attacker.origin - self.origin) >= 500)\n\t\t\tkilled_monsters = killed_monsters - 1;"
+    }
+   ]
+  },
+  {
+   "id": "LQ2-RP-09",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a fast super shotgun kill on a target 1000 units or more away is not counted",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "source": "P prefix the super shotgun pickup, R link a fast (192 units/s) super shotgun killing blow at 1000 units or more (ai.qc range thresholds 500 and 1000)",
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ2_FAST_KILL",
+      "weapon": "super_shotgun",
+      "speed": 192,
+      "min_dist": 1000
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ_KIL_UNDER",
+    "counter": "killed_monsters",
+    "weapon": "super_shotgun",
+    "source": "killed_monsters combat.qc line 105"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\t\tkilled_monsters = killed_monsters + 1;",
+     "where": "after",
+     "block": "\t\tif ((ufa_mask & 64) && attacker.classname == \"player\" && attacker.weapon == IT_SUPER_SHOTGUN && vlen(attacker.velocity - '0 0 1'*attacker.velocity_z) >= 192 && vlen(attacker.origin - self.origin) >= 1000)\n\t\t\tkilled_monsters = killed_monsters - 1;"
     }
    ]
   }
