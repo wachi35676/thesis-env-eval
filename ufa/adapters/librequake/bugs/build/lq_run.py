@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse, hashlib, importlib.util, json, os, sys, time
 from pathlib import Path
 
+_GATE = None
 GAME = "librequake"
 LANE = {"PORT_BLOCK": (45400, 45420), "XVFB_DISPLAY": 419}
 FIXES = ["contract_1_4"]
@@ -75,9 +76,14 @@ def main(argv=None):
     bits = spec["launch"]["config"]["bugs_bits"]
     rec = {"build": a.build, "armed": armed, "policy": a.policy, "seed": a.seed, "launch_seed": launch_seed, "steps_requested": a.steps,
            "lane": {k: list(v) if isinstance(v, tuple) else v for k, v in LANE.items()}, "started": time.strftime("%F %T"), "aids": a.aids}
-    gate = load_gate()
-    g = gate.acquire(log, game=GAME, tag=f"bugs librequake harness {out.name}")
-    rec["gate"] = {k: g.get(k) for k in ("free_virtual_gib", "free_physical_gib")}
+    global _GATE
+    if _GATE is None:
+        _GATE = load_gate()
+        g = _GATE.acquire(log, game=GAME, tag=f"bugs librequake harness {out.name}")
+        rec["gate"] = {k: g.get(k) for k in ("free_virtual_gib", "free_physical_gib")}
+    else:
+        rec["gate"] = "slot held by this batch process"
+    gate = _GATE
     from core_reflex import games as _games
     _games.register_plan(GAME)
     adapter = load_adapter_class(P.GAMES[GAME]["adapter_module"])()
@@ -149,11 +155,28 @@ def main(argv=None):
         rec["leftover_check"] = left; rec["status"] = status; rec["ended"] = time.strftime("%F %T")
         rec["launch_record"] = {k: lrec.get(k) for k in ("server_log", "server_log_sha256", "ended")}
         (out / "run.json").write_text(json.dumps(rec, indent=1, default=str), encoding="utf-8")
-        try: gate.release()
-        except Exception: pass
     print(json.dumps({"status": status, "out": str(out), "steps_run": rec.get("steps_run"), "end": rec.get("end")}))
     return 0
 
 
+def batch(path):
+    """A JSON list of argv lists, run one after another inside ONE process and ONE gate slot (one game process at a time)."""
+    runs = json.loads(Path(path).read_text(encoding="utf-8"))
+    for i, argv in enumerate(runs):
+        out = Path(argv[argv.index("--out") + 1])
+        if (out / "run.json").exists():
+            print("skip (has run.json)", out); continue
+        if out.exists():
+            out.rename(out.with_name(out.name + time.strftime(".cut-%H%M")))
+        try:
+            main(argv)
+        except BaseException as ex:
+            print("run failed", out, repr(ex)[:200], flush=True)
+    if _GATE is not None:
+        _GATE.release()
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--batch":
+        batch(sys.argv[2]); raise SystemExit(0)
     raise SystemExit(main())

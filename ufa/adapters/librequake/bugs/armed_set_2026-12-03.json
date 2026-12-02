@@ -12,7 +12,9 @@
    "bugs_bits": {
     "LQ2-ITM-01": 0,
     "LQ2-KIL-03": 1,
-    "LQ2-RP-06": 2
+    "LQ2-RP-06": 2,
+    "LQ2-RP-07": 3,
+    "LQ2-KIL-04": 4
    }
   },
   "bugs_key": "ufa_bugs",
@@ -67,6 +69,13 @@
    "anchor": "\tlastspawn = world;",
    "where": "after",
    "block": "\tufa_mask = cvar (\"scratch1\");"
+  },
+  {
+   "id": "LFK",
+   "file": "qcsrc/defs.qc",
+   "anchor": "float(entity targ, entity inflictor) CanDamage;",
+   "where": "after",
+   "block": "float\t\tufa_lfk;\t// game time of the last fast super shotgun kill by the player (LQ2-RP-07)"
   }
  ],
  "causes": [
@@ -177,6 +186,82 @@
      "anchor": "\t\tkilled_monsters = killed_monsters + 1;",
      "where": "after",
      "block": "\t\tif ((ufa_mask & 4) && attacker.classname == \"player\" && attacker.weapon == IT_SUPER_SHOTGUN && vlen(attacker.velocity - '0 0 1'*attacker.velocity_z) >= 192)\n\t\t\tkilled_monsters = killed_monsters - 1;"
+    }
+   ]
+  },
+  {
+   "id": "LQ2-RP-07",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "the second fast super shotgun kill within 3 s is not counted",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "source": "P prefix the super shotgun pickup, R link two fast super shotgun killing blows inside 3.0 s plus one step (pilot rule E5 window 3000 ms), 192 units/s as LQ2-KIL-03",
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ2_FAST_KILL",
+      "weapon": "super_shotgun",
+      "speed": 192,
+      "count": 2,
+      "window_s": 3.0
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ_KIL_UNDER",
+    "counter": "killed_monsters",
+    "weapon": "super_shotgun",
+    "source": "killed_monsters combat.qc line 105"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\t\tkilled_monsters = killed_monsters + 1;",
+     "where": "after",
+     "block": "\t\tif ((ufa_mask & 8) && attacker.classname == \"player\" && attacker.weapon == IT_SUPER_SHOTGUN && vlen(attacker.velocity - '0 0 1'*attacker.velocity_z) >= 192)\n\t\t{\n\t\t\tif (ufa_lfk > 0 && time - ufa_lfk < 3.1333)\n\t\t\t\tkilled_monsters = killed_monsters - 1;\n\t\t\tufa_lfk = time;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ2-KIL-04",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill with any weapon made while running fast is not counted",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ2_FAST_KILL",
+    "speed": 192,
+    "source": "killing blow with any weapon at 192 units/s or more"
+   },
+   "oracle": {
+    "type": "LQ_KIL_UNDER",
+    "counter": "killed_monsters",
+    "source": "killed_monsters combat.qc line 105"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\t\tkilled_monsters = killed_monsters + 1;",
+     "where": "after",
+     "block": "\t\tif ((ufa_mask & 16) && attacker.classname == \"player\" && vlen(attacker.velocity - '0 0 1'*attacker.velocity_z) >= 192)\n\t\t\tkilled_monsters = killed_monsters - 1;"
     }
    ]
   }
