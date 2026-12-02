@@ -60,6 +60,10 @@ def oracle_kilw(s, P, cfg: dict) -> list[Firing]:
             continue
         if direction == "under" and all(v < exp for v in seen):
             out.append(f)
+        elif direction == "over" and cfg.get("bit") is not None:
+            # round 3: the extra frags of each cause are a distinct bit (1, 2, 4), so the cause is read from the counter excess, not from a distance band
+            if any(int(round(v - exp)) & int(cfg["bit"]) for v in seen if v > exp):
+                out.append(f)
         elif direction == "over" and any(v > exp for v in seen):
             out.append(f)
     return out
