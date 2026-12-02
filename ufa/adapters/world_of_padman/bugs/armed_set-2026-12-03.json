@@ -1,0 +1,501 @@
+{
+ "game": "world_of_padman",
+ "adapter": "ufa/adapters/world_of_padman/adapter.py",
+ "params": "params-2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.world_of_padman.bugs.custom_1203"
+ ],
+ "launch": {
+  "config": {
+   "bots": 3,
+   "skip_memory_guard": false
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "rt": "/root/bugs-wop/hook/rt",
+    "home": "/root/bugs-wop/hook/home"
+   },
+   "patched": {
+    "rt": "/root/bugs-wop/patched/rt",
+    "home": "/root/bugs-wop/patched/home"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/world_of_padman/trees/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/world_of_padman/trees/patched"
+ },
+ "ignore": [
+  "*.o",
+  "build/*"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-world_of_padman/bugs-work/build_tree.sh",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "code/game/g_local.h",
+   "anchor": "void G_RunThink(gentity_t *ent);",
+   "block": "int  ufa_bug_armed(const char *id);   /* injected-bug guard, UFA_BUGS read once at start */\nvoid ufa_bugs_load(void);"
+  },
+  {
+   "id": "GUARD-DEF",
+   "file": "code/game/g_main.c",
+   "anchor": "vmCvar_t g_gametype;",
+   "where": "before",
+   "block": "#include <stdlib.h>\nstatic char ufa_bugs_list[1024];\n/* Read the guard list UFA_BUGS once, at G_InitGame. Separators: comma, space, semicolon. */\nvoid ufa_bugs_load(void) {\n\tconst char *e = getenv(\"UFA_BUGS\");\n\tint i, n = 0;\n\tufa_bugs_list[n++] = ',';\n\tif (e) {\n\t\tfor (i = 0; e[i] && n < (int)sizeof(ufa_bugs_list) - 2; i++) {\n\t\t\tchar c = e[i];\n\t\t\tufa_bugs_list[n++] = (c == ' ' || c == ';' || c == '\\t') ? ',' : c;\n\t\t}\n\t}\n\tufa_bugs_list[n++] = ',';\n\tufa_bugs_list[n] = '\\0';\n\tif (n > 2) {\n\t\tCom_Printf(\"ufa_bugs: armed %s\\n\", ufa_bugs_list);\n\t}\n}\n/* 1 when the cause id is in the list. Pure: no random number, clock or allocation. */\nint ufa_bug_armed(const char *id) {\n\tchar key[64];\n\tif (ufa_bugs_list[1] == '\\0' || ufa_bugs_list[1] == ',') {\n\t\treturn 0;\n\t}\n\tCom_sprintf(key, sizeof(key), \",%s,\", id);\n\treturn strstr(ufa_bugs_list, key) != NULL;\n}"
+  },
+  {
+   "id": "GUARD-LOAD",
+   "file": "code/game/g_main.c",
+   "anchor": "\tsrand(ThesisCtl_Seed() > 0 ? ThesisCtl_Seed() : randomSeed);",
+   "block": "\tufa_bugs_load();"
+  },
+  {
+   "id": "RING-DECL",
+   "file": "code/game/g_local.h",
+   "anchor": "void G_RunThink(gentity_t *ent);",
+   "block": "typedef struct { int t[8]; int n; } ufa_ring_t;   /* times of the last 8 events of one kind, one client */\nextern ufa_ring_t ufa_ring[6][MAX_CLIENTS];\nextern int ufa_flag[4][MAX_CLIENTS];\nint  ufa_ring_push(ufa_ring_t *r, int now, int window_ms);   /* events inside the window before this one, then push */\nvoid ufa_reset_client(int n);"
+  },
+  {
+   "id": "RING-DEF",
+   "file": "code/game/g_main.c",
+   "anchor": "vmCvar_t g_gametype;",
+   "where": "before",
+   "block": "ufa_ring_t ufa_ring[6][MAX_CLIENTS];\nint ufa_flag[4][MAX_CLIENTS];\nint ufa_ring_push(ufa_ring_t *r, int now, int window_ms) {\n\tint i, c = 0;\n\tfor (i = 0; i < 8; i++) {\n\t\tif (r->t[i] > 0 && now - r->t[i] <= window_ms) {\n\t\t\tc++;\n\t\t}\n\t}\n\tr->t[r->n & 7] = now;\n\tr->n++;\n\treturn c;\n}\nvoid ufa_reset_client(int n) {\n\tint i;\n\tfor (i = 0; i < 6; i++) {\n\t\tmemset(&ufa_ring[i][n], 0, sizeof(ufa_ring_t));\n\t}\n\tfor (i = 0; i < 4; i++) {\n\t\tufa_flag[i][n] = 0;\n\t}\n}"
+  },
+  {
+   "id": "FLAG-RESET",
+   "file": "code/game/g_client.c",
+   "anchor": "\tSetClientViewAngle(ent, spawn_angles);",
+   "where": "before",
+   "block": "\tif (ent->s.number < MAX_CLIENTS && (ufa_bug_armed(\"WOP-ACC-02\") || ufa_bug_armed(\"WOP-ACC-03\") ||\n\t    ufa_bug_armed(\"WOP-AMM-01\") || ufa_bug_armed(\"WOP-AMM-02\") || ufa_bug_armed(\"WOP-ACC-01\"))) {\n\t\tufa_reset_client(ent->s.number);   /* a new life starts every count and chain again */\n\t}"
+  },
+  {
+   "id": "ARMOR-FLAG",
+   "file": "code/game/g_items.c",
+   "anchor": "\tThesisCtl_NotePickup(other->s.number); // THESIS-UFA telemetry",
+   "block": "\tif ((ufa_bug_armed(\"WOP-ACC-02\") || ufa_bug_armed(\"WOP-AMM-01\")) && ent->item->giType == IT_ARMOR &&\n\t    other->s.number < MAX_CLIENTS) {\n\t\tufa_flag[0][other->s.number] = 1;   /* armour taken in this life, the prefix of WOP-ACC-02 and WOP-AMM-01 */\n\t}"
+  }
+ ],
+ "causes": [
+  {
+   "id": "WOP-KIL-01",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill made while moving at 250 units per second or more is not added to the frag score",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "WOP_EVT",
+    "event": "kill",
+    "min_self_speed": 250
+   },
+   "oracle": {
+    "type": "WOP_KIL_COND",
+    "gate": {
+     "type": "WOP_EVT",
+     "event": "kill",
+     "min_self_speed": 250
+    }
+   },
+   "patch": [
+    {
+     "file": "code/game/g_combat.c",
+     "anchor": "\t\t\t\tAddScore(attacker, self->r.currentOrigin, SCORE_KILL, SCORE_KILL_S);",
+     "where": "after",
+     "block": "\t\t\t\tif (ufa_bug_armed(\"WOP-KIL-01\") && VectorLength(attacker->client->ps.velocity) >= 250.0f) {\n\t\t\t\t\tattacker->client->ps.persistant[PERS_SCORE] -= SCORE_KILL;   /* the frag is not added */\n\t\t\t\t\tCalculateRanks();\n\t\t\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "WOP-KIL-02",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill made in the air at 249 units per second or less is not added to the frag score",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "WOP_EVT",
+    "event": "kill",
+    "airborne": true,
+    "max_self_speed": 249
+   },
+   "oracle": {
+    "type": "WOP_KIL_COND",
+    "gate": {
+     "type": "WOP_EVT",
+     "event": "kill",
+     "airborne": true,
+     "max_self_speed": 249
+    }
+   },
+   "patch": [
+    {
+     "file": "code/game/g_combat.c",
+     "anchor": "\t\t\t\tAddScore(attacker, self->r.currentOrigin, SCORE_KILL, SCORE_KILL_S);",
+     "where": "after",
+     "block": "\t\t\t\tif (ufa_bug_armed(\"WOP-KIL-02\") && attacker->client->ps.groundEntityNum == ENTITYNUM_NONE && VectorLength(attacker->client->ps.velocity) <= 249.0f) {\n\t\t\t\t\tattacker->client->ps.persistant[PERS_SCORE] -= SCORE_KILL;   /* the frag is not added */\n\t\t\t\t\tCalculateRanks();\n\t\t\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "WOP-KIL-04",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a kill made crouched from 400 units or more is not added to the frag score",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "WOP_EVT",
+    "event": "kill",
+    "crouched": true,
+    "min_dist": 400
+   },
+   "oracle": {
+    "type": "WOP_KIL_COND",
+    "gate": {
+     "type": "WOP_EVT",
+     "event": "kill",
+     "crouched": true,
+     "min_dist": 400
+    }
+   },
+   "patch": [
+    {
+     "file": "code/game/g_combat.c",
+     "anchor": "\t\t\t\tAddScore(attacker, self->r.currentOrigin, SCORE_KILL, SCORE_KILL_S);",
+     "where": "after",
+     "block": "\t\t\t\tif (ufa_bug_armed(\"WOP-KIL-04\") && (attacker->client->ps.pm_flags & PMF_DUCKED) && Distance(attacker->r.currentOrigin, self->r.currentOrigin) >= 400.0f) {\n\t\t\t\t\tattacker->client->ps.persistant[PERS_SCORE] -= SCORE_KILL;   /* the frag is not added */\n\t\t\t\t\tCalculateRanks();\n\t\t\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "WOP-ACC-01",
+   "archetype": "DMG",
+   "custom_archetype": true,
+   "class": "R",
+   "title": "the fifth hit inside 3 s made at 250 units per second or more is not counted in the accuracy",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "WOP_EVT",
+    "event": "damage_dealt",
+    "min_self_speed": 250,
+    "min_count": 5,
+    "window_s": 3,
+    "exact": true
+   },
+   "oracle": {
+    "type": "WOP_ACC_COND",
+    "gate": {
+     "type": "WOP_EVT",
+     "event": "damage_dealt",
+     "min_self_speed": 250,
+     "min_count": 5,
+     "window_s": 3,
+     "exact": true
+    }
+   },
+   "patch": [
+    {
+     "file": "code/game/g_client.c",
+     "anchor": "\tCom_DPrintf(\"hit for %s\\n\", client->pers.netname);",
+     "where": "after",
+     "block": "\tif (ufa_bug_armed(\"WOP-ACC-01\") && attacker->client && attacker->s.number < MAX_CLIENTS &&\n\t    VectorLength(attacker->client->ps.velocity) >= 250.0f) {\n\t\tif (ufa_ring_push(&ufa_ring[0][attacker->s.number], level.time, 3000) == 4) {\n\t\t\treturn;   /* the fifth fast hit inside 3 s is not counted in the accuracy */\n\t\t}\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "WOP-ACC-02",
+   "archetype": "DMG",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "after armour is taken in a life, hits made at 61 to 249 units per second are not counted in the accuracy",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "WOP_GAIN",
+      "kind": "armor"
+     },
+     {
+      "type": "WOP_EVT",
+      "event": "damage_dealt",
+      "min_self_speed": 61,
+      "max_self_speed": 249
+     }
+    ]
+   },
+   "oracle": {
+    "type": "WOP_ACC_COND",
+    "gate": {
+     "type": "chain",
+     "same_life": true,
+     "strict": true,
+     "links": [
+      {
+       "type": "WOP_GAIN",
+       "kind": "armor"
+      },
+      {
+       "type": "WOP_EVT",
+       "event": "damage_dealt",
+       "min_self_speed": 61,
+       "max_self_speed": 249
+      }
+     ]
+    }
+   },
+   "patch": [
+    {
+     "file": "code/game/g_client.c",
+     "anchor": "\tCom_DPrintf(\"hit for %s\\n\", client->pers.netname);",
+     "where": "after",
+     "block": "\tif (ufa_bug_armed(\"WOP-ACC-02\") && attacker->client && attacker->s.number < MAX_CLIENTS &&\n\t    ufa_flag[0][attacker->s.number] && VectorLength(attacker->client->ps.velocity) >= 61.0f &&\n\t    VectorLength(attacker->client->ps.velocity) <= 249.0f) {\n\t\treturn;   /* after armour taken in this life, a hit at 61 to 249 units per second is not counted */\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "WOP-ACC-03",
+   "archetype": "DMG",
+   "custom_archetype": true,
+   "class": "RP",
+   "title": "after a hit made crouched in a life, the third hit inside 3 s made at 250 units per second or more is not counted",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "WOP_EVT",
+      "event": "damage_dealt",
+      "crouched": true
+     },
+     {
+      "type": "WOP_EVT",
+      "event": "damage_dealt",
+      "min_self_speed": 250,
+      "min_count": 3,
+      "window_s": 3,
+      "exact": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "WOP_ACC_COND",
+    "gate": {
+     "type": "chain",
+     "same_life": true,
+     "strict": true,
+     "links": [
+      {
+       "type": "WOP_EVT",
+       "event": "damage_dealt",
+       "crouched": true
+      },
+      {
+       "type": "WOP_EVT",
+       "event": "damage_dealt",
+       "min_self_speed": 250,
+       "min_count": 3,
+       "window_s": 3,
+       "exact": true
+      }
+     ]
+    }
+   },
+   "patch": [
+    {
+     "file": "code/game/g_client.c",
+     "anchor": "\tCom_DPrintf(\"hit for %s\\n\", client->pers.netname);",
+     "where": "after",
+     "block": "\tif (ufa_bug_armed(\"WOP-ACC-03\") && attacker->client && attacker->s.number < MAX_CLIENTS) {\n\t\tif (attacker->client->ps.pm_flags & PMF_DUCKED) {\n\t\t\tufa_flag[1][attacker->s.number] = 1;   /* a hit while crouched, this life */\n\t\t}\n\t\tif (VectorLength(attacker->client->ps.velocity) >= 250.0f &&\n\t\t    ufa_ring_push(&ufa_ring[1][attacker->s.number], level.time, 3000) == 2 && ufa_flag[1][attacker->s.number]) {\n\t\t\treturn;   /* the third fast hit inside 3 s after a crouched hit is not counted */\n\t\t}\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "WOP-AMM-01",
+   "archetype": "AMM",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "after armour is taken in a life, the sixth shot inside 3 s fired standing still costs no ammunition",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "WOP_GAIN",
+      "kind": "armor"
+     },
+     {
+      "type": "WOP_EVT",
+      "event": "weapon_fired",
+      "max_self_speed": 30,
+      "min_count": 6,
+      "window_s": 3,
+      "exact": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "WOP_AMM_COND",
+    "gate": {
+     "type": "chain",
+     "same_life": true,
+     "strict": true,
+     "links": [
+      {
+       "type": "WOP_GAIN",
+       "kind": "armor"
+      },
+      {
+       "type": "WOP_EVT",
+       "event": "weapon_fired",
+       "max_self_speed": 30,
+       "min_count": 6,
+       "window_s": 3,
+       "exact": true
+      }
+     ]
+    }
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\tThesisCtl_NoteShot(ent->s.number); // THESIS-UFA telemetry",
+     "where": "after",
+     "block": "\tif (ufa_bug_armed(\"WOP-AMM-01\") && ent->client && ent->s.number < MAX_CLIENTS &&\n\t    VectorLength(ent->client->ps.velocity) <= 30.0f) {\n\t\tif (ufa_ring_push(&ufa_ring[2][ent->s.number], level.time, 3000) == 5 && ufa_flag[0][ent->s.number] &&\n\t\t    ent->client->ps.ammo[ent->s.weapon] != -1) {\n\t\t\tent->client->ps.ammo[ent->s.weapon]++;   /* the sixth standing shot inside 3 s after armour costs no ammunition */\n\t\t}\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "WOP-AMM-02",
+   "archetype": "AMM",
+   "custom_archetype": true,
+   "class": "RP",
+   "title": "after six standing shots inside 3 s in a life, the fourth shot inside 2 s fired in the air at 250 units per second or more costs no ammunition",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "WOP_EVT",
+      "event": "weapon_fired",
+      "max_self_speed": 30,
+      "min_count": 6,
+      "window_s": 3
+     },
+     {
+      "type": "WOP_EVT",
+      "event": "weapon_fired",
+      "airborne": true,
+      "min_self_speed": 250,
+      "min_count": 4,
+      "window_s": 2,
+      "exact": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "WOP_AMM_COND",
+    "gate": {
+     "type": "chain",
+     "same_life": true,
+     "strict": true,
+     "links": [
+      {
+       "type": "WOP_EVT",
+       "event": "weapon_fired",
+       "max_self_speed": 30,
+       "min_count": 6,
+       "window_s": 3
+      },
+      {
+       "type": "WOP_EVT",
+       "event": "weapon_fired",
+       "airborne": true,
+       "min_self_speed": 250,
+       "min_count": 4,
+       "window_s": 2,
+       "exact": true
+      }
+     ]
+    }
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\tThesisCtl_NoteShot(ent->s.number); // THESIS-UFA telemetry",
+     "where": "after",
+     "block": "\tif (ufa_bug_armed(\"WOP-AMM-02\") && ent->client && ent->s.number < MAX_CLIENTS) {\n\t\tif (VectorLength(ent->client->ps.velocity) <= 30.0f && ufa_ring_push(&ufa_ring[3][ent->s.number], level.time, 3000) >= 5) {\n\t\t\tufa_flag[2][ent->s.number] = 1;   /* six standing shots inside 3 s, this life */\n\t\t}\n\t\tif (ent->client->ps.groundEntityNum == ENTITYNUM_NONE && VectorLength(ent->client->ps.velocity) >= 250.0f &&\n\t\t    ufa_ring_push(&ufa_ring[4][ent->s.number], level.time, 2000) == 3 && ufa_flag[2][ent->s.number] &&\n\t\t    ent->client->ps.ammo[ent->s.weapon] != -1) {\n\t\t\tent->client->ps.ammo[ent->s.weapon]++;   /* the fourth fast airborne shot inside 2 s costs no ammunition */\n\t\t}\n\t}"
+    }
+   ]
+  }
+ ]
+}
