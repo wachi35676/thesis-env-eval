@@ -249,6 +249,8 @@ def main(argv=None):
             sp = out / ("stream.jsonl.gz" if a.episodes == 1 else f"stream_e{ep}.jsonl.gz")
             save_stream(sp, Stream(recs, meta=sm))
             recs_all.append((ep, recs, sp, alog, end_reason))
+            if end_reason.startswith("oracle"):
+                break
         record["steps_run"] = [len(r[1]) - 1 for r in recs_all]
         record["end_reason"] = [r[4] for r in recs_all]
         record["streams"] = [str(r[2]) for r in recs_all]
