@@ -29,12 +29,30 @@ def _kill_weapons(s, t: int) -> set[str]:
     return out
 
 
+def _kill_in_band(s, t: int, cfg: dict) -> bool:
+    """Optional distance band of the partition (round 2, 2026-12-03): some agent kill of step t has its target within
+    [min_dist, max_dist] metres (the same distance the shared gates use). No band keys means no restriction."""
+    lo, hi = cfg.get("min_dist"), cfg.get("max_dist")
+    if lo is None and hi is None:
+        return True
+    from ufa.bugs.gates import _target_dist
+    for e in s.events(t, "kill", source=AGENT):
+        d = _target_dist(s, t, e.get("target"))
+        if d is None:
+            continue
+        if (lo is None or d >= float(lo)) and (hi is None or d <= float(hi)):
+            return True
+    return False
+
+
 def oracle_kilw(s, P, cfg: dict) -> list[Firing]:
     want = {str(w) for w in cfg["weapons"]}
     direction = cfg["dir"]
     out = []
     for f in evaluate_oracle(cfg["of"], s, P):
         if not (_kill_weapons(s, f.step) & want):
+            continue
+        if not _kill_in_band(s, f.step, cfg):
             continue
         exp = num(f.detail.get("expected"))
         seen = [num(v) for v in (f.detail.get("after") or []) if num(v) is not None]
