@@ -1,0 +1,184 @@
+{
+ "game": "librequake",
+ "adapter": "ufa/adapters/librequake/adapter.py",
+ "params": "params.json",
+ "plugins": [
+  "ufa.adapters.librequake.bugs.custom",
+  "ufa.adapters.librequake.bugs.custom_2026_12_03"
+ ],
+ "launch": {
+  "config": {
+   "map": "lq_e0m6",
+   "bugs_bits": {
+    "LQ2-ITM-01": 0,
+    "LQ2-KIL-03": 1,
+    "LQ2-RP-06": 2
+   }
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "data_dir": "/root/ufa-R00045/bugs/b1203-hook_only/data",
+    "game": "ufabugs"
+   },
+   "patched": {
+    "data_dir": "/root/ufa-R00045/bugs/b1203-patched/data",
+    "game": "ufabugs"
+   },
+   "sabotage": {
+    "data_dir": "/root/ufa-R00045/bugs/b1203-sabotage/data",
+    "game": "ufabugs"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/librequake/work/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/librequake/work/patched",
+  "sabotage": "D:/fps-slr/bugs-2026-12/librequake/work/sabotage"
+ },
+ "ignore": [
+  "lq1/*"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-librequake/bugs-work/build_tree.sh",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "qcsrc/defs.qc",
+   "anchor": "float(entity targ, entity inflictor) CanDamage;",
+   "where": "after",
+   "block": "float\t\tufa_mask;\t// UFA_BUGS guard mask, read once per map load from the engine cvar scratch1"
+  },
+  {
+   "id": "GUARD-READ",
+   "file": "qcsrc/world.qc",
+   "anchor": "\tlastspawn = world;",
+   "where": "after",
+   "block": "\tufa_mask = cvar (\"scratch1\");"
+  }
+ ],
+ "causes": [
+  {
+   "id": "LQ2-ITM-01",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "the super shotgun pickup grants no shells",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ_GAIN_ITEM",
+    "bit": 2,
+    "source": "super shotgun item bit 2, defs.qc line 320. Plan prefix only, the walk to the weapon_supershotgun at 0 -3072 8"
+   },
+   "oracle": {
+    "type": "LQ_PICKUP_GRANT",
+    "bit": 2,
+    "ammo_index": 0,
+    "grant": 5,
+    "cap": 100,
+    "source": "grant 5 weapon_touch items.qc 679, cap 100 items.qc 545"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/items.qc",
+     "anchor": "\t\tother.ammo_shells = other.ammo_shells + 5;",
+     "where": "after",
+     "block": "\t\tif (ufa_mask & 1)\n\t\t\tother.ammo_shells = other.ammo_shells - 5;"
+    }
+   ]
+  },
+  {
+   "id": "LQ2-KIL-03",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a shotgun kill made while running fast is not counted",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ2_FAST_KILL",
+    "weapon": "shotgun",
+    "speed": 192,
+    "source": "killing blow with the shotgun at 192 units/s or more (6 m/s fast band of the CORE speed table, 32 units per metre)"
+   },
+   "oracle": {
+    "type": "LQ_KIL_UNDER",
+    "counter": "killed_monsters",
+    "weapon": "shotgun",
+    "source": "killed_monsters combat.qc line 105"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\t\tkilled_monsters = killed_monsters + 1;",
+     "where": "after",
+     "block": "\t\tif ((ufa_mask & 2) && attacker.classname == \"player\" && attacker.weapon == IT_SHOTGUN && vlen(attacker.velocity - '0 0 1'*attacker.velocity_z) >= 192)\n\t\t\tkilled_monsters = killed_monsters - 1;"
+    }
+   ]
+  },
+  {
+   "id": "LQ2-RP-06",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a super shotgun kill made while running fast is not counted",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "source": "P prefix the super shotgun pickup, R link a fast super shotgun killing blow, 192 units/s as LQ2-KIL-03",
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ2_FAST_KILL",
+      "weapon": "super_shotgun",
+      "speed": 192
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ_KIL_UNDER",
+    "counter": "killed_monsters",
+    "weapon": "super_shotgun",
+    "source": "killed_monsters combat.qc line 105"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\t\tkilled_monsters = killed_monsters + 1;",
+     "where": "after",
+     "block": "\t\tif ((ufa_mask & 4) && attacker.classname == \"player\" && attacker.weapon == IT_SUPER_SHOTGUN && vlen(attacker.velocity - '0 0 1'*attacker.velocity_z) >= 192)\n\t\t\tkilled_monsters = killed_monsters - 1;"
+    }
+   ]
+  }
+ ]
+}
