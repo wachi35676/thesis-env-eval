@@ -156,6 +156,10 @@ def oracle_heal(s: Stream, P: Params, cfg: dict) -> list[Firing]:
 
 
 def _silent_hp_loss(s: Stream, t: int) -> tuple[float, float] | None:
+    """(hp before, hp after) when the agent lost more than 1.5 hp on step t with no damage_taken event, else None.
+    (2026-12-03 03:50: the first version tested the loss with the inequality the wrong way round, so it could never
+    return a loss. The written definition, a loss of more than 1.5 hp with no damage event, is unchanged. Found when
+    STN-HAZ-02's armed run showed the loss in the stream and the oracle silent; the committed text is in git history.)"""
     if _restart(s, t) or not (s.alive(t - 1) and s.alive(t)):
         return None
     if s.extra(t - 1, "downed") is not False or s.extra(t, "downed") is not False:
@@ -163,9 +167,9 @@ def _silent_hp_loss(s: Stream, t: int) -> tuple[float, float] | None:
     if s.events(t, "damage_taken", target=AGENT):
         return None
     h0, h1 = num(s.me(t - 1).get("hp")), num(s.me(t).get("hp"))
-    if h0 is None or h1 is None or h1 >= h0 - float(1.5):
-        return (h0, h1) if (h0 is not None and h1 is not None and h1 < h0 - 1.5) else None
-    return None
+    if h0 is None or h1 is None:
+        return None
+    return (h0, h1) if h1 < h0 - 1.5 else None
 
 
 def oracle_hp_loss(s: Stream, P: Params, cfg: dict) -> list[Firing]:
