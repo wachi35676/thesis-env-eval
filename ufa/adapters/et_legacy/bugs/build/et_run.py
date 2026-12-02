@@ -17,6 +17,7 @@ NOWIN = 0x08000000 if os.name == "nt" else 0
 GAME = "et_legacy"
 LAUNCH_AIM = "1.0"
 LANE = {"PORT_LO": 46020, "PORT_HI": 46040, "XVFB_DISPLAY": 451}
+PARAMS = "D:/wt/bugs-et_legacy/ufa/adapters/et_legacy/bugs/params_2026-12-03.json"
 GATE_FILE = Path(r"D:\wt\core-reflex\core_reflex\launch_gate.py")
 RT0 = "/root/ufa-R48712/rt"
 BUILDS = {n: f"/root/bg-et-{n}/rt" for n in ("clon", "hook", "patc", "sabo")}
@@ -160,6 +161,7 @@ def main(argv=None):
     ap.add_argument("--steps", type=int, default=None)
     ap.add_argument("--out", required=True)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--stop-oracle", default="", help="registered oracle name: stop the episode at its first agent firing (checked every 20 steps)")
     ap.add_argument("--episodes", type=int, default=1, help="episodes inside this launch (episode seeds seed, seed+1 ...); replay uses 1")
     a = ap.parse_args(argv)
     for k in list(os.environ):
@@ -224,13 +226,24 @@ def main(argv=None):
             obs = rec_env.reset(es)
             recs.append({"i": 0, "obs": obs, "action": None})
             end_reason = "steps"
+            stop_at = None
             for t in range(1, steps + 1):
+                if stop_at is not None:
+                    break
                 a_ = pol(obs)
                 obs, _ev = rec_env.step(a_)
                 ap_ = env.last_applied
                 recs.append({"i": t, "obs": obs, "action": ap_.to_dict() if ap_ is not None else None})
                 if (obs.get("episode") or {}).get("done"):
                     end_reason = (obs.get("episode") or {}).get("reason") or "done"; break
+                if a.stop_oracle and t % 20 == 0:
+                    from ufa.bugs.oracles import ORACLES
+                    from ufa.bugs.params import Params
+                    import importlib
+                    importlib.import_module("ufa.adapters.et_legacy.bugs.custom_20261203")
+                    fires = ORACLES[a.stop_oracle](Stream(recs), Params(json.load(open(PARAMS))), {})
+                    if fires:
+                        end_reason = "oracle %s fired at step %s" % (a.stop_oracle, fires[0].step); break
             rec_env.end("complete")
             sm = {"label": "bugs", "build": a.build, "armed": armed, "group": int(launch_seed), "episode": ep, "seed": es, "steps_run": len(recs) - 1, "policy": pol.name, "launch_seed": launch_seed, "end_reason": end_reason}
             sp = out / ("stream.jsonl.gz" if a.episodes == 1 else f"stream_e{ep}.jsonl.gz")
