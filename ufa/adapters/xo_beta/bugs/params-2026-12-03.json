@@ -1,0 +1,49 @@
+{
+ "game": "xo_beta",
+ "_source": "Xo Beta commit 83a6be20, hook-only working copy D:/fps-slr/adapters/work/R64399/game/src (pristine D:/fps-slr/games/R64399-xo-beta/src); every value is copied from the shipped TypeScript file named in its section; 2026-12-03 additions: melee and reserve_max sections",
+ "weapons": {
+  "_source": "src/core/balance.ts WEAPONS magSize (pistol line 99, smg 113, ar 127, shotgun 141, sniper 155); rarity changes reload time and spread, not the magazine; reserveMax from src/core/balance.ts lines 99, 113, 127, 141, 155",
+  "pistol": {
+   "mag_size": 15,
+   "reserve_max": 240
+  },
+  "smg": {
+   "mag_size": 32,
+   "reserve_max": 480
+  },
+  "ar": {
+   "mag_size": 30,
+   "reserve_max": 360
+  },
+  "shotgun": {
+   "mag_size": 6,
+   "reserve_max": 96
+  },
+  "sniper": {
+   "mag_size": 5,
+   "reserve_max": 60
+  }
+ },
+ "score": {
+  "_source": "src/sim/match.ts line 1403 (creditedKiller.stats.kills++ once per credited kill); the bridge reports the agent's stats.kills as extra.stats.kills",
+  "per_kill": 1,
+  "counter": "extra.stats.kills"
+ },
+ "regen": {
+  "_source": "no regeneration in the simulation: health and shield rise only through a medkit or shield cell use (src/sim/match.ts lines 1214 and 1215), which the action contract cannot start",
+  "per_s": 0,
+  "cap": null
+ },
+ "tolerances": {
+  "_source": "strictest defaults; no slack set",
+  "event_lag_steps": 0
+ },
+ "melee": {
+  "_source": "src/core/balance.ts MELEE (lines 17 to 28): rpm 150 gives a cooldown of 60/150 = 0.4 s = 3 steps of 8 ticks at 1/60 s (src/sim/combat.ts tryMelee sets fireCooldown = 60 / MELEE.rpm); head damage = round(damage 18 * headMult 1.5) = 27 (combat.ts tryMelee)",
+  "rpm": 150,
+  "damage": 18,
+  "head_mult": 1.5,
+  "head_damage": 27,
+  "min_gap_steps": 3
+ }
+}
