@@ -82,5 +82,81 @@ def oracle_dmg_range(s: Stream, P, cfg: dict) -> list[Firing]:
     return out
 
 
+def _life_ok(s: Stream, t: int) -> bool:
+    return s.alive(t - 1) and s.alive(t)
+
+
+def gate_amm_cab(s: Stream, P, cfg: dict) -> list[int]:
+    """The agent's reserve ammunition of the same weapon rises on a step with no respawn, pickup or round event: a cabinet resupply."""
+    out = []
+    for t in range(1, len(s)):
+        if not _life_ok(s, t) or s.events(t, ("respawn", "pickup", "round_start", "death")):
+            continue
+        a, b = s.me(t - 1), s.me(t)
+        if a.get("weapon") != b.get("weapon"):
+            continue
+        r0, r1 = num(a.get("ammo_reserve")), num(b.get("ammo_reserve"))
+        if r0 is not None and r1 is not None and r1 > r0:
+            out.append(t)
+    return out
+
+
+def gate_hit_far(s: Stream, P, cfg: dict) -> list[int]:
+    lo = float(cfg.get("min_dist") or P.need("rp.far_dist"))
+    out = []
+    for t in range(1, len(s)):
+        me = s.pos(t)
+        for e in _agent_hits(s, t):
+            a = s.actor(t, e.get("target"))
+            if a and me is not None and a.get("pos") and dist(me, a["pos"]) >= lo:
+                out.append(t); break
+    return out
+
+
+def gate_kill2(s: Stream, P, cfg: dict) -> list[int]:
+    """The agent's kill whose previous agent kill was at most ``window_s`` plus one control step earlier (pilot rule R-a)."""
+    win = float(cfg.get("window_s") or P.need("rp.kill_window_s")) + 1.0 / 7.5
+    last = None
+    out = []
+    for t in range(1, len(s)):
+        if s.events(t, "kill", source="self"):
+            if last is not None and s.time(t) - s.time(last) <= win + 1e-9:
+                out.append(t)
+            last = t
+    return out
+
+
+def oracle_amm_gain(s: Stream, P, cfg: dict) -> list[Firing]:
+    cap = float(P.need("weapons.mp40.clip_per_cabinet_touch"))
+    out = []
+    for t in range(1, len(s)):
+        if not _life_ok(s, t) or s.events(t, ("respawn", "pickup", "round_start", "death")):
+            continue
+        a, b = s.me(t - 1), s.me(t)
+        if a.get("weapon") != b.get("weapon"):
+            continue
+        r0, r1 = num(a.get("ammo_reserve")), num(b.get("ammo_reserve"))
+        if r0 is not None and r1 is not None and r1 - r0 > cap + 1e-9:
+            out.append(_f(s, t, AGENT, "reserve_gain", before=r0, after=r1, per_touch=cap))
+    return out
+
+
+def oracle_kill_hp(s: Stream, P, cfg: dict) -> list[Firing]:
+    mx = float(P.need("regen.lo_per_tick"))
+    out = []
+    for t in range(1, len(s)):
+        if not _life_ok(s, t) or not s.events(t, "kill", source="self") or s.events(t, ("respawn", "pickup", "round_start")):
+            continue
+        h0, h1 = num(s.me(t - 1).get("hp")), num(s.me(t).get("hp"))
+        if h0 is not None and h1 is not None and h1 - h0 > mx + 1e-9:
+            out.append(_f(s, t, AGENT, "kill_heal", before=h0, after=h1, max_regen=mx))
+    return out
+
+
 register_gate("ET_HIT_PERP", gate_hit_perp)
+register_gate("ET_AMM_CAB", gate_amm_cab)
+register_gate("ET_HIT_FAR", gate_hit_far)
+register_gate("ET_KILL2", gate_kill2)
+register_oracle("ET_AMM_GAIN", oracle_amm_gain)
+register_oracle("ET_KILL_HP", oracle_kill_hp)
 register_oracle("ET_DMG_RANGE", oracle_dmg_range)
