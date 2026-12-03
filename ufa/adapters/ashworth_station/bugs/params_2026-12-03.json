@@ -1,0 +1,18 @@
+{
+  "game": "ashworth_station",
+  "_source": "Ashworth Station commit 1c4ccbd0, hook-only working copy D:/fps-slr/adapters/work/R41865/src/index.html (tree hash ae380992). Line numbers are of that copy.",
+  "weapons": {
+    "_source": "index.html WDEF (about 2885 to 2900): mag, reserve, maxReserve, reload seconds",
+    "pistol":  {"mag_size": 15, "reserve": 120, "max_reserve": 180, "reload_s": 1.35},
+    "smg":     {"mag_size": 32, "reserve": 280, "max_reserve": 400, "reload_s": 1.85},
+    "shotgun": {"mag_size": 6,  "reserve": 48,  "max_reserve": 80,  "reload_s": 2.6}
+  },
+  "zombie_reach": {"_source": "index.html spawnZombie cfg (about 2510 to 2516), reach in metres; hold at 0.75 x reach (updateEnemies, holdAt), hit window 1.15 x reach", "walker": 1.95, "runner": 1.85, "crawler": 1.60, "brute": 2.35, "conductor": 2.7, "hold_factor": 0.75, "window_factor": 1.15},
+  "zombie_points": {"_source": "index.html spawnZombie cfg pts and killEnemy score += pts * (head ? 1.5 : 1)", "walker": 100, "runner": 150, "crawler": 180, "brute": 400, "conductor": 1500, "head_factor": 1.5},
+  "restock": {"_source": "index.html wave clear branch of updateWaves, reserve + Math.round(mag*0.7); ammo box in updatePickups Math.round(mag*0.85)", "clear_factor": 0.7, "box_factor": 0.85},
+  "wave_size": {"_source": "index.html startWave baseN = min(44, 5 + Math.round(waveNum*3.1)) for waves 2 to 14", "base": 5, "per_wave": 3.1, "cap": 44},
+  "low_health": {"_source": "index.html hudHP low health overlay below 35", "hp": 35},
+  "fov": {"_source": "index.html updatePlayer wantFov 74 when not aiming or sprinting; dead band 0.05", "deg": 74, "dead_band": 0.06},
+  "regen": {"_source": "index.html updatePlayer regen 4 per s (normal difficulty), 8/60 s per step = 0.533", "per_step": 0.5333},
+  "tolerances": {"_source": "strictest defaults; custom oracles carry their own fixed cfg values (hp_heal_min 1.0, fov_dead_band 0.06, max_step_m 6.0 from DEV max 0.86)"}
+}
