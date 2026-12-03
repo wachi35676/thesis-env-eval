@@ -60,7 +60,7 @@ def resolve_build(spec: str) -> tuple[str, str | None]:
         return "clean", None
     if spec.startswith("dir:"):
         return spec, spec[4:]
-    if spec in ("hook", "patched", "sabotage"):
+    if spec in ("hook", "patched", "patchedB", "sabotage"):
         return spec, f"{BUILD_ROOT}/{spec}/build/source/alienarena-ded"
     raise SystemExit(f"unknown build {spec!r}")
 
@@ -127,6 +127,8 @@ def preflight(block: str, log) -> dict:
     for ln in netstat.splitlines():
         cols = ln.split()
         if len(cols) < 3 or cols[0] not in ("TCP", "UDP"):
+            continue
+        if "TIME_WAIT" in cols:          # a closed connection of an earlier run of ours; the hook binds with SO_REUSEADDR and the adapter skips a busy port
             continue
         try:
             port = int(cols[1].rsplit(":", 1)[1])          # the LOCAL address only (a TIME_WAIT of a client socket does not block us)
