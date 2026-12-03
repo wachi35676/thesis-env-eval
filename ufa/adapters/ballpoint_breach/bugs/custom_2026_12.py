@@ -202,6 +202,11 @@ HIT_PREDS: dict[str, Callable[[Stream, int, list], bool]] = {
     "heavy_torso_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "heavy", "torso"),
     "marksman_head_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "marksman", "head"),
     "marksman_torso_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "marksman", "torso"),
+    # batch 5 (added 2026-12-03 evening after the confirm4 numbers, designed from DEV only, confirmed on block 5)
+    "rusher_torso_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "rusher", "torso"),
+    "rusher_head_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "rusher", "head"),
+    "grunt_torso_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "grunt", "torso"),
+    "grunt_head_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "grunt", "head"),
 }
 
 
