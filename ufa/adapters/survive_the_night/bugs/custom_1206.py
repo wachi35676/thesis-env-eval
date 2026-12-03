@@ -13,7 +13,7 @@ from ufa.adapters.survive_the_night.bugs import custom_1205 as c5
 def gate_hit5(s: Stream, P: Params, cfg: dict) -> list[int]:
     """gate_hit3 plus the agent's own state at the end of the previous step: slot_max, slot_eq, slot_ne (extra.slot), knife_owned
     (extra.weapons[2] not 0), mag_below (ammo_mag of the weapon in hand), not_reloading."""
-    inner = {k: v for k, v in cfg.items() if k not in ("slot_max", "slot_eq", "slot_ne", "weapon3", "mag_below", "not_reloading")}
+    inner = {k: v for k, v in cfg.items() if k not in ("slot_max", "slot_eq", "slot_ne", "weapon3", "mag_below", "not_reloading", "hpmax_above")}
     out = []
     for t in c5.gate_hit3(s, P, inner):
         sl = s.extra(t - 1, "slot")
@@ -33,6 +33,10 @@ def gate_hit5(s: Stream, P: Params, cfg: dict) -> list[int]:
                 continue
         if cfg.get("not_reloading") and s.extra(t - 1, "reloading"):
             continue
+        if "hpmax_above" in cfg:
+            hm = num(s.me(t - 1).get("hp_max"))
+            if hm is None or hm <= float(cfg["hpmax_above"]):
+                continue
         out.append(t)
     return out
 
@@ -69,6 +73,8 @@ def gate_kill5(s: Stream, P: Params, cfg: dict) -> list[int]:
         h0, h1 = num(s.me(t - 1).get("hp")), num(s.me(t).get("hp"))
         if h0 is None or h1 is None:
             continue
+        if cfg.get("alive_up") and not (s.alive(t - 1) and s.alive(t) and not s.extra(t - 1, "downed") and not s.extra(t, "downed")):
+            continue
         if "hp_below" in cfg and min(h0, h1) >= float(cfg["hp_below"]):
             continue
         if "hp_floor" in cfg and min(h0, h1) <= float(cfg["hp_floor"]):
@@ -86,3 +92,24 @@ def gate_kill5(s: Stream, P: Params, cfg: dict) -> list[int]:
 
 
 register_gate("STN_KILL5", gate_kill5, replace=True)
+
+
+def gate_ereload2(s: Stream, P: Params, cfg: dict) -> list[int]:
+    """gate_ereload (the nth reload of the life that starts from an empty magazine with reserve left) restricted to the Pistol in hand at
+    both ends of the step, the weapon the patch's non-shell-by-shell condition is certain for. Passes at every step from there on."""
+    need = int(cfg.get("nth", 1))
+    out, n, last = [], 0, None
+    for t in range(1, len(s)):
+        life = s.life_id(t)
+        if life != last:
+            n, last = 0, life
+        if s.extra(t, "reloading") and not s.extra(t - 1, "reloading"):
+            m0, res = s.me(t - 1).get("ammo_mag"), s.me(t - 1).get("ammo_reserve")
+            if m0 == 0 and isinstance(res, (int, float)) and res > 0 and s.me(t - 1).get("weapon") == "Pistol" == s.me(t).get("weapon"):
+                n += 1
+        if n >= need:
+            out.append(t)
+    return out
+
+
+register_gate("STN_EREL2", gate_ereload2, replace=True)
