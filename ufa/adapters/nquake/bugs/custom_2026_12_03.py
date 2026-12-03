@@ -102,3 +102,87 @@ register_gate("NQ_HIT_MOVE", gate_hit_move)
 register_gate("NQ_PICK", gate_pick)
 register_gate("NQ_VICTIM", gate_victim)
 register_gate("NQ_HEALTH_LOW", gate_health_low)
+
+
+# ================================================================== oracles
+
+import re as _re
+
+_TAKE = _re.compile(r"take=(-?\d+)")
+_SAVE = _re.compile(r"save=(-?\d+)")
+
+
+def _f(s: Stream, t: int, check: str, **detail: Any) -> Firing:
+    return Firing(step=t, time=round(s.time(t), 6), body=AGENT, check=check, detail=detail)
+
+
+def oracle_dmg_add(s: Stream, P, cfg: dict) -> list[Firing]:
+    """An agent shotgun hit (detail deathtype ``sg``) whose amount is cfg ``add`` above a legal shotgun amount (params weapons.shotgun.damage, each
+    legal value is the 4 per pellet times the pellets that hit). Legal amounts are never flagged, the amounts one add above them are never legal."""
+    add = float(cfg["add"])
+    legal = [float(v) for v in P.weapon("shotgun").get("damage")]
+    out = []
+    for t in range(1, len(s)):
+        for e in s.events(t, "damage_dealt", source=AGENT):
+            d = str(e.get("detail") or "").split(":")
+            if len(d) < 2 or d[1] != "sg":
+                continue
+            a = num(e.get("amount"))
+            if a is None or a in legal:
+                continue
+            if (a - add) in legal:
+                out.append(_f(s, t, "dmg_add", amount=a, add=add))
+    return out
+
+
+_AMMO_FIRE = {"shells": ("shotgun",), "cells": ("lightning",), "nails": ("nailgun", "super_nailgun"),
+              "rockets": ("rocket_launcher", "grenade_launcher")}
+
+
+def oracle_rise(s: Stream, P, cfg: dict) -> list[Firing]:
+    """The agent's own value of cfg ``channel`` is cfg ``k`` above what the step's authoritative events explain, with the agent alive at both ends of
+    the step, no pickup, respawn or death in the step. hp: previous minus the take of every damage_taken. armor: previous minus the save of every
+    damage_taken. frags: previous plus the agent's kills. shells: previous minus the agent's shotgun shots. cells, nails, rockets: previous, and the
+    step is skipped when the agent fired a weapon that spends that ammunition."""
+    ch = str(cfg["channel"])
+    k = float(cfg["k"])
+    out = []
+    for t in range(1, len(s)):
+        if not (s.alive(t - 1) and s.alive(t)):
+            continue
+        evs = s.obs(t).get("events") or []
+        if any(isinstance(e, dict) and (e.get("type") in ("respawn", "death") or (e.get("type") == "pickup" and e.get("source") == AGENT)) for e in evs):
+            continue
+        if ch == "hp":
+            a, b = num(s.me(t - 1).get("hp")), num(s.me(t).get("hp"))
+            exp = None if a is None else a - sum(int(_TAKE.search(str(e.get("detail"))).group(1)) for e in s.events(t, "damage_taken", target=AGENT)
+                                                  if _TAKE.search(str(e.get("detail"))))
+        elif ch == "armor":
+            a, b = num(s.me(t - 1).get("armor")), num(s.me(t).get("armor"))
+            exp = None if a is None else a - sum(int(_SAVE.search(str(e.get("detail"))).group(1)) for e in s.events(t, "damage_taken", target=AGENT)
+                                                  if _SAVE.search(str(e.get("detail"))))
+        elif ch == "frags":
+            a, b = num(s.extra(t - 1, "frags")), num(s.extra(t, "frags"))
+            exp = None if a is None else a + len(s.events(t, "kill", source=AGENT))
+        elif ch in _AMMO_FIRE:
+            ammo0 = (s.obs(t - 1).get("extra") or {}).get("ammo") or {}
+            ammo1 = (s.obs(t).get("extra") or {}).get("ammo") or {}
+            a, b = num(ammo0.get(ch)), num(ammo1.get(ch))
+            fired = [str(e.get("detail")) for e in s.events(t, "weapon_fired", source=AGENT)]
+            if ch == "shells":
+                exp = None if a is None else a - sum(1 for w in fired if w == "shotgun")
+            else:
+                if any(w in _AMMO_FIRE[ch] for w in fired):
+                    continue
+                exp = a
+        else:
+            raise ValueError(f"unknown channel {ch!r}")
+        if a is None or b is None or exp is None:
+            continue
+        if abs((b - exp) - k) < 1e-6:
+            out.append(_f(s, t, "rise_" + ch, channel=ch, prev=a, now=b, expected=exp, k=k))
+    return out
+
+
+register_oracle("NQ_DMG_ADD", oracle_dmg_add)
+register_oracle("NQ_RISE", oracle_rise)
