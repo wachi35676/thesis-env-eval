@@ -61,6 +61,8 @@ def gate_hit(s: Stream, P: Params, cfg: dict) -> list[int]:
                 continue
             if cfg.get("special") and not _special(e):
                 continue
+            if cfg.get("ztype") is not None and get_path(e, "detail.ztype") != cfg["ztype"]:
+                continue
             if d.get("fire"):
                 continue
             if "min_dist" in cfg or "max_dist" in cfg:
@@ -303,3 +305,74 @@ def gate_empty_reload(s: Stream, P: Params, cfg: dict) -> list[int]:
 
 
 register_gate("STN_EMPTY_RELOAD", gate_empty_reload, replace=True)
+
+
+def oracle_mag_drop(s: Stream, P: Params, cfg: dict) -> list[Firing]:
+    """The magazine of the weapon in hand fell by more rounds than the agent fired on the step (own weapon_fired events
+    that are not melee), with no reload and no weapon change. (Written 2026-12-03 04:05 as the oracle of STN-AMM-03, after
+    STN-AMM-02's oracle, which needs a step with no shot, proved unable to see an effect that happens on the killing shot.)"""
+    out = []
+    for t in range(1, len(s)):
+        if not _gun_steady(s, t):
+            continue
+        shots = sum(1 for e in s.events(t, "weapon_fired", source=AGENT) if get_path(e, "detail.melee") is not True)
+        m0, m1 = num(s.me(t - 1).get("ammo_mag")), num(s.me(t).get("ammo_mag"))
+        if m0 is not None and m1 is not None and m0 - m1 > shots + 1e-9:
+            out.append(_f(s, t, "magazine_drained", before=m0, after=m1, shots=shots))
+    return out
+
+
+register_oracle("STN_MAGDROP", oracle_mag_drop, replace=True)
+
+
+def oracle_hp_gain(s: Stream, P: Params, cfg: dict) -> list[Firing]:
+    """The agent gained more than 1.5 hp on a step with no pickup, no restart, alive and up at both ends (the passive heal
+    gives 0.4 hp per second, so 0.05 per step). Written 2026-12-03 05:50 for STN-DMG-05."""
+    out = []
+    for t in range(1, len(s)):
+        if _restart(s, t) or not (s.alive(t - 1) and s.alive(t)) or s.events(t, "pickup"):
+            continue
+        if s.extra(t - 1, "downed") is not False or s.extra(t, "downed") is not False:
+            continue
+        h0, h1 = num(s.me(t - 1).get("hp")), num(s.me(t).get("hp"))
+        if h0 is not None and h1 is not None and h1 > h0 + 1.5:
+            out.append(_f(s, t, "hp_gained", before=h0, after=h1))
+    return out
+
+
+def oracle_res_gain(s: Stream, P: Params, cfg: dict) -> list[Firing]:
+    """Reserve ammunition of the weapon in hand rose with no pickup, no reload and no weapon change. Written 2026-12-03 05:50
+    for STN-AMM-04."""
+    out = []
+    for t in range(1, len(s)):
+        if not _gun_steady(s, t) or s.events(t, "pickup"):
+            continue
+        r0, r1 = num(s.me(t - 1).get("ammo_reserve")), num(s.me(t).get("ammo_reserve"))
+        if r0 is not None and r1 is not None and r1 > r0:
+            out.append(_f(s, t, "reserve_gained", before=r0, after=r1))
+    return out
+
+
+register_oracle("STN_HPGAIN", oracle_hp_gain, replace=True)
+register_oracle("STN_RESGAIN", oracle_res_gain, replace=True)
+
+
+def oracle_teleport(s: Stream, P: Params, cfg: dict) -> list[Firing]:
+    """The agent moved more than 3 m horizontally in one control step, alive at both ends, no restart. The walk speed is
+    4.6 m/s (shared/constants.js WALK_SPEED), 0.61 m per step, and sprint is outside the contract. Written 2026-12-03 06:25
+    for STN-RP-07."""
+    import math
+    out = []
+    for t in range(1, len(s)):
+        if _restart(s, t) or not (s.alive(t - 1) and s.alive(t)):
+            continue
+        p0, p1 = s.pos(t - 1), s.pos(t)
+        if p0 is None or p1 is None:
+            continue
+        d = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        if d > 3.0:
+            out.append(_f(s, t, "teleported", metres=round(d, 3)))
+    return out
+
+
+register_oracle("STN_TELEPORT", oracle_teleport, replace=True)
