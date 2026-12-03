@@ -102,6 +102,7 @@ def _kill_info(s: Stream, t: int) -> dict | None:
     head = bool(head) and dt <= HEAD_MEMORY
     return {"kind": kind, "cause": cause, "head": head, "c1": int(c1), "delta": b - a,
             "air": _air(s, t),
+            "ground": _ground(s, t),
             "w": s.me(t).get("weapon") if s.me(t - 1).get("weapon") == s.me(t).get("weapon") else None}
 
 
@@ -133,6 +134,11 @@ KILL_PREDS: dict[str, Callable[[dict], bool]] = {
     "revolver_plain": lambda i: i["w"] == "revolver" and i["cause"] == "bullet" and not i["head"],
     "shotgun_plain": lambda i: i["cause"] == "shotgun" and not i["head"],
     "air_any": lambda i: i["air"] and i["cause"] != "reflected",
+    # batch 4 (added 2026-12-03 evening after the confirm3 numbers; designed from DEV streams only, confirmed on block 4)
+    "rf_head_grunt": lambda i: i["head"] and i["kind"] == "grunt" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and i["c1"] <= 4,
+    "rf_head_rusher": lambda i: i["head"] and i["kind"] == "rusher" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and i["c1"] <= 4,
+    "rf_plain_grunt": lambda i: (not i["head"]) and i["kind"] == "grunt" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and i["c1"] <= 3,
+    "rf_plain_rusher": lambda i: (not i["head"]) and i["kind"] == "rusher" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and i["c1"] <= 3,
 }
 
 
@@ -274,6 +280,10 @@ def _ammo_steps(s: Stream, cfg: dict) -> list[int]:
             ok = w == "revolver" and n == 0 and m0 <= MAG["revolver"] - 2 and r0 > 0 and (m1 > m0 or r1 < r0)
         elif pred == "rifle_partial":
             ok = w == "rifle" and n == 0 and 0 < m0 < MAG["rifle"] and r0 > 0 and (m1 > m0 or r1 < r0)
+        elif pred == "shotgun_partial":
+            ok = w == "shotgun" and n == 0 and 0 < m0 < MAG["shotgun"] and r0 > 0 and (m1 > m0 or r1 < r0)
+        elif pred == "shotgun_empty":
+            ok = w == "shotgun" and n == 0 and m0 == 0 and r0 > MAG["shotgun"] and (m1 > m0 or r1 < r0)
         elif pred == "air_fire":
             ok = n >= 1 and _air(s, t) and r1 == r0 and m0 - n >= 0
         else:
@@ -294,7 +304,7 @@ def oracle_ammpred(s: Stream, P: Params, cfg: dict) -> list[Firing]:
         pred = cfg["pred"]
         if pred == "sniper_full":
             bad = m1 >= m0
-        elif pred in ("revolver_reload", "rifle_partial"):
+        elif pred in ("revolver_reload", "rifle_partial", "shotgun_partial", "shotgun_empty"):
             bad = (r0 - r1) != (m1 - m0)               # the reserve must fall by what the magazine gains
         else:                                          # air_fire: the shots must take their rounds
             bad = m1 > m0 - _shots(s, t)
