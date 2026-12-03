@@ -53,3 +53,99 @@ def gate_hitx(s: Stream, P, cfg: dict) -> list[int]:
 
 register_gate("CU_PICK", gate_pick, replace=True)
 register_gate("CU_HITX", gate_hitx, replace=True)
+
+
+# ================================================================== oracles (written and committed before their first run)
+#  CU_DMGRES  a shotgun hit of the agent whose amount leaves residue r modulo 10 (the game's shotgun amounts are multiples of 10: 10 damage per ray) with
+#             r in 1..7 and (r AND cfg bit) non zero. Judged only on steps where the agent fired the shotgun and nothing else, held the shotgun at both
+#             ends of the step (so a rocket splash of an earlier shot cannot be read as a shotgun hit).
+#  CU_RISE    the agent's own value of cfg channel (hp, armor, sg, rl, cg) is higher than the authoritative events explain, by u in 1..7 with
+#             (u AND cfg bit) non zero. hp: previous minus the health part of every damage_taken. armor: previous minus the armour part. sg, rl, cg:
+#             previous minus the agent's weapon_fired events of that gun. Judged only on plain steps (alive at both ends, no death, respawn,
+#             level_change, no pickup of the agent) with at most one agent damage_dealt event and at most one agent kill event, so an additive cause
+#             that acts once per event decodes by its bit.
+#  CU_FRAGS   extra.frags below extra.numkilled (the game assigns frags = numkilled at every monster death, monster.cpp monsterpain). Fires when the
+#             deficit grows.
+_GUN = {"sg": "shotgun", "rl": "rocketlauncher", "cg": "chaingun"}
+
+
+def _plain_step(s: Stream, t: int) -> bool:
+    if not (s.alive(t - 1) and s.alive(t)):
+        return False
+    for e in s.obs(t).get("events") or []:
+        if isinstance(e, dict) and (e.get("type") in ("respawn", "death", "level_change") or (e.get("type") == "pickup" and e.get("source") == AGENT)):
+            return False
+    return True
+
+
+def _fd(s: Stream, t: int, check: str, **detail: Any) -> Firing:
+    return Firing(step=t, time=round(s.time(t), 6), body=AGENT, check=check, detail=detail)
+
+
+def oracle_dmgres(s: Stream, P, cfg: dict) -> list[Firing]:
+    bit = int(cfg["bit"])
+    out = []
+    for t in range(1, len(s)):
+        fired = [str((e.get("detail") or {}).get("weapon")) for e in s.events(t, "weapon_fired", source=AGENT)]
+        if not fired or any(w != "shotgun" for w in fired):
+            continue
+        if s.me(t - 1).get("weapon") != "shotgun" or s.me(t).get("weapon") != "shotgun":
+            continue
+        for e in s.events(t, "damage_dealt", source=AGENT):
+            a = num(e.get("amount"))
+            if a is None or a != int(a):
+                continue
+            r = int(a) % 10
+            if 1 <= r <= 7 and (r & bit):
+                out.append(_fd(s, t, "dmg_residue", amount=a, residue=r, bit=bit))
+    return out
+
+
+def _channel(s: Stream, t: int, ch: str):
+    if ch == "hp":
+        return num(s.me(t).get("hp"))
+    if ch == "armor":
+        return num(s.me(t).get("armor"))
+    return num((s.extra(t, "ammo_all") or {}).get(_GUN[ch]))
+
+
+def oracle_rise(s: Stream, P, cfg: dict) -> list[Firing]:
+    ch, bit = str(cfg["channel"]), int(cfg["bit"])
+    out = []
+    for t in range(1, len(s)):
+        if not _plain_step(s, t):
+            continue
+        if len(s.events(t, "damage_dealt", source=AGENT)) > 1 or len(s.events(t, "kill", source=AGENT)) > 1:
+            continue
+        a, b = _channel(s, t - 1, ch), _channel(s, t, ch)
+        if a is None or b is None:
+            continue
+        if ch == "hp":
+            exp = a - sum(num((e.get("detail") or {}).get("health")) or 0 for e in s.events(t, "damage_taken", target=AGENT))
+        elif ch == "armor":
+            exp = a - sum(num((e.get("detail") or {}).get("armour")) or 0 for e in s.events(t, "damage_taken", target=AGENT))
+        else:
+            exp = a - sum(1 for e in s.events(t, "weapon_fired", source=AGENT) if (e.get("detail") or {}).get("weapon") == _GUN[ch])
+        u = int(round(b - exp))
+        if 1 <= u <= 7 and (u & bit):
+            out.append(_fd(s, t, "rise_" + ch, prev=a, now=b, expected=exp, u=u, bit=bit))
+    return out
+
+
+def oracle_frags(s: Stream, P, cfg: dict) -> list[Firing]:
+    out = []
+    prev = 0
+    for t in range(0, len(s)):
+        f, k = num(s.extra(t, "frags")), num(s.extra(t, "numkilled"))
+        if f is None or k is None:
+            continue
+        d = int(k - f)
+        if d > prev and d > 0:
+            out.append(_fd(s, t, "frags_deficit", frags=f, numkilled=k, deficit=d))
+        prev = max(d, 0)
+    return out
+
+
+register_oracle("CU_DMGRES", oracle_dmgres, replace=True)
+register_oracle("CU_RISE", oracle_rise, replace=True)
+register_oracle("CU_FRAGS", oracle_frags, replace=True)
