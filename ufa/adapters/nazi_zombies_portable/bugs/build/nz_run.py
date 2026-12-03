@@ -34,8 +34,11 @@ BUILDS = {
     "patched": {"game_root": GAME_ROOT, "manifest": "nzp_patched.fmf"},
     "sabotage": {"game_root": GAME_ROOT, "manifest": "nzp_sab.fmf"},
     "hookonly_rebuilt": {"game_root": GAME_ROOT, "manifest": "nzp_hookonly.fmf"},
+    "patchedB": {"game_root": GAME_ROOT, "manifest": "nzp_patchedB.fmf"},        # 2026-12-03b rework set (21 candidates)
+    "sabB": {"game_root": GAME_ROOT, "manifest": "nzp_sabB.fmf"},
 }
-SPEC = Path(__file__).resolve().parents[1] / "ufa" / "adapters" / "nazi_zombies_portable" / "bugs" / "armed_set_2026-12-03.json"
+SPEC = Path(__file__).resolve().parents[1] / "ufa" / "adapters" / "nazi_zombies_portable" / "bugs" / "armed_set_2026-12-03b.json"
+CATALOGUE = r"C:\Users\wasif\Documents\GitHub\thesis-bug-study\catalog\bugs-with-sources.csv"
 FIXES = ["contract_1_4"]
 LAUNCH_AIM = "1.0"
 _GATE = None
@@ -261,9 +264,20 @@ def main(argv=None) -> int:
     ap.add_argument("--steps", type=int, default=1000)
     ap.add_argument("--out", required=True)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--stop-bug", default="", help="stop at the first firing of this cause's oracle (checked every 5 steps), body self")
     a = ap.parse_args(argv)
     armed = [x for x in a.armed.split(",") if x]
-    run_one(a.build, armed, a.policy, a.seed, a.launch_seed if a.launch_seed is not None else a.seed, a.steps, a.out, a.tag)
+    stops = None
+    if a.stop_bug:
+        from ufa.bugs import Params
+        from ufa.bugs.oracles import ORACLES
+        from ufa.bugs.spec import load_armed_set
+        import ufa.adapters.nazi_zombies_portable.bugs.custom_2026_12_03 as _c1                  # noqa: F401
+        import ufa.adapters.nazi_zombies_portable.bugs.custom_2026_12_03b as _c2                 # noqa: F401
+        aset = load_armed_set(SPEC, catalogue=CATALOGUE)
+        orc = aset.cause(a.stop_bug).oracle
+        stops = [lambda s, orc=orc: [f for f in ORACLES[orc["type"]](s, Params({}), orc) if str(f.body) == "self"]]
+    run_one(a.build, armed, a.policy, a.seed, a.launch_seed if a.launch_seed is not None else a.seed, a.steps, a.out, a.tag, stop_on_oracle=stops)
     return 0
 
 
