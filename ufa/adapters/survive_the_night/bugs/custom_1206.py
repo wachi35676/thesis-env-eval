@@ -3,7 +3,7 @@ patches: DMG-06 (slot), RP-04 (slot and third weapon), AMM-01 (reserve above the
 Written and committed, with its hash in state.json, BEFORE the confirm_fresh3 block ran. Edits no earlier module."""
 from __future__ import annotations
 
-from ufa.bugs import register_gate
+from ufa.bugs import AGENT, register_gate
 from ufa.bugs.params import Params
 from ufa.bugs.stream import Stream, num
 from ufa.adapters.survive_the_night.bugs import custom_1203 as base
@@ -56,3 +56,33 @@ def gate_reload_done_empty(s: Stream, P: Params, cfg: dict) -> list[int]:
 
 register_gate("STN_HIT5", gate_hit5, replace=True)
 register_gate("STN_AREL", gate_reload_done_empty, replace=True)
+
+
+def gate_kill5(s: Stream, P: Params, cfg: dict) -> list[int]:
+    """An own killing blow with: hp_below (the lower of the step's two health ends below this), hp_floor (the lower end above this),
+    hp_cap (the higher end below this), weapon (in hand at both ends), reserve_min (ammo_reserve at both ends at least this).
+    Added 2026-12-03 evening to make HAZ-02 and RP-01 subsets of their patches (health above 4, reserve of 3 or more)."""
+    out = []
+    for t in range(1, len(s)):
+        if not s.events(t, "kill", source=AGENT):
+            continue
+        h0, h1 = num(s.me(t - 1).get("hp")), num(s.me(t).get("hp"))
+        if h0 is None or h1 is None:
+            continue
+        if "hp_below" in cfg and min(h0, h1) >= float(cfg["hp_below"]):
+            continue
+        if "hp_floor" in cfg and min(h0, h1) <= float(cfg["hp_floor"]):
+            continue
+        if "hp_cap" in cfg and max(h0, h1) >= float(cfg["hp_cap"]):
+            continue
+        if "weapon" in cfg and not (s.me(t - 1).get("weapon") == cfg["weapon"] == s.me(t).get("weapon")):
+            continue
+        if "reserve_min" in cfg:
+            r0, r1 = num(s.me(t - 1).get("ammo_reserve")), num(s.me(t).get("ammo_reserve"))
+            if r0 is None or r1 is None or min(r0, r1) < float(cfg["reserve_min"]):
+                continue
+        out.append(t)
+    return out
+
+
+register_gate("STN_KILL5", gate_kill5, replace=True)
