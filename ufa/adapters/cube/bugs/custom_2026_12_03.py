@@ -66,7 +66,7 @@ register_gate("CU_HITX", gate_hitx, replace=True)
 #             that acts once per event decodes by its bit.
 #  CU_FRAGS   extra.frags below extra.numkilled (the game assigns frags = numkilled at every monster death, monster.cpp monsterpain). Fires when the
 #             deficit grows.
-_GUN = {"sg": "shotgun", "rl": "rocketlauncher", "cg": "chaingun"}
+_GUN = {"sg": "shotgun", "rl": "rocketlauncher", "cg": "chaingun", "ri": "rifle"}   # "ri" added 2026-12-03 for the P causes written after the first conflict tests (disclosed)
 
 
 def _plain_step(s: Stream, t: int) -> bool:
