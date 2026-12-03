@@ -149,3 +149,22 @@ def oracle_frags(s: Stream, P, cfg: dict) -> list[Firing]:
 register_oracle("CU_DMGRES", oracle_dmgres, replace=True)
 register_oracle("CU_RISE", oracle_rise, replace=True)
 register_oracle("CU_FRAGS", oracle_frags, replace=True)
+
+
+# ================================================================== oracle CU_RISE2 (added 2026-12-03 after the first trigger runs, disclosed)
+# The v1 oracle CU_RISE judged a step 'plain' when the step itself held no pickup of the agent. The first disarmed trigger run showed that the game
+# applies a health pickup one step AFTER the pickup event (the server acknowledgement), so a natural +6 appeared one step later and the v1 hp oracle
+# fired disarmed. CU_RISE2 is the same oracle with the agent pickup exclusion widened to the steps t-3 to t. The v1 oracle and every v1 cause
+# (ids ending 11, 12, 13, 14) are dropped unused for classification, the v2 causes (ids 2x) carry this oracle.
+def oracle_rise2(s: Stream, P, cfg: dict) -> list[Firing]:
+    base = oracle_rise(s, P, cfg)
+    pick = [t for t in range(len(s)) if any(e.get("type") == "pickup" and e.get("source") == AGENT for e in (s.obs(t).get("events") or []))]
+    out = []
+    for f in base:
+        if any(f.step - 3 <= p <= f.step for p in pick):
+            continue
+        out.append(f)
+    return out
+
+
+register_oracle("CU_RISE2", oracle_rise2, replace=True)
