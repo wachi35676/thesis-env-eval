@@ -170,10 +170,32 @@ def _hit_groups(s: Stream, t: int) -> dict:
     return per
 
 
+def _ground(s: Stream, t: int) -> bool:
+    """Grounded at both ends of step t (a subset of the patch test, grounded at the hit)."""
+    return t >= 1 and s.extra(t - 1, "grounded") is True and s.extra(t, "grounded") is True
+
+
+def _hz(s: Stream, t: int, es: list, kind: str, zone: str) -> bool:
+    """Every hit of the group is a bullet hit in ``zone`` on an enemy of ``kind`` (the actor type)."""
+    for e in es:
+        d = e.get("detail") or {}
+        a = s.actor(t - 1, e.get("target"))
+        if d.get("zone") != zone or d.get("type") != "bullet" or a is None or a.get("type") != kind:
+            return False
+    return True
+
+
 HIT_PREDS: dict[str, Callable[[Stream, int, list], bool]] = {
     "limb_bullet": lambda s, t, es: all((e.get("detail") or {}).get("zone") == "limb"
                                         and (e.get("detail") or {}).get("type") == "bullet" for e in es),
     "air_bullet": lambda s, t, es: _air(s, t) and all((e.get("detail") or {}).get("type") == "bullet" for e in es),
+    # batch 3 (added 2026-12-03 evening, AFTER the block 1 and block 2 numbers, designed from DEV streams only,
+    # evaluated once on the fresh block confirm3). Disjoint from limb_bullet (zone) and from air_bullet (type or ground).
+    "air_shotgun": lambda s, t, es: _air(s, t) and all((e.get("detail") or {}).get("type") == "shotgun" for e in es),
+    "heavy_head_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "heavy", "head"),
+    "heavy_torso_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "heavy", "torso"),
+    "marksman_head_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "marksman", "head"),
+    "marksman_torso_bullet": lambda s, t, es: _ground(s, t) and _hz(s, t, es, "marksman", "torso"),
 }
 
 
