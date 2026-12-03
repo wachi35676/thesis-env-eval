@@ -1,0 +1,58 @@
+"""Gate tightening (2026-12-03 evening, coordinator ruling: a gate may not be looser than its patch). Four gates made subsets of their
+patches: DMG-06 (slot), RP-04 (slot and third weapon), AMM-01 (reserve above the take), DMG-10 (slot and magazine below 9).
+Written and committed, with its hash in state.json, BEFORE the confirm_fresh3 block ran. Edits no earlier module."""
+from __future__ import annotations
+
+from ufa.bugs import register_gate
+from ufa.bugs.params import Params
+from ufa.bugs.stream import Stream, num
+from ufa.adapters.survive_the_night.bugs import custom_1203 as base
+from ufa.adapters.survive_the_night.bugs import custom_1205 as c5
+
+
+def gate_hit5(s: Stream, P: Params, cfg: dict) -> list[int]:
+    """gate_hit3 plus the agent's own state at the end of the previous step: slot_max, slot_eq, slot_ne (extra.slot), knife_owned
+    (extra.weapons[2] not 0), mag_below (ammo_mag of the weapon in hand), not_reloading."""
+    inner = {k: v for k, v in cfg.items() if k not in ("slot_max", "slot_eq", "slot_ne", "weapon3", "mag_below", "not_reloading")}
+    out = []
+    for t in c5.gate_hit3(s, P, inner):
+        sl = s.extra(t - 1, "slot")
+        if "slot_max" in cfg and not (isinstance(sl, int) and sl <= cfg["slot_max"]):
+            continue
+        if "slot_eq" in cfg and sl != cfg["slot_eq"]:
+            continue
+        if "slot_ne" in cfg and (not isinstance(sl, int) or sl == cfg["slot_ne"]):
+            continue
+        if cfg.get("weapon3"):
+            w = s.extra(t - 1, "weapons")
+            if not (isinstance(w, list) and len(w) > 2 and w[2]):
+                continue
+        if "mag_below" in cfg:
+            m = num(s.me(t - 1).get("ammo_mag"))
+            if m is None or m >= float(cfg["mag_below"]):
+                continue
+        if cfg.get("not_reloading") and s.extra(t - 1, "reloading"):
+            continue
+        out.append(t)
+    return out
+
+
+def gate_reload_done_empty(s: Stream, P: Params, cfg: dict) -> list[int]:
+    """A reload that started from an empty magazine finishes (extra.reloading falls, same weapon, Pistol, magazine rose from 0) with
+    the reserve before it above the pistol magazine of 12 (the patch needs reserve above the take)."""
+    cap = float(cfg.get("cap", 12))
+    out = []
+    for t in range(1, len(s)):
+        if base._restart(s, t) or not (s.extra(t - 1, "reloading") and not s.extra(t, "reloading")):
+            continue
+        m0, m1 = num(s.me(t - 1).get("ammo_mag")), num(s.me(t).get("ammo_mag"))
+        r0 = num(s.me(t - 1).get("ammo_reserve"))
+        if s.me(t - 1).get("weapon") != "Pistol" or s.me(t).get("weapon") != "Pistol":
+            continue
+        if m0 == 0 and m1 is not None and m1 > 0 and r0 is not None and r0 > cap:
+            out.append(t)
+    return out
+
+
+register_gate("STN_HIT5", gate_hit5, replace=True)
+register_gate("STN_AREL", gate_reload_done_empty, replace=True)
