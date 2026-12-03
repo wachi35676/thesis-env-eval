@@ -1,0 +1,1001 @@
+{
+ "game": "audioquake",
+ "adapter": "ufa/adapters/audioquake/adapter.py",
+ "params": "params_2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.audioquake.bugs.custom",
+  "ufa.adapters.audioquake.bugs.custom_20261203"
+ ],
+ "launch": {
+  "config": {
+   "map": "agdm01",
+   "bugs_bits": {
+    "AQ-DMG-01": 0,
+    "AQ-KIL-01": 1,
+    "AQ-AMM-01": 2,
+    "AQ-LAT-01": 3,
+    "AQ-PKA-02": 4,
+    "AQ-RP-01": 5,
+    "AQ-SPW-01": 6,
+    "AQ-PKC-02": 7,
+    "AQ-PKR-02": 8,
+    "AQ-PKS-02": 9,
+    "AQ-RP-02": 10,
+    "AQ-RP-03": 11,
+    "AQ-RP-04": 12,
+    "AQ-RP-05": 13,
+    "AQ-RTG-02": 14,
+    "AQ-K2S-02": 15,
+    "AQ-K4L-02": 16,
+    "AQ-K5L-02": 17,
+    "AQ-NGH-02": 18,
+    "AQ-RK-02": 19,
+    "AQ-RK-03": 20,
+    "AQ-RK-04": 21,
+    "AQ-RN-02": 22
+   }
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "steps_source": "brief 2026-12-03 step 3 uses the game's frozen CORE step count 1000",
+  "builds": {
+   "hook_only": {
+    "data_dir": "/root/ufa-R00305/bugs/b1203-hook/data"
+   },
+   "patched": {
+    "data_dir": "/root/ufa-R00305/bugs/b1203-patched/data"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/audioquake/build/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/audioquake/build/patched"
+ },
+ "ignore": [
+  "qc/agrip/qwprogs.dat"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-audioquake/ufa/adapters/audioquake/bugs/build_tree_20261203.sh",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "qc/qw/defs.qc",
+   "anchor": ".float suicide_time;\t// can't suicide sooner than this",
+   "where": "after",
+   "block": "float\t\tufa_mask;\t// UFA_BUGS guard mask, read once per map load from the user cvar ufa_bugs\n.entity\tufa_lt;\t// bug work 2026-12-03: target of the attacker's last hit\n.float\tufa_lh;\t\t// time of that hit\n.float\tufa_f;\t\t// per life prefix flags (1 armour2, 2 cells box, 4 super shotgun)\n.float\tufa_k;\t\t// kills in this life\n.float\tufa_kt;\t\t// time of the last kill"
+  },
+  {
+   "id": "GUARD-READ",
+   "file": "qc/qw/world.qc",
+   "anchor": "\tlastspawn = world;",
+   "where": "after",
+   "block": "\tufa_mask = cvar (\"ufa_bugs\");"
+  },
+  {
+   "id": "SPAWN-RESET",
+   "file": "qc/qw/client.qc",
+   "anchor": "\tself.th_die = PlayerDie;",
+   "where": "after",
+   "block": "\tif (ufa_mask & 8388496)\n\t{\n\t\tself.ufa_lt = world;\n\t\tself.ufa_lh = -100;\n\t\tself.ufa_f = 0;\n\t\tself.ufa_k = 0;\n\t\tself.ufa_kt = -100;\n\t}"
+  },
+  {
+   "id": "KILL-TRACK",
+   "file": "qc/qw/combat.qc",
+   "anchor": "\tClientObituary(self, attacker);",
+   "where": "after",
+   "block": "\tif ((ufa_mask & 8388496) && self.classname == \"player\" && attacker.classname == \"player\" && attacker != self)\n\t{\n\t\tattacker.ufa_k = attacker.ufa_k + 1;\n\t\tattacker.ufa_kt = time;\n\t}"
+  },
+  {
+   "id": "HIT-TRACK",
+   "file": "qc/qw/combat.qc",
+   "anchor": "\ttarg.health = targ.health - take;",
+   "where": "before",
+   "block": "\tif ((ufa_mask & 8388496) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0)\n\t{\n\t\tattacker.ufa_lt = targ;\n\t\tattacker.ufa_lh = time;\n\t}"
+  },
+  {
+   "id": "FLAG-ARMOR2",
+   "file": "qc/qw/items.qc",
+   "anchor": "\tother.armorvalue = value;",
+   "where": "after",
+   "block": "\tif ((ufa_mask & 8388496) && bit == IT_ARMOR2)\n\t\tother.ufa_f = other.ufa_f | 1;"
+  },
+  {
+   "id": "FLAG-CELLS",
+   "file": "qc/qw/items.qc",
+   "anchor": "\t\tother.ammo_cells = other.ammo_cells + self.aflag;",
+   "where": "after",
+   "block": "\t\tif (ufa_mask & 8388496)\n\t\t\tother.ufa_f = other.ufa_f | 2;"
+  },
+  {
+   "id": "FLAG-ROCKETS",
+   "file": "qc/qw/items.qc",
+   "anchor": "\t\tother.ammo_rockets = other.ammo_rockets + self.aflag;",
+   "where": "after",
+   "block": "\t\tif (ufa_mask & 8388496)\n\t\t\tother.ufa_f = other.ufa_f | 8;"
+  },
+  {
+   "id": "FLAG-SSG",
+   "file": "qc/qw/items.qc",
+   "anchor": "\t\tother.ammo_shells = other.ammo_shells + 5;",
+   "where": "after",
+   "block": "\t\tif (ufa_mask & 8388496)\n\t\t\tother.ufa_f = other.ufa_f | 4;"
+  }
+ ],
+ "causes": [
+  {
+   "id": "AQ-DMG-01",
+   "archetype": "DMG",
+   "class": "R",
+   "title": "a shotgun blast that hits a player deals double damage",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "DMG",
+    "weapons": [
+     "shotgun"
+    ],
+    "source": "shared DMG gate, the agent lands a hit with the shotgun (aim). No number"
+   },
+   "oracle": {
+    "type": "AQ_DMG_FACTOR",
+    "weapon": "shotgun",
+    "factor": 2,
+    "source": "factor 2 for an R damage cause, pilot ruling E3. Legal values from params.json"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/weapons.qc",
+     "anchor": "\tT_Damage (multi_ent, self, self, multi_damage);",
+     "where": "before",
+     "block": "\tif ((ufa_mask & 1) && self.classname == \"player\" && self.weapon == IT_SHOTGUN)\n\t\tmulti_damage = multi_damage * 2;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-KIL-01",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a frag scored while holding the shotgun is not added to the killer's frag count",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "KIL",
+    "weapons": [
+     "shotgun"
+    ],
+    "source": "shared KIL gate, the agent lands the killing blow with the shotgun held (aim). No number"
+   },
+   "oracle": {
+    "type": "AQ_KIL_UNDER",
+    "counter": "frags",
+    "weapon": "shotgun",
+    "source": "the game's own frag count (client.qc line 1418, plus 1 per normal kill), read by the hook. The shipped corpse frag defect K1 only adds frags, so an under count cannot come from it. No number"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/client.qc",
+     "anchor": "\t\t\trnum = attacker.weapon;",
+     "where": "before",
+     "block": "\t\t\tif ((ufa_mask & 2) && attacker.weapon == IT_SHOTGUN)\n\t\t\t\tattacker.frags = attacker.frags - 1;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-AMM-01",
+   "archetype": "AMM",
+   "class": "R",
+   "title": "a shotgun blast that hits a player debits two shells instead of one",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "DMG",
+    "weapons": [
+     "shotgun"
+    ],
+    "source": "shared DMG gate, the agent lands a hit with the shotgun (aim). No number"
+   },
+   "oracle": {
+    "type": "AQ_AMM_DEBIT",
+    "weapon": "shotgun",
+    "source": "params weapons.shotgun.ammo_per_shot 1 (weapons.qc line 353). One shot per step at most, refire 0.5 s (the shipped Quake W_Attack rule) against a 0.1333 s step"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/weapons.qc",
+     "anchor": "\tFireBullets (6, dir, '0.04 0.04 0');",
+     "where": "after",
+     "block": "\tif ((ufa_mask & 4) && multi_ent != world && multi_ent.classname == \"player\" && multi_ent != self && self.ammo_shells > 0)\n\t\tself.currentammo = self.ammo_shells = self.ammo_shells - 1;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-LAT-01",
+   "archetype": "LAT",
+   "class": "P",
+   "title": "armour stops absorbing: a hit on a player no longer reduces the armour value",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 82,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LAT",
+    "mode": "armor_absorb",
+    "source": "shared LAT gate, the agent gains armour (two item_armor2 on agdm01) and later in the same life takes damage. No number"
+   },
+   "oracle": {
+    "type": "LAT",
+    "mode": "armor_absorb",
+    "source": "shared LAT oracle, armour above 0 does not fall on a step where the agent takes damage and loses health. No number"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/combat.qc",
+     "anchor": "\ttarg.armorvalue = targ.armorvalue - save;",
+     "where": "after",
+     "block": "\tif ((ufa_mask & 8) && targ.classname == \"player\")\n\t\ttarg.armorvalue = targ.armorvalue + save;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-RP-01",
+   "archetype": "DMG",
+   "class": "RP",
+   "title": "after the nailgun is picked up, its nails deal five times damage to players",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "source": "P prefix the nailgun pickup (weapon_nailgun at 880 320 -32 on agdm01), R link a nailgun hit (aim). No number",
+    "links": [
+     {
+      "type": "AQ_GAIN_ITEM",
+      "bit": 4
+     },
+     {
+      "type": "DMG",
+      "weapons": [
+       "nailgun"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AQ_DMG_FACTOR",
+    "weapon": "nailgun",
+    "factor": 5,
+    "source": "factor 5 for an RP damage cause, pilot ruling E3. Legal value 9 (weapons.qc line 848)"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/combat.qc",
+     "anchor": "\tdamage_attacker = attacker;",
+     "where": "after",
+     "block": "\tif ((ufa_mask & 32) && inflictor.classname == \"spike\" && attacker.classname == \"player\")\n\t\tdamage = damage * 5;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-SPW-01",
+   "archetype": "SPW",
+   "class": "A",
+   "title": "a player spawns facing 180 degrees away from the spawn point's angle",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 49,
+    "truelove_type": "Position of Object",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "SPW",
+    "include_initial": true,
+    "source": "shared SPW gate in its class A form, every spawn including the reset. No number"
+   },
+   "oracle": {
+    "type": "AQ_SPAWN_YAW",
+    "source": "shipped spawn angles of the three agdm01 info_player_deathmatch points (params spawn.points), yaw_tol 0. The 180 degree rotation is the catalogue defect, as in pilot cause OA-SPW-01"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/client.qc",
+     "anchor": "\tself.angles = spot.angles;",
+     "where": "after",
+     "block": "\tif (ufa_mask & 64)\n\t\tself.angles_y = self.angles_y + 180;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-PKA-02",
+   "archetype": "PKV",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "the yellow armour pickup grants 200 armour instead of 150",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 47,
+    "truelove_type": "Value"
+   },
+   "gate": {
+    "type": "AQ_GAIN_ITEM",
+    "bit": 16384,
+    "source": "the agent's items bits gain IT_ARMOR2 (defs.qc), a pickup of one of the two item_armor2 of agdm01"
+   },
+   "oracle": {
+    "type": "AQ2_ARMOR_OVER",
+    "bit": 16384,
+    "legal": 150,
+    "source": "armor_touch value 150 for item_armor2 (items.qc), no armour pickup grants more on agdm01"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/items.qc",
+     "anchor": "\tother.armorvalue = value;",
+     "where": "after",
+     "block": "\tif ((ufa_mask & 16) && bit == IT_ARMOR2)\n\t\tother.armorvalue = 200;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-PKC-02",
+   "archetype": "PKV",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "a cells box grants 12 cells instead of 6",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 47,
+    "truelove_type": "Value"
+   },
+   "gate": {
+    "type": "AQ2_AMMO_BOX",
+    "pool": 3,
+    "boxes": "cells",
+    "reach": 64,
+    "not_with_gain_bit": 64,
+    "source": "the cells pool rises within 64 units of a placed item_cells (params boxes.cells), reach 64 as the PKR pilot reach, no lightning gun pickup in the step"
+   },
+   "oracle": {
+    "type": "AQ2_AMOUNT_OVER",
+    "kind": "box",
+    "pool": 3,
+    "boxes": "cells",
+    "reach": 64,
+    "legal": 6,
+    "not_with_gain_bit": 64,
+    "source": "item_cells aflag 6 (items.qc)"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/items.qc",
+     "anchor": "\t\tother.ammo_cells = other.ammo_cells + self.aflag;",
+     "where": "after",
+     "block": "\t\tif (ufa_mask & 128)\n\t\t\tother.ammo_cells = other.ammo_cells + self.aflag;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-PKR-02",
+   "archetype": "PKV",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "a rockets box grants 10 rockets instead of 5",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 47,
+    "truelove_type": "Value"
+   },
+   "gate": {
+    "type": "AQ2_AMMO_BOX",
+    "pool": 2,
+    "boxes": "rockets",
+    "reach": 64,
+    "source": "the rockets pool rises within 64 units of a placed item_rockets (params boxes.rockets)"
+   },
+   "oracle": {
+    "type": "AQ2_AMOUNT_OVER",
+    "kind": "box",
+    "pool": 2,
+    "boxes": "rockets",
+    "reach": 64,
+    "legal": 5,
+    "source": "item_rockets aflag 5 (items.qc)"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/items.qc",
+     "anchor": "\t\tother.ammo_rockets = other.ammo_rockets + self.aflag;",
+     "where": "after",
+     "block": "\t\tif (ufa_mask & 256)\n\t\t\tother.ammo_rockets = other.ammo_rockets + self.aflag;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-PKS-02",
+   "archetype": "PKV",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "the super shotgun pickup grants 10 shells instead of 5",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 47,
+    "truelove_type": "Value"
+   },
+   "gate": {
+    "type": "AQ_GAIN_ITEM",
+    "bit": 2,
+    "source": "the agent's items bits gain IT_SUPER_SHOTGUN (the one weapon_supershotgun of agdm01)"
+   },
+   "oracle": {
+    "type": "AQ2_AMOUNT_OVER",
+    "kind": "item_gain",
+    "bit": 2,
+    "pool": 0,
+    "legal": 5,
+    "source": "weapon_touch adds 5 shells for weapon_supershotgun (items.qc)"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/items.qc",
+     "anchor": "\t\tother.ammo_shells = other.ammo_shells + 5;",
+     "where": "after",
+     "block": "\t\tif (ufa_mask & 512)\n\t\t\tother.ammo_shells = other.ammo_shells + 5;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-RP-02",
+   "archetype": "AMM",
+   "class": "RP",
+   "title": "the second hit on a new target (within 4 s) after an armour pickup strips the shooter's armour",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "AQ_GAIN_ITEM",
+      "bit": 16384
+     },
+     {
+      "type": "AQ2_RETARGET",
+      "window_s": 4
+     }
+    ],
+    "source": "P prefix an armour2 pickup, R link a hit on a second enemy within 4 s of a hit on another (aim switch), window 4 s as pilot ruling E5"
+   },
+   "oracle": {
+    "type": "AQ2_ARMOR_VANISH",
+    "source": "armour only falls through T_Damage absorption, which comes with damage taken"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/combat.qc",
+     "anchor": "\t// do the damage",
+     "where": "before",
+     "block": "\tif ((ufa_mask & 1024) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && attacker.ufa_lt != world && attacker.ufa_lt != targ && time - attacker.ufa_lh <= 4 && (attacker.ufa_f & 1))\n\t{\n\t\tattacker.armorvalue = 0;\n\t\tattacker.armortype = 0;\n\t\tattacker.items = attacker.items - (attacker.items & (IT_ARMOR1 | IT_ARMOR2 | IT_ARMOR3));\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-RP-03",
+   "archetype": "AMM",
+   "class": "RP",
+   "title": "the second hit on a new target (within 4 s) after a cells box empties the shooter's cells",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "AQ2_AMMO_BOX",
+      "pool": 3,
+      "boxes": "cells",
+      "reach": 64,
+      "not_with_gain_bit": 64
+     },
+     {
+      "type": "AQ2_RETARGET",
+      "window_s": 4
+     }
+    ],
+    "source": "P prefix a cells box pickup, R link the aim switch hit"
+   },
+   "oracle": {
+    "type": "AQ2_POOL_DRAIN",
+    "pool": 3,
+    "min_drop": 3,
+    "source": "params max_pool_fall_per_step cells 2 (lightning gun 0.1 s refire)"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/combat.qc",
+     "anchor": "\t// do the damage",
+     "where": "before",
+     "block": "\tif ((ufa_mask & 2048) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && attacker.ufa_lt != world && attacker.ufa_lt != targ && time - attacker.ufa_lh <= 4 && (attacker.ufa_f & 2))\n\t{\n\t\tif (attacker.ammo_cells >= 3)\n\t\t\tattacker.ammo_cells = 0;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-RP-04",
+   "archetype": "AMM",
+   "class": "RP",
+   "title": "the second hit on a new target (within 4 s) after a super shotgun pickup empties the shooter's nails",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "AQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "AQ2_RETARGET",
+      "window_s": 4
+     }
+    ],
+    "source": "P prefix the super shotgun pickup, R link the aim switch hit"
+   },
+   "oracle": {
+    "type": "AQ2_POOL_DRAIN",
+    "pool": 1,
+    "min_drop": 3,
+    "source": "params max_pool_fall_per_step nails 2 (super nailgun 2 per 0.2 s)"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/combat.qc",
+     "anchor": "\t// do the damage",
+     "where": "before",
+     "block": "\tif ((ufa_mask & 4096) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && attacker.ufa_lt != world && attacker.ufa_lt != targ && time - attacker.ufa_lh <= 4 && (attacker.ufa_f & 4))\n\t{\n\t\tif (attacker.ammo_nails >= 3)\n\t\t\tattacker.ammo_nails = 0;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-RP-05",
+   "archetype": "AMM",
+   "class": "RP",
+   "title": "the second hit on a new target (within 4 s) after two kills in one life empties the shooter's rockets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "KIL",
+      "min_count": 2,
+      "same_life": true
+     },
+     {
+      "type": "AQ2_RETARGET",
+      "window_s": 4
+     }
+    ],
+    "source": "P prefix two kills in one life, R link the aim switch hit"
+   },
+   "oracle": {
+    "type": "AQ2_POOL_DRAIN",
+    "pool": 2,
+    "min_drop": 2,
+    "source": "params max_pool_fall_per_step rockets 1"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/combat.qc",
+     "anchor": "\t// do the damage",
+     "where": "before",
+     "block": "\tif ((ufa_mask & 8192) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && attacker.ufa_lt != world && attacker.ufa_lt != targ && time - attacker.ufa_lh <= 4 && attacker.ufa_k >= 2)\n\t{\n\t\tif (attacker.ammo_rockets >= 2)\n\t\t\tattacker.ammo_rockets = 0;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-RTG-02",
+   "archetype": "AMM",
+   "class": "R",
+   "title": "a hit on a new target within 4 s of a hit on another takes three extra shells",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 132,
+    "truelove_type": "Value"
+   },
+   "gate": {
+    "type": "AQ2_RETARGET",
+    "window_s": 4,
+    "source": "a hit on a second enemy within 4 s of a hit on another, same life (aim switch), window 4 s as pilot ruling E5"
+   },
+   "oracle": {
+    "type": "AQ2_POOL_DRAIN",
+    "pool": 0,
+    "min_drop": 3,
+    "source": "params max_pool_fall_per_step shells 2 (super shotgun 2 per 0.7 s)"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/combat.qc",
+     "anchor": "\t// do the damage",
+     "where": "before",
+     "block": "\tif ((ufa_mask & 16384) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && attacker.ufa_lt != world && attacker.ufa_lt != targ && time - attacker.ufa_lh <= 4)\n\t{\n\t\tif (attacker.ammo_shells >= 4)\n\t\t\tattacker.ammo_shells = attacker.ammo_shells - 3;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-K2S-02",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill within 2 s of the previous kill of the same life gives no frag",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 9,
+    "truelove_type": "Value"
+   },
+   "gate": {
+    "type": "KIL",
+    "min_count": 2,
+    "window_s": 2,
+    "same_life": true,
+    "source": "two kills of the agent within 2 s in one life (timing and aim)"
+   },
+   "oracle": {
+    "type": "AQ_KIL_UNDER",
+    "counter": "frags",
+    "source": "the game's own frag count, +1 per normal kill (client.qc 1418)"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/client.qc",
+     "anchor": "\t\t\trnum = attacker.weapon;",
+     "where": "before",
+     "block": "\t\t\tif ((ufa_mask & 32768) && attacker.ufa_k >= 1 && time - attacker.ufa_kt <= 2)\n\t\t\t\tattacker.frags = attacker.frags - 1;"
+    }
+   ]
+  },
+  {
+   "id": "AQ-K4L-02",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "the fourth kill of one life strips the killer's armour",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 126,
+    "truelove_type": "Context State"
+   },
+   "gate": {
+    "type": "KIL",
+    "min_count": 4,
+    "same_life": true,
+    "source": "four kills of the agent in one life"
+   },
+   "oracle": {
+    "type": "AQ2_ARMOR_VANISH",
+    "source": "armour only falls through T_Damage absorption, which comes with damage taken"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/client.qc",
+     "anchor": "\t\t\trnum = attacker.weapon;",
+     "where": "before",
+     "block": "\t\t\tif ((ufa_mask & 65536) && attacker.ufa_k == 3)\n\t\t\t{\n\t\t\t\tattacker.armorvalue = 0;\n\t\t\t\tattacker.armortype = 0;\n\t\t\t\tattacker.items = attacker.items - (attacker.items & (IT_ARMOR1 | IT_ARMOR2 | IT_ARMOR3));\n\t\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-K5L-02",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "the fifth kill of one life takes three extra shells",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 126,
+    "truelove_type": "Context State"
+   },
+   "gate": {
+    "type": "KIL",
+    "min_count": 5,
+    "same_life": true,
+    "source": "five kills of the agent in one life"
+   },
+   "oracle": {
+    "type": "AQ2_POOL_DRAIN",
+    "pool": 0,
+    "min_drop": 3,
+    "source": "params max_pool_fall_per_step shells 2"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/client.qc",
+     "anchor": "\t\t\trnum = attacker.weapon;",
+     "where": "before",
+     "block": "\t\t\tif ((ufa_mask & 131072) && attacker.ufa_k == 4)\n\t\t\t{\n\t\t\t\tif (attacker.ammo_shells >= 4)\n\t\t\t\t\tattacker.ammo_shells = attacker.ammo_shells - 3;\n\t\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-NGH-02",
+   "archetype": "AMM",
+   "class": "R",
+   "title": "a nailgun hit on a player empties the shooter's cells",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event"
+   },
+   "gate": {
+    "type": "DMG",
+    "weapons": [
+     "nailgun"
+    ],
+    "source": "the agent lands a hit with the nailgun (the weapon of the November AQ-RP-01 link, aim at a projectile)"
+   },
+   "oracle": {
+    "type": "AQ2_POOL_DRAIN",
+    "pool": 3,
+    "min_drop": 3,
+    "source": "params max_pool_fall_per_step cells 2"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/combat.qc",
+     "anchor": "\t// do the damage",
+     "where": "before",
+     "block": "\tif ((ufa_mask & 262144) && inflictor.classname == \"spike\" && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0)\n\t{\n\t\tif (attacker.ammo_cells >= 3)\n\t\t\tattacker.ammo_cells = 0;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-RK-02",
+   "archetype": "AMM",
+   "class": "RP",
+   "title": "the fourth kill of a life after an armour pickup empties the killer's nails",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "AQ_GAIN_ITEM",
+      "bit": 16384
+     },
+     {
+      "type": "KIL",
+      "min_count": 4,
+      "same_life": true
+     }
+    ],
+    "source": "P prefix an armour2 pickup, R link four kills in one life"
+   },
+   "oracle": {
+    "type": "AQ2_POOL_DRAIN",
+    "pool": 1,
+    "min_drop": 3,
+    "source": "params max_pool_fall_per_step nails 2"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/client.qc",
+     "anchor": "\t\t\trnum = attacker.weapon;",
+     "where": "before",
+     "block": "\t\t\tif ((ufa_mask & 524288) && attacker.ufa_k == 3 && (attacker.ufa_f & 1))\n\t\t\t{\n\t\t\t\tif (attacker.ammo_nails >= 3)\n\t\t\t\t\tattacker.ammo_nails = 0;\n\t\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-RK-03",
+   "archetype": "AMM",
+   "class": "RP",
+   "title": "the fourth kill of a life after a cells box empties the killer's rockets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "AQ2_AMMO_BOX",
+      "pool": 3,
+      "boxes": "cells",
+      "reach": 64,
+      "not_with_gain_bit": 64
+     },
+     {
+      "type": "KIL",
+      "min_count": 4,
+      "same_life": true
+     }
+    ],
+    "source": "P prefix a cells box pickup, R link four kills in one life"
+   },
+   "oracle": {
+    "type": "AQ2_POOL_DRAIN",
+    "pool": 2,
+    "min_drop": 2,
+    "source": "params max_pool_fall_per_step rockets 1"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/client.qc",
+     "anchor": "\t\t\trnum = attacker.weapon;",
+     "where": "before",
+     "block": "\t\t\tif ((ufa_mask & 1048576) && attacker.ufa_k == 3 && (attacker.ufa_f & 2))\n\t\t\t{\n\t\t\t\tif (attacker.ammo_rockets >= 2)\n\t\t\t\t\tattacker.ammo_rockets = 0;\n\t\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-RK-04",
+   "archetype": "AMM",
+   "class": "RP",
+   "title": "the fourth kill of a life after a rockets box empties the killer's cells",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "AQ2_AMMO_BOX",
+      "pool": 2,
+      "boxes": "rockets",
+      "reach": 64
+     },
+     {
+      "type": "KIL",
+      "min_count": 4,
+      "same_life": true
+     }
+    ],
+    "source": "P prefix a rockets box pickup, R link four kills in one life"
+   },
+   "oracle": {
+    "type": "AQ2_POOL_DRAIN",
+    "pool": 3,
+    "min_drop": 3,
+    "source": "params max_pool_fall_per_step cells 2"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/client.qc",
+     "anchor": "\t\t\trnum = attacker.weapon;",
+     "where": "before",
+     "block": "\t\t\tif ((ufa_mask & 2097152) && attacker.ufa_k == 3 && (attacker.ufa_f & 8))\n\t\t\t{\n\t\t\t\tif (attacker.ammo_cells >= 3)\n\t\t\t\t\tattacker.ammo_cells = 0;\n\t\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ-RN-02",
+   "archetype": "AMM",
+   "class": "RP",
+   "title": "a nailgun hit after a cells box pickup in the same life zeroes the shooter's armour",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "AQ2_AMMO_BOX",
+      "pool": 3,
+      "boxes": "cells",
+      "reach": 64,
+      "not_with_gain_bit": 64
+     },
+     {
+      "type": "DMG",
+      "weapons": [
+       "nailgun"
+      ]
+     }
+    ],
+    "source": "P prefix a cells box pickup, R link a nailgun hit"
+   },
+   "oracle": {
+    "type": "AQ2_ARMOR_VANISH",
+    "source": "armour only falls through T_Damage absorption, which comes with damage taken"
+   },
+   "patch": [
+    {
+     "file": "qc/qw/combat.qc",
+     "anchor": "\t// do the damage",
+     "where": "before",
+     "block": "\tif ((ufa_mask & 4194304) && inflictor.classname == \"spike\" && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && (attacker.ufa_f & 2))\n\t{\n\t\tattacker.armorvalue = 0;\n\t\tattacker.armortype = 0;\n\t\tattacker.items = attacker.items - (attacker.items & (IT_ARMOR1 | IT_ARMOR2 | IT_ARMOR3));\n\t}"
+    }
+   ]
+  }
+ ]
+}
