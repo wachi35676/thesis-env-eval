@@ -168,3 +168,25 @@ def oracle_rise2(s: Stream, P, cfg: dict) -> list[Firing]:
 
 
 register_oracle("CU_RISE2", oracle_rise2, replace=True)
+
+
+# ================================================================== oracle CU_FRAGS2 (added 2026-12-03 after the step 3 clean suite, disclosed)
+# The v3 oracle CU_FRAGS (frags below numkilled) fired once in the 54 clean step 3 episodes: the random body killed itself with its own rocket and the
+# game's suicide rule (clientgame.cpp selfdamage actor -1: --player1->frags) lowers frags below numkilled. CU_FRAGS2 judges only steps where the agent is alive at
+# both ends and the step holds no death, respawn or level_change, so a suicide step is never read. The v3 cause CU-KIL-21 is dropped (clean suite firing),
+# CU-KIL-31 is the same patch with this oracle, a NEW candidate added after the numbers.
+def oracle_frags2(s: Stream, P, cfg: dict) -> list[Firing]:
+    out = []
+    prev = 0
+    for t in range(1, len(s)):
+        f, k = num(s.extra(t, "frags")), num(s.extra(t, "numkilled"))
+        if f is None or k is None:
+            continue
+        d = max(int(k - f), 0)
+        if _plain_step(s, t) and d > prev:
+            out.append(_fd(s, t, "frags_deficit", frags=f, numkilled=k, deficit=d))
+        prev = d
+    return out
+
+
+register_oracle("CU_FRAGS2", oracle_frags2, replace=True)
