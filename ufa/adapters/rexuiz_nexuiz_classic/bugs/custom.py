@@ -18,6 +18,14 @@ in progress). ``crouched`` is the crouch flag at the start or the end. ``idx`` i
 The contexts are exclusive of one another except where the two weapons are different, so a kill credit anomaly made by one cause is never
 inside the context of another cause's oracle (the patch conditions in make_armed_set_2026-12-03.py are the same conditions at the call).
 
+Batch 2 additions (2026-12-03 08:50, committed before the fresh block 475960..475965 was evaluated, batch 1 behaviour unchanged):
+  crouch_sg_near / crouch_sg_far   weapon is shotgun, crouched, not rising, victim under / at least FAR_D units away
+  crouch_sg_hp_hi / crouch_sg_hp_lo  weapon is shotgun, crouched, not rising, the agent's health at the step start at least / under 100
+  pair_sg    weapon is shotgun or laser, not crouched, not rising, and a named kill of this life lies at most 2.0 game seconds before the step
+  RXD_FIRE_POOL gains cfg ``crouched`` (the shot step has the crouch flag at its start or end), RXD_AMM_NODEC2 is RXD_AMM_NODEC that is
+  silent on steps near a next_weapon or reload key press (the hook raises weapon_fired from the attack timer, which a rejected weapon
+  switch also moves: the batch 1 oracle fired in clean random play for exactly that reason, see bugs-work/proofs/confirm-batch1.json).
+
 Gates
   RXD_KIL_CTX      steps with an agent kill inside the cfg ``cond`` context.
   RXD_FIRE_POOL    steps at which the agent fires a weapon that draws on an ammunition pool (cfg ``weapons`` restricts the weapon in hand).
@@ -60,6 +68,19 @@ def _victim_dist(s: Stream, t: int, ev) -> float | None:
     return None if me is None or p is None else dist(me, p)
 
 
+PAIR_S = 2.0            # two game seconds, the pilot's E5 style window carried to kills (a timing link), fixed before batch 2 was evaluated
+
+
+def _prev_kill_step(s: Stream, t: int):
+    lid = s.life_id(t - 1)
+    for u in range(t - 1, 0, -1):
+        if s.life_id(u - 1) != lid:
+            return None
+        if _kills(s, u):
+            return u
+    return None
+
+
 def _ctx_holds(s: Stream, t: int, cond: str, before: int, n: int, evs) -> bool:
     w = s.weapon_at_start(t)
     if cond.startswith("w_"):
@@ -71,6 +92,21 @@ def _ctx_holds(s: Stream, t: int, cond: str, before: int, n: int, evs) -> bool:
         return w == "shotgun" and crouch and not rise
     if cond == "second_sg":
         return w == "shotgun" and not crouch and not rise and before < 2 <= before + n
+    if cond in ("crouch_sg_near", "crouch_sg_far"):
+        if not (w == "shotgun" and crouch and not rise):
+            return False
+        ds = [_victim_dist(s, t, e) for e in evs]
+        return any(d is not None and (d < FAR_D if cond.endswith("near") else d >= FAR_D) for d in ds)
+    if cond in ("crouch_sg_hp_hi", "crouch_sg_hp_lo"):
+        if not (w == "shotgun" and crouch and not rise):
+            return False
+        hp = num(s.me(t - 1).get("hp"))
+        return hp is not None and (hp >= 100.0 if cond.endswith("hi") else hp < 100.0)
+    if cond == "pair_sg":
+        if not (w in ("shotgun", "laser") and not crouch and not rise):
+            return False
+        u = _prev_kill_step(s, t)
+        return u is not None and s.time(t) - s.time(u) <= PAIR_S + 1e-9
     if cond == "first_far_sg":
         if not (w == "shotgun" and not crouch and not rise and before < 1 <= before + n):
             return False
@@ -100,18 +136,21 @@ def gate_kil_ctx(s: Stream, P: Params, cfg: dict) -> list[int]:
     return [t for t, before, n, evs in _kill_steps(s, cond) if _ctx_holds(s, t, cond, before, n, evs)]
 
 
-def _fired_pool_weapon(s: Stream, t: int, weapons) -> bool:
+def _fired_pool_weapon(s: Stream, t: int, weapons, crouched=None) -> bool:
     if not s.events(t, "weapon_fired", source=AGENT):
         return False
     m0 = s.me(t - 1)
     if not (m0.get("ammo_reserve") is not None and m0.get("ammo_mag") is None and bool(m0.get("alive"))):
+        return False
+    if crouched is not None and _crouched(s, t) != bool(crouched):
         return False
     return weapons is None or str(m0.get("weapon")) in {str(w) for w in weapons}
 
 
 def gate_fire_pool(s: Stream, P: Params, cfg: dict) -> list[int]:
     ws = cfg.get("weapons")
-    return [t for t in range(1, len(s)) if _fired_pool_weapon(s, t, ws)]
+    cr = cfg.get("crouched")
+    return [t for t in range(1, len(s)) if _fired_pool_weapon(s, t, ws, cr)]
 
 
 register_gate("RXD_KIL_CTX", gate_kil_ctx, replace=True)
@@ -173,3 +212,28 @@ def oracle_amm_nodec(s: Stream, P: Params, cfg: dict) -> list[Firing]:
 
 register_oracle("RXD_KIL_COND", oracle_kil_cond, replace=True)
 register_oracle("RXD_AMM_NODEC", oracle_amm_nodec, replace=True)
+
+
+def _key_near(s: Stream, t: int) -> bool:
+    for u in (t - 2, t - 1, t):
+        if u >= 0 and (s.action(u).get("next_weapon") or s.action(u).get("reload")):
+            return True
+    return False
+
+
+def oracle_amm_nodec2(s: Stream, P: Params, cfg: dict) -> list[Firing]:
+    """RXD_AMM_NODEC judged only where a shot is certain: the fire key is held on the step, no next_weapon or reload key was pressed on this step
+    or the two before it, and (cfg ``crouched``) the crouch flag matches. Everything else is as RXD_AMM_NODEC."""
+    cr = cfg.get("crouched")
+    out = []
+    for f in oracle_amm_nodec(s, P, cfg):
+        t = f.step
+        if not s.action(t).get("fire") or _key_near(s, t):
+            continue
+        if cr is not None and _crouched(s, t) != bool(cr):
+            continue
+        out.append(f)
+    return out
+
+
+register_oracle("RXD_AMM_NODEC2", oracle_amm_nodec2, replace=True)
