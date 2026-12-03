@@ -52,6 +52,8 @@ def _ctx_ok(s: Stream, t: int, e: Mapping, c: Mapping) -> bool:
     w = c.get("weapons")
     if w and not (s.me(t - 1).get("weapon") in w and s.me(t).get("weapon") in w):
         return False
+    if c.get("wstate") and not ((s.extra(t - 1, "wave") or {}).get("state") in c["wstate"] and (s.extra(t, "wave") or {}).get("state") in c["wstate"]):
+        return False
     if c.get("airborne") and not (s.extra(t - 1, "on_ground") is False and s.extra(t, "on_ground") is False):
         return False
     if c.get("hp_le") is not None:
@@ -430,3 +432,22 @@ def o_hpmult(s, P, cfg):
 
 
 register_oracle("AS_O_HPMULT", o_hpmult)
+
+def o_overkill(s, P, cfg):
+    """A zombie dies to a hit whose damage the game was asked to deal is smaller than the health it had at the start of the step."""
+    out = []
+    for t in _live_steps(s):
+        per: dict = {}
+        for e in _ag(s, t, "damage_dealt"):
+            raw = num(_det(e).get("raw"))
+            if raw is not None and e.get("target") is not None:
+                per.setdefault(e["target"], []).append(raw)
+        for e in _ag(s, t, "kill"):
+            raws = per.get(e.get("target"), [])
+            a0 = s.actor(t - 1, e.get("target"))
+            if len(raws) == 1 and a0 and num(a0.get("hp")) is not None and raws[0] < num(a0["hp"]) - 1e-9:
+                out.append(_f(s, t, "kill_with_too_little_damage", raw=raws[0], hp=a0["hp"]))
+    return out
+
+
+register_oracle("AS_O_OVERKILL", o_overkill)
