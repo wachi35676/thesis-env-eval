@@ -19,6 +19,10 @@ if [ ! -d "$TOP/build" ]; then
 fi
 rsync -a -c --exclude '*.o' --exclude '*.ufa-orig' --exclude '.deps' "$SRC/game/" "$TOP/build/source/game/"
 cd "$TOP/build/source"
-nice -n 10 make -j4 alienarena-ded > "$TOP/make.log" 2>&1 || { grep -E "error:" "$TOP/make.log" | head -20; exit 5; }
+# The clean pin b00902c2... was built in /root/ufa-R16166/build on 2026-11-03. A rebuild elsewhere differs from it only in the DWARF compile
+# directory string and in __DATE__ (23 bytes, found by cmp), so both are pinned to the clean build's values. With them the hook only tree
+# reproduces the clean pin byte for byte (checked 2026-12-03 07:25, sha256 b00902c2...), so a patched tree differs from it only by its patches.
+CF='-O2 -g -fcommon -fno-strict-aliasing -Wno-error -ffast-math -fdebug-prefix-map='"$TOP"'/build=/root/ufa-R16166/build -Wno-builtin-macro-redefined -D__DATE__=\"Nov\ \ 3\ 2026\"'
+nice -n 10 make -j4 alienarena-ded CFLAGS="$CF" > "$TOP/make.log" 2>&1 || { grep -E "error:" "$TOP/make.log" | head -20; exit 5; }
 echo "built $NAME"
 sha256sum "$TOP/build/source/alienarena-ded" "$B0/source/alienarena-ded"
