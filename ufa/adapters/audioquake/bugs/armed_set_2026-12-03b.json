@@ -519,7 +519,7 @@
    "patch": [
     {
      "file": "qc/qw/combat.qc",
-     "anchor": "\t// do the damage",
+     "anchor": "// do the damage",
      "where": "before",
      "block": "\tif ((ufa_mask & 1024) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && attacker.ufa_lt != world && attacker.ufa_lt != targ && time - attacker.ufa_lh <= 4 && (attacker.ufa_f & 1))\n\t{\n\t\tattacker.armorvalue = 0;\n\t\tattacker.armortype = 0;\n\t\tattacker.items = attacker.items - (attacker.items & (IT_ARMOR1 | IT_ARMOR2 | IT_ARMOR3));\n\t}"
     }
@@ -564,7 +564,7 @@
    "patch": [
     {
      "file": "qc/qw/combat.qc",
-     "anchor": "\t// do the damage",
+     "anchor": "// do the damage",
      "where": "before",
      "block": "\tif ((ufa_mask & 2048) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && attacker.ufa_lt != world && attacker.ufa_lt != targ && time - attacker.ufa_lh <= 4 && (attacker.ufa_f & 2))\n\t{\n\t\tif (attacker.ammo_cells >= 3)\n\t\t\tattacker.ammo_cells = 0;\n\t}"
     }
@@ -606,7 +606,7 @@
    "patch": [
     {
      "file": "qc/qw/combat.qc",
-     "anchor": "\t// do the damage",
+     "anchor": "// do the damage",
      "where": "before",
      "block": "\tif ((ufa_mask & 4096) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && attacker.ufa_lt != world && attacker.ufa_lt != targ && time - attacker.ufa_lh <= 4 && (attacker.ufa_f & 4))\n\t{\n\t\tif (attacker.ammo_nails >= 3)\n\t\t\tattacker.ammo_nails = 0;\n\t}"
     }
@@ -649,7 +649,7 @@
    "patch": [
     {
      "file": "qc/qw/combat.qc",
-     "anchor": "\t// do the damage",
+     "anchor": "// do the damage",
      "where": "before",
      "block": "\tif ((ufa_mask & 8192) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && attacker.ufa_lt != world && attacker.ufa_lt != targ && time - attacker.ufa_lh <= 4 && attacker.ufa_k >= 2)\n\t{\n\t\tif (attacker.ammo_rockets >= 2)\n\t\t\tattacker.ammo_rockets = 0;\n\t}"
     }
@@ -681,7 +681,7 @@
    "patch": [
     {
      "file": "qc/qw/combat.qc",
-     "anchor": "\t// do the damage",
+     "anchor": "// do the damage",
      "where": "before",
      "block": "\tif ((ufa_mask & 16384) && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && attacker.ufa_lt != world && attacker.ufa_lt != targ && time - attacker.ufa_lh <= 4)\n\t{\n\t\tif (attacker.ammo_shells >= 4)\n\t\t\tattacker.ammo_shells = attacker.ammo_shells - 3;\n\t}"
     }
@@ -812,7 +812,7 @@
    "patch": [
     {
      "file": "qc/qw/combat.qc",
-     "anchor": "\t// do the damage",
+     "anchor": "// do the damage",
      "where": "before",
      "block": "\tif ((ufa_mask & 262144) && inflictor.classname == \"spike\" && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0)\n\t{\n\t\tif (attacker.ammo_cells >= 3)\n\t\t\tattacker.ammo_cells = 0;\n\t}"
     }
@@ -991,7 +991,7 @@
    "patch": [
     {
      "file": "qc/qw/combat.qc",
-     "anchor": "\t// do the damage",
+     "anchor": "// do the damage",
      "where": "before",
      "block": "\tif ((ufa_mask & 4194304) && inflictor.classname == \"spike\" && attacker.classname == \"player\" && targ.classname == \"player\" && targ != attacker && take > 0 && (attacker.ufa_f & 2))\n\t{\n\t\tattacker.armorvalue = 0;\n\t\tattacker.armortype = 0;\n\t\tattacker.items = attacker.items - (attacker.items & (IT_ARMOR1 | IT_ARMOR2 | IT_ARMOR3));\n\t}"
     }
