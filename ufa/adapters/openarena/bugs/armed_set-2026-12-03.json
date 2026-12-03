@@ -1,0 +1,605 @@
+{
+ "game": "openarena",
+ "adapter": "ufa/adapters/openarena/adapter.py",
+ "params": "params-2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.openarena.bugs.custom",
+  "ufa.adapters.openarena.bugs.gates_2026_11_07",
+  "ufa.adapters.openarena.bugs.custom_2026_12_03"
+ ],
+ "launch": {
+  "config": {
+   "bots": 3,
+   "skip_memory_guard": true
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "rt": "/root/ufa-bugs-openarena/hook/rt",
+    "home": "/root/ufa-bugs-openarena/hook/home"
+   },
+   "patched": {
+    "rt": "/root/ufa-bugs-openarena/patched/rt",
+    "home": "/root/ufa-bugs-openarena/patched/home"
+   },
+   "sabotage": {
+    "rt": "/root/ufa-bugs-openarena/sabotage/rt",
+    "home": "/root/ufa-bugs-openarena/sabotage/home"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/openarena/copies/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/openarena/copies/patched",
+  "sabotage": "D:/fps-slr/bugs-2026-12/openarena/copies/sabotage"
+ },
+ "ignore": [
+  "*.o",
+  "build/*"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-openarena/bugs-work/harness/build_tree_oa.sh",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "code/game/g_local.h",
+   "anchor": "void G_RunThink (gentity_t *ent);",
+   "block": "int  ufa_bug_armed(const char *id);   /* injected-bug guard, UFA_BUGS read once at start */\nvoid ufa_bugs_load(void);"
+  },
+  {
+   "id": "GUARD-DEF",
+   "file": "code/game/g_main.c",
+   "anchor": "vmCvar_t g_catchup; //Favors the week players",
+   "block": "#include <stdlib.h>\nstatic char ufa_bugs_list[1024];\n/* Read the guard list UFA_BUGS once, at G_InitGame. Separators: comma, space, semicolon. */\nvoid ufa_bugs_load(void) {\n\tconst char *e = getenv(\"UFA_BUGS\");\n\tint i, n = 0;\n\tufa_bugs_list[n++] = ',';\n\tif (e) {\n\t\tfor (i = 0; e[i] && n < (int)sizeof(ufa_bugs_list) - 2; i++) {\n\t\t\tchar c = e[i];\n\t\t\tufa_bugs_list[n++] = (c == ' ' || c == ';' || c == '\\t') ? ',' : c;\n\t\t}\n\t}\n\tufa_bugs_list[n++] = ',';\n\tufa_bugs_list[n] = '\\0';\n\tif (n > 2) {\n\t\tG_Printf(\"ufa_bugs: armed %s\\n\", ufa_bugs_list);\n\t}\n}\n/* 1 when the cause id is in the list. Pure: no random number, clock or allocation. */\nint ufa_bug_armed(const char *id) {\n\tchar key[64];\n\tif (ufa_bugs_list[1] == '\\0' || ufa_bugs_list[1] == ',') {\n\t\treturn 0;\n\t}\n\tCom_sprintf(key, sizeof(key), \",%s,\", id);\n\treturn strstr(ufa_bugs_list, key) != NULL;\n}"
+  },
+  {
+   "id": "GUARD-LOAD",
+   "file": "code/game/g_main.c",
+   "anchor": "\tsrand( ThesisCtl_Seed() > 0 ? ThesisCtl_Seed() : randomSeed );",
+   "block": "\tufa_bugs_load();"
+  },
+  {
+   "id": "LIFE-DECL",
+   "file": "code/game/g_local.h",
+   "anchor": "void G_RunThink (gentity_t *ent);",
+   "block": "extern int ufa_life[MAX_CLIENTS][8];   /* per life flags of the 2026-12 bug phase: 0 shard, 1 MG hit, 2 armour, 3 weapon, 4 health, 5 MG hit after armour */"
+  },
+  {
+   "id": "LIFE-DEF",
+   "file": "code/game/g_items.c",
+   "anchor": "void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace)",
+   "where": "before",
+   "block": "int ufa_life[MAX_CLIENTS][8];   /* per life flags, cleared at every spawn */"
+  },
+  {
+   "id": "LIFE-SET",
+   "file": "code/game/g_items.c",
+   "anchor": "\tThesisCtl_NotePickup( other->s.number, ent->s.number );   // THESIS-UFA telemetry",
+   "block": "\tif ((ufa_bug_armed(\"OA-RP-12\") || ufa_bug_armed(\"OA-HP-21\") || ufa_bug_armed(\"OA-LAT-21\") || ufa_bug_armed(\"OA-DMG-23\") || ufa_bug_armed(\"OA-SWP-21\") || ufa_bug_armed(\"OA-HAZ-21\") || ufa_bug_armed(\"OA-RP-13\")) && other->client && other->s.number < MAX_CLIENTS) {\n\t\tint ufa_n = other->s.number;\n\t\tif (ent->item->giType == IT_ARMOR) {\n\t\t\tufa_life[ufa_n][2] = 1;\n\t\t\tif (ent->item->quantity == 5) {\n\t\t\t\tufa_life[ufa_n][0] = 1;\n\t\t\t}\n\t\t}\n\t\tif (ent->item->giType == IT_WEAPON && (ent->item->giTag == WP_ROCKET_LAUNCHER || ent->item->giTag == WP_GRENADE_LAUNCHER\n\t\t    || ent->item->giTag == WP_SHOTGUN || ent->item->giTag == WP_LIGHTNING || ent->item->giTag == WP_PLASMAGUN)) {\n\t\t\tufa_life[ufa_n][3] = 1;\n\t\t}\n\t\tif (ent->item->giType == IT_HEALTH && (ent->item->quantity == 25 || ent->item->quantity == 50)) {\n\t\t\tufa_life[ufa_n][4] = 1;\n\t\t}\n\t}"
+  },
+  {
+   "id": "LIFE-RESET",
+   "file": "code/game/g_client.c",
+   "anchor": "\tSetClientViewAngle( ent, spawn_angles );",
+   "block": "\tif ((ufa_bug_armed(\"OA-RP-12\") || ufa_bug_armed(\"OA-HP-21\") || ufa_bug_armed(\"OA-LAT-21\") || ufa_bug_armed(\"OA-DMG-23\") || ufa_bug_armed(\"OA-SWP-21\") || ufa_bug_armed(\"OA-HAZ-21\") || ufa_bug_armed(\"OA-RP-13\")) && ent->s.number < MAX_CLIENTS) {\n\t\tint ufa_k;\n\t\tfor (ufa_k = 0; ufa_k < 8; ufa_k++) {\n\t\t\tufa_life[ent->s.number][ufa_k] = 0;   /* a new life clears the flags */\n\t\t}\n\t}"
+  }
+ ],
+ "causes": [
+  {
+   "id": "OA-KIL-11",
+   "class": "R",
+   "archetype": "KIL",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "a machinegun kill made while the shooter is off the ground is not added to the frag score",
+   "gate": {
+    "type": "OA_KILX",
+    "mods": [
+     "machinegun"
+    ],
+    "airborne": true
+   },
+   "oracle": {
+    "type": "KIL"
+   },
+   "patch": [
+    {
+     "file": "code/game/g_combat.c",
+     "anchor": "\t\t\t\tAddScore( attacker, self->r.currentOrigin, 1 );",
+     "where": "after",
+     "block": "\t\t\t\tif (ufa_bug_armed(\"OA-KIL-11\") && meansOfDeath == MOD_MACHINEGUN && attacker->client->ps.groundEntityNum == ENTITYNUM_NONE) {\n\t\t\t\t\tAddScore( attacker, self->r.currentOrigin, -1 );\n\t\t\t\t}"
+    }
+   ],
+   "new_2026_12_03": true
+  },
+  {
+   "id": "OA-AMM-11",
+   "class": "R",
+   "archetype": "AMM",
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 67,
+    "truelove_type": "Exploit",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "five machinegun steps in a row fired while running at 250 u/s or more do not spend their rounds",
+   "gate": {
+    "type": "OA_SPRAY",
+    "weapon": "machinegun",
+    "k": 5,
+    "min_speed": 250
+   },
+   "oracle": {
+    "type": "OA_AMMO",
+    "weapons": [
+     "machinegun"
+    ]
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "void FireWeapon( gentity_t *ent )",
+     "where": "before",
+     "block": "static int ufa_a11_n[MAX_CLIENTS], ufa_a11_t[MAX_CLIENTS];   /* consecutive MG shots (a11) */"
+    },
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\tThesisCtl_NoteShot( ent->s.number );   // THESIS-UFA telemetry",
+     "where": "after",
+     "block": "\tif (ufa_bug_armed(\"OA-AMM-11\") && ent->client && ent->s.number < MAX_CLIENTS) {\n\t\tint ufa_n = ent->s.number;\n\t\tint ufa_ok = (ent->s.weapon == WP_MACHINEGUN && sqrt(ent->client->ps.velocity[0] * ent->client->ps.velocity[0] + ent->client->ps.velocity[1] * ent->client->ps.velocity[1]) >= 250);\n\t\tif (ufa_ok && level.time - ufa_a11_t[ufa_n] <= 130) {\n\t\t\tufa_a11_n[ufa_n]++;\n\t\t} else {\n\t\t\tufa_a11_n[ufa_n] = ufa_ok ? 1 : 0;\n\t\t}\n\t\tufa_a11_t[ufa_n] = level.time;\n\t\tif (ufa_a11_n[ufa_n] >= 8) {\n\t\t\tent->client->ps.ammo[WP_MACHINEGUN]++;   /* the round of the shot is handed back */\n\t\t}\n\t}"
+    }
+   ],
+   "new_2026_12_03": true
+  },
+  {
+   "id": "OA-RP-12",
+   "class": "RP",
+   "archetype": "WSW",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 10,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "after an armour shard pickup in one life, five machinegun steps in a row fired at 280 u/s or more force a switch to the gauntlet",
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OA_PICKUP",
+      "kinds": [
+       "item_armor_shard"
+      ]
+     },
+     {
+      "type": "OA_SPRAY",
+      "weapon": "machinegun",
+      "k": 5,
+      "min_speed": 280
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OA_SWAP"
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "void FireWeapon( gentity_t *ent )",
+     "where": "before",
+     "block": "static int ufa_r12_n[MAX_CLIENTS], ufa_r12_t[MAX_CLIENTS];   /* consecutive MG shots (r12) */"
+    },
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\tThesisCtl_NoteShot( ent->s.number );   // THESIS-UFA telemetry",
+     "where": "after",
+     "block": "\tif (ufa_bug_armed(\"OA-RP-12\") && ent->client && ent->s.number < MAX_CLIENTS) {\n\t\tint ufa_n = ent->s.number;\n\t\tint ufa_ok = (ent->s.weapon == WP_MACHINEGUN && sqrt(ent->client->ps.velocity[0] * ent->client->ps.velocity[0] + ent->client->ps.velocity[1] * ent->client->ps.velocity[1]) >= 280 && ufa_life[ent->s.number][0]);\n\t\tif (ufa_ok && level.time - ufa_r12_t[ufa_n] <= 130) {\n\t\t\tufa_r12_n[ufa_n]++;\n\t\t} else {\n\t\t\tufa_r12_n[ufa_n] = ufa_ok ? 1 : 0;\n\t\t}\n\t\tufa_r12_t[ufa_n] = level.time;\n\t\tif (ufa_r12_n[ufa_n] >= 8) {\n\t\t\tent->client->ps.weapon = WP_GAUNTLET;   /* forced switch */\n\t\t\tufa_r12_n[ufa_n] = 0;\n\t\t}\n\t}"
+    }
+   ],
+   "new_2026_12_03": true
+  },
+  {
+   "id": "OA-RP-13",
+   "class": "RP",
+   "archetype": "LAT",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Interaction of Object Properties",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "after a rocket launcher pickup in one life, a machinegun kill made off the ground costs the shooter 25 armour",
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OA_PICKUP",
+      "kinds": [
+       "weapon_rocketlauncher"
+      ]
+     },
+     {
+      "type": "OA_KILX",
+      "mods": [
+       "machinegun"
+      ],
+      "airborne": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OA_ARMLOSS"
+   },
+   "patch": [
+    {
+     "file": "code/game/g_combat.c",
+     "anchor": "\t\t\t\tAddScore( attacker, self->r.currentOrigin, 1 );",
+     "where": "after",
+     "block": "\t\t\t\tif (ufa_bug_armed(\"OA-RP-13\") && meansOfDeath == MOD_MACHINEGUN && attacker->client->ps.groundEntityNum == ENTITYNUM_NONE\n\t\t\t\t    && (attacker->client->ps.stats[STAT_WEAPONS] & (1 << WP_ROCKET_LAUNCHER))) {\n\t\t\t\t\tattacker->client->ps.stats[STAT_ARMOR] -= 25;\n\t\t\t\t\tif (attacker->client->ps.stats[STAT_ARMOR] < 0) {\n\t\t\t\t\t\tattacker->client->ps.stats[STAT_ARMOR] = 0;\n\t\t\t\t\t}\n\t\t\t\t}"
+    }
+   ],
+   "new_2026_12_03": true
+  },
+  {
+   "id": "OA-DMG-21",
+   "class": "R",
+   "archetype": "DMG",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "a machinegun hit on a target 300 units away or more made off the ground deals double damage",
+   "gate": {
+    "type": "OA_HITX",
+    "mods": [
+     "machinegun"
+    ],
+    "min_dist": 300,
+    "airborne": true
+   },
+   "oracle": {
+    "type": "OA_DMG",
+    "mods": [
+     "machinegun"
+    ],
+    "quad": "off"
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\t\t\t\t\tG_Damage( traceEnt, ent, ent, forward, tr.endpos,\n\t\t\t\t\t          damage, 0, MOD_MACHINEGUN);",
+     "where": "before",
+     "block": "\tif (ufa_bug_armed(\"OA-DMG-21\") && ent->client && traceEnt->client) {\n\t\tif (ent->client->ps.groundEntityNum == ENTITYNUM_NONE && Distance(ent->r.currentOrigin, traceEnt->r.currentOrigin) >= 300.0f) {\n\t\t\tdamage *= 2;\n\t\t}\n\t}"
+    }
+   ],
+   "new_2026_12_03": true,
+   "batch": 2
+  },
+  {
+   "id": "OA-HAZ-22",
+   "class": "R",
+   "archetype": "HAZ",
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 106,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "the third machinegun hit in a row, each on a control step with the shooter running at 250 u/s or more, costs the shooter 10 health",
+   "gate": {
+    "type": "OA_TRACK",
+    "mods": [
+     "machinegun"
+    ],
+    "k": 3,
+    "min_speed": 250
+   },
+   "oracle": {
+    "type": "OA_HAZ"
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "void Bullet_Fire (gentity_t *ent, float spread, int damage )",
+     "where": "before",
+     "block": "static int ufa_h22_n[MAX_CLIENTS], ufa_h22_t[MAX_CLIENTS];   /* consecutive MG hits */"
+    },
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\t\t\t\t\tG_Damage( traceEnt, ent, ent, forward, tr.endpos,\n\t\t\t\t\t          damage, 0, MOD_MACHINEGUN);",
+     "where": "before",
+     "block": "\tif (ufa_bug_armed(\"OA-HAZ-22\") && ent->client && traceEnt->client) {\n\t\tint ufa_n = ent->s.number;\n\t\tif (ufa_n < MAX_CLIENTS) {\n\t\t\tif (sqrt(ent->client->ps.velocity[0] * ent->client->ps.velocity[0] + ent->client->ps.velocity[1] * ent->client->ps.velocity[1]) >= 250.0f && level.time - ufa_h22_t[ufa_n] <= 130) {\n\t\t\t\tufa_h22_n[ufa_n]++;\n\t\t\t} else {\n\t\t\t\tufa_h22_n[ufa_n] = (sqrt(ent->client->ps.velocity[0] * ent->client->ps.velocity[0] + ent->client->ps.velocity[1] * ent->client->ps.velocity[1]) >= 250.0f) ? 1 : 0;\n\t\t\t}\n\t\t\tufa_h22_t[ufa_n] = level.time;\n\t\t\tif (ufa_h22_n[ufa_n] >= 6 && ent->health > 11) {\n\t\t\t\tent->health -= 10;\n\t\t\t\tent->client->ps.stats[STAT_HEALTH] = ent->health;\n\t\t\t\tufa_h22_n[ufa_n] = 0;\n\t\t\t}\n\t\t}\n\t}"
+    }
+   ],
+   "new_2026_12_03": true,
+   "batch": 2
+  },
+  {
+   "id": "OA-LAT-21",
+   "class": "P",
+   "archetype": "LAT",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Interaction of Object Properties",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "after an armour pickup and a machinegun hit in one life, armour stops absorbing damage",
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OA_PICKUP",
+      "kinds": [
+       "item_armor_shard",
+       "item_armor_combat",
+       "item_armor_body"
+      ]
+     },
+     {
+      "type": "OA_HITX",
+      "mods": [
+       "machinegun"
+      ]
+     },
+     {
+      "type": "OA_TAKEN"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LAT",
+    "mode": "armor_absorb"
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\t\t\t\t\tG_Damage( traceEnt, ent, ent, forward, tr.endpos,\n\t\t\t\t\t          damage, 0, MOD_MACHINEGUN);",
+     "where": "before",
+     "block": "\tif (ufa_bug_armed(\"OA-LAT-21\") && ent->client && traceEnt->client) {\n\t\tif (ent->s.number < MAX_CLIENTS && ufa_life[ent->s.number][2]) {\n\t\t\tufa_life[ent->s.number][5] = 1;   /* an MG hit after an armour pickup */\n\t\t}\n\t}"
+    },
+    {
+     "file": "code/game/g_combat.c",
+     "anchor": "\tsave = ceil( damage * ARMOR_PROTECTION );",
+     "where": "after",
+     "block": "\tif (ufa_bug_armed(\"OA-LAT-21\") && ent->s.number < MAX_CLIENTS && ufa_life[ent->s.number][5]) {\n\t\tsave = 0;\n\t}"
+    }
+   ],
+   "new_2026_12_03": true,
+   "batch": 2
+  },
+  {
+   "id": "OA-HP-21",
+   "class": "P",
+   "archetype": "DMG",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 47,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "after a machinegun hit in one life, a health pickup taken while hurt gives nothing",
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OA_HITX",
+      "mods": [
+       "machinegun"
+      ]
+     },
+     {
+      "type": "OA_PICKUP",
+      "kinds": [
+       "item_health",
+       "item_health_large"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OA_HEALTH",
+    "kinds": [
+     "item_health",
+     "item_health_large"
+    ]
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\t\t\t\t\tG_Damage( traceEnt, ent, ent, forward, tr.endpos,\n\t\t\t\t\t          damage, 0, MOD_MACHINEGUN);",
+     "where": "before",
+     "block": "\tif (ufa_bug_armed(\"OA-HP-21\") && ent->client && traceEnt->client) {\n\t\tif (ent->s.number < MAX_CLIENTS) {\n\t\t\tufa_life[ent->s.number][1] = 1;   /* an MG hit in this life */\n\t\t}\n\t}"
+    },
+    {
+     "file": "code/game/g_items.c",
+     "anchor": "\t// small and mega healths will go over the max",
+     "where": "before",
+     "block": "\tif (ufa_bug_armed(\"OA-HP-21\") && other->client && other->s.number < MAX_CLIENTS && ufa_life[other->s.number][1]\n\t    && (ent->item->quantity == 25 || ent->item->quantity == 50) && other->health < other->client->ps.stats[STAT_MAX_HEALTH]) {\n\t\treturn RESPAWN_HEALTH;   /* gives nothing */\n\t}"
+    }
+   ],
+   "new_2026_12_03": true,
+   "batch": 2
+  },
+  {
+   "id": "OA-DMG-23",
+   "class": "P",
+   "archetype": "DMG",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "after an armour pickup in one life, machinegun hits made while armour is above zero deal half damage",
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OA_PICKUP",
+      "kinds": [
+       "item_armor_shard",
+       "item_armor_combat",
+       "item_armor_body"
+      ]
+     },
+     {
+      "type": "OA_HITX",
+      "mods": [
+       "machinegun"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OA_DMG",
+    "mods": [
+     "machinegun"
+    ],
+    "quad": "off"
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\t\t\t\t\tG_Damage( traceEnt, ent, ent, forward, tr.endpos,\n\t\t\t\t\t          damage, 0, MOD_MACHINEGUN);",
+     "where": "before",
+     "block": "\tif (ufa_bug_armed(\"OA-DMG-23\") && ent->client && traceEnt->client) {\n\t\tif (ent->s.number < MAX_CLIENTS && ufa_life[ent->s.number][2] && ent->client->ps.stats[STAT_ARMOR] > 0) {\n\t\t\tdamage /= 2;\n\t\t}\n\t}"
+    }
+   ],
+   "new_2026_12_03": true,
+   "batch": 2
+  },
+  {
+   "id": "OA-SWP-21",
+   "class": "P",
+   "archetype": "WSW",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 10,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "after a weapon pickup in one life, a machinegun hit forces a switch to the gauntlet",
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OA_PICKUP",
+      "kinds": [
+       "weapon_rocketlauncher",
+       "weapon_grenadelauncher",
+       "weapon_shotgun",
+       "weapon_lightning",
+       "weapon_plasmagun"
+      ]
+     },
+     {
+      "type": "OA_HITX",
+      "mods": [
+       "machinegun"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OA_SWAP"
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\t\t\t\t\tG_Damage( traceEnt, ent, ent, forward, tr.endpos,\n\t\t\t\t\t          damage, 0, MOD_MACHINEGUN);",
+     "where": "before",
+     "block": "\tif (ufa_bug_armed(\"OA-SWP-21\") && ent->client && traceEnt->client) {\n\t\tif (ent->s.number < MAX_CLIENTS && ufa_life[ent->s.number][3]) {\n\t\t\tent->client->ps.weapon = WP_GAUNTLET;   /* forced switch */\n\t\t}\n\t}"
+    }
+   ],
+   "new_2026_12_03": true,
+   "batch": 2
+  },
+  {
+   "id": "OA-HAZ-21",
+   "class": "P",
+   "archetype": "HAZ",
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 106,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "after a health pickup in one life, a machinegun hit costs the shooter 5 health",
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OA_PICKUP",
+      "kinds": [
+       "item_health",
+       "item_health_large"
+      ]
+     },
+     {
+      "type": "OA_HITX",
+      "mods": [
+       "machinegun"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OA_HAZ"
+   },
+   "patch": [
+    {
+     "file": "code/game/g_weapon.c",
+     "anchor": "\t\t\t\t\tG_Damage( traceEnt, ent, ent, forward, tr.endpos,\n\t\t\t\t\t          damage, 0, MOD_MACHINEGUN);",
+     "where": "before",
+     "block": "\tif (ufa_bug_armed(\"OA-HAZ-21\") && ent->client && traceEnt->client) {\n\t\tif (ent->s.number < MAX_CLIENTS && ufa_life[ent->s.number][4] && ent->health > 6) {\n\t\t\tent->health -= 5;\n\t\t\tent->client->ps.stats[STAT_HEALTH] = ent->health;\n\t\t}\n\t}"
+    }
+   ],
+   "new_2026_12_03": true,
+   "batch": 2
+  }
+ ],
+ "derived_from": {
+  "files": [
+   "armed_set-2026-12-03-cand.json",
+   "armed_set-2026-12-03-cand2.json"
+  ],
+  "generator": "make_armed_set_2026_12_03_patched.py"
+ }
+}
