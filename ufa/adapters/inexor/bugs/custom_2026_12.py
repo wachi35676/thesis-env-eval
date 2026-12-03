@@ -138,6 +138,18 @@ def oracle_counter(s, P, cfg):
             n = len(s.events(t, "weapon_fired", source=AGENT))
             if a is not None and b - a != n and b - a > n:
                 out.append(_f(s, t, "shots_counter_mismatch", before=a, after=b, fired_events=n))
+        elif c == "fragsdown":
+            a, b = _series(s, t, _frags)
+            if a is not None and b < a and not s.events(t, "death", target=AGENT):
+                out.append(_f(s, t, "frags_down_without_death", before=a, after=b))
+        elif c == "deathsdown":
+            a, b = _series(s, t, _deaths)
+            if a is not None and b < a:
+                out.append(_f(s, t, "deaths_down", before=a, after=b))
+        elif c == "maxhpdown":
+            a, b = _series(s, t, _hpmax)
+            if a is not None and b < a:
+                out.append(_f(s, t, "maxhp_down", before=a, after=b))
         elif c == "maxhp":
             a, b = _series(s, t, _hpmax)
             if a is not None and b > a and BOOST not in _pk(s, t):
