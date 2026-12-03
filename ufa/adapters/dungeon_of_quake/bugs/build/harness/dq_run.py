@@ -287,7 +287,7 @@ def compare_with_record(rec, new_log_path, stream_path, my_stream_records) -> di
 # ------------------------------------------------------------------ main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--build", required=True, choices=("hook_only", "patched", "sabotage"))
+    ap.add_argument("--build", required=True, choices=("hook_only", "patched", "patched2", "sabotage"))
     ap.add_argument("--armed", default="", help="comma list of cause ids, default none")
     ap.add_argument("--policy", required=True)
     ap.add_argument("--seed", type=int, default=None, help="episode seed (replay: from the action log)")
