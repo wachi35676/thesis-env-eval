@@ -4,7 +4,7 @@
 # clean build's (/root/ufa-N0036/build). Objects of unchanged files are reused from a copy of the clean build dir. Changed files are
 # found by content against the clean hook source and recompiled with the exact flags of hook/build_runtime.sh. Then the module is
 # packed into a copy of the clean modules_21.pk3 and a runtime tree /root/bugs-warsow/<name>/rt is made (links, same path length rule not needed).
-set -e
+set -eo pipefail
 NAME=$1; SRC=$(wslpath -u "$2")
 W=/root/bugs-warsow/$NAME
 mkdir -p $W
