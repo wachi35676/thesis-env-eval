@@ -123,6 +123,15 @@ KILL_PREDS: dict[str, Callable[[dict], bool]] = {
     "air_plain": lambda i: i["air"] and (not i["head"]) and i["cause"] != "reflected",
     "air_head": lambda i: i["air"] and i["head"] and i["cause"] != "reflected",
     "air_nonrifle": lambda i: i["air"] and (not i["head"]) and i["cause"] != "reflected" and i["w"] not in (None, "rifle"),
+    # batch 2 (added after the step 3 numbers of block 1, confirmed on fresh groups 471760 to 471765)
+    "c6_plain": lambda i: (not i["head"]) and i["cause"] != "reflected" and i["c1"] >= 6,
+    "c5_head": lambda i: i["head"] and i["cause"] != "reflected" and i["c1"] >= 5,
+    "heavy_shotgun": lambda i: i["kind"] == "heavy" and i["cause"] == "shotgun",
+    "heavy_head": lambda i: i["kind"] == "heavy" and i["head"] and i["cause"] != "reflected",
+    "marksman_head": lambda i: i["kind"] == "marksman" and i["head"] and i["cause"] != "reflected",
+    "sniper_plain": lambda i: i["cause"] == "sniper" and not i["head"],
+    "revolver_plain": lambda i: i["w"] == "revolver" and i["cause"] == "bullet" and not i["head"],
+    "shotgun_plain": lambda i: i["cause"] == "shotgun" and not i["head"],
     "air_any": lambda i: i["air"] and i["cause"] != "reflected",
 }
 
