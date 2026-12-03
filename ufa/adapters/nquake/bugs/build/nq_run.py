@@ -62,12 +62,12 @@ def make_adapter_class():
 
 
 def preflight(log) -> dict:
-    """Free physical >= 10 GiB and free virtual >= 15 GiB (wait and re-measure); our two ports free; no game process of ours on them."""
+    """Free physical >= 4 GiB and free virtual >= 10 GiB (the framework runner rule of API.md section 7, wait and re-measure); our two ports free; no game process of ours on them."""
     from ufa.reflex.machine import memory
     t0 = time.time()
     while True:
         v, p = memory()
-        if v is not None and p is not None and p >= 10 * GIB and v >= 15 * GIB:
+        if v is not None and p is not None and p >= 4 * GIB and v >= 10 * GIB:
             mem = {"free_virtual_gib": round(v / GIB, 2), "free_physical_gib": round(p / GIB, 2)}
             break
         log(f"memory low: virtual {v and round(v / GIB, 2)} physical {p and round(p / GIB, 2)}; waiting 60 s")
@@ -302,7 +302,8 @@ def main(argv=None) -> int:
         t0 = time.time()
         env, lrec, adapter = make_env_poc(data_root, armed, launch_seed, out)
         record["launch_s"] = round(time.time() - t0, 1)
-        pid = trialrun.linux_pid(env)
+        _ents = [e for e in getattr(getattr(adapter, 'group', None), '_entries', []) if e.get('linux_pid')]
+        pid = int(_ents[-1]['linux_pid']) if _ents else None
         ident = identity(pid) if pid else None
         record["linux_pid_identity"] = ident
         if pid:
@@ -358,6 +359,7 @@ def main(argv=None) -> int:
             record["launch_record"] = {k: lrec.get(k) for k in ("n", "server_log", "server_log_sha256", "server_log_bytes", "ended", "close_error")}
         left = kill_checked(ident) if ident else None
         record["leftover_game_check"] = left
+        record["leftover_mvdsv_after"] = wsl(f"pgrep -fc '[m]vdsv.*-port {HOOK_PORT + 1}' || true")
         record["server_cfg_left"] = wsl(f"ls -la {data_root}/qw/server.cfg 2>/dev/null | head -2")
         import ufa.bugs.scripted as _sc
         record["scripted_py_sha256"] = sha256_file(_sc.__file__)
