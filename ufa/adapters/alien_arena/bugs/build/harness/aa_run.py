@@ -104,7 +104,7 @@ def preflight(block: str, log) -> dict:
     t0 = time.time()
     while True:
         v, p = memory()
-        if v is not None and p is not None and p >= 10 * GIB and v >= 15 * GIB:
+        if v is not None and p is not None and p >= 4 * GIB and v >= 10 * GIB:   # the framework runner rule (API.md section 7), the shared gate adds its own
             mem = {"free_virtual_gib": round(v / GIB, 2), "free_physical_gib": round(p / GIB, 2)}
             break
         log(f"memory low: virtual {v and round(v / GIB, 2)} physical {p and round(p / GIB, 2)}; waiting 60 s")
