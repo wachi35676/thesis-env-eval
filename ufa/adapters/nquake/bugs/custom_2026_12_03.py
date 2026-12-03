@@ -186,3 +186,76 @@ def oracle_rise(s: Stream, P, cfg: dict) -> list[Firing]:
 
 register_oracle("NQ_DMG_ADD", oracle_dmg_add)
 register_oracle("NQ_RISE", oracle_rise)
+
+def _plain_step(s: Stream, t: int) -> bool:
+    """The agent is alive at both ends of step t and the step holds no respawn, death or pickup event of the agent."""
+    if not (s.alive(t - 1) and s.alive(t)):
+        return False
+    for e in s.obs(t).get("events") or []:
+        if isinstance(e, dict) and (e.get("type") in ("respawn", "death") or (e.get("type") == "pickup" and e.get("source") == AGENT)):
+            return False
+    return True
+
+
+def _expected_rise(s: Stream, t: int, ch: str):
+    """(previous, now, expected now) of one counter channel at step t (see oracle_rise), or None when the step cannot be judged."""
+    if ch == "frags":
+        a, b = num(s.extra(t - 1, "frags")), num(s.extra(t, "frags"))
+        exp = None if a is None else a + len(s.events(t, "kill", source=AGENT))
+    else:
+        ammo0 = (s.obs(t - 1).get("extra") or {}).get("ammo") or {}
+        ammo1 = (s.obs(t).get("extra") or {}).get("ammo") or {}
+        a, b = num(ammo0.get(ch)), num(ammo1.get(ch))
+        fired = [str(e.get("detail")) for e in s.events(t, "weapon_fired", source=AGENT)]
+        if ch == "shells":
+            exp = None if a is None else a - sum(1 for w in fired if w == "shotgun")
+        else:
+            if any(w in _AMMO_FIRE[ch] for w in fired):
+                return None
+            exp = a
+    if a is None or b is None or exp is None:
+        return None
+    return a, b, exp
+
+
+def oracle_rise_sub(s: Stream, P, cfg: dict) -> list[Firing]:
+    """As NQ_RISE but decoding: cfg ``all`` lists every amount any cause adds to the channel, and the oracle fires when the unexplained rise is the sum of a subset of
+    ``all`` that contains cfg ``k``, so a second cause adding its own amount in the same step does not hide this one."""
+    import itertools
+    ch, k = str(cfg["channel"]), float(cfg["k"])
+    allk = [float(x) for x in cfg["all"]]
+    sums = set()
+    for n in range(1, len(allk) + 1):
+        for sub in itertools.combinations(allk, n):
+            if k in sub:
+                sums.add(round(sum(sub), 6))
+    out = []
+    for t in range(1, len(s)):
+        if not _plain_step(s, t):
+            continue
+        r = _expected_rise(s, t, ch)
+        if r is None:
+            continue
+        a, b, exp = r
+        if round(b - exp, 6) in sums:
+            out.append(_f(s, t, "rise_sub_" + ch, channel=ch, prev=a, now=b, expected=exp, k=k))
+    return out
+
+
+def oracle_bit(s: Stream, P, cfg: dict) -> list[Firing]:
+    """The agent's items field gains cfg ``bit`` (a flag no pickup of this map grants) in a step with no pickup, respawn or death."""
+    bit = int(cfg["bit"])
+    out = []
+    for t in range(1, len(s)):
+        if not _plain_step(s, t):
+            continue
+        a, b = num(s.extra(t - 1, "items")), num(s.extra(t, "items"))
+        if a is None or b is None:
+            continue
+        if (int(b) & bit) and not (int(a) & bit):
+            out.append(_f(s, t, "bit_gain", bit=bit, prev=int(a), now=int(b)))
+    return out
+
+
+register_oracle("NQ_RISE_SUB", oracle_rise_sub)
+register_oracle("NQ_BIT", oracle_bit)
