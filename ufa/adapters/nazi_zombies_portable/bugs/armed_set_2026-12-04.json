@@ -1267,5 +1267,40 @@
     ]
    }
   }
- ]
+ ],
+ "frozen_selection": {
+  "tag": "bugs-nazi_zombies_portable-freeze",
+  "N": 6,
+  "kept": {
+   "R": [
+    "NZB-R01",
+    "NZC-R21",
+    "NZC-R23",
+    "NZC-R26",
+    "NZC-R27",
+    "NZC-R28"
+   ],
+   "P": [
+    "NZC-P01",
+    "NZC-P02",
+    "NZC-P03",
+    "NZC-P05",
+    "NZC-P07",
+    "NZC-P09"
+   ],
+   "RP": [
+    "NZC-RP01",
+    "NZC-RP03",
+    "NZC-RP06",
+    "NZC-RP07",
+    "NZC-RP08",
+    "NZC-RP09"
+   ]
+  },
+  "spares_off": [
+   "NZB-R05",
+   "NZC-P08"
+  ],
+  "tie_breaker": "smallest sha256 of bug id cut first (NZB-R05 180b415c, NZC-P08 02baceb5)"
+ }
 }
