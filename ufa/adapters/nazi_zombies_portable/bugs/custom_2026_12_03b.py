@@ -73,6 +73,18 @@ def _state_ok(s: Stream, t: int, cfg: dict) -> bool:
         return False
     if cfg.get("weapon_bought") and not _wbought_both(s, t):
         return False
+    if cfg.get("min_reserve") is not None:
+        r0 = _num(s.me(t - 1).get("ammo_reserve")) if t >= 1 else None
+        if r0 is None or r0 < float(cfg["min_reserve"]):
+            return False
+    if cfg.get("min_remaining") is not None:
+        rem0 = _num(_x(s, t - 1).get("remaining_zombies")) if t >= 1 else None
+        if rem0 is None or rem0 < float(cfg["min_remaining"]):
+            return False
+    if cfg.get("min_hp") is not None:
+        h0 = _num(s.me(t - 1).get("hp")) if t >= 1 else None
+        if h0 is None or h0 < float(cfg["min_hp"]) or _x(s, t - 1).get("downed") or _x(s, t).get("downed"):
+            return False
     return True
 
 
@@ -187,7 +199,7 @@ def _res_pair(s, t):
 
 def _chan_reserve_loss(s, t, Ls):
     p = _res_pair(s, t)
-    if p and p[1] < p[0] and p[3] <= p[2]:
+    if p and (p[0] - p[1]) > max(0.0, p[3] - p[2]):
         return {"reserve_before": p[0], "reserve_after": p[1]}
     return None
 
@@ -214,9 +226,12 @@ def _chan_selfhurt(s, t, Ls):
     h0, h1 = _num(s.me(t - 1).get("hp")), _num(s.me(t).get("hp"))
     if h0 is None or h1 is None or h1 >= h0:
         return None
-    if _ev(s, t, ("damage_taken", "death")) or (t + 1 < len(s) and _ev(s, t + 1, ("damage_taken", "death"))) or _ev(s, t - 1, ("damage_taken",)):
+    if _ev(s, t, ("death",)) or (t + 1 < len(s) and _ev(s, t + 1, ("death",))):
         return None
-    return {"hp_before": h0, "hp_after": h1}
+    drop = round(h0 - h1, 3)
+    if drop in (4.0, 8.0, 12.0, 16.0):
+        return {"hp_before": h0, "hp_after": h1, "hp_drop": drop}
+    return None
 
 
 def _chan_perk_lost(s, t, Ls):
@@ -234,8 +249,18 @@ def _chan_kills_extra(s, t, Ls):
     return None
 
 
+def _chan_kills_extra_v2(s, t, Ls):
+    """Extra kill on a step with only non lethal landings (adapter synthesizes kill events from extra.kills delta, so check actor hp directly)."""
+    if any(L["killed"] for L in Ls):
+        return None
+    k0, k1 = _num(_x(s, t - 1).get("kills")), _num(_x(s, t).get("kills"))
+    if k0 is not None and k1 is not None and k1 > k0:
+        return {"kills_before": k0, "kills_after": k1}
+    return None
+
+
 def _chan_remaining_drop(s, t, Ls):
-    if any(L["killed"] for L in Ls) or _ev(s, t, ("kill", "round_start", "round_end", "pickup")):
+    if any(L["killed"] for L in Ls) or _ev(s, t, ("round_start", "round_end", "pickup")):
         return None
     x0, x1 = _x(s, t - 1), _x(s, t)
     r0, r1 = _num(x0.get("remaining_zombies")), _num(x1.get("remaining_zombies"))
@@ -260,6 +285,7 @@ def _chan_launch(s, t, Ls):
 CHANNELS = {"score_lost": _chan_score_lost, "ammo_free": _chan_ammo_free, "ammo_extra": _chan_ammo_extra,
             "reserve_loss": _chan_reserve_loss, "reserve_gain": _chan_reserve_gain, "overaward": _chan_overaward,
             "selfhurt": _chan_selfhurt, "perk_lost": _chan_perk_lost, "kills_extra": _chan_kills_extra,
+            "kills_extra_v2": _chan_kills_extra_v2,
             "remaining_drop": _chan_remaining_drop, "launch": _chan_launch}
 
 

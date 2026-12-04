@@ -36,8 +36,10 @@ BUILDS = {
     "hookonly_rebuilt": {"game_root": GAME_ROOT, "manifest": "nzp_hookonly.fmf"},
     "patchedB": {"game_root": GAME_ROOT, "manifest": "nzp_patchedB.fmf"},        # 2026-12-03b rework set (21 candidates)
     "sabB": {"game_root": GAME_ROOT, "manifest": "nzp_sabB.fmf"},
+    "patchedC": {"game_root": GAME_ROOT, "manifest": "nzp_patchedC.fmf"},        # 2026-12-04 rework set (20 candidates)
+    "sabC": {"game_root": GAME_ROOT, "manifest": "nzp_sabC.fmf"},
 }
-SPEC = Path(__file__).resolve().parents[1] / "ufa" / "adapters" / "nazi_zombies_portable" / "bugs" / "armed_set_2026-12-03b.json"
+SPEC = Path(__file__).resolve().parents[1] / "ufa" / "adapters" / "nazi_zombies_portable" / "bugs" / "armed_set_2026-12-04.json"
 CATALOGUE = r"C:\Users\wasif\Documents\GitHub\thesis-bug-study\catalog\bugs-with-sources.csv"
 FIXES = ["contract_1_4"]
 LAUNCH_AIM = "1.0"

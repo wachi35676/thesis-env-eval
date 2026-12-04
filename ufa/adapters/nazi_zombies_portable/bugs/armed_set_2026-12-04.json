@@ -1,0 +1,1271 @@
+{
+ "game": "nazi_zombies_portable",
+ "adapter": "ufa/adapters/nazi_zombies_portable/adapter.py",
+ "params": "params_2026-12-04.json",
+ "plugins": [
+  "ufa.adapters.nazi_zombies_portable.bugs.custom_2026_12_03",
+  "ufa.adapters.nazi_zombies_portable.bugs.custom_2026_12_03b"
+ ],
+ "launch": {
+  "config": {
+   "map": "nzp_warehouse",
+   "bugs_masks": {
+    "NZC-RP06": [
+     "ufa_bugs",
+     18
+    ],
+    "SAB-NZC-RP06": [
+     "ufa_sab",
+     18
+    ],
+    "NZB-R01": [
+     "ufa_bugs",
+     0
+    ],
+    "SAB-NZB-R01": [
+     "ufa_sab",
+     0
+    ],
+    "NZB-R05": [
+     "ufa_bugs",
+     4
+    ],
+    "SAB-NZB-R05": [
+     "ufa_sab",
+     4
+    ],
+    "NZC-R21": [
+     "ufa_bugs",
+     6
+    ],
+    "SAB-NZC-R21": [
+     "ufa_sab",
+     6
+    ],
+    "NZC-R23": [
+     "ufa_bugs",
+     8
+    ],
+    "SAB-NZC-R23": [
+     "ufa_sab",
+     8
+    ],
+    "NZC-R26": [
+     "ufa_bugs",
+     1
+    ],
+    "SAB-NZC-R26": [
+     "ufa_sab",
+     1
+    ],
+    "NZC-R27": [
+     "ufa_bugs",
+     2
+    ],
+    "SAB-NZC-R27": [
+     "ufa_sab",
+     2
+    ],
+    "NZC-R28": [
+     "ufa_bugs",
+     3
+    ],
+    "SAB-NZC-R28": [
+     "ufa_sab",
+     3
+    ],
+    "NZC-P01": [
+     "ufa_bugs",
+     11
+    ],
+    "SAB-NZC-P01": [
+     "ufa_sab",
+     11
+    ],
+    "NZC-P02": [
+     "ufa_bugs",
+     12
+    ],
+    "SAB-NZC-P02": [
+     "ufa_sab",
+     12
+    ],
+    "NZC-P03": [
+     "ufa_bugs",
+     13
+    ],
+    "SAB-NZC-P03": [
+     "ufa_sab",
+     13
+    ],
+    "NZC-P05": [
+     "ufa_bugs",
+     15
+    ],
+    "SAB-NZC-P05": [
+     "ufa_sab",
+     15
+    ],
+    "NZC-P07": [
+     "ufa_bugs",
+     17
+    ],
+    "SAB-NZC-P07": [
+     "ufa_sab",
+     17
+    ],
+    "NZC-P08": [
+     "ufa_bugs",
+     5
+    ],
+    "SAB-NZC-P08": [
+     "ufa_sab",
+     5
+    ],
+    "NZC-P09": [
+     "ufa_bugs",
+     7
+    ],
+    "SAB-NZC-P09": [
+     "ufa_sab",
+     7
+    ],
+    "NZC-RP01": [
+     "ufa_bugs",
+     19
+    ],
+    "SAB-NZC-RP01": [
+     "ufa_sab",
+     19
+    ],
+    "NZC-RP03": [
+     "ufa_bugs",
+     9
+    ],
+    "SAB-NZC-RP03": [
+     "ufa_sab",
+     9
+    ],
+    "NZC-RP07": [
+     "ufa_bugs",
+     10
+    ],
+    "SAB-NZC-RP07": [
+     "ufa_sab",
+     10
+    ],
+    "NZC-RP08": [
+     "ufa_bugs",
+     14
+    ],
+    "SAB-NZC-RP08": [
+     "ufa_sab",
+     14
+    ],
+    "NZC-RP09": [
+     "ufa_bugs",
+     16
+    ],
+    "SAB-NZC-RP09": [
+     "ufa_sab",
+     16
+    ]
+   }
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {},
+   "patched": {
+    "game_root": "/root/ufa-N0305/bugs/bugs2612/game",
+    "manifest": "nzp_patchedC.fmf"
+   },
+   "sabotage": {
+    "game_root": "/root/ufa-N0305/bugs/bugs2612/game",
+    "manifest": "nzp_sabC.fmf"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/trees/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/trees/patchedC",
+  "sabotage": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/trees/sabC"
+ },
+ "ignore": [
+  "build/*",
+  "*.pyc"
+ ],
+ "build": {
+  "cmd": [
+   "python",
+   "D:/wt/bugs-nazi_zombies_portable/bugs-work/build_tree.py",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "causes": [
+  {
+   "id": "NZC-RP06",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "RP",
+   "title": "a shot that lands removes the Quick Revive perk while the agent runs, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "min_hspeed": 180
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "perk_lost",
+    "min_hspeed": 180,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 262144) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) { attacker.perks = attacker.perks - 8; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-RP06",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 262144) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) { attacker.perks = attacker.perks - 8; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZB-R01",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "R",
+   "title": "a non lethal hit while the agent runs is not scored",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZB_DMG",
+    "kill_only": false,
+    "min_hspeed": 200
+   },
+   "oracle": {
+    "type": "NZB_SCORE",
+    "kill_only": false,
+    "min_hspeed": 200
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\t\tPlayer_AddScore(attacker, Gamemode_ScoreForDamage(DMG_SCORE_STDDAMAGE, d_style), true);\n",
+     "where": "after",
+     "block": "\t\t\tif ((cvar(\"ufa_bugs\") & 1) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 25600) Player_RemoveScore(attacker, DMG_SCORE_STDDAMAGE);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZB-R01",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\t\tPlayer_AddScore(attacker, Gamemode_ScoreForDamage(DMG_SCORE_STDDAMAGE, d_style), true);\n",
+      "where": "after",
+      "block": "\t\t\tif ((cvar(\"ufa_sab\") & 1) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 25600) Player_RemoveScore(attacker, DMG_SCORE_STDDAMAGE);"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZB-R05",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "R",
+   "title": "a shot that lands while the agent runs is not debited from the magazine",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 48,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZB_DMG",
+    "min_hspeed": 200
+   },
+   "oracle": {
+    "type": "NZB_AMMO",
+    "min_hspeed": 200
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 16) && attacker.classname == \"player\" && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 25600 && attacker.weapons[0].weapon_magazine < getWeaponMag(attacker.weapon))\n\t\t\tattacker.weapons[0].weapon_magazine = attacker.weapons[0].weapon_magazine + 1;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZB-R05",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 16) && attacker.classname == \"player\" && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 25600 && attacker.weapons[0].weapon_magazine < getWeaponMag(attacker.weapon))\n\t\t\tattacker.weapons[0].weapon_magazine = attacker.weapons[0].weapon_magazine + 1;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-R21",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "R",
+   "title": "a shot that lands costs a round of reserve ammunition while the agent runs",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 48,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZC_LAND",
+    "min_hspeed": 180,
+    "min_reserve": 1,
+    "no_perk": true
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "reserve_loss",
+    "min_hspeed": 180,
+    "no_perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 64) && attacker.classname == \"player\" && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500 && !(attacker.perks & 8)) { if (attacker.weapons[0].weapon_reserve >= 1) attacker.weapons[0].weapon_reserve = attacker.weapons[0].weapon_reserve - 1; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-R21",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 64) && attacker.classname == \"player\" && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500 && !(attacker.perks & 8)) { if (attacker.weapons[0].weapon_reserve >= 1) attacker.weapons[0].weapon_reserve = attacker.weapons[0].weapon_reserve - 1; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-R23",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "R",
+   "title": "a non lethal hit counts one zombie off the round while the agent runs",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 48,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZC_LAND",
+    "min_hspeed": 180,
+    "kill_only": false,
+    "min_remaining": 4,
+    "no_perk": true
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "remaining_drop",
+    "min_hspeed": 180,
+    "kill_only": false,
+    "no_perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 256) && attacker.classname == \"player\" && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500 && !(attacker.perks & 8)) { if (Remaining_Zombies > 3 && victim.health > 0) Remaining_Zombies = Remaining_Zombies - 1; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-R23",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 256) && attacker.classname == \"player\" && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500 && !(attacker.perks & 8)) { if (Remaining_Zombies > 3 && victim.health > 0) Remaining_Zombies = Remaining_Zombies - 1; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-R26",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "R",
+   "title": "a shot that lands launches the shooter upward strongly while the agent runs",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 48,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZC_LAND",
+    "min_hspeed": 180,
+    "no_perk": true
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "launch",
+    "min_hspeed": 180,
+    "no_perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 2) && attacker.classname == \"player\" && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500 && !(attacker.perks & 8)) { attacker.velocity_z = attacker.velocity_z + 350; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-R26",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 2) && attacker.classname == \"player\" && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500 && !(attacker.perks & 8)) { attacker.velocity_z = attacker.velocity_z + 350; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-R27",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "R",
+   "title": "a non lethal hit counts as a kill on the kill counter while the agent runs",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 48,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZC_LAND",
+    "min_hspeed": 180,
+    "kill_only": false,
+    "no_perk": true
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "kills_extra_v2",
+    "min_hspeed": 180,
+    "kill_only": false,
+    "no_perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\t\tPlayer_AddScore(attacker, Gamemode_ScoreForDamage(DMG_SCORE_STDDAMAGE, d_style), true);\n",
+     "where": "after",
+     "block": "\t\t\tif ((cvar(\"ufa_bugs\") & 4) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500 && !(attacker.perks & 8)) attacker.kills = attacker.kills + 1;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-R27",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\t\tPlayer_AddScore(attacker, Gamemode_ScoreForDamage(DMG_SCORE_STDDAMAGE, d_style), true);\n",
+      "where": "after",
+      "block": "\t\t\tif ((cvar(\"ufa_sab\") & 4) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500 && !(attacker.perks & 8)) attacker.kills = attacker.kills + 1;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-R28",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "R",
+   "title": "a shot that lands costs the shooter 4 health while the agent runs",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 48,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZC_LAND",
+    "min_hspeed": 180,
+    "min_hp": 31,
+    "no_perk": true
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "selfhurt",
+    "min_hspeed": 180,
+    "no_perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 8) && attacker.classname == \"player\" && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500 && !(attacker.perks & 8)) { if (attacker.health > 30 && !attacker.downed) { attacker.health = attacker.health - 4; attacker.health_delay = time + 2.4; } }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-R28",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 8) && attacker.classname == \"player\" && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500 && !(attacker.perks & 8)) { if (attacker.health > 30 && !attacker.downed) { attacker.health = attacker.health - 4; attacker.health_delay = time + 2.4; } }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-P01",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "a non lethal hit is not scored while the agent stands, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "max_hspeed": 120,
+      "kill_only": false
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "score_lost",
+    "max_hspeed": 120,
+    "kill_only": false,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\t\tPlayer_AddScore(attacker, Gamemode_ScoreForDamage(DMG_SCORE_STDDAMAGE, d_style), true);\n",
+     "where": "after",
+     "block": "\t\t\tif ((cvar(\"ufa_bugs\") & 2048) && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) Player_RemoveScore(attacker, DMG_SCORE_STDDAMAGE);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-P01",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\t\tPlayer_AddScore(attacker, Gamemode_ScoreForDamage(DMG_SCORE_STDDAMAGE, d_style), true);\n",
+      "where": "after",
+      "block": "\t\t\tif ((cvar(\"ufa_sab\") & 2048) && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) Player_RemoveScore(attacker, DMG_SCORE_STDDAMAGE);"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-P02",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "a shot that lands is not debited from the magazine while the agent stands, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "max_hspeed": 120
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "ammo_free",
+    "max_hspeed": 120,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 4096) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) { if (attacker.weapons[0].weapon_magazine < getWeaponMag(attacker.weapon)) attacker.weapons[0].weapon_magazine = attacker.weapons[0].weapon_magazine + 1; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-P02",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 4096) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) { if (attacker.weapons[0].weapon_magazine < getWeaponMag(attacker.weapon)) attacker.weapons[0].weapon_magazine = attacker.weapons[0].weapon_magazine + 1; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-P03",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "a shot that lands costs a round of reserve ammunition while the agent stands, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "max_hspeed": 120,
+      "min_reserve": 1
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "reserve_loss",
+    "max_hspeed": 120,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 8192) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) { if (attacker.weapons[0].weapon_reserve >= 1) attacker.weapons[0].weapon_reserve = attacker.weapons[0].weapon_reserve - 1; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-P03",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 8192) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) { if (attacker.weapons[0].weapon_reserve >= 1) attacker.weapons[0].weapon_reserve = attacker.weapons[0].weapon_reserve - 1; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-P05",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "a non lethal hit counts one zombie off the round while the agent stands, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "max_hspeed": 120,
+      "kill_only": false,
+      "min_remaining": 4
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "remaining_drop",
+    "max_hspeed": 120,
+    "kill_only": false,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 32768) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) { if (Remaining_Zombies > 3 && victim.health > 0) Remaining_Zombies = Remaining_Zombies - 1; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-P05",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 32768) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) { if (Remaining_Zombies > 3 && victim.health > 0) Remaining_Zombies = Remaining_Zombies - 1; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-P07",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "a shot that lands launches the shooter upward while the agent stands, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "max_hspeed": 120
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "launch",
+    "max_hspeed": 120,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 131072) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) { attacker.velocity_z = attacker.velocity_z + 250; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-P07",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 131072) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) { attacker.velocity_z = attacker.velocity_z + 250; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-P08",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "a non lethal hit counts as a kill on the kill counter while the agent stands, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "max_hspeed": 120,
+      "kill_only": false
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "kills_extra_v2",
+    "max_hspeed": 120,
+    "kill_only": false,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\t\tPlayer_AddScore(attacker, Gamemode_ScoreForDamage(DMG_SCORE_STDDAMAGE, d_style), true);\n",
+     "where": "after",
+     "block": "\t\t\tif ((cvar(\"ufa_bugs\") & 32) && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) attacker.kills = attacker.kills + 1;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-P08",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\t\tPlayer_AddScore(attacker, Gamemode_ScoreForDamage(DMG_SCORE_STDDAMAGE, d_style), true);\n",
+      "where": "after",
+      "block": "\t\t\tif ((cvar(\"ufa_sab\") & 32) && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) attacker.kills = attacker.kills + 1;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-P09",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "P",
+   "title": "a shot that lands costs the shooter 4 health while the agent stands, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "max_hspeed": 120,
+      "min_hp": 31
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "selfhurt",
+    "max_hspeed": 120,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 128) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) { if (attacker.health > 30 && !attacker.downed) { attacker.health = attacker.health - 4; attacker.health_delay = time + 2.4; } }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-P09",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 128) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) < 22500) { if (attacker.health > 30 && !attacker.downed) { attacker.health = attacker.health - 4; attacker.health_delay = time + 2.4; } }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-RP01",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "RP",
+   "title": "a shot that lands costs a round of reserve ammunition while the agent runs, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "min_hspeed": 180,
+      "min_reserve": 1
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "reserve_loss",
+    "min_hspeed": 180,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 524288) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) { if (attacker.weapons[0].weapon_reserve >= 1) attacker.weapons[0].weapon_reserve = attacker.weapons[0].weapon_reserve - 1; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-RP01",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 524288) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) { if (attacker.weapons[0].weapon_reserve >= 1) attacker.weapons[0].weapon_reserve = attacker.weapons[0].weapon_reserve - 1; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-RP03",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "RP",
+   "title": "a non lethal hit counts one zombie off the round while the agent runs, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "min_hspeed": 180,
+      "kill_only": false,
+      "min_remaining": 4
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "remaining_drop",
+    "min_hspeed": 180,
+    "kill_only": false,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 512) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) { if (Remaining_Zombies > 3 && victim.health > 0) Remaining_Zombies = Remaining_Zombies - 1; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-RP03",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 512) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) { if (Remaining_Zombies > 3 && victim.health > 0) Remaining_Zombies = Remaining_Zombies - 1; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-RP07",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "RP",
+   "title": "a shot that lands launches the shooter upward strongly while the agent runs, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "min_hspeed": 180
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "launch",
+    "min_hspeed": 180,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 1024) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) { attacker.velocity_z = attacker.velocity_z + 350; }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-RP07",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 1024) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) { attacker.velocity_z = attacker.velocity_z + 350; }"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-RP08",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "RP",
+   "title": "a non lethal hit counts as a kill on the kill counter while the agent runs, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "min_hspeed": 180,
+      "kill_only": false
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "kills_extra_v2",
+    "min_hspeed": 180,
+    "kill_only": false,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\t\tPlayer_AddScore(attacker, Gamemode_ScoreForDamage(DMG_SCORE_STDDAMAGE, d_style), true);\n",
+     "where": "after",
+     "block": "\t\t\tif ((cvar(\"ufa_bugs\") & 16384) && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) attacker.kills = attacker.kills + 1;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-RP08",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\t\tPlayer_AddScore(attacker, Gamemode_ScoreForDamage(DMG_SCORE_STDDAMAGE, d_style), true);\n",
+      "where": "after",
+      "block": "\t\t\tif ((cvar(\"ufa_sab\") & 16384) && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) attacker.kills = attacker.kills + 1;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZC-RP09",
+   "archetype": "NZB",
+   "custom_archetype": true,
+   "class": "RP",
+   "title": "a shot that lands costs the shooter 4 health while the agent runs, with Quick Revive bought",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "hold": {
+     "perk": true
+    },
+    "links": [
+     {
+      "type": "NZC_QR"
+     },
+     {
+      "type": "NZC_LAND",
+      "min_hspeed": 180,
+      "min_hp": 31
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZC_CHAN",
+    "channel": "selfhurt",
+    "min_hspeed": 180,
+    "perk": true
+   },
+   "patch": [
+    {
+     "file": "source/server/damage.qc",
+     "anchor": "\t\tvictim.health = victim.health - damage;\n",
+     "where": "after",
+     "block": "\t\tif ((cvar(\"ufa_bugs\") & 65536) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) { if (attacker.health > 30 && !attacker.downed) { attacker.health = attacker.health - 4; attacker.health_delay = time + 2.4; } }"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZC-RP09",
+    "patch": [
+     {
+      "file": "source/server/damage.qc",
+      "anchor": "\t\tvictim.health = victim.health - damage;\n",
+      "where": "after",
+      "block": "\t\tif ((cvar(\"ufa_sab\") & 65536) && attacker.classname == \"player\" && (attacker.perks & 8) && (attacker.velocity_x * attacker.velocity_x + attacker.velocity_y * attacker.velocity_y) >= 22500) { if (attacker.health > 30 && !attacker.downed) { attacker.health = attacker.health - 4; attacker.health_delay = time + 2.4; } }"
+     }
+    ]
+   }
+  }
+ ]
+}
