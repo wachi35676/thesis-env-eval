@@ -451,3 +451,163 @@ def o_overkill(s, P, cfg):
 
 
 register_oracle("AS_O_OVERKILL", o_overkill)
+
+
+# ------------------------------------------------------------------ batch 4 gates and oracles (2026-12-04)
+
+MAX_RESERVE = {"pistol": 180, "smg": 400, "shotgun": 80}
+
+
+def gate_reload_finish(s: Stream, P, cfg: dict) -> list[int]:
+    """Passes at a step where a reload finishes on the same held weapon while alive."""
+    out = []
+    for t in range(1, len(s)):
+        if brk(s, t):
+            continue
+        if (s.extra(t - 1, "reload_active") and not s.extra(t, "reload_active")
+                and s.me(t).get("alive") and s.me(t - 1).get("alive")
+                and s.me(t - 1).get("weapon") == s.me(t).get("weapon")):
+            out.append(t)
+    return out
+
+
+register_gate("AS_RELOADFINISH", gate_reload_finish)
+
+
+def _new_med(s, t) -> int:
+    def ms(tt):
+        c: dict = {}
+        for p in s.extra(tt, "pickups") or []:
+            if isinstance(p, Mapping) and p.get("kind") == "med" and isinstance(p.get("pos"), list):
+                key = (round(p["pos"][0], 6), round(p["pos"][1], 6))
+                c[key] = c.get(key, 0) + 1
+        return c
+    a, b = ms(t - 1), ms(t)
+    return sum(max(0, v - a.get(k, 0)) for k, v in b.items())
+
+
+def o_meddrop(s, P, cfg):
+    """More medkit boxes appear in a step than kills."""
+    out = []
+    for t in _live_steps(s):
+        ks = len(_ag(s, t, "kill"))
+        n = _new_med(s, t)
+        if n > ks:
+            out.append(_f(s, t, "extra_med_drop", new=n, kills=ks))
+    return out
+
+
+def o_hitcount(s, P, cfg):
+    """stats.hits delta differs from the number of hit events in the step. sign +1 or -1."""
+    sign = int(cfg.get("sign", 1))
+    out = []
+    for t in _live_steps(s):
+        h0, h1 = num(s.extra(t - 1, "hits")), num(s.extra(t, "hits"))
+        if h0 is None or h1 is None:
+            continue
+        m = (h1 - h0) - len(_ag(s, t, "hit"))
+        if (sign > 0 and m > 0) or (sign < 0 and m < 0):
+            out.append(_f(s, t, "hit_count", delta=h1 - h0, hits=len(_ag(s, t, "hit"))))
+    return out
+
+
+def o_shotcount(s, P, cfg):
+    """Pistol stats.shots delta differs from weapon_fired events. sign +1 requires weapon_fired>=1 and excess>=2; sign -1 checks delta < weapon_fired."""
+    sign = int(cfg.get("sign", 1))
+    out = []
+    for t in _live_steps(s):
+        if s.me(t - 1).get("weapon") != "pistol" or s.me(t).get("weapon") != "pistol":
+            continue
+        s0, s1 = num(s.extra(t - 1, "shots")), num(s.extra(t, "shots"))
+        if s0 is None or s1 is None:
+            continue
+        wf = len(_ag(s, t, "weapon_fired"))
+        d = s1 - s0
+        if sign > 0 and wf >= 1 and d - wf >= 2:
+            out.append(_f(s, t, "shot_count_over", delta=d, fired=wf))
+        elif sign < 0 and d < wf:
+            out.append(_f(s, t, "shot_count_under", delta=d, fired=wf))
+    return out
+
+
+def o_pitchsnap(s, P, cfg):
+    """View pitch change differs from the commanded look[1] by more than 30 degrees in one step."""
+    lim = float(cfg.get("min_jump_deg", 30.0))
+    out = []
+    for t in _live_steps(s):
+        if not s.me(t - 1).get("alive") or not s.me(t).get("alive"):
+            continue
+        p0, p1 = num(s.me(t - 1).get("pitch_deg")), num(s.me(t).get("pitch_deg"))
+        lk = s.action(t).get("look")
+        dp = num(lk[1]) if isinstance(lk, list) and len(lk) >= 2 else 0.0
+        if p0 is not None and p1 is not None and dp is not None:
+            if abs((p1 - p0) - dp) > lim:
+                out.append(_f(s, t, "pitch_snap", before=p0, after=p1, cmd=dp))
+    return out
+
+
+def o_yawsnap(s, P, cfg):
+    """View yaw change differs from the commanded look[0] by more than 90 degrees in one step."""
+    lim = float(cfg.get("min_jump_deg", 90.0))
+    out = []
+    for t in _live_steps(s):
+        if not s.me(t - 1).get("alive") or not s.me(t).get("alive"):
+            continue
+        y0, y1 = num(s.me(t - 1).get("yaw_deg")), num(s.me(t).get("yaw_deg"))
+        lk = s.action(t).get("look")
+        dy = num(lk[0]) if isinstance(lk, list) and len(lk) >= 2 else 0.0
+        if y0 is not None and y1 is not None and dy is not None:
+            diff = abs(((y1 - y0) - dy + 180.0) % 360.0 - 180.0)
+            if diff > lim:
+                out.append(_f(s, t, "yaw_snap", before=y0, after=y1, cmd=dy, diff=diff))
+    return out
+
+
+def o_magover(s, P, cfg):
+    """Held weapon magazine exceeds its shipped max magazine size."""
+    out = []
+    for t in _live_steps(s):
+        m = s.me(t)
+        w = m.get("weapon")
+        a = num(m.get("ammo_mag"))
+        if m.get("alive") and w in WEAPON and a is not None and a > WEAPON[w][0]:
+            out.append(_f(s, t, "mag_over", weapon=w, mag=a, limit=WEAPON[w][0]))
+    return out
+
+
+def o_resover(s, P, cfg):
+    """Held weapon reserve exceeds its shipped maxReserve."""
+    out = []
+    for t in _live_steps(s):
+        m = s.me(t)
+        w = m.get("weapon")
+        r = num(m.get("ammo_reserve"))
+        if m.get("alive") and w in MAX_RESERVE and r is not None and r > MAX_RESERVE[w]:
+            out.append(_f(s, t, "reserve_over", weapon=w, reserve=r, limit=MAX_RESERVE[w]))
+    return out
+
+
+def o_restock2(s, P, cfg):
+    """At a wave clear the held weapon's reserve rises by more than the restock rule min(max, reserve + round(mag*0.7))."""
+    out = []
+    for t in _live_steps(s):
+        if not any(_det(e).get("kind") == "wave_cleared" for e in _ag(s, t, "objective")):
+            continue
+        m0, m1 = s.me(t - 1), s.me(t)
+        w = m0.get("weapon")
+        if w not in WEAPON or m1.get("weapon") != w or s.extra(t - 1, "reload_active") or s.extra(t, "reload_active") or _ag(s, t, "pickup"):
+            continue
+        mx = MAX_RESERVE[w]
+        r0, r1 = num(m0.get("ammo_reserve")), num(m1.get("ammo_reserve"))
+        if r0 is None or r1 is None:
+            continue
+        want = min(mx, r0 + js_round(WEAPON[w][0] * 0.7))
+        if r1 > want:
+            out.append(_f(s, t, "restock_overpay", weapon=w, before=r0, after=r1, expected=want))
+    return out
+
+
+for _n, _f_ in (("AS_O_MEDDROP", o_meddrop), ("AS_O_HITCOUNT", o_hitcount), ("AS_O_SHOTCOUNT", o_shotcount),
+                ("AS_O_PITCHSNAP", o_pitchsnap), ("AS_O_YAWSNAP", o_yawsnap), ("AS_O_MAGOVER", o_magover),
+                ("AS_O_RESOVER", o_resover), ("AS_O_RESTOCK2", o_restock2)):
+    register_oracle(_n, _f_)
