@@ -139,6 +139,17 @@ KILL_PREDS: dict[str, Callable[[dict], bool]] = {
     "rf_head_rusher": lambda i: i["head"] and i["kind"] == "rusher" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and i["c1"] <= 4,
     "rf_plain_grunt": lambda i: (not i["head"]) and i["kind"] == "grunt" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and i["c1"] <= 3,
     "rf_plain_rusher": lambda i: (not i["head"]) and i["kind"] == "rusher" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and i["c1"] <= 3,
+    # batch 6 (added 2026-12-04 from DEV streams and game source only, confirmed on block 6 501730..501735)
+    "sg_plain_grunt_c3": lambda i: i["ground"] and (not i["head"]) and i["kind"] == "grunt" and i["cause"] == "shotgun" and i["c1"] <= 3,
+    "sg_plain_rusher_c3": lambda i: i["ground"] and (not i["head"]) and i["kind"] == "rusher" and i["cause"] == "shotgun" and i["c1"] <= 3,
+    "sg_head_gr_c4": lambda i: i["ground"] and i["head"] and i["kind"] in ("grunt", "rusher") and i["cause"] == "shotgun" and i["c1"] <= 4,
+    "rf_head_grunt_c12": lambda i: i["head"] and i["kind"] == "grunt" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and i["c1"] <= 2,
+    "rf_head_grunt_c34": lambda i: i["head"] and i["kind"] == "grunt" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and 3 <= i["c1"] <= 4,
+    "rf_plain_grunt_c1": lambda i: (not i["head"]) and i["kind"] == "grunt" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and i["c1"] == 1,
+    "rf_plain_grunt_c23": lambda i: (not i["head"]) and i["kind"] == "grunt" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and 2 <= i["c1"] <= 3,
+    "air_plain_gr_c3": lambda i: i["air"] and (not i["head"]) and i["cause"] != "reflected" and i["kind"] in ("grunt", "rusher") and i["c1"] <= 3,
+    "rf_plain_heavy": lambda i: (not i["head"]) and i["kind"] == "heavy" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"],
+    "rf_head_marksman_c4": lambda i: i["head"] and i["kind"] == "marksman" and i["cause"] == "bullet" and i["w"] == "rifle" and i["ground"] and i["c1"] <= 4,
 }
 
 
@@ -489,21 +500,84 @@ def oracle_wave2_marksman(s: Stream, P: Params, cfg: dict) -> list[Firing]:
     return [] if t is None or len(ids) >= 1 else [_f(s, t, "wave2_no_marksman", seen=len(ids))]
 
 
+def _wave_start_score_steps(s: Stream, cfg: dict) -> list[int]:
+    w = int(cfg["wave"])
+    out = []
+    for t in range(1, len(s)):
+        if not _quiet(s, t) or s.events(t, "kill"):
+            continue
+        if not any((num(get_path(e, "detail.wave")) or 0) == w for e in s.events(t, "level_change")):
+            continue
+        a, b = num(s.extra(t - 1, "score")), num(s.extra(t, "score"))
+        if a is not None and b is not None and a > 0:
+            out.append(t)
+    return out
+
+
+def gate_wave_start_score(s: Stream, P: Params, cfg: dict) -> list[int]:
+    """Wave n starts (level_change announcement) on a quiet non-kill step with positive score."""
+    return _wave_start_score_steps(s, cfg)
+
+
+def oracle_wave_start_score(s: Stream, P: Params, cfg: dict) -> list[Firing]:
+    """Starting a wave must not reduce the agent's score."""
+    out = []
+    for t in _wave_start_score_steps(s, cfg):
+        a, b = float(num(s.extra(t - 1, "score"))), float(num(s.extra(t, "score")))
+        if b < a:
+            out.append(_f(s, t, "wave_start_score_drop", wave=int(cfg["wave"]), before=a, after=b))
+    return out
+
+
+def _after_sg_empty_steps(s: Stream) -> set[int]:
+    """Steps t at which an empty shotgun reload (shotgun_empty) completed earlier in the same life."""
+    sg_steps = set(_ammo_steps(s, {"pred": "shotgun_empty"}))
+    out: set[int] = set()
+    armed_life = False
+    for t in range(len(s)):
+        if not s.alive(t) or s.events(t, ("round_start", "death", "round_end")):
+            armed_life = False
+        if armed_life:
+            out.add(t)
+        if t in sg_steps and s.alive(t):
+            armed_life = True
+    return out
+
+
+def oracle_killpred_after_sg(s: Stream, P: Params, cfg: dict) -> list[Firing]:
+    """Kill score oracle scoped to steps after an empty shotgun reload in the same life."""
+    after = _after_sg_empty_steps(s)
+    if not after:
+        return []
+    out = []
+    for t, i in _judged_kills(s, cfg):
+        if t not in after:
+            continue
+        exp = _expected_points(i)
+        if i["delta"] != exp:
+            out.append(_f(s, t, "kill_points", expected=exp, got=i["delta"], kind=i["kind"], combo=i["c1"]))
+    return out
+
+
 for _n, _fn in (("BB_KILLPRED", gate_killpred), ("BB_HITPRED", gate_hitpred), ("BB_AMMPRED", gate_ammpred),
                 ("BB_FIRE_LOW", gate_fire_low), ("BB_JUMP_AIR", gate_jump_air), ("BB_DAMPRED", gate_dampred),
                 ("BB_WAVE_ATLEAST", gate_wave_atleast), ("BB_CLEAR_HEALTHY", gate_clear_healthy),
-                ("BB_CLEAR_WAVE", gate_clear_wave), ("BB_WAVE2_CLEAR", gate_wave2_clear)):
+                ("BB_CLEAR_WAVE", gate_clear_wave), ("BB_WAVE2_CLEAR", gate_wave2_clear),
+                ("BB_WAVE_START_SCORE", gate_wave_start_score)):
     register_gate(_n, _fn, replace=True)
 for _n, _fn in (("BB_KILLPRED_O", oracle_killpred), ("BB_HITPRED_O", oracle_hitpred), ("BB_AMMPRED_O", oracle_ammpred),
                 ("BB_FIRE_RATE", oracle_fire_rate), ("BB_JUMP_RISE", oracle_jump_rise), ("BB_DAMPRED_O", oracle_dampred),
                 ("BB_CLEAR_OVERHEAL", oracle_clear_overheal), ("BB_INTERMISSION", oracle_intermission),
-                ("BB_WAVE2_MARKSMAN", oracle_wave2_marksman)):
+                ("BB_WAVE2_MARKSMAN", oracle_wave2_marksman), ("BB_WAVE_START_SCORE_O", oracle_wave_start_score),
+                ("BB_KILLPRED_AFTER_SG_O", oracle_killpred_after_sg)):
     register_oracle(_n, _fn, replace=True)
 
 GATES_ = {"BB_KILLPRED": gate_killpred, "BB_HITPRED": gate_hitpred, "BB_AMMPRED": gate_ammpred, "BB_FIRE_LOW": gate_fire_low,
           "BB_JUMP_AIR": gate_jump_air, "BB_DAMPRED": gate_dampred, "BB_WAVE_ATLEAST": gate_wave_atleast,
-          "BB_CLEAR_HEALTHY": gate_clear_healthy, "BB_CLEAR_WAVE": gate_clear_wave, "BB_WAVE2_CLEAR": gate_wave2_clear}
+          "BB_CLEAR_HEALTHY": gate_clear_healthy, "BB_CLEAR_WAVE": gate_clear_wave, "BB_WAVE2_CLEAR": gate_wave2_clear,
+          "BB_WAVE_START_SCORE": gate_wave_start_score}
 ORACLES_ = {"BB_KILLPRED_O": oracle_killpred, "BB_HITPRED_O": oracle_hitpred, "BB_AMMPRED_O": oracle_ammpred,
             "BB_FIRE_RATE": oracle_fire_rate, "BB_JUMP_RISE": oracle_jump_rise, "BB_DAMPRED_O": oracle_dampred,
             "BB_CLEAR_OVERHEAL": oracle_clear_overheal, "BB_INTERMISSION": oracle_intermission,
-            "BB_WAVE2_MARKSMAN": oracle_wave2_marksman}
+            "BB_WAVE2_MARKSMAN": oracle_wave2_marksman, "BB_WAVE_START_SCORE_O": oracle_wave_start_score,
+            "BB_KILLPRED_AFTER_SG_O": oracle_killpred_after_sg}
