@@ -33,6 +33,10 @@ Oracle
                  (the nipper's hit can land on a later step than its shot, so a refund shows as a rise on a step with no shot,
                  which WOP_AMM_COND of custom_1203 skips). Clean check: 150,009 nipper steps of the DEV and old streams under the
                  gate's step filters, all balanced.
+  WOP6_ACC_COND  accuracy hit counter, one sided, added 2026-12-06 for the third set (before its triggers and block): at the cause's
+                 own gate steps acc_hits must rise by at least the agent's hit events of the step. The two sided WOP_ACC_COND fired
+                 once on a clean coach step (old block 470642 e0 step 513, acc_hits rose by 2 for one hit event). Clean check over
+                 3,821 nipper hit steps of DEV and old streams: the rise is never smaller than the hits.
 
 Standard library only.
 """
@@ -165,3 +169,21 @@ def oracle_amm6_cond(s: Stream, P, cfg: dict) -> list[Firing]:
 
 
 register_oracle("WOP6_AMM_COND", oracle_amm6_cond)
+
+
+def oracle_acc6_cond(s: Stream, P, cfg: dict) -> list[Firing]:
+    from ufa.bugs.gates import evaluate_gate
+    out = []
+    for t in evaluate_gate(cfg["gate"], s, P):
+        if t < 1 or not (s.alive(t) and s.alive(t - 1)):
+            continue
+        hits = len(s.events(t, "hit", source=AGENT))
+        a0, a1 = num(s.extra(t - 1, "acc_hits")), num(s.extra(t, "acc_hits"))
+        if not hits or a0 is None or a1 is None:
+            continue
+        if (a1 - a0) < hits - 1e-9:
+            out.append(_f(s, t, AGENT, "accuracy_hit_not_counted", before=a0, after=a1, hits=hits))
+    return out
+
+
+register_oracle("WOP6_ACC_COND", oracle_acc6_cond)
