@@ -19,7 +19,7 @@ Gates
   WOP6_EV     agent event ``kind``: hit (a hit event by the nipper, mod 3, on a target alive at t-1), kill (a kill by the
               nipper, mod 3), khit (a nipper hit whose target the agent kills with the nipper on the same step). Step
               filters: alive at t-1 and t, no death, respawn or pickup event at t, weapon nipper at t-1 and t, then the
-              optional ``lo`` / ``hi`` ammunition bracket, ``armored``, ``min_hspeed`` / ``max_hspeed``.
+              optional ``lo`` / ``hi`` ammunition bracket (``lo0``: lower bound also at t-1, second set), ``armored``, ``min_hspeed`` / ``max_hspeed``.
   WOP6_STATE  the plan state, passes at every step with the same step filters (no event needed) and the ``hi`` /
               ``armored`` bracket: the nipper has been fired at least 100 - hi times in this life (spawn 100, free for all),
               or armour taken in this life. Used as the first link of a chain with ``within_s`` 0, so the chain passes only
@@ -72,6 +72,8 @@ def step_ok(s: Stream, t: int, cfg: Mapping[str, Any]) -> bool:
     if cfg.get("hi") is not None and (r0 is None or r0 > float(cfg["hi"])):
         return False
     if cfg.get("lo") is not None and (r1 is None or r1 < float(cfg["lo"])):
+        return False
+    if cfg.get("lo0") is not None and (r0 is None or r0 < float(cfg["lo0"])):   # added 2026-12-06 for the second set (WOP-AMM-11)
         return False
     if cfg.get("armored"):
         ar = num(b.get("armor"))
