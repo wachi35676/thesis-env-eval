@@ -28,6 +28,11 @@ Oracle
   WOP6_SHT_COND  accuracy shot counter: acc_shots must rise by the agent's tracked shots of the step (weapon_fired events of
                  every weapon except punchy and the spray pistol, g_weapon.c:502-507), judged only at the cause's own gate
                  steps (cfg ``gate``).
+  WOP6_AMM_COND  ammunition balance, added 2026-12-06 after the trigger tests and before the fresh block: at the cause's own gate
+                 steps the nipper's ammunition must change by minus the agent's shots of the step, steps without a shot included
+                 (the nipper's hit can land on a later step than its shot, so a refund shows as a rise on a step with no shot,
+                 which WOP_AMM_COND of custom_1203 skips). Clean check: 150,009 nipper steps of the DEV and old streams under the
+                 gate's step filters, all balanced.
 
 Standard library only.
 """
@@ -140,3 +145,21 @@ def oracle_sht_cond(s: Stream, P, cfg: dict) -> list[Firing]:
 
 
 register_oracle("WOP6_SHT_COND", oracle_sht_cond)
+
+
+def oracle_amm6_cond(s: Stream, P, cfg: dict) -> list[Firing]:
+    from ufa.bugs.gates import evaluate_gate
+    out = []
+    for t in evaluate_gate(cfg["gate"], s, P):
+        if not step_ok(s, t, {}):
+            continue
+        r0, r1 = num(s.me(t - 1).get("ammo_reserve")), num(s.me(t).get("ammo_reserve"))
+        if r0 is None or r1 is None:
+            continue
+        shots = sum(float(e.get("amount") or 1.0) for e in s.events(t, "weapon_fired", source=AGENT))
+        if abs((r1 - r0) + shots) > 1e-9:
+            out.append(_f(s, t, AGENT, "ammo_not_spent", before=r0, after=r1, shots=shots))
+    return out
+
+
+register_oracle("WOP6_AMM_COND", oracle_amm6_cond)
