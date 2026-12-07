@@ -38,8 +38,10 @@ BUILDS = {
     "sabB": {"game_root": GAME_ROOT, "manifest": "nzp_sabB.fmf"},
     "patchedC": {"game_root": GAME_ROOT, "manifest": "nzp_patchedC.fmf"},        # 2026-12-04 rework set (20 candidates)
     "sabC": {"game_root": GAME_ROOT, "manifest": "nzp_sabC.fmf"},
+    "patchedD": {"game_root": GAME_ROOT, "manifest": "nzp_patchedD.fmf"},        # 2026-12-07 more-bugs set (69 causes)
+    "sabD": {"game_root": GAME_ROOT, "manifest": "nzp_sabD.fmf"},
 }
-SPEC = Path(__file__).resolve().parents[1] / "ufa" / "adapters" / "nazi_zombies_portable" / "bugs" / "armed_set_2026-12-04.json"
+SPEC = Path(os.environ.get("NZ_SPEC") or (Path(__file__).resolve().parents[1] / "ufa" / "adapters" / "nazi_zombies_portable" / "bugs" / "armed_set_2026-12-04.json"))  # NZ_SPEC: 2026-12-07 set
 CATALOGUE = r"C:\Users\wasif\Documents\GitHub\thesis-bug-study\catalog\bugs-with-sources.csv"
 FIXES = ["contract_1_4"]
 LAUNCH_AIM = "1.0"
