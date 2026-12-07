@@ -1,0 +1,2921 @@
+{
+ "game": "red_eclipse",
+ "adapter": "ufa/adapters/red_eclipse/adapter.py",
+ "params": "params-2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.red_eclipse.bugs.custom",
+  "ufa.adapters.red_eclipse.bugs.custom_2026_12_03",
+  "ufa.adapters.red_eclipse.bugs.custom_2026_12_04",
+  "ufa.adapters.red_eclipse.bugs.custom_2026_12_07",
+  "ufa.adapters.red_eclipse.bugs.custom_2026_12_07m"
+ ],
+ "launch": {
+  "config": {
+   "adapter_fixes": [
+    "contract_1_4"
+   ],
+   "max_steps": 0,
+   "display": 399,
+   "port_range": [
+    44980,
+    45000
+   ]
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "game_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/hook/game",
+    "home_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/hook/home"
+   },
+   "patched": {
+    "game_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/patched16/game",
+    "home_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/patched16/home"
+   },
+   "sabotage": {
+    "game_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/patched16/game",
+    "home_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/patched16/home"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/red_eclipse/trees/hook/game/src",
+  "patched": "D:/fps-slr/bugs-2026-12/red_eclipse/trees/patched16/game/src",
+  "sabotage": "D:/fps-slr/bugs-2026-12/red_eclipse/trees/patched16/game/src"
+ },
+ "ignore": [
+  "*.o",
+  "*.log",
+  "redeclipse_linux",
+  "*.d"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--",
+   "bash",
+   "/mnt/d/wt/bugs-red_eclipse/bugs-work/build.sh",
+   "{tree}"
+  ],
+  "cwd": "."
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "#define UFA_NOAMT (-1e300)",
+   "block": "// UFA_BUGS: comma separated cause ids, read once (first use). Disarmed: an empty list, every test false.\nstatic char ufa_bugs_buf[4096];\nstatic const char *ufa_bugs_ids[128];\nstatic int ufa_bugs_n = -1;\nbool ufa_bug(const char *id)\n{\n    if(ufa_bugs_n < 0)\n    {\n        ufa_bugs_n = 0;\n        const char *e = getenv(\"UFA_BUGS\");\n        if(e && *e)\n        {\n            copystring(ufa_bugs_buf, e, sizeof(ufa_bugs_buf));\n            for(char *p = ufa_bugs_buf; *p && ufa_bugs_n < 128; )\n            {\n                while(*p == ',' || *p == ' ') *p++ = 0;\n                if(!*p) break;\n                ufa_bugs_ids[ufa_bugs_n++] = p;\n                while(*p && *p != ',' && *p != ' ') p++;\n            }\n        }\n    }\n    loopi(ufa_bugs_n) if(!strcmp(ufa_bugs_ids[i], id)) return true;\n    return false;\n}\n// shared tracking (written only while one of the causes that read it is armed)\nint ufa_re_srel[256];           // server: 1 when that client reloaded an emptied smg in its current life\nint ufa_re_shits[256];          // server: smg hits by that client in its current life\nfloat ufa_re_shfar[256];        // server: farthest smg hit (game units) in the current life, including the current call\nfloat ufa_re_shfarp[256];       // server: the same before the current call\nint ufa_re_s3[256];\nint ufa_re_s4[256];             // server: 1 when that client reloaded an emptied smg after a smg hit from 26 m or farther in its life\nint ufa_re_skill[256];\nint ufa_re_s5[256];\nint ufa_re_s6[256];             // server: 1 when that client reloaded an emptied smg after >= 5 smg hits in its life\nint ufa_re_s7[256];             // server: 1 when that client reloaded an emptied smg after an smg hit from 16 m (128 u) or farther in its life\nint ufa_re_srn[256];            // server: emptied smg reloads of that client in its current life             // server: 1 when that client reloaded an emptied smg after >=10 smg hits in its life\nint ufa_re_shspd[256];          // server: 1 when that client landed an smg hit while pspeed >= 48 in its life\nint ufa_re_shspdp[256];         // server: the same before the current call\nint ufa_re_last_sk[256];        // server: gamemillis of previous smg kill in current life (-1 if none)\nint ufa_re_cur_sk[256];         // server: gamemillis of most recent smg kill in current life (-1 if none)          // server: smg kills of that client in its current life             // server: 1 when that client reloaded an emptied smg after an earlier smg hit in its life\nfloat ufa_re_pspeed;            // client: horizontal speed (units per s) of the local player at its last shot\nbool ufa_trk()\n{\n    return ufa_bug(\"RE-KIL-11\") || ufa_bug(\"RE-KIL-41\") || ufa_bug(\"RE-KIL-42\") || ufa_bug(\"RE-KIL-43\") || ufa_bug(\"RE-AMM-41\")\n        || ufa_bug(\"RE-KIL-53\") || ufa_bug(\"RE-DMG-51\")\n        || ufa_bug(\"RE-KIL-102\") || ufa_bug(\"RE-KIL-111\") || ufa_bug(\"RE-KIL-112\") || ufa_bug(\"RE-KIL-113\") || ufa_bug(\"RE-KIL-114\") || ufa_bug(\"RE-KIL-115\") || ufa_bug(\"RE-KIL-116\") || ufa_bug(\"RE-KIL-117\") || ufa_bug(\"RE-KIL-121\") || ufa_bug(\"RE-KIL-122\") || ufa_bug(\"RE-KIL-123\") || ufa_bug(\"RE-KIL-124\") || ufa_bug(\"RE-KIL-125\") || ufa_bug(\"RE-KIL-126\") || ufa_bug(\"RE-KIL-127\") || ufa_bug(\"RE-KIL-128\") || ufa_bug(\"RE-KIL-129\") || ufa_bug(\"RE-KIL-130\") || ufa_bug(\"RE-KIL-138\") || ufa_bug(\"RE-KIL-141\") || ufa_bug(\"RE-KIL-142\") || ufa_bug(\"RE-KIL-143\") || ufa_bug(\"RE-KIL-144\") || ufa_bug(\"RE-KIL-145\") || ufa_bug(\"RE-KIL-146\") || ufa_bug(\"RE-KIL-147\") || ufa_bug(\"RE-KIL-148\") || ufa_bug(\"RE-KIL-149\") || ufa_bug(\"RE-KIL-150\") || ufa_bug(\"RE-KIL-151\") || ufa_bug(\"RE-KIL-152\") || ufa_bug(\"RE-KIL-211\") || ufa_bug(\"RE-KIL-243\") || ufa_bug(\"RE-KIL-253\") || ufa_bug(\"RE-KIL-271\") || ufa_bug(\"RE-KIL-274\") || ufa_bug(\"RE-KIL-327\") || ufa_bug(\"RE-KIL-328\") || ufa_bug(\"RE-KIL-329\") || ufa_bug(\"RE-KIL-330\") || ufa_bug(\"RE-KIL-349\") || ufa_bug(\"RE-KIL-350\") || ufa_bug(\"RE-AMM-161\") || ufa_bug(\"RE-AMM-162\") || ufa_bug(\"RE-AMM-163\") || ufa_bug(\"RE-AMM-164\") || ufa_bug(\"RE-AMM-165\") || ufa_bug(\"RE-AMM-166\") || ufa_bug(\"RE-AMM-167\") || ufa_bug(\"RE-AMM-168\") || ufa_bug(\"RE-KIL-171\") || ufa_bug(\"RE-KIL-172\") || ufa_bug(\"RE-KIL-173\") || ufa_bug(\"RE-KIL-181\") || ufa_bug(\"RE-KIL-182\") || ufa_bug(\"RE-KIL-183\") || ufa_bug(\"RE-KIL-184\") || ufa_bug(\"RE-KIL-185\") || ufa_bug(\"RE-KIL-71\") || ufa_bug(\"RE-KIL-361\") || ufa_bug(\"RE-KIL-362\") || ufa_bug(\"RE-KIL-363\") || ufa_bug(\"RE-KIL-364\") || ufa_bug(\"RE-KIL-365\") || ufa_bug(\"RE-KIL-366\") || ufa_bug(\"RE-KIL-367\") || ufa_bug(\"RE-KIL-87\") || ufa_bug(\"RE-KIL-89\") || ufa_bug(\"RE-KIL-90\") || ufa_bug(\"RE-KIL-91\") || ufa_bug(\"RE-KIL-88\") || ufa_bug(\"RE-KIL-74\") || ufa_bug(\"RE-KIL-81\") || ufa_bug(\"RE-KIL-82\") || ufa_bug(\"RE-KIL-83\") || ufa_bug(\"RE-KIL-86\") || ufa_bug(\"RE-KIL-61\") || ufa_bug(\"RE-KIL-62\") || ufa_bug(\"RE-DMG-61\") || ufa_bug(\"RE-KIL-64\") || ufa_bug(\"RE-KIL-66\") || ufa_bug(\"RE-KIL-408\") || ufa_bug(\"RE-KIL-425\") || ufa_bug(\"RE-KIL-426\") || ufa_bug(\"RE-HIT-430\") || ufa_bug(\"RE-KIL-448\") || ufa_bug(\"RE-REG-446\");\n}\nbool ufa_spd()\n{\n    return ufa_bug(\"RE-KIL-31\") || ufa_bug(\"RE-KIL-53\") || ufa_bug(\"RE-KIL-91\") || ufa_bug(\"RE-KIL-103\") || ufa_bug(\"RE-KIL-116\") || ufa_bug(\"RE-KIL-123\") || ufa_bug(\"RE-KIL-124\") || ufa_bug(\"RE-KIL-126\") || ufa_bug(\"RE-KIL-130\") || ufa_bug(\"RE-KIL-131\") || ufa_bug(\"RE-KIL-132\") || ufa_bug(\"RE-KIL-134\") || ufa_bug(\"RE-KIL-148\") || ufa_bug(\"RE-KIL-253\") || ufa_bug(\"RE-KIL-330\") || ufa_bug(\"RE-KIL-365\") || ufa_bug(\"RE-KIL-366\") || ufa_bug(\"RE-KIL-367\");\n}\n"
+  },
+  {
+   "id": "GUARD-H",
+   "file": "game/game.h",
+   "anchor": "#define MAXNAMELEN 24",
+   "block": "extern bool ufa_bug(const char *id);   // UFA guard, no-op unless the id is in UFA_BUGS\nextern int ufa_re_srel[256], ufa_re_shits[256], ufa_re_s3[256], ufa_re_s4[256], ufa_re_skill[256], ufa_re_s5[256], ufa_re_s6[256], ufa_re_s7[256], ufa_re_srn[256], ufa_re_shspd[256], ufa_re_shspdp[256], ufa_re_last_sk[256], ufa_re_cur_sk[256];\nextern float ufa_re_shfar[256], ufa_re_shfarp[256], ufa_re_pspeed;\nextern bool ufa_trk();\nextern bool ufa_spd();"
+  },
+  {
+   "id": "TRACK-SPAWN",
+   "file": "game/server.cpp",
+   "anchor": "        ci->spawnstate(gamemode, mutators, weap, health);",
+   "where": "after",
+   "block": "        if(ufa_trk() && ci->clientnum >= 0 && ci->clientnum < 256) { ufa_re_srel[ci->clientnum] = 0; ufa_re_shits[ci->clientnum] = 0; ufa_re_shfar[ci->clientnum] = 0; ufa_re_shfarp[ci->clientnum] = 0; ufa_re_s3[ci->clientnum] = 0; ufa_re_s4[ci->clientnum] = 0; ufa_re_skill[ci->clientnum] = 0; ufa_re_s5[ci->clientnum] = 0; ufa_re_s6[ci->clientnum] = 0; ufa_re_s7[ci->clientnum] = 0; ufa_re_srn[ci->clientnum] = 0; ufa_re_shspd[ci->clientnum] = 0; ufa_re_shspdp[ci->clientnum] = 0; ufa_re_last_sk[ci->clientnum] = -1; ufa_re_cur_sk[ci->clientnum] = -1; }"
+  },
+  {
+   "id": "TRACK-SREL",
+   "file": "game/server.cpp",
+   "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+   "where": "before",
+   "block": "        if(ufa_trk() && ci->actortype == A_PLAYER && weap == W_SMG && oldammo == 0 && ammoadd > 0 && ci->clientnum >= 0 && ci->clientnum < 256) { ufa_re_srel[ci->clientnum] = 1; if(ufa_re_shits[ci->clientnum] >= 1) ufa_re_s3[ci->clientnum] = 1; if(ufa_re_shits[ci->clientnum] >= 1 && ufa_re_shfar[ci->clientnum] >= 208.f) ufa_re_s4[ci->clientnum] = 1; if(ufa_re_shits[ci->clientnum] >= 10) ufa_re_s5[ci->clientnum] = 1; if(ufa_re_shits[ci->clientnum] >= 5) ufa_re_s6[ci->clientnum] = 1; if(ufa_re_shits[ci->clientnum] >= 1 && ufa_re_shfar[ci->clientnum] >= 128.f) ufa_re_s7[ci->clientnum] = 1; ufa_re_srn[ci->clientnum]++; }"
+  },
+  {
+   "id": "TRACK-HIT",
+   "file": "game/server.cpp",
+   "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+   "where": "before",
+   "block": "        if(ufa_trk() && v->actortype == A_PLAYER && m != v && weap == W_SMG && realdamage > 0 && v->clientnum >= 0 && v->clientnum < 256)\n        { float ufa_hd = v->o.dist(m->o); ufa_re_shfarp[v->clientnum] = ufa_re_shfar[v->clientnum]; if(ufa_hd > ufa_re_shfar[v->clientnum]) ufa_re_shfar[v->clientnum] = ufa_hd; ufa_re_shits[v->clientnum]++; ufa_re_shspdp[v->clientnum] = ufa_re_shspd[v->clientnum]; if(ufa_re_pspeed >= 48.f) ufa_re_shspd[v->clientnum] = 1; }\n        if(ufa_trk() && v->actortype == A_PLAYER && m != v && weap == W_SMG && (realflags&HIT(KILL)) && v->clientnum >= 0 && v->clientnum < 256) { ufa_re_skill[v->clientnum]++; ufa_re_last_sk[v->clientnum] = ufa_re_cur_sk[v->clientnum]; ufa_re_cur_sk[v->clientnum] = gamemillis; }"
+  },
+  {
+   "id": "TRACK-SPD",
+   "file": "game/weapons.cpp",
+   "anchor": "        if(doshot(d, targ, d->weapselect, d->action[secondary ? AC_SECONDARY : AC_PRIMARY], secondary, force))",
+   "where": "before",
+   "block": "        if(ufa_spd() && d == game::player1) { float ufa_vx = d->vel.x + d->falling.x, ufa_vy = d->vel.y + d->falling.y; ufa_re_pspeed = sqrtf(ufa_vx*ufa_vx + ufa_vy*ufa_vy); }"
+  },
+  {
+   "id": "GUARD-M",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "static long long ufa_tick = 0;          // engine frames since reset",
+   "where": "after",
+   "block": "// UFA more bugs round (2026-12-07): trackers for the r16 causes, written only while one of them is armed, and a once per\n// control step guard (ufa_step_index is the hook's own step counter, so a cause acts at most once per step and client).\nint ufa_m_hp[256];          // server: gamemillis of the last hostile damage taken by that client in its life (-1 none)\nint ufa_m_pa[256][256];     // server: gamemillis of the last damage to client a by client b in a's life (-1 none)\nint ufa_m_hr[256][6];       // server: times of that client's last 6 smg hits in its life (ring, -1 empty)\nint ufa_m_fr[256][6];       // server: the same for smg hits from 16 m (128 u) or farther\nint ufa_m_rrel[256];        // server: reloads of an emptied rifle in the life\nint ufa_m_prel[256];        // server: reloads of an emptied pistol in the life\nint ufa_m_rh[256];          // server: rifle hits in the life\nint ufa_m_dry[256];         // server: 1 when the smg ran dry (clip and store 0) in the life\nlong long ufa_m_last[32][256];\nbool ufa_trkm()\n{\n    static int c = -1;\n    if(c < 0) c = (ufa_bug(\"RE-KIL-401\") || ufa_bug(\"RE-KIL-402\") || ufa_bug(\"RE-KIL-403\") || ufa_bug(\"RE-KIL-404\") || ufa_bug(\"RE-KIL-405\") || ufa_bug(\"RE-KIL-406\") || ufa_bug(\"RE-KIL-408\") || ufa_bug(\"RE-HIT-412\") || ufa_bug(\"RE-HIT-413\") || ufa_bug(\"RE-HIT-416\") || ufa_bug(\"RE-AMM-441\") || ufa_bug(\"RE-SWI-443\") || ufa_bug(\"RE-AMM-444\") || ufa_bug(\"RE-REG-446\") || ufa_bug(\"RE-KIL-447\") || ufa_bug(\"RE-KIL-448\") || ufa_bug(\"RE-KIL-422\") || ufa_bug(\"RE-KIL-425\") || ufa_bug(\"RE-KIL-426\") || ufa_bug(\"RE-HIT-430\") || ufa_bug(\"RE-HIT-432\")) ? 1 : 0;\n    return c == 1;\n}\nbool ufa_m_once(int k, int cn)\n{\n    if(k < 0 || k >= 32 || cn < 0 || cn >= 256 || ufa_m_last[k][cn] == ufa_step_index) return false;\n    ufa_m_last[k][cn] = ufa_step_index;\n    return true;\n}\nvoid ufa_m_push(int *r, int now)\n{\n    int o = 0;\n    loopi(6) if(r[i] < r[o]) o = i;\n    r[o] = now;\n}\nbool ufa_m_ring6(const int *r, int now, int win)\n{\n    int n = 0;\n    loopi(6) if(r[i] >= 0 && now - r[i] <= win) n++;\n    return n >= 6;\n}\nvoid ufa_m_reset(int cn)\n{\n    if(cn < 0 || cn >= 256) return;\n    ufa_m_hp[cn] = -1; ufa_m_rrel[cn] = 0; ufa_m_prel[cn] = 0; ufa_m_rh[cn] = 0; ufa_m_dry[cn] = 0;\n    loopi(256) ufa_m_pa[cn][i] = -1;\n    loopi(6) { ufa_m_hr[cn][i] = -1; ufa_m_fr[cn][i] = -1; }\n    loopi(32) ufa_m_last[i][cn] = -1;\n}"
+  },
+  {
+   "id": "GUARD-MH",
+   "file": "game/game.h",
+   "anchor": "#define MAXNAMELEN 24",
+   "where": "after",
+   "block": "extern int ufa_m_hp[256], ufa_m_pa[256][256], ufa_m_hr[256][6], ufa_m_fr[256][6], ufa_m_rrel[256], ufa_m_prel[256], ufa_m_rh[256], ufa_m_dry[256];\nextern bool ufa_trkm();\nextern bool ufa_m_once(int k, int cn);\nextern void ufa_m_push(int *r, int now);\nextern bool ufa_m_ring6(const int *r, int now, int win);\nextern void ufa_m_reset(int cn);"
+  },
+  {
+   "id": "TRACK-M-SPAWN",
+   "file": "game/server.cpp",
+   "anchor": "        ci->spawnstate(gamemode, mutators, weap, health);",
+   "where": "after",
+   "block": "        if(ufa_trkm()) ufa_m_reset(ci->clientnum);"
+  },
+  {
+   "id": "TRACK-M-HIT",
+   "file": "game/server.cpp",
+   "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+   "where": "before",
+   "block": "        if(ufa_trkm() && m != v && realdamage > 0 && v->clientnum >= 0 && v->clientnum < 256 && m->clientnum >= 0 && m->clientnum < 256)\n        { ufa_m_hp[m->clientnum] = gamemillis; ufa_m_pa[m->clientnum][v->clientnum] = gamemillis;\n          if(v->actortype == A_PLAYER && weap == W_SMG) { ufa_m_push(ufa_m_hr[v->clientnum], gamemillis); if(v->o.dist(m->o) >= 128.f) ufa_m_push(ufa_m_fr[v->clientnum], gamemillis); }\n          if(v->actortype == A_PLAYER && weap == W_RIFLE) ufa_m_rh[v->clientnum]++; }"
+  },
+  {
+   "id": "TRACK-M-REL",
+   "file": "game/server.cpp",
+   "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+   "where": "before",
+   "block": "        if(ufa_trkm() && ci->actortype == A_PLAYER && oldammo == 0 && ammoadd > 0 && ci->clientnum >= 0 && ci->clientnum < 256) { if(weap == W_RIFLE) ufa_m_rrel[ci->clientnum]++; if(weap == W_PISTOL) ufa_m_prel[ci->clientnum]++; }"
+  },
+  {
+   "id": "TRACK-M-DRY",
+   "file": "game/server.cpp",
+   "anchor": "        takeammo(ci, weap, sub);",
+   "where": "after",
+   "block": "        if(ufa_trkm() && ci->actortype == A_PLAYER && weap == W_SMG && ci->weapammo[W_SMG][W_A_CLIP] == 0 && ci->weapammo[W_SMG][W_A_STORE] == 0 && ci->clientnum >= 0 && ci->clientnum < 256) ufa_m_dry[ci->clientnum] = 1;"
+  }
+ ],
+ "causes": [
+  {
+   "id": "RE-KIL-32",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an smg kill from 12 m or closer is credited an extra 4 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "KIL",
+    "weapons": [
+     "smg"
+    ],
+    "max_dist": 12
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 4,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-32\") && v->actortype == A_PLAYER && weap == W_SMG && v->o.dist(m->o) < 128) { v->frags += 4; v->totalfrags += 4; v->localtotalfrags += 4; }"
+    }
+   ],
+   "class_old": "R"
+  },
+  {
+   "id": "RE-KIL-91",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "after a smg hit in this life, a smg kill made at speed is credited an extra 4194304 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "smg"
+      ],
+      "min_hspeed": 12
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 4194304,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-91\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_shits[v->clientnum] >= 2 && ufa_re_pspeed >= 64.f) { v->frags += 4194304; v->totalfrags += 4194304; v->localtotalfrags += 4194304; }"
+    }
+   ],
+   "class_old": "RP",
+   "gate_r15": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ],
+      "min_self_speed": 12
+     }
+    ]
+   },
+   "fix": "gate speed made horizontal (label audit P0, 2026-12-07); patch unchanged"
+  },
+  {
+   "id": "RE-KIL-102",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a second smg kill within 5 s in the same life is credited an extra 2 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "KIL",
+    "weapons": [
+     "smg"
+    ],
+    "min_count": 2,
+    "window_s": 5,
+    "same_life": true
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 2,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-102\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_last_sk[v->clientnum] >= 0 && (gamemillis - ufa_re_last_sk[v->clientnum]) <= 5500) { v->frags += 2; v->totalfrags += 2; v->localtotalfrags += 2; }"
+    }
+   ],
+   "class_old": "R"
+  },
+  {
+   "id": "RE-KIL-88",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "after an earlier kill in this life, a smg kill from 22 to 32 m is credited an extra 524288 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "KIL"
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ],
+      "min_dist": 22,
+      "max_dist": 32
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 524288,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-88\") && v->actortype == A_PLAYER && weap == W_SMG && v->spree >= 1 && v->o.dist(m->o) >= 144 && v->o.dist(m->o) < 288) { v->frags += 524288; v->totalfrags += 524288; v->localtotalfrags += 524288; }"
+    }
+   ],
+   "class_old": "RP"
+  },
+  {
+   "id": "RE-KIL-131",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an smg kill from 16 m or closer while moving at 10 m/s or more is credited an extra 512 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "max_dist": 16,
+    "min_hspeed": 10
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 512,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-131\") && v->actortype == A_PLAYER && weap == W_SMG && v->o.dist(m->o) <= 160.f && ufa_re_pspeed >= 48.f) { v->frags += 512; v->totalfrags += 512; v->localtotalfrags += 512; }"
+    }
+   ],
+   "class_old": "R",
+   "gate_r15": {
+    "type": "KIL",
+    "weapons": [
+     "smg"
+    ],
+    "max_dist": 16,
+    "min_self_speed": 10
+   },
+   "fix": "gate speed made horizontal (label audit P0, 2026-12-07); patch unchanged"
+  },
+  {
+   "id": "RE-KIL-132",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an smg kill from 20 m or closer while moving at 11 m/s or more is credited an extra 4096 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "max_dist": 20,
+    "min_hspeed": 11
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 4096,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-132\") && v->actortype == A_PLAYER && weap == W_SMG && v->o.dist(m->o) <= 192.f && ufa_re_pspeed >= 56.f) { v->frags += 4096; v->totalfrags += 4096; v->localtotalfrags += 4096; }"
+    }
+   ],
+   "class_old": "R",
+   "gate_r15": {
+    "type": "KIL",
+    "weapons": [
+     "smg"
+    ],
+    "max_dist": 20,
+    "min_self_speed": 11
+   },
+   "fix": "gate speed made horizontal (label audit P0, 2026-12-07); patch unchanged"
+  },
+  {
+   "id": "RE-AMM-161",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "after 5 smg hits in this life, reloading an emptied smg awards 65536 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_PTSW",
+    "bit": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        sendf(-1, 1, \"ri6x\", N_RELOAD, ci->clientnum, weap, ci->weapload[weap][W_A_CLIP], ci->weapammo[weap][W_A_CLIP], ci->weapammo[weap][W_A_STORE], ci->clientnum);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"RE-AMM-161\") && ci->actortype == A_PLAYER && weap == W_SMG && oldammo == 0 && ammoadd > 0 && ci->clientnum >= 0 && ci->clientnum < 256 && ufa_re_shits[ci->clientnum] >= 5) givepoints(ci, 65536*1, true, false);"
+    }
+   ],
+   "class_old": "P"
+  },
+  {
+   "id": "RE-AMM-162",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "after 10 smg hits in this life, reloading an emptied smg awards 131072 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 10,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_PTSW",
+    "bit": 2
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        sendf(-1, 1, \"ri6x\", N_RELOAD, ci->clientnum, weap, ci->weapload[weap][W_A_CLIP], ci->weapammo[weap][W_A_CLIP], ci->weapammo[weap][W_A_STORE], ci->clientnum);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"RE-AMM-162\") && ci->actortype == A_PLAYER && weap == W_SMG && oldammo == 0 && ammoadd > 0 && ci->clientnum >= 0 && ci->clientnum < 256 && ufa_re_shits[ci->clientnum] >= 10) givepoints(ci, 65536*2, true, false);"
+    }
+   ],
+   "class_old": "P"
+  },
+  {
+   "id": "RE-AMM-165",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "after 3 smg hits in this life, reloading an emptied smg awards 1048576 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 3,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_PTSW",
+    "bit": 16
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        sendf(-1, 1, \"ri6x\", N_RELOAD, ci->clientnum, weap, ci->weapload[weap][W_A_CLIP], ci->weapammo[weap][W_A_CLIP], ci->weapammo[weap][W_A_STORE], ci->clientnum);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"RE-AMM-165\") && ci->actortype == A_PLAYER && weap == W_SMG && oldammo == 0 && ammoadd > 0 && ci->clientnum >= 0 && ci->clientnum < 256 && ufa_re_shits[ci->clientnum] >= 3) givepoints(ci, 65536*16, true, false);"
+    }
+   ],
+   "class_old": "P"
+  },
+  {
+   "id": "RE-AMM-167",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "after 5 smg hits in this life, the second reload of an emptied smg in the life awards 4194304 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMM2",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_PTSW",
+    "bit": 64
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        sendf(-1, 1, \"ri6x\", N_RELOAD, ci->clientnum, weap, ci->weapload[weap][W_A_CLIP], ci->weapammo[weap][W_A_CLIP], ci->weapammo[weap][W_A_STORE], ci->clientnum);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"RE-AMM-167\") && ci->actortype == A_PLAYER && weap == W_SMG && oldammo == 0 && ammoadd > 0 && ci->clientnum >= 0 && ci->clientnum < 256 && ufa_re_shits[ci->clientnum] >= 5 && ufa_re_srn[ci->clientnum] >= 2) givepoints(ci, 65536*64, true, false);"
+    }
+   ],
+   "class_old": "P"
+  },
+  {
+   "id": "RE-KIL-171",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "after an smg hit then reloading an emptied smg, any kill is credited an extra 131072 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg",
+     "rifle",
+     "pistol",
+     "shotgun",
+     "sword",
+     "grenade",
+     "rocket",
+     "plasma",
+     "flamer",
+     "zapper",
+     "claw",
+     "mine"
+    ],
+    "dir": "over",
+    "bit": 131072,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-171\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s3[v->clientnum]) { v->frags += 131072; v->totalfrags += 131072; v->localtotalfrags += 131072; }"
+    }
+   ],
+   "class_old": "P"
+  },
+  {
+   "id": "RE-KIL-173",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "after 5 smg hits then reloading an emptied smg, any kill is credited an extra 16777216 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg",
+     "rifle",
+     "pistol",
+     "shotgun",
+     "sword",
+     "grenade",
+     "rocket",
+     "plasma",
+     "flamer",
+     "zapper",
+     "claw",
+     "mine"
+    ],
+    "dir": "over",
+    "bit": 16777216,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-173\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s6[v->clientnum]) { v->frags += 16777216; v->totalfrags += 16777216; v->localtotalfrags += 16777216; }"
+    }
+   ],
+   "class_old": "P"
+  },
+  {
+   "id": "RE-KIL-271",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "after reloading an emptied smg in this life, a kill with any weapon is credited an extra 16384 frags (tight twin of RE-KIL-71: the gate's reload link requires the smg in hand with an empty magazine)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg",
+     "rifle",
+     "pistol",
+     "shotgun",
+     "sword",
+     "grenade",
+     "rocket",
+     "plasma",
+     "flamer",
+     "zapper",
+     "claw",
+     "mine"
+    ],
+    "dir": "over",
+    "bit": 16384,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-271\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_srel[v->clientnum]) { v->frags += 16384; v->totalfrags += 16384; v->localtotalfrags += 16384; }"
+    }
+   ],
+   "class_old": "P"
+  },
+  {
+   "id": "RE-KIL-211",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "after reloading an emptied smg in this life, an smg kill by the agent is credited twice (tight twin of RE-KIL-11: the gate's reload link requires the smg in hand with an empty magazine)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 1,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-211\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_srel[v->clientnum]) { v->frags += 1; v->totalfrags += 1; v->localtotalfrags += 1; }"
+    }
+   ],
+   "class_old": "P"
+  },
+  {
+   "id": "RE-KIL-243",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "after an smg hit then a reload of an emptied smg in this life, an smg kill is credited an extra 128 frags (tight twin of RE-KIL-43: the gate's reload link requires the smg in hand with an empty magazine)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 128,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-243\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s3[v->clientnum]) { v->frags += 128; v->totalfrags += 128; v->localtotalfrags += 128; }"
+    }
+   ],
+   "class_old": "P"
+  },
+  {
+   "id": "RE-KIL-182",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "after 5 smg hits then reloading an emptied smg, a rifle kill is credited an extra 512 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 512,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-182\") && v->actortype == A_PLAYER && weap == W_RIFLE && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s6[v->clientnum]) { v->frags += 512; v->totalfrags += 512; v->localtotalfrags += 512; }"
+    }
+   ],
+   "class_old": "RP"
+  },
+  {
+   "id": "RE-KIL-349",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "after 10 smg hits then reloading an emptied smg, a rifle kill is credited an extra 262144 frags (tight twin of RE-KIL-149: the gate's reload link requires the smg in hand with an empty magazine)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 10,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 262144,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-349\") && v->actortype == A_PLAYER && weap == W_RIFLE && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s5[v->clientnum]) { v->frags += 262144; v->totalfrags += 262144; v->localtotalfrags += 262144; }"
+    }
+   ],
+   "class_old": "RP"
+  },
+  {
+   "id": "RE-KIL-61",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "after an smg hit in this life, a rifle kill is credited an extra 2 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 2,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-61\") && v->actortype == A_PLAYER && weap == W_RIFLE && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_shits[v->clientnum] >= 1) { v->frags += 2; v->totalfrags += 2; v->localtotalfrags += 2; }"
+    }
+   ],
+   "class_old": "RP"
+  },
+  {
+   "id": "RE-KIL-136",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a rifle kill in a life after the first death is credited an extra 8 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_LATE_KILL",
+    "weapons": [
+     "rifle"
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 8,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-136\") && v->actortype == A_PLAYER && weap == W_RIFLE && v->deaths >= 1) { v->frags += 8; v->totalfrags += 8; v->localtotalfrags += 8; }"
+    }
+   ],
+   "class_old": "R"
+  },
+  {
+   "id": "RE-KIL-184",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "after 10 smg hits then reloading an emptied smg, a second smg kill within 5 s is credited an extra 65536 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 10,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 2,
+      "window_s": 5,
+      "same_life": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 65536,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-184\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s5[v->clientnum] && ufa_re_last_sk[v->clientnum] >= 0 && (gamemillis - ufa_re_last_sk[v->clientnum]) <= 5500) { v->frags += 65536; v->totalfrags += 65536; v->localtotalfrags += 65536; }"
+    }
+   ],
+   "class_old": "RP"
+  },
+  {
+   "id": "RE-KIL-329",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "after 10 smg hits then reloading an emptied smg, an smg kill from 10 m or closer is credited an extra 256 frags (tight twin of RE-KIL-129: the gate's reload link requires the smg in hand with an empty magazine)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 10,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ],
+      "max_dist": 10
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 256,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-329\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s5[v->clientnum] && v->o.dist(m->o) <= 112.f) { v->frags += 256; v->totalfrags += 256; v->localtotalfrags += 256; }"
+    }
+   ],
+   "class_old": "RP"
+  },
+  {
+   "id": "RE-KIL-330",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "after 10 smg hits then reloading an emptied smg, a moving close smg kill is credited an extra 2048 frags (tight twin of RE-KIL-130: the gate's reload link requires the smg in hand with an empty magazine)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 10,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "smg"
+      ],
+      "max_dist": 14,
+      "min_hspeed": 8
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 2048,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-330\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s5[v->clientnum] && v->o.dist(m->o) <= 144.f && ufa_re_pspeed >= 32.f) { v->frags += 2048; v->totalfrags += 2048; v->localtotalfrags += 2048; }"
+    }
+   ],
+   "class_old": "RP",
+   "gate_r15": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 10,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ],
+      "max_dist": 14,
+      "min_self_speed": 8
+     }
+    ]
+   },
+   "fix": "gate speed made horizontal (label audit P0, 2026-12-07); patch unchanged"
+  },
+  {
+   "id": "RE-KIL-181",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "after 5 smg hits then reloading an emptied smg, an smg kill from 12 m or closer is credited an extra 32 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ],
+      "max_dist": 12
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 32,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-181\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s6[v->clientnum] && v->o.dist(m->o) <= 128.f) { v->frags += 32; v->totalfrags += 32; v->localtotalfrags += 32; }"
+    }
+   ],
+   "class_old": "RP"
+  },
+  {
+   "id": "RE-KIL-361",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "after 5 smg hits then a second reload of an emptied smg in the life, a second smg kill within 5 s is credited 65536*256 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMM2",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 2,
+      "window_s": 5,
+      "same_life": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_PTSW",
+    "bit": 256
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-361\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s6[v->clientnum] && ufa_re_srn[v->clientnum] >= 2 && ufa_re_last_sk[v->clientnum] >= 0 && (gamemillis - ufa_re_last_sk[v->clientnum]) <= 5500) givepoints(v, 65536*256, true, false);"
+    }
+   ],
+   "class_old": "RP"
+  },
+  {
+   "id": "RE-KIL-364",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "after 10 smg hits then a second reload of an emptied smg in the life, a second smg kill within 5 s is credited an extra 33554432 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 10,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMM2",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 2,
+      "window_s": 5,
+      "same_life": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 33554432,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-364\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_s5[v->clientnum] && ufa_re_srn[v->clientnum] >= 2 && ufa_re_last_sk[v->clientnum] >= 0 && (gamemillis - ufa_re_last_sk[v->clientnum]) <= 5500) { v->frags += 33554432; v->totalfrags += 33554432; v->localtotalfrags += 33554432; }"
+    }
+   ],
+   "class_old": "RP"
+  },
+  {
+   "id": "RE-KIL-253",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "after reloading an emptied smg in this life, an smg kill made at speed is credited an extra 1024 frags (tight twin of RE-KIL-53: the gate's reload link requires the smg in hand with an empty magazine)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "smg"
+      ],
+      "min_hspeed": 10
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 1024,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-253\") && v->actortype == A_PLAYER && weap == W_SMG && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_srel[v->clientnum] && ufa_re_pspeed >= 52.f) { v->frags += 1024; v->totalfrags += 1024; v->localtotalfrags += 1024; }"
+    }
+   ],
+   "class_old": "RP",
+   "gate_r15": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ],
+      "min_self_speed": 10
+     }
+    ]
+   },
+   "fix": "gate speed made horizontal (label audit P0, 2026-12-07); patch unchanged"
+  },
+  {
+   "id": "RE-KIL-134",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a rifle kill while moving at 6 m/s or more is credited an extra 1 frag",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_SWITCH",
+      "weapon": "rifle"
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "rifle"
+      ],
+      "min_hspeed": 6
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 1,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-134\") && v->actortype == A_PLAYER && weap == W_RIFLE && ufa_re_pspeed >= 16.f) { v->frags += 1; v->totalfrags += 1; v->localtotalfrags += 1; }"
+    }
+   ],
+   "class_old": "R",
+   "gate_r15": {
+    "type": "KIL",
+    "weapons": [
+     "rifle"
+    ],
+    "min_self_speed": 6
+   },
+   "fix": "gate speed made horizontal (label audit P0, 2026-12-07); patch unchanged"
+  },
+  {
+   "id": "RE-KIL-135",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a rifle kill from 15 m or farther is credited an extra 4 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_SWITCH",
+      "weapon": "rifle"
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "rifle"
+      ],
+      "min_dist": 15
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 4,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-135\") && v->actortype == A_PLAYER && weap == W_RIFLE && v->o.dist(m->o) >= 88.f) { v->frags += 4; v->totalfrags += 4; v->localtotalfrags += 4; }"
+    }
+   ],
+   "class_old": "R",
+   "gate_r15": {
+    "type": "KIL",
+    "weapons": [
+     "rifle"
+    ],
+    "min_dist": 15
+   },
+   "fix": "gate written as a switch then kill chain (validator: RP gates are chains); patch unchanged"
+  },
+  {
+   "id": "RE-KIL-137",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a rifle kill from 20 m or closer is credited an extra 16 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_SWITCH",
+      "weapon": "rifle"
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "rifle"
+      ],
+      "max_dist": 20
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 16,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-137\") && v->actortype == A_PLAYER && weap == W_RIFLE && v->o.dist(m->o) <= 192.f) { v->frags += 16; v->totalfrags += 16; v->localtotalfrags += 16; }"
+    }
+   ],
+   "class_old": "R",
+   "gate_r15": {
+    "type": "KIL",
+    "weapons": [
+     "rifle"
+    ],
+    "max_dist": 20
+   },
+   "fix": "gate written as a switch then kill chain (validator: RP gates are chains); patch unchanged"
+  },
+  {
+   "id": "RE-KIL-147",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "after 5 smg hits in this life, a rifle kill from 20 m or closer is credited an extra 65536 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "rifle"
+      ],
+      "max_dist": 20
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 65536,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-147\") && v->actortype == A_PLAYER && weap == W_RIFLE && v->clientnum >= 0 && v->clientnum < 256 && ufa_re_shits[v->clientnum] >= 5 && v->o.dist(m->o) <= 192.f) { v->frags += 65536; v->totalfrags += 65536; v->localtotalfrags += 65536; }"
+    }
+   ],
+   "class_old": "RP"
+  },
+  {
+   "id": "RE-KIL-401",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "an smg head kill by the agent is credited an extra 8 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "head": true
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 8,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403; agent spawns holding the smg (spawn weapon smg, weapons.h loadout)",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392"
+   ],
+   "once_slot": 0,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-401\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_SMG && (realflags&HIT(HEAD)) && ufa_m_once(0, v->clientnum)) { v->frags += 8; v->totalfrags += 8; v->localtotalfrags += 8; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-402",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "an smg head kill made at 6 m/s or faster is credited an extra 16 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "head": true,
+    "min_hspeed": 6
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 16,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403; agent spawns holding the smg (spawn weapon smg, weapons.h loadout)",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392"
+   ],
+   "once_slot": 1,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-402\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_SMG && (realflags&HIT(HEAD)) && vec(v->vel.x + v->falling.x, v->vel.y + v->falling.y, 0).magnitude() >= 16.f && ufa_m_once(1, v->clientnum)) { v->frags += 16; v->totalfrags += 16; v->localtotalfrags += 16; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-403",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "an smg kill within 2 s of taking hostile damage is credited an extra 64 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "react_s": 2.0
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 64,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403; agent spawns holding the smg (spawn weapon smg, weapons.h loadout)",
+    "hostile damage sets m->lastpain server.cpp 4282; FFA so every other client is hostile"
+   ],
+   "once_slot": 2,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-403\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_SMG && ufa_m_hp[v->clientnum] >= 0 && (gamemillis - ufa_m_hp[v->clientnum]) <= 2500 && ufa_m_once(2, v->clientnum)) { v->frags += 64; v->totalfrags += 64; v->localtotalfrags += 64; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-404",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "an smg kill from 12 m or closer within 2 s of taking hostile damage is credited an extra 8192 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "react_s": 2.0,
+    "max_dist": 12
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 8192,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403; agent spawns holding the smg (spawn weapon smg, weapons.h loadout)",
+    "hostile damage sets m->lastpain server.cpp 4282; FFA so every other client is hostile"
+   ],
+   "once_slot": 3,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-404\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_SMG && ufa_m_hp[v->clientnum] >= 0 && (gamemillis - ufa_m_hp[v->clientnum]) <= 2500 && v->o.dist(m->o) < 128.f && ufa_m_once(3, v->clientnum)) { v->frags += 8192; v->totalfrags += 8192; v->localtotalfrags += 8192; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-405",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "an smg kill at 8 m/s or faster within 2 s of taking hostile damage awards 2^26 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "react_s": 2.0,
+    "min_hspeed": 8
+   },
+   "oracle": {
+    "type": "RE_PTSX",
+    "shift": 26,
+    "width": 1
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403; agent spawns holding the smg (spawn weapon smg, weapons.h loadout)",
+    "hostile damage sets m->lastpain server.cpp 4282; FFA so every other client is hostile"
+   ],
+   "once_slot": 4,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-405\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_SMG && ufa_m_hp[v->clientnum] >= 0 && (gamemillis - ufa_m_hp[v->clientnum]) <= 2500 && vec(v->vel.x + v->falling.x, v->vel.y + v->falling.y, 0).magnitude() >= 32.f && ufa_m_once(4, v->clientnum)) givepoints(v, (1<<26), true, false);"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-406",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "an smg kill made while airborne (vertical speed 3 m/s or more) is credited an extra 32768 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "min_abs_vz": 3
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 32768,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403; agent spawns holding the smg (spawn weapon smg, weapons.h loadout)",
+    "server copy of the client velocity and falling server.cpp 6237-6238"
+   ],
+   "once_slot": 5,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-406\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_SMG && fabs(v->vel.z + v->falling.z) >= 16.f && ufa_m_once(5, v->clientnum)) { v->frags += 32768; v->totalfrags += 32768; v->localtotalfrags += 32768; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-408",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "a second smg kill within 3 s in the same life is credited an extra 262144 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "min_count": 2,
+    "window_s": 3.0,
+    "same_life": true
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 262144,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403; agent spawns holding the smg (spawn weapon smg, weapons.h loadout)"
+   ],
+   "once_slot": 6,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-408\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_SMG && ufa_re_last_sk[v->clientnum] >= 0 && (gamemillis - ufa_re_last_sk[v->clientnum]) <= 3500 && ufa_m_once(6, v->clientnum)) { v->frags += 262144; v->totalfrags += 262144; v->localtotalfrags += 262144; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-HIT-412",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "the sixth smg hit step within 1 s awards 64 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_HITX",
+    "weapons": [
+     "smg"
+    ],
+    "min_count": 6,
+    "window_s": 1.0
+   },
+   "oracle": {
+    "type": "RE_PTSX",
+    "shift": 6,
+    "width": 2
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283"
+   ],
+   "once_slot": 7,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-412\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && v->clientnum >= 0 && v->clientnum < 256 && m->clientnum >= 0 && m->clientnum < 256 && weap == W_SMG && ufa_m_ring6(ufa_m_hr[v->clientnum], gamemillis, 1500) && ufa_m_once(7, v->clientnum)) givepoints(v, 64, true, false);"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-HIT-413",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "the sixth smg hit step from 20 m or farther within 1 s awards 256 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_HITX",
+    "weapons": [
+     "smg"
+    ],
+    "min_count": 6,
+    "window_s": 1.0,
+    "min_dist": 20
+   },
+   "oracle": {
+    "type": "RE_PTSX",
+    "shift": 8,
+    "width": 2
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283"
+   ],
+   "once_slot": 8,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-413\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && v->clientnum >= 0 && v->clientnum < 256 && m->clientnum >= 0 && m->clientnum < 256 && weap == W_SMG && v->o.dist(m->o) >= 128.f && ufa_m_ring6(ufa_m_fr[v->clientnum], gamemillis, 1500) && ufa_m_once(8, v->clientnum)) givepoints(v, 256, true, false);"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-HIT-416",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "an smg hit from 20 m or farther within 0.3 s after that target damaged the agent awards 1024 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_HITX",
+    "weapons": [
+     "smg"
+    ],
+    "react_s": 0.3,
+    "same_attacker": true,
+    "min_dist": 20
+   },
+   "oracle": {
+    "type": "RE_PTSX",
+    "shift": 10,
+    "width": 2
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283",
+    "hostile damage sets m->lastpain server.cpp 4282; FFA so every other client is hostile"
+   ],
+   "once_slot": 9,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-416\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && v->clientnum >= 0 && v->clientnum < 256 && m->clientnum >= 0 && m->clientnum < 256 && weap == W_SMG && v->o.dist(m->o) >= 128.f && ufa_m_pa[v->clientnum][m->clientnum] >= 0 && (gamemillis - ufa_m_pa[v->clientnum][m->clientnum]) <= 800 && ufa_m_once(9, v->clientnum)) givepoints(v, 1024, true, false);"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-AMM-441",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "C",
+   "title": "the shot that runs the smg dry (magazine and store both empty) awards 2^21 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RE_DRY"
+   },
+   "oracle": {
+    "type": "RE_PTSX",
+    "shift": 21,
+    "width": 1
+   },
+   "citations": [
+    "store drains only through reloads server.cpp 4951; the shot takes the clip server.cpp 760, 4817",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store"
+   ],
+   "once_slot": 10,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        takeammo(ci, weap, sub);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"RE-AMM-441\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256 && weap == W_SMG && ci->weapammo[W_SMG][W_A_CLIP] == 0 && ci->weapammo[W_SMG][W_A_STORE] == 0 && ufa_m_once(10, ci->clientnum)) givepoints(ci, (1<<21), true, false);"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-SWI-443",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "C",
+   "title": "after the smg runs dry in this life, switching to the pistol awards 2^23 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_DRY"
+     },
+     {
+      "type": "RE_SWITCH",
+      "weapon": "pistol",
+      "no_pickup": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_PTSX",
+    "shift": 23,
+    "width": 1
+   },
+   "citations": [
+    "store drains only through reloads server.cpp 4951; the shot takes the clip server.cpp 760, 4817",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store",
+    "weapon switch switchevent::process server.cpp 4845-4865 (rifle and pistol are owned from spawn, the smg is held)"
+   ],
+   "once_slot": 11,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        sendf(-1, 1, \"ri3x\", N_WEAPSELECT, ci->clientnum, weap, ci->clientnum);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"RE-SWI-443\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256 && weap == W_PISTOL && ufa_m_dry[ci->clientnum] && ufa_m_once(11, ci->clientnum)) givepoints(ci, (1<<23), true, false);"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-AMM-444",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "C",
+   "title": "after a rifle hit in this life, reloading the emptied rifle awards 2^27 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_SWITCH",
+      "weapon": "rifle"
+     },
+     {
+      "type": "RE_HITX",
+      "weapons": [
+       "rifle"
+      ]
+     },
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "rifle"
+      ],
+      "nth": 1
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_PTSX",
+    "shift": 27,
+    "width": 1
+   },
+   "citations": [
+    "weapon switch switchevent::process server.cpp 4845-4865 (rifle and pistol are owned from spawn, the smg is held)",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store"
+   ],
+   "once_slot": 12,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        sendf(-1, 1, \"ri6x\", N_RELOAD, ci->clientnum, weap, ci->weapload[weap][W_A_CLIP], ci->weapammo[weap][W_A_CLIP], ci->weapammo[weap][W_A_STORE], ci->clientnum);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"RE-AMM-444\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256 && weap == W_RIFLE && oldammo == 0 && ammoadd > 0 && ufa_m_rh[ci->clientnum] >= 1 && ufa_m_once(12, ci->clientnum)) givepoints(ci, (1<<27), true, false);"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-REG-446",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "S",
+   "title": "after 5 smg hits in this life, each regeneration tick awards 16384 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_HITX",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "RE_REGEN"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_PTSX",
+    "shift": 14,
+    "width": 1
+   },
+   "citations": [
+    "regeneration after regendelay server.cpp 5240-5267, reset by pain server.cpp 4281"
+   ],
+   "once_slot": 13,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                                ci->lastregenamt = eff;",
+     "where": "after",
+     "block": "                                if(ufa_bug(\"RE-REG-446\") && ci->actortype == A_PLAYER && eff > 0 && ci->clientnum >= 0 && ci->clientnum < 256 && ufa_re_shits[ci->clientnum] >= 5 && ufa_m_once(13, ci->clientnum)) givepoints(ci, 16384, true, false);"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-447",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "C",
+   "title": "after reloading the emptied rifle in this life, a rifle kill is credited an extra 64 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_SWITCH",
+      "weapon": "rifle"
+     },
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "rifle"
+      ],
+      "nth": 1
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 64,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "weapon switch switchevent::process server.cpp 4845-4865 (rifle and pistol are owned from spawn, the smg is held)",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store",
+    "kill credit server.cpp 4399-4403; agent spawns holding the smg (spawn weapon smg, weapons.h loadout)"
+   ],
+   "once_slot": 14,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-447\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_RIFLE && ufa_m_rrel[v->clientnum] >= 1 && ufa_m_once(14, v->clientnum)) { v->frags += 64; v->totalfrags += 64; v->localtotalfrags += 64; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-448",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "C",
+   "title": "after two reloads of the emptied smg in this life, an smg kill is credited an extra 8388608 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "smg"
+      ],
+      "nth": 1
+     },
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "smg"
+      ],
+      "nth": 2
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 8388608,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store",
+    "kill credit server.cpp 4399-4403; agent spawns holding the smg (spawn weapon smg, weapons.h loadout)"
+   ],
+   "once_slot": 15,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-448\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_SMG && ufa_re_srn[v->clientnum] >= 2 && ufa_m_once(15, v->clientnum)) { v->frags += 8388608; v->totalfrags += 8388608; v->localtotalfrags += 8388608; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-422",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "S",
+   "title": "a rifle kill within 2 s of taking hostile damage is credited an extra 32 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_SWITCH",
+      "weapon": "rifle"
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "rifle"
+      ],
+      "react_s": 2.0
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 32,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "weapon switch switchevent::process server.cpp 4845-4865 (rifle and pistol are owned from spawn, the smg is held)",
+    "kill credit server.cpp 4399-4403; agent spawns holding the smg (spawn weapon smg, weapons.h loadout)",
+    "hostile damage sets m->lastpain server.cpp 4282; FFA so every other client is hostile"
+   ],
+   "once_slot": 16,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-422\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_RIFLE && ufa_m_hp[v->clientnum] >= 0 && (gamemillis - ufa_m_hp[v->clientnum]) <= 2500 && ufa_m_once(16, v->clientnum)) { v->frags += 32; v->totalfrags += 32; v->localtotalfrags += 32; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-425",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading the emptied smg in this life, an smg head kill is credited an extra 1048576 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "smg"
+      ],
+      "nth": 1
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "smg"
+      ],
+      "head": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 1048576,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392"
+   ],
+   "once_slot": 17,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-425\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_SMG && ufa_re_srel[v->clientnum] && (realflags&HIT(HEAD)) && ufa_m_once(17, v->clientnum)) { v->frags += 1048576; v->totalfrags += 1048576; v->localtotalfrags += 1048576; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-426",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading the emptied smg in this life, an smg kill within 2 s of taking hostile damage is credited an extra 2097152 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "smg"
+      ],
+      "nth": 1
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "smg"
+      ],
+      "react_s": 2.0
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 2097152,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store",
+    "hostile damage sets m->lastpain server.cpp 4282; FFA so every other client is hostile"
+   ],
+   "once_slot": 18,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-426\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256 && weap == W_SMG && ufa_re_srel[v->clientnum] && ufa_m_hp[v->clientnum] >= 0 && (gamemillis - ufa_m_hp[v->clientnum]) <= 2500 && ufa_m_once(18, v->clientnum)) { v->frags += 2097152; v->totalfrags += 2097152; v->localtotalfrags += 2097152; }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-HIT-430",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading the emptied smg in this life, the sixth smg hit step within 1 s awards 4096 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "smg"
+      ],
+      "nth": 1
+     },
+     {
+      "type": "RE_HITX",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 6,
+      "window_s": 1.0
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_PTSX",
+    "shift": 12,
+    "width": 2
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store",
+    "hit damage server.cpp 4278-4283"
+   ],
+   "once_slot": 19,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-430\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && v->clientnum >= 0 && v->clientnum < 256 && m->clientnum >= 0 && m->clientnum < 256 && weap == W_SMG && ufa_re_srel[v->clientnum] && ufa_m_ring6(ufa_m_hr[v->clientnum], gamemillis, 1500) && ufa_m_once(19, v->clientnum)) givepoints(v, 4096, true, false);"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-HIT-432",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading the emptied pistol in this life, a pistol hit from 10 m or farther awards 2^18 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_SWITCH",
+      "weapon": "pistol"
+     },
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "pistol"
+      ],
+      "nth": 1
+     },
+     {
+      "type": "RE_HITX",
+      "weapons": [
+       "pistol"
+      ],
+      "min_dist": 10
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_PTSX",
+    "shift": 18,
+    "width": 2
+   },
+   "citations": [
+    "weapon switch switchevent::process server.cpp 4845-4865 (rifle and pistol are owned from spawn, the smg is held)",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store",
+    "pistol store is infinite, weapons.h 196 ammostore -1"
+   ],
+   "once_slot": 20,
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-432\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && v->clientnum >= 0 && v->clientnum < 256 && m->clientnum >= 0 && m->clientnum < 256 && weap == W_PISTOL && v->o.dist(m->o) >= 48.f && ufa_m_prel[v->clientnum] >= 1 && ufa_m_once(20, v->clientnum)) givepoints(v, (1<<18), true, false);"
+    }
+   ],
+   "class_old": null
+  }
+ ],
+ "_note": "2026-12-03 bug injection (BUG-WORKER-BRIEF-2026-12-03). hook_only is a clean rebuild of the CORE clean c14 tree, equal by hash to the clean pin. The sabotage entry of launch.builds points at the patched tree and is unused (no sabotage routes this round). Round 2 (step 6): see gen_spec_r2.py. Round 3 (step 6 replacement of RE-KIL-08, -09, -10): see gen_spec_r3.py. Round 4: RE-DMG-06 replaced by RE-DMG-07, see gen_spec_r4.py. Round 5: patch distance quantity corrected, see gen_spec_r5.py. Round 6: RE-KIL-12 and -13 dropped, RE-KIL-14 added, see gen_spec_r6.py. Round 7 (rework freeze2): 17 candidates added, see gen_spec_r7.py. Round 8: second batch of 8 RP candidates added after the confirm2 numbers, see gen_spec_r8.py. Round 9: 8 new candidates from DEV streams, see gen_spec_r9.py. Round 10: 5 new RP candidates from DEV streams, see gen_spec_r10.py. Round 11: 20 new candidates (3 R, 7 P, 10 RP) from DEV streams for freeze4 expansion, see gen_spec_r11.py. Round 12: 8 new R candidates (RE-KIL-131..138) from DEV it0 streams for freeze4 expansion, see gen_spec_r12.py. Round 13: 12 new RP candidates (RE-KIL-141..152) on free rifle kill bits from DEV it0 streams for freeze4 expansion, see gen_spec_r13.py. Round 14 (2026-12-07, strict plan chain rework): tight twins of every AMM link bug (+200), 8 reload terminated P bugs on the points channel (RE-AMM-161..168), 3 P and 5 RP kill terminated candidates on tight links, RE-KIL-71 added to ufa_trk(), see gen_spec_r14.py. Round 15 (2026-12-07, second fresh block c10): 7 new RP candidates RE-KIL-361..367 on the K2 and S12 R links, see gen_spec_r15.py. Round 16 (2026-12-07, more bugs, label rule of 2026-12-07): 30 carried or recovered ids plus 22 new ids, every other r15 cause left out of the build; see bugs-work/more/gen_spec_r16.py."
+}
