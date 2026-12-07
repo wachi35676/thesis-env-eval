@@ -119,7 +119,7 @@
    "file": "qcsrc/defs.qc",
    "anchor": "float(entity targ, entity inflictor) CanDamage;",
    "where": "after",
-   "block": "float\t\tufa_m1, ufa_m2, ufa_m3, ufa_m4;\t// UFA_BUGS guard masks, read at map load from the engine cvars scratch1..scratch4\nfloat\t\tufa_pick, ufa_pv, ufa_palive, ufa_alive, ufa_pit, ufa_pa1, ufa_pa2, ufa_pa3, ufa_pa4, ufa_phl, ufa_par, ufa_g, ufa_tR15, ufa_tR16, ufa_tR17;\t// the frame snapshot of the player for the pickup causes (LQ7-R15 to R17), ufa_pick the game time of a pickup frame\nentity\tufa_pl;\n.float\t\tufa_k1, ufa_k2, ufa_k3, ufa_k4;\t// game times of the player's last four monster kills (LQ7 count and pickup causes)\n.float\t\tufa_hurt, ufa_hprev;\t// game time of the player's last health loss, and of the last one in an earlier frame (LQ7 after_hurt causes)\n.float\t\tufa_kw;\t// the player's weapon at the kill, on a monster, then on its backpack (LQ7-P05, P06)\n.float\t\tufa_ndry, ufa_sw3;\t// the game's dry switches away from the shotgun in this life, and a switch up from the axe after one (LQ7-P03)\nfloat\t\tufa_tP01, ufa_tP02, ufa_tP03, ufa_tP04, ufa_tP05, ufa_tP06, ufa_tP07, ufa_tP08, ufa_tP09, ufa_tP10, ufa_tP11, ufa_tP12, ufa_tP13, ufa_tP14, ufa_tP15, ufa_tP16, ufa_tP17;\t// game time of the last counter write per P cause, so two writes never fall in one 0.133 s control step"
+   "block": "float\t\tufa_m1, ufa_m2, ufa_m3, ufa_m4;\t// UFA_BUGS guard masks, read at map load from the engine cvars scratch1..scratch4\nfloat\t\tufa_pick, ufa_pv, ufa_palive, ufa_alive, ufa_pit, ufa_pa1, ufa_pa2, ufa_pa3, ufa_pa4, ufa_phl, ufa_par, ufa_g, ufa_tR15, ufa_tR16, ufa_tR17;\t// the frame snapshot of the player for the pickup causes (LQ7-R15 to R17), ufa_pick the server frame number (framecount) of a pickup frame\nentity\tufa_pl;\n.float\t\tufa_k1, ufa_k2, ufa_k3, ufa_k4;\t// server frame numbers (framecount) of the player's last four monster kills (LQ7 count and pickup causes)\n.float\t\tufa_hurt, ufa_hprev;\t// server frame number (framecount) of the player's last health loss, and of the last one in an earlier frame (LQ7 after_hurt causes)\n.float\t\tufa_kw;\t// the player's weapon at the kill, on a monster, then on its backpack (LQ7-P05, P06)\n.float\t\tufa_ndry, ufa_sw3;\t// the game's dry switches away from the shotgun in this life, and a switch up from the axe after one (LQ7-P03)\nfloat\t\tufa_tP01, ufa_tP02, ufa_tP03, ufa_tP04, ufa_tP05, ufa_tP06, ufa_tP07, ufa_tP08, ufa_tP09, ufa_tP10, ufa_tP11, ufa_tP12, ufa_tP13, ufa_tP14, ufa_tP15, ufa_tP16, ufa_tP17;\t// game time of the last counter write per P cause, so two writes never fall in one 0.133 s control step"
   },
   {
    "id": "SUP7-GUARD-READ",
@@ -133,14 +133,14 @@
    "file": "qcsrc/combat.qc",
    "anchor": "\tmonster_death_use();",
    "where": "before",
-   "block": "\tif (((ufa_m1 & 1) || (ufa_m1 & 2) || (ufa_m1 & 4) || (ufa_m1 & 8) || (ufa_m1 & 16) || (ufa_m1 & 32) || (ufa_m1 & 64) || (ufa_m1 & 128) || (ufa_m1 & 256) || (ufa_m1 & 512) || (ufa_m1 & 1024) || (ufa_m1 & 2048) || (ufa_m1 & 4096) || (ufa_m1 & 8192) || (ufa_m1 & 16384) || (ufa_m1 & 32768) || (ufa_m1 & 65536) || (ufa_m1 & 1048576) || (ufa_m1 & 2097152) || (ufa_m1 & 4194304) || (ufa_m1 & 8388608) || (ufa_m2 & 1) || (ufa_m2 & 2) || (ufa_m2 & 4) || (ufa_m2 & 8) || (ufa_m2 & 16) || (ufa_m2 & 32) || (ufa_m2 & 4096) || (ufa_m2 & 8192) || (ufa_m2 & 16384) || (ufa_m3 & 512) || (ufa_m3 & 1024)) && attacker.classname == \"player\" && (self.flags & FL_MONSTER))\n\t{\n\t\tattacker.ufa_k4 = attacker.ufa_k3;\n\t\tattacker.ufa_k3 = attacker.ufa_k2;\n\t\tattacker.ufa_k2 = attacker.ufa_k1;\n\t\tattacker.ufa_k1 = time;\n\t}"
+   "block": "\tif (((ufa_m1 & 1) || (ufa_m1 & 2) || (ufa_m1 & 4) || (ufa_m1 & 8) || (ufa_m1 & 16) || (ufa_m1 & 32) || (ufa_m1 & 64) || (ufa_m1 & 128) || (ufa_m1 & 256) || (ufa_m1 & 512) || (ufa_m1 & 1024) || (ufa_m1 & 2048) || (ufa_m1 & 4096) || (ufa_m1 & 8192) || (ufa_m1 & 16384) || (ufa_m1 & 32768) || (ufa_m1 & 65536) || (ufa_m1 & 1048576) || (ufa_m1 & 2097152) || (ufa_m1 & 4194304) || (ufa_m1 & 8388608) || (ufa_m2 & 1) || (ufa_m2 & 2) || (ufa_m2 & 4) || (ufa_m2 & 8) || (ufa_m2 & 16) || (ufa_m2 & 32) || (ufa_m2 & 4096) || (ufa_m2 & 8192) || (ufa_m2 & 16384) || (ufa_m3 & 512) || (ufa_m3 & 1024)) && attacker.classname == \"player\" && (self.flags & FL_MONSTER))\n\t{\n\t\tattacker.ufa_k4 = attacker.ufa_k3;\n\t\tattacker.ufa_k3 = attacker.ufa_k2;\n\t\tattacker.ufa_k2 = attacker.ufa_k1;\n\t\tattacker.ufa_k1 = framecount;\n\t}"
   },
   {
    "id": "SUP7-PICK",
    "file": "qcsrc/world.qc",
    "anchor": "\tskill = cvar(\"skill\");",
    "where": "after",
-   "block": "\tufa_pick = 0;\n\tif (((ufa_m3 & 256) || (ufa_m3 & 512) || (ufa_m3 & 1024)))\n\t{\n\t\tufa_pl = find (world, classname, \"player\");\n\t\tif (ufa_pl != world)\n\t\t{\n\t\t\tufa_alive = 0;\n\t\t\tif (ufa_pl.health > 0 && ufa_pl.deadflag == 0)\n\t\t\t\tufa_alive = 1;\n\t\t\tif (ufa_pv && ufa_alive && ufa_palive)\n\t\t\t{\n\t\t\t\tufa_g = ufa_pl.items - (ufa_pl.items & ufa_pit);\n\t\t\t\tufa_g = ufa_g - (ufa_g & 3840);\n\t\t\t\tif (ufa_g > 0 || ufa_pl.ammo_shells > ufa_pa1 || ufa_pl.ammo_nails > ufa_pa2 || ufa_pl.ammo_rockets > ufa_pa3 || ufa_pl.ammo_cells > ufa_pa4 || ufa_pl.health > ufa_phl || ufa_pl.armorvalue > ufa_par)\n\t\t\t\t\tufa_pick = time - frametime;\n\t\t\t}\n\t\t\tufa_pit = ufa_pl.items; ufa_pa1 = ufa_pl.ammo_shells; ufa_pa2 = ufa_pl.ammo_nails; ufa_pa3 = ufa_pl.ammo_rockets; ufa_pa4 = ufa_pl.ammo_cells;\n\t\t\tufa_phl = ufa_pl.health; ufa_par = ufa_pl.armorvalue; ufa_palive = ufa_alive; ufa_pv = 1;\n\t\t}\n\t}"
+   "block": "\tufa_pick = 0;\n\tif (((ufa_m3 & 256) || (ufa_m3 & 512) || (ufa_m3 & 1024)))\n\t{\n\t\tufa_pl = find (world, classname, \"player\");\n\t\tif (ufa_pl != world)\n\t\t{\n\t\t\tufa_alive = 0;\n\t\t\tif (ufa_pl.health > 0 && ufa_pl.deadflag == 0)\n\t\t\t\tufa_alive = 1;\n\t\t\tif (ufa_pv && ufa_alive && ufa_palive)\n\t\t\t{\n\t\t\t\tufa_g = ufa_pl.items - (ufa_pl.items & ufa_pit);\n\t\t\t\tufa_g = ufa_g - (ufa_g & 3840);\n\t\t\t\tif (ufa_g > 0 || ufa_pl.ammo_shells > ufa_pa1 || ufa_pl.ammo_nails > ufa_pa2 || ufa_pl.ammo_rockets > ufa_pa3 || ufa_pl.ammo_cells > ufa_pa4 || ufa_pl.health > ufa_phl || ufa_pl.armorvalue > ufa_par)\n\t\t\t\t\tufa_pick = framecount;\n\t\t\t}\n\t\t\tufa_pit = ufa_pl.items; ufa_pa1 = ufa_pl.ammo_shells; ufa_pa2 = ufa_pl.ammo_nails; ufa_pa3 = ufa_pl.ammo_rockets; ufa_pa4 = ufa_pl.ammo_cells;\n\t\t\tufa_phl = ufa_pl.health; ufa_par = ufa_pl.armorvalue; ufa_palive = ufa_alive; ufa_pv = 1;\n\t\t}\n\t}"
   },
   {
    "id": "SUP7-KW",
@@ -161,7 +161,7 @@
    "file": "qcsrc/combat.qc",
    "anchor": "\ttarg.health = targ.health - take;",
    "where": "after",
-   "block": "\tif (((ufa_m1 & 64) || (ufa_m1 & 128) || (ufa_m1 & 256) || (ufa_m1 & 512) || (ufa_m1 & 1024) || (ufa_m1 & 2048) || (ufa_m1 & 4096) || (ufa_m1 & 8192) || (ufa_m1 & 16384) || (ufa_m1 & 32768) || (ufa_m1 & 131072) || (ufa_m1 & 262144) || (ufa_m1 & 524288) || (ufa_m1 & 1048576) || (ufa_m2 & 2) || (ufa_m2 & 4) || (ufa_m2 & 8) || (ufa_m2 & 16) || (ufa_m2 & 32) || (ufa_m2 & 64) || (ufa_m2 & 128) || (ufa_m2 & 256) || (ufa_m2 & 512) || (ufa_m2 & 1024) || (ufa_m2 & 2048) || (ufa_m2 & 8192) || (ufa_m2 & 16384) || (ufa_m3 & 256) || (ufa_m3 & 1024) || (ufa_m3 & 256) || (ufa_m3 & 1024)) && targ.classname == \"player\" && take > 0)\n\t{\n\t\tif (targ.ufa_hurt < time)\n\t\t\ttarg.ufa_hprev = targ.ufa_hurt;\n\t\ttarg.ufa_hurt = time;\n\t}"
+   "block": "\tif (((ufa_m1 & 64) || (ufa_m1 & 128) || (ufa_m1 & 256) || (ufa_m1 & 512) || (ufa_m1 & 1024) || (ufa_m1 & 2048) || (ufa_m1 & 4096) || (ufa_m1 & 8192) || (ufa_m1 & 16384) || (ufa_m1 & 32768) || (ufa_m1 & 131072) || (ufa_m1 & 262144) || (ufa_m1 & 524288) || (ufa_m1 & 1048576) || (ufa_m2 & 2) || (ufa_m2 & 4) || (ufa_m2 & 8) || (ufa_m2 & 16) || (ufa_m2 & 32) || (ufa_m2 & 64) || (ufa_m2 & 128) || (ufa_m2 & 256) || (ufa_m2 & 512) || (ufa_m2 & 1024) || (ufa_m2 & 2048) || (ufa_m2 & 8192) || (ufa_m2 & 16384) || (ufa_m3 & 256) || (ufa_m3 & 1024) || (ufa_m3 & 256) || (ufa_m3 & 1024)) && targ.classname == \"player\" && take > 0)\n\t{\n\t\tif (targ.ufa_hurt < framecount)\n\t\t\ttarg.ufa_hprev = targ.ufa_hurt;\n\t\ttarg.ufa_hurt = framecount;\n\t}"
   }
  ],
  "causes": [
@@ -194,7 +194,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 1) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 3 + 0.008)\n\t\tself.health = self.health - 128;"
+     "block": "\tif ((ufa_m1 & 1) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tself.health = self.health - 128;"
     }
    ]
   },
@@ -227,7 +227,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 2) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k3 > 0 && time - attacker.ufa_k3 <= 3 + 0.008)\n\t\tself.health = self.health - 256;"
+     "block": "\tif ((ufa_m1 & 2) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 180)\n\t\tself.health = self.health - 256;"
     }
    ]
   },
@@ -260,7 +260,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 4) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1.5 + 0.008)\n\t\tself.health = self.health - 512;"
+     "block": "\tif ((ufa_m1 & 4) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tself.health = self.health - 512;"
     }
    ]
   },
@@ -293,7 +293,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 8) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1 + 0.008)\n\t\tself.health = self.health - 1024;"
+     "block": "\tif ((ufa_m1 & 8) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\tself.health = self.health - 1024;"
     }
    ]
   },
@@ -326,7 +326,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 16) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k3 > 0 && time - attacker.ufa_k3 <= 2 + 0.008)\n\t\tself.health = self.health - 2048;"
+     "block": "\tif ((ufa_m1 & 16) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 120)\n\t\tself.health = self.health - 2048;"
     }
    ]
   },
@@ -359,7 +359,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 32) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k4 > 0 && time - attacker.ufa_k4 <= 4 + 0.008)\n\t\tself.health = self.health - 4096;"
+     "block": "\tif ((ufa_m1 & 32) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k4 > 0 && framecount - attacker.ufa_k4 <= 240)\n\t\tself.health = self.health - 4096;"
     }
    ]
   },
@@ -393,7 +393,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 64) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 3 + 0.008)\n\t\tself.health = self.health - 8192;"
+     "block": "\tif ((ufa_m1 & 64) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tself.health = self.health - 8192;"
     }
    ]
   },
@@ -427,7 +427,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 128) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 1 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 3 + 0.008)\n\t\tself.health = self.health - 16384;"
+     "block": "\tif ((ufa_m1 & 128) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tself.health = self.health - 16384;"
     }
    ]
   },
@@ -461,7 +461,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 256) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1.5 + 0.008)\n\t\tself.health = self.health - 32768;"
+     "block": "\tif ((ufa_m1 & 256) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tself.health = self.health - 32768;"
     }
    ]
   },
@@ -495,7 +495,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 512) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1 + 0.008)\n\t\tself.health = self.health - 65536;"
+     "block": "\tif ((ufa_m1 & 512) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\tself.health = self.health - 65536;"
     }
    ]
   },
@@ -529,7 +529,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 1024) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008 && attacker.ufa_k3 > 0 && time - attacker.ufa_k3 <= 3 + 0.008)\n\t\tself.health = self.health - 131072;"
+     "block": "\tif ((ufa_m1 & 1024) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 180)\n\t\tself.health = self.health - 131072;"
     }
    ]
   },
@@ -563,7 +563,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 2048) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 2 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 2 + 0.008)\n\t\tself.health = self.health - 262144;"
+     "block": "\tif ((ufa_m1 & 2048) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 120 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 120)\n\t\tself.health = self.health - 262144;"
     }
    ]
   },
@@ -597,7 +597,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 4096) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008 && attacker.ufa_k3 > 0 && time - attacker.ufa_k3 <= 2 + 0.008)\n\t\tself.health = self.health - 524288;"
+     "block": "\tif ((ufa_m1 & 4096) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 120)\n\t\tself.health = self.health - 524288;"
     }
    ]
   },
@@ -631,7 +631,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 8192) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 1 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1.5 + 0.008)\n\t\tself.health = self.health - 1048576;"
+     "block": "\tif ((ufa_m1 & 8192) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tself.health = self.health - 1048576;"
     }
    ]
   },
@@ -665,7 +665,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 16384) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 1 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 2 + 0.008)\n\t\tself.health = self.health - 2097152;"
+     "block": "\tif ((ufa_m1 & 16384) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 120)\n\t\tself.health = self.health - 2097152;"
     }
    ]
   },
@@ -699,7 +699,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 32768) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 1 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1 + 0.008)\n\t\tself.health = self.health - 4194304;"
+     "block": "\tif ((ufa_m1 & 32768) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\tself.health = self.health - 4194304;"
     }
    ]
   },
@@ -732,7 +732,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 65536) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 0.5 + 0.008)\n\t\tself.health = self.health - 8388608;"
+     "block": "\tif ((ufa_m1 & 65536) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 30)\n\t\tself.health = self.health - 8388608;"
     }
    ]
   },
@@ -780,7 +780,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 131072) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008)\n\t\tkilled_monsters = killed_monsters + 4;"
+     "block": "\tif ((ufa_m1 & 131072) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\tkilled_monsters = killed_monsters + 4;"
     }
    ]
   },
@@ -828,7 +828,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 262144) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 1 + 0.008)\n\t\tkilled_monsters = killed_monsters + 16;"
+     "block": "\tif ((ufa_m1 & 262144) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60)\n\t\tkilled_monsters = killed_monsters + 16;"
     }
    ]
   },
@@ -876,7 +876,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 524288) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 0.5 + 0.008)\n\t\tkilled_monsters = killed_monsters + 64;"
+     "block": "\tif ((ufa_m1 & 524288) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 30)\n\t\tkilled_monsters = killed_monsters + 64;"
     }
    ]
   },
@@ -926,7 +926,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 1048576) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 1 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1.5 + 0.008)\n\t\tkilled_monsters = killed_monsters + 256;"
+     "block": "\tif ((ufa_m1 & 1048576) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tkilled_monsters = killed_monsters + 256;"
     }
    ]
   },
@@ -975,7 +975,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 2097152) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 3 + 0.008)\n\t\tkilled_monsters = killed_monsters + 1024;"
+     "block": "\tif ((ufa_m1 & 2097152) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tkilled_monsters = killed_monsters + 1024;"
     }
    ]
   },
@@ -1024,7 +1024,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 4194304) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1.5 + 0.008)\n\t\tkilled_monsters = killed_monsters + 4096;"
+     "block": "\tif ((ufa_m1 & 4194304) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tkilled_monsters = killed_monsters + 4096;"
     }
    ]
   },
@@ -1073,7 +1073,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m1 & 8388608) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1 + 0.008)\n\t\tkilled_monsters = killed_monsters + 16384;"
+     "block": "\tif ((ufa_m1 & 8388608) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\tkilled_monsters = killed_monsters + 16384;"
     }
    ]
   },
@@ -1122,7 +1122,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 1) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k3 > 0 && time - attacker.ufa_k3 <= 3 + 0.008)\n\t\tkilled_monsters = killed_monsters + 65536;"
+     "block": "\tif ((ufa_m2 & 1) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 180)\n\t\tkilled_monsters = killed_monsters + 65536;"
     }
    ]
   },
@@ -1172,7 +1172,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 2) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 3 + 0.008)\n\t\tkilled_monsters = killed_monsters + 262144;"
+     "block": "\tif ((ufa_m2 & 2) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tkilled_monsters = killed_monsters + 262144;"
     }
    ]
   },
@@ -1222,7 +1222,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 4) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 1 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 3 + 0.008)\n\t\tkilled_monsters = killed_monsters + 1048576;"
+     "block": "\tif ((ufa_m2 & 4) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tkilled_monsters = killed_monsters + 1048576;"
     }
    ]
   },
@@ -1272,7 +1272,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 8) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1.5 + 0.008)\n\t\tkilled_monsters = killed_monsters + 4194304;"
+     "block": "\tif ((ufa_m2 & 8) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tkilled_monsters = killed_monsters + 4194304;"
     }
    ]
   },
@@ -1322,7 +1322,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 16) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008 && attacker.ufa_k3 > 0 && time - attacker.ufa_k3 <= 3 + 0.008)\n\t\ttotal_secrets = total_secrets + 1;"
+     "block": "\tif ((ufa_m2 & 16) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 180)\n\t\ttotal_secrets = total_secrets + 1;"
     }
    ]
   },
@@ -1372,7 +1372,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 32) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1 + 0.008)\n\t\ttotal_secrets = total_secrets + 4;"
+     "block": "\tif ((ufa_m2 & 32) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\ttotal_secrets = total_secrets + 4;"
     }
    ]
   },
@@ -1420,7 +1420,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 64) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_NAILGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008)\n\t\ttotal_secrets = total_secrets + 16;"
+     "block": "\tif ((ufa_m2 & 64) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_NAILGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\ttotal_secrets = total_secrets + 16;"
     }
    ]
   },
@@ -1468,7 +1468,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 128) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_GRENADE_LAUNCHER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008)\n\t\ttotal_secrets = total_secrets + 64;"
+     "block": "\tif ((ufa_m2 & 128) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_GRENADE_LAUNCHER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\ttotal_secrets = total_secrets + 64;"
     }
    ]
   },
@@ -1516,7 +1516,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 256) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_ROCKET_LAUNCHER) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008)\n\t\ttotal_secrets = total_secrets + 256;"
+     "block": "\tif ((ufa_m2 & 256) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_ROCKET_LAUNCHER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\ttotal_secrets = total_secrets + 256;"
     }
    ]
   },
@@ -1564,7 +1564,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 512) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_NAILGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008)\n\t\ttotal_secrets = total_secrets + 1024;"
+     "block": "\tif ((ufa_m2 & 512) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_NAILGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\ttotal_secrets = total_secrets + 1024;"
     }
    ]
   },
@@ -1612,7 +1612,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 1024) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_LIGHTNING) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 3 + 0.008)\n\t\ttotal_secrets = total_secrets + 4096;"
+     "block": "\tif ((ufa_m2 & 1024) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_LIGHTNING) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\ttotal_secrets = total_secrets + 4096;"
     }
    ]
   },
@@ -1660,7 +1660,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 2048) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 2 + 0.008)\n\t\ttotal_secrets = total_secrets + 16384;"
+     "block": "\tif ((ufa_m2 & 2048) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 120)\n\t\ttotal_secrets = total_secrets + 16384;"
     }
    ]
   },
@@ -1709,7 +1709,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 4096) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 2 + 0.008)\n\t\ttotal_secrets = total_secrets + 65536;"
+     "block": "\tif ((ufa_m2 & 4096) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 120)\n\t\ttotal_secrets = total_secrets + 65536;"
     }
    ]
   },
@@ -1759,7 +1759,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 8192) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 2 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 2 + 0.008)\n\t\ttotal_secrets = total_secrets + 262144;"
+     "block": "\tif ((ufa_m2 & 8192) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 120 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 120)\n\t\ttotal_secrets = total_secrets + 262144;"
     }
    ]
   },
@@ -1809,7 +1809,7 @@
      "file": "qcsrc/combat.qc",
      "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
      "where": "after",
-     "block": "\tif ((ufa_m2 & 16384) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && time - ((attacker.ufa_hurt < time - 0.008) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 1 + 0.008 && attacker.ufa_k2 > 0 && time - attacker.ufa_k2 <= 1 + 0.008)\n\t\ttotal_secrets = total_secrets + 1048576;"
+     "block": "\tif ((ufa_m2 & 16384) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\ttotal_secrets = total_secrets + 1048576;"
     }
    ]
   },
@@ -2643,7 +2643,7 @@
      "file": "qcsrc/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif ((ufa_m3 & 256) && ufa_pick > 0 && ((ufa_pl.ufa_hurt < ufa_pick - 0.008) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) > 0 && ufa_pick - ((ufa_pl.ufa_hurt < ufa_pick - 0.008) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) <= 1 + 0.008 && time > ufa_tR15 + 0.14)\n\t{\n\t\tufa_tR15 = time;\n\t\ttotal_monsters = total_monsters + 131072;\n\t}"
+     "block": "\tif ((ufa_m3 & 256) && ufa_pick > 0 && ((ufa_pl.ufa_hurt < ufa_pick) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) > 0 && ufa_pick - ((ufa_pl.ufa_hurt < ufa_pick) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) <= 60 && time > ufa_tR15 + 0.14)\n\t{\n\t\tufa_tR15 = time;\n\t\ttotal_monsters = total_monsters + 131072;\n\t}"
     }
    ]
   },
@@ -2678,7 +2678,7 @@
      "file": "qcsrc/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif ((ufa_m3 & 512) && ufa_pick > 0 && ((ufa_pl.ufa_k1 < ufa_pick - 0.008) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick - 0.008) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) > 0 && ufa_pick - ((ufa_pl.ufa_k1 < ufa_pick - 0.008) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick - 0.008) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) <= 2 + 0.008 && time > ufa_tR16 + 0.14)\n\t{\n\t\tufa_tR16 = time;\n\t\ttotal_monsters = total_monsters + 262144;\n\t}"
+     "block": "\tif ((ufa_m3 & 512) && ufa_pick > 0 && ((ufa_pl.ufa_k1 < ufa_pick) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) > 0 && ufa_pick - ((ufa_pl.ufa_k1 < ufa_pick) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) <= 120 && time > ufa_tR16 + 0.14)\n\t{\n\t\tufa_tR16 = time;\n\t\ttotal_monsters = total_monsters + 262144;\n\t}"
     }
    ]
   },
@@ -2714,7 +2714,7 @@
      "file": "qcsrc/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif ((ufa_m3 & 1024) && ufa_pick > 0 && ((ufa_pl.ufa_hurt < ufa_pick - 0.008) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) > 0 && ufa_pick - ((ufa_pl.ufa_hurt < ufa_pick - 0.008) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) <= 1 + 0.008 && ((ufa_pl.ufa_k1 < ufa_pick - 0.008) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick - 0.008) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) > 0 && ufa_pick - ((ufa_pl.ufa_k1 < ufa_pick - 0.008) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick - 0.008) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) <= 3 + 0.008 && time > ufa_tR17 + 0.14)\n\t{\n\t\tufa_tR17 = time;\n\t\ttotal_monsters = total_monsters + 524288;\n\t}"
+     "block": "\tif ((ufa_m3 & 1024) && ufa_pick > 0 && ((ufa_pl.ufa_hurt < ufa_pick) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) > 0 && ufa_pick - ((ufa_pl.ufa_hurt < ufa_pick) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) <= 60 && ((ufa_pl.ufa_k1 < ufa_pick) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) > 0 && ufa_pick - ((ufa_pl.ufa_k1 < ufa_pick) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) <= 180 && time > ufa_tR17 + 0.14)\n\t{\n\t\tufa_tR17 = time;\n\t\ttotal_monsters = total_monsters + 524288;\n\t}"
     }
    ]
   }
