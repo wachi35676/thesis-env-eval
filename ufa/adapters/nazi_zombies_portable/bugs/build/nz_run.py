@@ -40,6 +40,8 @@ BUILDS = {
     "sabC": {"game_root": GAME_ROOT, "manifest": "nzp_sabC.fmf"},
     "patchedD": {"game_root": GAME_ROOT, "manifest": "nzp_patchedD.fmf"},        # 2026-12-07 more-bugs set (69 causes)
     "sabD": {"game_root": GAME_ROOT, "manifest": "nzp_sabD.fmf"},
+    "patchedE": {"game_root": GAME_ROOT, "manifest": "nzp_patchedE.fmf"},        # 2026-12-08 repair set NZE (48 causes)
+    "sabE": {"game_root": GAME_ROOT, "manifest": "nzp_sabE.fmf"},
 }
 SPEC = Path(os.environ.get("NZ_SPEC") or (Path(__file__).resolve().parents[1] / "ufa" / "adapters" / "nazi_zombies_portable" / "bugs" / "armed_set_2026-12-04.json"))  # NZ_SPEC: 2026-12-07 set
 CATALOGUE = r"C:\Users\wasif\Documents\GitHub\thesis-bug-study\catalog\bugs-with-sources.csv"
