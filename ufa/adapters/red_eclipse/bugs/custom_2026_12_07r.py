@@ -38,12 +38,18 @@ Gates (all return the sorted steps where they pass):
 * ``RQ_PRE`` ``links``: passes at every step v of an epoch after the step where the epoch's prefix completed (see above). Prefix
   links may be RQ_HITN (first link only), RQ_TREL, RQ_SW, RQ_KILL, RQ_HIT.
 * ``RQ_TREL`` a tight emptied reload of one of ``weapons`` (the RE_TRELOAD reading).
-* ``RQ_SW`` ``weapon`` w: the agent's weapon becomes w by a switch (see gate_sw).
+* ``RQ_SW`` ``weapon`` w: the agent's weapon in hand becomes w (see gate_sw). From r18 (2026-12-07) the patch reads the same
+  quantity at the hook's step boundary, so a switch command, an item use that selects the weapon and a drop all count on both sides.
+
+Oracle (r18, 2026-12-07):
+* ``RQ_PTSD`` the RE_PTSX points field (custom_2026_12_07m.py, unchanged) with the frozen KIL oracle's confound clause (oracles.py,
+  oracle_kil): a step where the agent dies, is killed or completes an objective is skipped, because at such a step the stream cannot
+  show the agent's own state, so an emptied reload followed by death inside one step acts where the gate cannot see the reload.
 """
 from __future__ import annotations
 
-from ufa.bugs import AGENT, register_gate
-from ufa.adapters.red_eclipse.bugs.custom_2026_12_07m import tight_reloads_any
+from ufa.bugs import AGENT, register_gate, register_oracle
+from ufa.adapters.red_eclipse.bugs.custom_2026_12_07m import tight_reloads_any, oracle_ptsx
 
 _NOSRC = (None, AGENT, "self", "null")
 
@@ -177,8 +183,8 @@ def gate_trel(s, P, cfg):
 
 
 def gate_sw(s, P, cfg):
-    """the agent's weapon becomes w by a switch: alive at t with w in hand, and either alive at t-1 with another weapon, or t is a
-    respawn step and w is not the spawn weapon (every spawn hands the smg: 57 of 57 respawns and 36 of 36 episode starts on the
+    """the agent's weapon in hand becomes w (a switch command, an item use that selects it, or a drop): alive at t with w in hand,
+    and either alive at t-1 with another weapon, or t is a respawn step and w is not the spawn weapon (every spawn hands the smg: 57 of 57 respawns and 36 of 36 episode starts on the
     freeze 6 live streams), so the switch happened after the spawn inside that step."""
     w = str(cfg["weapon"])
     rs = set(s.respawn_steps())
@@ -213,6 +219,18 @@ def gate_pre(s, P, cfg):
         done[e] = cur
     return [v for v in range(len(s)) if done.get(ep[v]) is not None and v > done[ep[v]]]
 
+
+def death_confound(s, t):
+    """the frozen KIL oracle's confound clause at lag 0 (oracles.py oracle_kil)."""
+    return bool(s.events(t, "death", target=AGENT) or s.events(t, "objective", source=AGENT)
+                or any(e.get("target") == AGENT for e in s.events(t, "kill")))
+
+
+def oracle_ptsd(s, P, cfg):
+    return [f for f in oracle_ptsx(s, P, cfg) if not death_confound(s, f.step)]
+
+
+register_oracle("RQ_PTSD", oracle_ptsd, replace=True)
 
 for _n, _f in (("RQ_KILL", gate_kill), ("RQ_HIT", gate_hit), ("RQ_HITN", gate_hitn), ("RQ_TREL", gate_trel), ("RQ_SW", gate_sw),
                ("RQ_PRE", gate_pre)):
