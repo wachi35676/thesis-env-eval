@@ -606,7 +606,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-HIT-507",
@@ -652,7 +652,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-HIT-508",
@@ -700,7 +700,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-KIL-509",
@@ -799,7 +799,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-KIL-511",
@@ -1047,7 +1047,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), hits counted as distinct steps on both sides, channel RE_PTSW 65536 -> RE_PTSX bit 8 | r18 2026-12-07 21:00: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), hits counted as distinct steps on both sides, channel RE_PTSW 65536 -> RE_PTSX bit 8 | r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-AMM-162",
@@ -1139,7 +1139,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), hits counted as distinct steps on both sides, channel RE_PTSW 131072 -> RE_PTSX bit 9 | r18 2026-12-07 21:00: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), hits counted as distinct steps on both sides, channel RE_PTSW 131072 -> RE_PTSX bit 9 | r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-AMM-165",
@@ -1231,7 +1231,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), hits counted as distinct steps on both sides, channel RE_PTSW 1048576 -> RE_PTSX bit 10 | r18 2026-12-07 21:00: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), hits counted as distinct steps on both sides, channel RE_PTSW 1048576 -> RE_PTSX bit 10 | r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-AMM-167",
@@ -1335,7 +1335,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), both reloads now after the fifth hit step (sequential chain), channel RE_PTSW 4194304 -> RE_PTSX bit 11 | r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), both reloads now after the fifth hit step (sequential chain), channel RE_PTSW 4194304 -> RE_PTSX bit 11 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-KIL-211",
@@ -1429,7 +1429,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), a reload and a kill in the same control step no longer acts (strict order on both sides), channel bit 1 -> 16 | r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), a reload and a kill in the same control step no longer acts (strict order on both sides), channel bit 1 -> 16 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-243",
@@ -1544,7 +1544,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), strict order on both sides, channel bit 128 -> 32 | r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), strict order on both sides, channel bit 128 -> 32 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-182",
@@ -1662,7 +1662,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel rifle bit 512 -> 4 | r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel rifle bit 512 -> 4 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-349",
@@ -1780,7 +1780,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel rifle bit 262144 -> 8 | r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel rifle bit 262144 -> 8 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-61",
@@ -1985,7 +1985,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel rifle bit 64 -> 32 | r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel rifle bit 64 -> 32 | r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-448",
@@ -2099,7 +2099,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step) | r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step) | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-AMM-444",
@@ -2201,7 +2201,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel RE_PTSX bit 27 -> 12 | r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel RE_PTSX bit 27 -> 12 | r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-AMM-541",
@@ -2266,7 +2266,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-KIL-542",
@@ -2349,7 +2349,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-AMM-543",
@@ -2428,7 +2428,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-KIL-544",
@@ -2498,7 +2498,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
   },
   {
    "id": "RE-KIL-545",
@@ -2582,7 +2582,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-AMM-546",
@@ -2659,7 +2659,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-KIL-425",
@@ -2757,7 +2757,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel bit 1048576 -> 128 | r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel bit 1048576 -> 128 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-426",
@@ -2855,7 +2855,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 2.0 s (patch 2500 ms) -> 15 control steps, channel bit 2097152 -> 64 | r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 2.0 s (patch 2500 ms) -> 15 control steps, channel bit 2097152 -> 64 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-184",
@@ -2976,7 +2976,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 5 s (patch 5500 ms) -> 37 control steps, hits counted as distinct steps | r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 5 s (patch 5500 ms) -> 37 control steps, hits counted as distinct steps | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-422",
@@ -3067,7 +3067,7 @@
      }
     ]
    },
-   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 2.0 s -> 15 control steps, channel rifle bit 32 -> 128 | r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 2.0 s -> 15 control steps, channel rifle bit 32 -> 128 | r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
   },
   {
    "id": "RE-KIL-521",
@@ -3139,7 +3139,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
   },
   {
    "id": "RE-KIL-522",
@@ -3215,7 +3215,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-523",
@@ -3290,7 +3290,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-524",
@@ -3378,7 +3378,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-HIT-525",
@@ -3450,7 +3450,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-HIT-526",
@@ -3530,7 +3530,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-HIT-527",
@@ -3600,7 +3600,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-KIL-528",
@@ -3685,7 +3685,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-KIL-529",
@@ -3757,7 +3757,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
   },
   {
    "id": "RE-KIL-530",
@@ -3832,7 +3832,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   },
   {
    "id": "RE-HIT-531",
@@ -3898,7 +3898,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
   },
   {
    "id": "RE-KIL-532",
@@ -3986,7 +3986,7 @@
     }
    ],
    "class_old": null,
-   "fix": "r18 2026-12-07 21:00: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
   }
  ]
 }

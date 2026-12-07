@@ -519,7 +519,7 @@ sup = keep_sup + [
                "            ufa_q_relpend(ci->clientnum, weap);\n"
                "        }")},
 ]
-R18 = "r18 2026-12-07 21:00: "
+R18 = "r18 2026-12-07 20:45: "
 for c in causes:
     pre = [l["type"] for l in c["q_prefix"]]
     last = c["gate"]["links"][-1]["type"] if c["gate"]["type"] == "chain" else c["gate"]["type"]
