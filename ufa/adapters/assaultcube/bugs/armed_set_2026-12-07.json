@@ -5250,5 +5250,84 @@
     "latch": 63
    }
   }
- ]
+ ],
+ "armed": {
+  "R": [
+   "AC-R01",
+   "AC-R02",
+   "AC-R03",
+   "AC-R04",
+   "AC-R05",
+   "AC-R06",
+   "AC-R07",
+   "AC-R08",
+   "AC-R09",
+   "AC-R10",
+   "AC-R11",
+   "AC-R12",
+   "AC-R13",
+   "AC-R14",
+   "AC-R15",
+   "AC-R16",
+   "AC-R17",
+   "AC-R18",
+   "AC-R19",
+   "AC-R21"
+  ],
+  "P": [
+   "AC-P01",
+   "AC-P02",
+   "AC-P03",
+   "AC-P04",
+   "AC-P05",
+   "AC-P06",
+   "AC-P07",
+   "AC-P08",
+   "AC-P09",
+   "AC-P10",
+   "AC-P11",
+   "AC-P12",
+   "AC-P13",
+   "AC-P14",
+   "AC-P15",
+   "AC-P16",
+   "AC-P17",
+   "AC-P19",
+   "AC-P20",
+   "AC-P21"
+  ],
+  "RP": [
+   "AC-RP01",
+   "AC-RP03",
+   "AC-RP04",
+   "AC-RP05",
+   "AC-RP06",
+   "AC-RP07",
+   "AC-RP08",
+   "AC-RP09",
+   "AC-RP10",
+   "AC-RP11",
+   "AC-RP12",
+   "AC-RP13",
+   "AC-RP14",
+   "AC-RP15",
+   "AC-RP16",
+   "AC-RP17",
+   "AC-RP18",
+   "AC-RP19",
+   "AC-RP20",
+   "AC-RP21"
+  ]
+ },
+ "spares": [],
+ "out": [
+  "AC-P18",
+  "AC-R20",
+  "AC-R22",
+  "AC-RP02"
+ ],
+ "builds": {
+  "patched": "f910dffbd3907025ef46678eca9fe8c6560483cc417bf56fafb47fa52fa6244b",
+  "sabotage": "c930d07302b145c0b93233c708a8e198eb2900d0e7e0e2f8eeededf9650f7f5c"
+ }
 }
