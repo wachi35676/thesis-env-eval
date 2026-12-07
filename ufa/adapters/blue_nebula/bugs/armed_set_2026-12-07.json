@@ -2752,5 +2752,82 @@
     }
    ]
   }
- ]
+ ],
+ "armed": {
+  "R": [
+   "BN7-R01",
+   "BN7-R02",
+   "BN7-R04",
+   "BN7-R06",
+   "BN7-R07",
+   "BN7-R08",
+   "BN7-R09",
+   "BN7-R10",
+   "BN7-R11",
+   "BN7-R12",
+   "BN7-R13",
+   "BN7-R14",
+   "BN7-R15",
+   "BN7-R18",
+   "BN7-R19"
+  ],
+  "P": [
+   "BN7-P01",
+   "BN7-P02",
+   "BN7-P03",
+   "BN7-P04",
+   "BN7-P05",
+   "BN7-P06",
+   "BN7-P07",
+   "BN7-P08",
+   "BN7-P09",
+   "BN7-P10",
+   "BN7-P11",
+   "BN7-P12",
+   "BN7-P14",
+   "BN7-P16",
+   "BN7-P18"
+  ],
+  "RP": [
+   "BN7-RP09",
+   "BN7-RP10",
+   "BN7-RP14",
+   "BN7-RP17",
+   "BN7-RP18",
+   "BN7-RP29",
+   "BN7-RP30",
+   "BN7-RP31",
+   "BN7-RP32",
+   "BN7-RP33",
+   "BN7-RP34",
+   "BN7-RP35",
+   "BN7-RP36",
+   "BN7-RP27",
+   "BN7-RP28"
+  ]
+ },
+ "spares": [
+  "BN7-R21"
+ ],
+ "not_armed_strict_ambient": [
+  "BN7-RP01",
+  "BN7-RP03",
+  "BN7-RP05",
+  "BN7-RP08",
+  "BN7-RP20",
+  "BN7-RP21",
+  "BN7-RP22",
+  "BN7-RP24"
+ ],
+ "dropped_no_demonstration": [
+  "BN7-P13",
+  "BN7-RP15",
+  "BN7-RP19",
+  "BN7-RP25"
+ ],
+ "builds": {
+  "clean_pin": "405ec9760bc2daef929e590353b0778cfd17cc81e48870b2ee85729a950fbfcc",
+  "patched7": "6d995bbf4ef6b22be515facce2ee04e45647d73347686a6a9402a91082698c24"
+ },
+ "binary_path_patched7": "/root/ufa-bugs/blue_nebula/patched7/bin/blue-nebula_ufa"
 }

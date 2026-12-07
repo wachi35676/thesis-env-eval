@@ -1,0 +1,401 @@
+{
+ "game": "blue_nebula",
+ "date": "2026-12-08",
+ "round": "more bugs of 2026-12-07",
+ "tag": "bugs-blue_nebula-freeze2",
+ "label_rule": "D:/wt/core-reflex/BUG-LABEL-RULE-2026-12-07.md, adopted after reach numbers had been seen",
+ "reading": "strict reading of the label auditor, taken by the orchestrator on 2026-12-08 while the student is away (he may reverse it)",
+ "spec": "ufa/adapters/blue_nebula/bugs/armed_set_2026-12-07.json",
+ "spec_sha256": "13d695f6b3d4159ccdca42ea6ea8201500a592cd9af763b4774c2f15987ff8ea",
+ "custom_module": "ufa/adapters/blue_nebula/bugs/custom_2026_12_07.py",
+ "custom_sha256": "591183314ee21193435d400012ac4e0b2ef4fdba81fc767eafa1f5a40683714f",
+ "builds": {
+  "clean_pin": "405ec9760bc2daef929e590353b0778cfd17cc81e48870b2ee85729a950fbfcc",
+  "patched7": "6d995bbf4ef6b22be515facce2ee04e45647d73347686a6a9402a91082698c24"
+ },
+ "binary_path_patched7": "/root/ufa-bugs/blue_nebula/patched7/bin/blue-nebula_ufa",
+ "armed": {
+  "R": [
+   "BN7-R01",
+   "BN7-R02",
+   "BN7-R04",
+   "BN7-R06",
+   "BN7-R07",
+   "BN7-R08",
+   "BN7-R09",
+   "BN7-R10",
+   "BN7-R11",
+   "BN7-R12",
+   "BN7-R13",
+   "BN7-R14",
+   "BN7-R15",
+   "BN7-R18",
+   "BN7-R19"
+  ],
+  "P": [
+   "BN7-P01",
+   "BN7-P02",
+   "BN7-P03",
+   "BN7-P04",
+   "BN7-P05",
+   "BN7-P06",
+   "BN7-P07",
+   "BN7-P08",
+   "BN7-P09",
+   "BN7-P10",
+   "BN7-P11",
+   "BN7-P12",
+   "BN7-P14",
+   "BN7-P16",
+   "BN7-P18"
+  ],
+  "RP": [
+   "BN7-RP09",
+   "BN7-RP10",
+   "BN7-RP14",
+   "BN7-RP17",
+   "BN7-RP18",
+   "BN7-RP29",
+   "BN7-RP30",
+   "BN7-RP31",
+   "BN7-RP32",
+   "BN7-RP33",
+   "BN7-RP34",
+   "BN7-RP35",
+   "BN7-RP36",
+   "BN7-RP27",
+   "BN7-RP28"
+  ]
+ },
+ "N": 45,
+ "counts": {
+  "R": 15,
+  "P": 15,
+  "RP": 15
+ },
+ "complex_counts": {
+  "R": 7,
+  "P": 5,
+  "RP": 6
+ },
+ "per_bug": {
+  "BN7-R01": {
+   "label": "R",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "headshot"
+  },
+  "BN7-R02": {
+   "label": "R",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "multikill"
+  },
+  "BN7-R04": {
+   "label": "R",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "reaction"
+  },
+  "BN7-R06": {
+   "label": "R",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "distance"
+  },
+  "BN7-R07": {
+   "label": "R",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "own-speed"
+  },
+  "BN7-R08": {
+   "label": "R",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "airborne"
+  },
+  "BN7-R09": {
+   "label": "R",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "retaliation"
+  },
+  "BN7-R10": {
+   "label": "R",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "spread"
+  },
+  "BN7-R11": {
+   "label": "R",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "headshot+reaction"
+  },
+  "BN7-R12": {
+   "label": "R",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "multikill+reaction"
+  },
+  "BN7-R13": {
+   "label": "R",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "reaction+own-speed"
+  },
+  "BN7-R14": {
+   "label": "R",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "distance+own-speed"
+  },
+  "BN7-R15": {
+   "label": "R",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "multikill+distance"
+  },
+  "BN7-R18": {
+   "label": "R",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "reaction+distance"
+  },
+  "BN7-R19": {
+   "label": "R",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "headshot+distance"
+  },
+  "BN7-P01": {
+   "label": "P",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-pistol"
+  },
+  "BN7-P02": {
+   "label": "P",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-smg"
+  },
+  "BN7-P03": {
+   "label": "P",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "pickup-grenade"
+  },
+  "BN7-P04": {
+   "label": "P",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "pickup-grenade"
+  },
+  "BN7-P05": {
+   "label": "P",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "pickup-mine"
+  },
+  "BN7-P06": {
+   "label": "P",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "pickup-grenade"
+  },
+  "BN7-P07": {
+   "label": "P",
+   "tier_strict": "simple",
+   "tier_worker_reading": "complex",
+   "mechanic": "shotgun-magazine"
+  },
+  "BN7-P08": {
+   "label": "P",
+   "tier_strict": "simple",
+   "tier_worker_reading": "complex",
+   "mechanic": "shotgun-magazine"
+  },
+  "BN7-P09": {
+   "label": "P",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "shotgun-magazine"
+  },
+  "BN7-P10": {
+   "label": "P",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "smg-magazine"
+  },
+  "BN7-P11": {
+   "label": "P",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "pistol-magazine"
+  },
+  "BN7-P12": {
+   "label": "P",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "smg-magazine"
+  },
+  "BN7-P14": {
+   "label": "P",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "pickup-mine"
+  },
+  "BN7-P16": {
+   "label": "P",
+   "tier_strict": "simple",
+   "tier_worker_reading": "complex",
+   "mechanic": "switch-back"
+  },
+  "BN7-P18": {
+   "label": "P",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-pistol"
+  },
+  "BN7-RP09": {
+   "label": "RP",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-pistol/reaction"
+  },
+  "BN7-RP10": {
+   "label": "RP",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-smg/reaction"
+  },
+  "BN7-RP14": {
+   "label": "RP",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-pistol/distance"
+  },
+  "BN7-RP17": {
+   "label": "RP",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-pistol/reaction"
+  },
+  "BN7-RP18": {
+   "label": "RP",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "smg-magazine/reaction"
+  },
+  "BN7-RP29": {
+   "label": "RP",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "smg-magazine/reaction"
+  },
+  "BN7-RP30": {
+   "label": "RP",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "smg-magazine/distance"
+  },
+  "BN7-RP31": {
+   "label": "RP",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "pistol-magazine/distance"
+  },
+  "BN7-RP32": {
+   "label": "RP",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "smg-magazine/retaliation"
+  },
+  "BN7-RP33": {
+   "label": "RP",
+   "tier_strict": "complex",
+   "tier_worker_reading": "complex",
+   "mechanic": "pistol-magazine/reaction"
+  },
+  "BN7-RP34": {
+   "label": "RP",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-smg/reaction"
+  },
+  "BN7-RP35": {
+   "label": "RP",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-smg/own-speed"
+  },
+  "BN7-RP36": {
+   "label": "RP",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "pickup-mine/retaliation"
+  },
+  "BN7-RP27": {
+   "label": "RP",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-smg/distance"
+  },
+  "BN7-RP28": {
+   "label": "RP",
+   "tier_strict": "simple",
+   "tier_worker_reading": "simple",
+   "mechanic": "switch-pistol/distance"
+  }
+ },
+ "spares": [
+  "BN7-R21"
+ ],
+ "spare_notes": {
+  "BN7-R21": "R complex retaliation+distance, passes every test; moved to spares for equal counts (last R added)"
+ },
+ "not_counted_strict_ambient": [
+  "BN7-RP01",
+  "BN7-RP03",
+  "BN7-RP05",
+  "BN7-RP08",
+  "BN7-RP20",
+  "BN7-RP21",
+  "BN7-RP22",
+  "BN7-RP24"
+ ],
+ "dropped_no_demonstration": [
+  "BN7-P13",
+  "BN7-RP15",
+  "BN7-RP19",
+  "BN7-RP25"
+ ],
+ "in_build_not_armed": [
+  "BN7-RP01",
+  "BN7-RP03",
+  "BN7-RP05",
+  "BN7-RP08",
+  "BN7-RP20",
+  "BN7-RP21",
+  "BN7-RP22",
+  "BN7-RP24",
+  "BN7-P13",
+  "BN7-RP15",
+  "BN7-RP19",
+  "BN7-RP25",
+  "BN7-R21"
+ ],
+ "proofs": {
+  "strip_hash": "bugs-work/more/proofs/strip_hash7v3.json, strip_hash7v3_whole.json",
+  "dev_acceptance": "bugs-work/more/proofs/accept-m7d-v5.json (252 armed replays, fires equal gate passes, 0 drift)",
+  "scripts": "bugs-work/more/proofs/trig-m7e.json",
+  "fresh_block_F3": "bugs-work/more/proofs/f3-eval.json",
+  "live_set_S0": "bugs-work/live/S0_eval.json",
+  "live_final_S1": "bugs-work/live/S1_eval.json",
+  "gate_against_patch": "bugs-work/more/GVP-TABLE.md",
+  "demonstrations": "bugs-work/more/DEMO-TABLE.md"
+ },
+ "reserved_final_groups": "532270..532293 (not used here)"
+}
