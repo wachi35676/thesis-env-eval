@@ -183,6 +183,59 @@
    }
   },
   {
+   "id": "LL-R8-01",
+   "archetype": "KIL",
+   "class": "R",
+   "label_2026_12_07": "R",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: an smg hit from 30 m or more while moving at 4 m/s or more] the agent's kill counter has bit 2^8 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "LL8",
+    "links": [],
+    "same_w": false,
+    "final": {
+     "ev": "hit",
+     "w": "smg",
+     "slot": 0,
+     "dmin": 30,
+     "speed": 4
+    }
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 8
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-01') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-R8-01');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-01')) (globalThis as any).__ufa8.reg('LL-R8-01', 8, {\"links\": [], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"w\": \"smg\", \"slot\": 0, \"dmin\": 30, \"speed\": 4}});"
+    }
+   ],
+   "r3": {
+    "bit": 8,
+    "trigger": "an smg hit from 30 m or more while moving at 4 m/s or more",
+    "replaces": "LL-R7-06",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-R7-06, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (16 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
    "id": "LL-R7-07",
    "archetype": "KIL",
    "class": "R",
@@ -359,6 +412,170 @@
    }
   },
   {
+   "id": "LL-R8-02",
+   "archetype": "KIL",
+   "class": "R",
+   "label_2026_12_07": "R",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a second rifle hit on one enemy within 11 steps while moving at 4 m/s or more] the agent's kill counter has bit 2^12 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "LL8",
+    "links": [],
+    "same_w": false,
+    "final": {
+     "ev": "hit",
+     "w": "rifle",
+     "slot": 0,
+     "nhits": {
+      "n": 2,
+      "steps": 11
+     },
+     "speed": 4
+    }
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 12
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-02') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-R8-02');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-02')) (globalThis as any).__ufa8.reg('LL-R8-02', 12, {\"links\": [], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"w\": \"rifle\", \"slot\": 0, \"nhits\": {\"n\": 2, \"steps\": 11}, \"speed\": 4}});"
+    }
+   ],
+   "r3": {
+    "bit": 12,
+    "trigger": "a second rifle hit on one enemy within 11 steps while moving at 4 m/s or more",
+    "replaces": "LL-R7-10",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-R7-10, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (14 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
+   "id": "LL-R8-03",
+   "archetype": "KIL",
+   "class": "R",
+   "label_2026_12_07": "R",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a second smg hit on one enemy within 11 steps from 30 m or more] the agent's kill counter has bit 2^13 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "LL8",
+    "links": [],
+    "same_w": false,
+    "final": {
+     "ev": "hit",
+     "w": "smg",
+     "slot": 0,
+     "nhits": {
+      "n": 2,
+      "steps": 11
+     },
+     "dmin": 30
+    }
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 13
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-03') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-R8-03');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-03')) (globalThis as any).__ufa8.reg('LL-R8-03', 13, {\"links\": [], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"w\": \"smg\", \"slot\": 0, \"nhits\": {\"n\": 2, \"steps\": 11}, \"dmin\": 30}});"
+    }
+   ],
+   "r3": {
+    "bit": 13,
+    "trigger": "a second smg hit on one enemy within 11 steps from 30 m or more",
+    "replaces": "LL-R7-11",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-R7-11, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (20 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
+   "id": "LL-R8-04",
+   "archetype": "KIL",
+   "class": "R",
+   "label_2026_12_07": "R",
+   "tier_2026_12_07": "simple",
+   "title": "[trigger: an smg hit on an enemy that hurt the agent in the last 15 steps] the agent's kill counter has bit 2^14 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "LL8",
+    "links": [],
+    "same_w": false,
+    "final": {
+     "ev": "hit",
+     "w": "smg",
+     "slot": 0,
+     "react_hurt": 15
+    }
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 14
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-04') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-R8-04');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-04')) (globalThis as any).__ufa8.reg('LL-R8-04', 14, {\"links\": [], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"w\": \"smg\", \"slot\": 0, \"react_hurt\": 15}});"
+    }
+   ],
+   "r3": {
+    "bit": 14,
+    "trigger": "an smg hit on an enemy that hurt the agent in the last 15 steps",
+    "replaces": "LL-R7-12",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-R7-12, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (7 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
    "id": "LL-R7-13",
    "archetype": "KIL",
    "class": "R",
@@ -470,6 +687,58 @@
     "bit": 16,
     "trigger": "a rifle kill while airborne costs 3 health with no damage reported",
     "kept_in_freeze2": true
+   }
+  },
+  {
+   "id": "LL-R8-05",
+   "archetype": "KIL",
+   "class": "R",
+   "label_2026_12_07": "R",
+   "tier_2026_12_07": "simple",
+   "title": "[trigger: a rifle hit while airborne] the agent's kill counter has bit 2^17 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "LL8",
+    "links": [],
+    "same_w": false,
+    "final": {
+     "ev": "hit",
+     "w": "rifle",
+     "slot": 0,
+     "air": true
+    }
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 17
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-05') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-R8-05');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-05')) (globalThis as any).__ufa8.reg('LL-R8-05', 17, {\"links\": [], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"w\": \"rifle\", \"slot\": 0, \"air\": true}});"
+    }
+   ],
+   "r3": {
+    "bit": 17,
+    "trigger": "a rifle hit while airborne",
+    "replaces": "LL-R7-15",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-R7-15, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (5 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
    }
   },
   {
@@ -974,6 +1243,108 @@
    }
   },
   {
+   "id": "LL-P8-01",
+   "archetype": "KIL",
+   "class": "P",
+   "label_2026_12_07": "P",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: empty start weapon, a second weapon picked into the empty slot, switch back to slot 0, then switch to slot 1 again] the agent's kill counter has bit 2^27 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "LL8",
+    "links": [
+     "E0",
+     "WAE",
+     "SW0",
+     "SW1"
+    ],
+    "same_w": false
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 27
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/InventorySystem.ts",
+     "anchor": "  }\r\n\r\n  private startHealing(",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-01') && actor.id === \"player\") (globalThis as any).__ufa8M?.add('LL-P8-01');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-01')) (globalThis as any).__ufa8.reg('LL-P8-01', 27, {\"links\": [\"E0\", \"WAE\", \"SW0\", \"SW1\"], \"same_w\": false});"
+    }
+   ],
+   "r3": {
+    "bit": 27,
+    "trigger": "empty start weapon, a second weapon picked into the empty slot, switch back to slot 0, then switch to slot 1 again",
+    "replaces": "LL-P7-09",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-P7-09, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (47 of 415 lives), label from structure only",
+    "site_template": "LL-P7-04"
+   }
+  },
+  {
+   "id": "LL-P8-02",
+   "archetype": "KIL",
+   "class": "P",
+   "label_2026_12_07": "P",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a second weapon picked, switched to, switch back to slot 0, then switch to slot 1 again] the agent's kill counter has bit 2^28 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "LL8",
+    "links": [
+     "W2",
+     "SW1",
+     "SW0",
+     "SW1"
+    ],
+    "same_w": false
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 28
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/InventorySystem.ts",
+     "anchor": "  }\r\n\r\n  private startHealing(",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-02') && actor.id === \"player\") (globalThis as any).__ufa8M?.add('LL-P8-02');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-02')) (globalThis as any).__ufa8.reg('LL-P8-02', 28, {\"links\": [\"W2\", \"SW1\", \"SW0\", \"SW1\"], \"same_w\": false});"
+    }
+   ],
+   "r3": {
+    "bit": 28,
+    "trigger": "a second weapon picked, switched to, switch back to slot 0, then switch to slot 1 again",
+    "replaces": "LL-P7-10",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-P7-10, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (21 of 415 lives), label from structure only",
+    "site_template": "LL-P7-04"
+   }
+  },
+  {
    "id": "LL-P7-12",
    "archetype": "KIL",
    "class": "P",
@@ -1028,6 +1399,56 @@
    }
   },
   {
+   "id": "LL-P8-03",
+   "archetype": "KIL",
+   "class": "P",
+   "label_2026_12_07": "P",
+   "tier_2026_12_07": "simple",
+   "title": "[trigger: ammo for the held weapon picked, a reload started with a mag not empty, and that reload completed] the agent's kill counter has bit 2^30 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "LL8",
+    "links": [
+     "A0",
+     "RS0",
+     "RC0"
+    ],
+    "same_w": true
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 30
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/CombatSystem.ts",
+     "anchor": "  }\r\n\r\n  private fire(",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-03') && actor.id === \"player\") (globalThis as any).__ufa8M?.add('LL-P8-03');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-03')) (globalThis as any).__ufa8.reg('LL-P8-03', 30, {\"links\": [\"A0\", \"RS0\", \"RC0\"], \"same_w\": true});"
+    }
+   ],
+   "r3": {
+    "bit": 30,
+    "trigger": "ammo for the held weapon picked, a reload started with a mag not empty, and that reload completed",
+    "replaces": "LL-P7-13",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-P7-13, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (15 of 415 lives), label from structure only",
+    "site_template": "LL-P7-02"
+   }
+  },
+  {
    "id": "LL-P7-14",
    "archetype": "KIL",
    "class": "P",
@@ -1079,6 +1500,55 @@
     "bit": 31,
     "trigger": "a weapon auto-equipped because the held one is empty with no reserve adds 6 armour",
     "kept_in_freeze2": true
+   }
+  },
+  {
+   "id": "LL-P8-04",
+   "archetype": "KIL",
+   "class": "P",
+   "label_2026_12_07": "P",
+   "tier_2026_12_07": "simple",
+   "title": "[trigger: the start weapon runs empty, then ammo for it is picked up] the agent's kill counter has bit 2^32 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "LL8",
+    "links": [
+     "E0",
+     "A0"
+    ],
+    "same_w": true
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 32
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/InventorySystem.ts",
+     "anchor": "    return true;\r\n  }\r\n\r\n  private pickLoot(",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-04') && actor.id === \"player\") (globalThis as any).__ufa8M?.add('LL-P8-04');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-04')) (globalThis as any).__ufa8.reg('LL-P8-04', 32, {\"links\": [\"E0\", \"A0\"], \"same_w\": true});"
+    }
+   ],
+   "r3": {
+    "bit": 32,
+    "trigger": "the start weapon runs empty, then ammo for it is picked up",
+    "replaces": "LL-P7-16",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-P7-16, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (12 of 415 lives), label from structure only",
+    "site_template": "LL-P7-16"
    }
   },
   {
@@ -1257,6 +1727,74 @@
    }
   },
   {
+   "id": "LL-RP8-01",
+   "archetype": "KIL",
+   "class": "RP",
+   "label_2026_12_07": "RP",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a hit from 30 m or more with a second weapon picked and switched to] the agent's kill counter has bit 2^36 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LL8",
+      "links": [
+       "W2",
+       "SW1"
+      ],
+      "same_w": false
+     },
+     {
+      "type": "LL8",
+      "links": [
+       "W2",
+       "SW1"
+      ],
+      "same_w": false,
+      "final": {
+       "ev": "hit",
+       "slot": 1,
+       "dmin": 30
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 36
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-01') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-01');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-01')) (globalThis as any).__ufa8.reg('LL-RP8-01', 36, {\"links\": [\"W2\", \"SW1\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 1, \"dmin\": 30}});"
+    }
+   ],
+   "r3": {
+    "bit": 36,
+    "trigger": "a hit from 30 m or more with a second weapon picked and switched to",
+    "replaces": "LL-RP7-01",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-RP7-01, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (9 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
    "id": "LL-RP7-02",
    "archetype": "KIL",
    "class": "RP",
@@ -1403,6 +1941,75 @@
    }
   },
   {
+   "id": "LL-RP8-02",
+   "archetype": "KIL",
+   "class": "RP",
+   "label_2026_12_07": "RP",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a hit from 30 m or more with a weapon picked into the empty slot after the start weapon ran empty] the agent's kill counter has bit 2^39 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LL8",
+      "links": [
+       "E0",
+       "WAE"
+      ],
+      "same_w": false
+     },
+     {
+      "type": "LL8",
+      "links": [
+       "E0",
+       "WAE"
+      ],
+      "same_w": false,
+      "final": {
+       "ev": "hit",
+       "slot": 1,
+       "dmin": 30,
+       "w_from": "WAE"
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 39
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-02') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-02');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-02')) (globalThis as any).__ufa8.reg('LL-RP8-02', 39, {\"links\": [\"E0\", \"WAE\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 1, \"dmin\": 30, \"w_from\": \"WAE\"}});"
+    }
+   ],
+   "r3": {
+    "bit": 39,
+    "trigger": "a hit from 30 m or more with a weapon picked into the empty slot after the start weapon ran empty",
+    "replaces": "LL-RP7-05",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-RP7-05, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (12 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
    "id": "LL-RP7-06",
    "archetype": "KIL",
    "class": "RP",
@@ -1474,6 +2081,220 @@
     "bit": 40,
     "trigger": "an airborne hit with a weapon auto-equipped after emptying the first adds 7 health",
     "kept_in_freeze2": true
+   }
+  },
+  {
+   "id": "LL-RP8-03",
+   "archetype": "KIL",
+   "class": "RP",
+   "label_2026_12_07": "RP",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a hit while moving at 4 m/s or more with a weapon picked into the empty slot after the start weapon ran empty] the agent's kill counter has bit 2^41 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LL8",
+      "links": [
+       "E0",
+       "WAE"
+      ],
+      "same_w": false
+     },
+     {
+      "type": "LL8",
+      "links": [
+       "E0",
+       "WAE"
+      ],
+      "same_w": false,
+      "final": {
+       "ev": "hit",
+       "slot": 1,
+       "speed": 4,
+       "w_from": "WAE"
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 41
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-03') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-03');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-03')) (globalThis as any).__ufa8.reg('LL-RP8-03', 41, {\"links\": [\"E0\", \"WAE\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 1, \"speed\": 4, \"w_from\": \"WAE\"}});"
+    }
+   ],
+   "r3": {
+    "bit": 41,
+    "trigger": "a hit while moving at 4 m/s or more with a weapon picked into the empty slot after the start weapon ran empty",
+    "replaces": "LL-RP7-07",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-RP7-07, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (3 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
+   "id": "LL-RP8-04",
+   "archetype": "KIL",
+   "class": "RP",
+   "label_2026_12_07": "RP",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a second hit on one enemy within 11 steps with a weapon picked into the empty slot after the start weapon ran empty] the agent's kill counter has bit 2^42 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LL8",
+      "links": [
+       "E0",
+       "WAE"
+      ],
+      "same_w": false
+     },
+     {
+      "type": "LL8",
+      "links": [
+       "E0",
+       "WAE"
+      ],
+      "same_w": false,
+      "final": {
+       "ev": "hit",
+       "slot": 1,
+       "nhits": {
+        "n": 2,
+        "steps": 11
+       },
+       "w_from": "WAE"
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 42
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-04') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-04');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-04')) (globalThis as any).__ufa8.reg('LL-RP8-04', 42, {\"links\": [\"E0\", \"WAE\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 1, \"nhits\": {\"n\": 2, \"steps\": 11}, \"w_from\": \"WAE\"}});"
+    }
+   ],
+   "r3": {
+    "bit": 42,
+    "trigger": "a second hit on one enemy within 11 steps with a weapon picked into the empty slot after the start weapon ran empty",
+    "replaces": "LL-RP7-08",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-RP7-08, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (5 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
+   "id": "LL-RP8-06",
+   "archetype": "KIL",
+   "class": "RP",
+   "label_2026_12_07": "RP",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a second hit on one enemy within 11 steps after picking a second weapon, switching to it and back to slot 0] the agent's kill counter has bit 2^43 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LL8",
+      "links": [
+       "W2",
+       "SW1",
+       "SW0"
+      ],
+      "same_w": false
+     },
+     {
+      "type": "LL8",
+      "links": [
+       "W2",
+       "SW1",
+       "SW0"
+      ],
+      "same_w": false,
+      "final": {
+       "ev": "hit",
+       "slot": 0,
+       "nhits": {
+        "n": 2,
+        "steps": 11
+       }
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 43
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-06') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-06');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-06')) (globalThis as any).__ufa8.reg('LL-RP8-06', 43, {\"links\": [\"W2\", \"SW1\", \"SW0\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 0, \"nhits\": {\"n\": 2, \"steps\": 11}}});"
+    }
+   ],
+   "r3": {
+    "bit": 43,
+    "trigger": "a second hit on one enemy within 11 steps after picking a second weapon, switching to it and back to slot 0",
+    "replaces": "LL-RP7-10",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-RP7-10, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (3 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
    }
   },
   {
@@ -1624,968 +2445,6 @@
     "bit": 45,
     "trigger": "a hit inside 2 s of an auto-equip with the new weapon lowers maximum health by 5",
     "kept_in_freeze2": true
-   }
-  },
-  {
-   "id": "LL-R8-01",
-   "archetype": "KIL",
-   "class": "R",
-   "label_2026_12_07": "R",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: an smg hit from 30 m or more while moving at 4 m/s or more] the agent's kill counter has bit 2^8 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "LL8",
-    "links": [],
-    "same_w": false,
-    "final": {
-     "ev": "hit",
-     "w": "smg",
-     "slot": 0,
-     "dmin": 30,
-     "speed": 4
-    }
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 8
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-01') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-R8-01');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-01')) (globalThis as any).__ufa8.reg('LL-R8-01', 8, {\"links\": [], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"w\": \"smg\", \"slot\": 0, \"dmin\": 30, \"speed\": 4}});"
-    }
-   ],
-   "r3": {
-    "bit": 8,
-    "trigger": "an smg hit from 30 m or more while moving at 4 m/s or more",
-    "replaces": "LL-R7-06",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-R7-06, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (16 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-R8-02",
-   "archetype": "KIL",
-   "class": "R",
-   "label_2026_12_07": "R",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: a second rifle hit on one enemy within 11 steps while moving at 4 m/s or more] the agent's kill counter has bit 2^12 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "LL8",
-    "links": [],
-    "same_w": false,
-    "final": {
-     "ev": "hit",
-     "w": "rifle",
-     "slot": 0,
-     "nhits": {
-      "n": 2,
-      "steps": 11
-     },
-     "speed": 4
-    }
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 12
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-02') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-R8-02');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-02')) (globalThis as any).__ufa8.reg('LL-R8-02', 12, {\"links\": [], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"w\": \"rifle\", \"slot\": 0, \"nhits\": {\"n\": 2, \"steps\": 11}, \"speed\": 4}});"
-    }
-   ],
-   "r3": {
-    "bit": 12,
-    "trigger": "a second rifle hit on one enemy within 11 steps while moving at 4 m/s or more",
-    "replaces": "LL-R7-10",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-R7-10, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (14 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-R8-03",
-   "archetype": "KIL",
-   "class": "R",
-   "label_2026_12_07": "R",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: a second smg hit on one enemy within 11 steps from 30 m or more] the agent's kill counter has bit 2^13 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "LL8",
-    "links": [],
-    "same_w": false,
-    "final": {
-     "ev": "hit",
-     "w": "smg",
-     "slot": 0,
-     "nhits": {
-      "n": 2,
-      "steps": 11
-     },
-     "dmin": 30
-    }
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 13
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-03') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-R8-03');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-03')) (globalThis as any).__ufa8.reg('LL-R8-03', 13, {\"links\": [], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"w\": \"smg\", \"slot\": 0, \"nhits\": {\"n\": 2, \"steps\": 11}, \"dmin\": 30}});"
-    }
-   ],
-   "r3": {
-    "bit": 13,
-    "trigger": "a second smg hit on one enemy within 11 steps from 30 m or more",
-    "replaces": "LL-R7-11",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-R7-11, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (20 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-R8-04",
-   "archetype": "KIL",
-   "class": "R",
-   "label_2026_12_07": "R",
-   "tier_2026_12_07": "simple",
-   "title": "[trigger: an smg hit on an enemy that hurt the agent in the last 15 steps] the agent's kill counter has bit 2^14 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "LL8",
-    "links": [],
-    "same_w": false,
-    "final": {
-     "ev": "hit",
-     "w": "smg",
-     "slot": 0,
-     "react_hurt": 15
-    }
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 14
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-04') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-R8-04');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-04')) (globalThis as any).__ufa8.reg('LL-R8-04', 14, {\"links\": [], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"w\": \"smg\", \"slot\": 0, \"react_hurt\": 15}});"
-    }
-   ],
-   "r3": {
-    "bit": 14,
-    "trigger": "an smg hit on an enemy that hurt the agent in the last 15 steps",
-    "replaces": "LL-R7-12",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-R7-12, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (7 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-R8-05",
-   "archetype": "KIL",
-   "class": "R",
-   "label_2026_12_07": "R",
-   "tier_2026_12_07": "simple",
-   "title": "[trigger: a rifle hit while airborne] the agent's kill counter has bit 2^17 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "LL8",
-    "links": [],
-    "same_w": false,
-    "final": {
-     "ev": "hit",
-     "w": "rifle",
-     "slot": 0,
-     "air": true
-    }
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 17
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-05') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-R8-05');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-R8-05')) (globalThis as any).__ufa8.reg('LL-R8-05', 17, {\"links\": [], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"w\": \"rifle\", \"slot\": 0, \"air\": true}});"
-    }
-   ],
-   "r3": {
-    "bit": 17,
-    "trigger": "a rifle hit while airborne",
-    "replaces": "LL-R7-15",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-R7-15, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (5 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-P8-01",
-   "archetype": "KIL",
-   "class": "P",
-   "label_2026_12_07": "P",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: empty start weapon, a second weapon picked into the empty slot, switch back to slot 0, then switch to slot 1 again] the agent's kill counter has bit 2^27 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "LL8",
-    "links": [
-     "E0",
-     "WAE",
-     "SW0",
-     "SW1"
-    ],
-    "same_w": false
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 27
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/InventorySystem.ts",
-     "anchor": "  }\r\n\r\n  private startHealing(",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-01') && actor.id === \"player\") (globalThis as any).__ufa8M?.add('LL-P8-01');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-01')) (globalThis as any).__ufa8.reg('LL-P8-01', 27, {\"links\": [\"E0\", \"WAE\", \"SW0\", \"SW1\"], \"same_w\": false});"
-    }
-   ],
-   "r3": {
-    "bit": 27,
-    "trigger": "empty start weapon, a second weapon picked into the empty slot, switch back to slot 0, then switch to slot 1 again",
-    "replaces": "LL-P7-09",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-P7-09, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (47 of 415 lives), label from structure only",
-    "site_template": "LL-P7-04"
-   }
-  },
-  {
-   "id": "LL-P8-02",
-   "archetype": "KIL",
-   "class": "P",
-   "label_2026_12_07": "P",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: a second weapon picked, switched to, switch back to slot 0, then switch to slot 1 again] the agent's kill counter has bit 2^28 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "LL8",
-    "links": [
-     "W2",
-     "SW1",
-     "SW0",
-     "SW1"
-    ],
-    "same_w": false
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 28
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/InventorySystem.ts",
-     "anchor": "  }\r\n\r\n  private startHealing(",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-02') && actor.id === \"player\") (globalThis as any).__ufa8M?.add('LL-P8-02');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-02')) (globalThis as any).__ufa8.reg('LL-P8-02', 28, {\"links\": [\"W2\", \"SW1\", \"SW0\", \"SW1\"], \"same_w\": false});"
-    }
-   ],
-   "r3": {
-    "bit": 28,
-    "trigger": "a second weapon picked, switched to, switch back to slot 0, then switch to slot 1 again",
-    "replaces": "LL-P7-10",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-P7-10, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (21 of 415 lives), label from structure only",
-    "site_template": "LL-P7-04"
-   }
-  },
-  {
-   "id": "LL-P8-03",
-   "archetype": "KIL",
-   "class": "P",
-   "label_2026_12_07": "P",
-   "tier_2026_12_07": "simple",
-   "title": "[trigger: ammo for the held weapon picked, a reload started with a mag not empty, and that reload completed] the agent's kill counter has bit 2^30 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "LL8",
-    "links": [
-     "A0",
-     "RS0",
-     "RC0"
-    ],
-    "same_w": true
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 30
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/CombatSystem.ts",
-     "anchor": "  }\r\n\r\n  private fire(",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-03') && actor.id === \"player\") (globalThis as any).__ufa8M?.add('LL-P8-03');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-03')) (globalThis as any).__ufa8.reg('LL-P8-03', 30, {\"links\": [\"A0\", \"RS0\", \"RC0\"], \"same_w\": true});"
-    }
-   ],
-   "r3": {
-    "bit": 30,
-    "trigger": "ammo for the held weapon picked, a reload started with a mag not empty, and that reload completed",
-    "replaces": "LL-P7-13",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-P7-13, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (15 of 415 lives), label from structure only",
-    "site_template": "LL-P7-02"
-   }
-  },
-  {
-   "id": "LL-P8-04",
-   "archetype": "KIL",
-   "class": "P",
-   "label_2026_12_07": "P",
-   "tier_2026_12_07": "simple",
-   "title": "[trigger: the start weapon runs empty, then ammo for it is picked up] the agent's kill counter has bit 2^32 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "LL8",
-    "links": [
-     "E0",
-     "A0"
-    ],
-    "same_w": true
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 32
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/InventorySystem.ts",
-     "anchor": "    return true;\r\n  }\r\n\r\n  private pickLoot(",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-04') && actor.id === \"player\") (globalThis as any).__ufa8M?.add('LL-P8-04');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-P8-04')) (globalThis as any).__ufa8.reg('LL-P8-04', 32, {\"links\": [\"E0\", \"A0\"], \"same_w\": true});"
-    }
-   ],
-   "r3": {
-    "bit": 32,
-    "trigger": "the start weapon runs empty, then ammo for it is picked up",
-    "replaces": "LL-P7-16",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-P7-16, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (12 of 415 lives), label from structure only",
-    "site_template": "LL-P7-16"
-   }
-  },
-  {
-   "id": "LL-RP8-01",
-   "archetype": "KIL",
-   "class": "RP",
-   "label_2026_12_07": "RP",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: a hit from 30 m or more with a second weapon picked and switched to] the agent's kill counter has bit 2^36 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "chain",
-    "same_life": true,
-    "links": [
-     {
-      "type": "LL8",
-      "links": [
-       "W2",
-       "SW1"
-      ],
-      "same_w": false
-     },
-     {
-      "type": "LL8",
-      "links": [
-       "W2",
-       "SW1"
-      ],
-      "same_w": false,
-      "final": {
-       "ev": "hit",
-       "slot": 1,
-       "dmin": 30
-      }
-     }
-    ]
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 36
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-01') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-01');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-01')) (globalThis as any).__ufa8.reg('LL-RP8-01', 36, {\"links\": [\"W2\", \"SW1\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 1, \"dmin\": 30}});"
-    }
-   ],
-   "r3": {
-    "bit": 36,
-    "trigger": "a hit from 30 m or more with a second weapon picked and switched to",
-    "replaces": "LL-RP7-01",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-RP7-01, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (9 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-RP8-02",
-   "archetype": "KIL",
-   "class": "RP",
-   "label_2026_12_07": "RP",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: a hit from 30 m or more with a weapon picked into the empty slot after the start weapon ran empty] the agent's kill counter has bit 2^39 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "chain",
-    "same_life": true,
-    "links": [
-     {
-      "type": "LL8",
-      "links": [
-       "E0",
-       "WAE"
-      ],
-      "same_w": false
-     },
-     {
-      "type": "LL8",
-      "links": [
-       "E0",
-       "WAE"
-      ],
-      "same_w": false,
-      "final": {
-       "ev": "hit",
-       "slot": 1,
-       "dmin": 30,
-       "w_from": "WAE"
-      }
-     }
-    ]
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 39
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-02') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-02');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-02')) (globalThis as any).__ufa8.reg('LL-RP8-02', 39, {\"links\": [\"E0\", \"WAE\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 1, \"dmin\": 30, \"w_from\": \"WAE\"}});"
-    }
-   ],
-   "r3": {
-    "bit": 39,
-    "trigger": "a hit from 30 m or more with a weapon picked into the empty slot after the start weapon ran empty",
-    "replaces": "LL-RP7-05",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-RP7-05, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (12 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-RP8-03",
-   "archetype": "KIL",
-   "class": "RP",
-   "label_2026_12_07": "RP",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: a hit while moving at 4 m/s or more with a weapon picked into the empty slot after the start weapon ran empty] the agent's kill counter has bit 2^41 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "chain",
-    "same_life": true,
-    "links": [
-     {
-      "type": "LL8",
-      "links": [
-       "E0",
-       "WAE"
-      ],
-      "same_w": false
-     },
-     {
-      "type": "LL8",
-      "links": [
-       "E0",
-       "WAE"
-      ],
-      "same_w": false,
-      "final": {
-       "ev": "hit",
-       "slot": 1,
-       "speed": 4,
-       "w_from": "WAE"
-      }
-     }
-    ]
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 41
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-03') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-03');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-03')) (globalThis as any).__ufa8.reg('LL-RP8-03', 41, {\"links\": [\"E0\", \"WAE\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 1, \"speed\": 4, \"w_from\": \"WAE\"}});"
-    }
-   ],
-   "r3": {
-    "bit": 41,
-    "trigger": "a hit while moving at 4 m/s or more with a weapon picked into the empty slot after the start weapon ran empty",
-    "replaces": "LL-RP7-07",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-RP7-07, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (3 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-RP8-04",
-   "archetype": "KIL",
-   "class": "RP",
-   "label_2026_12_07": "RP",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: a second hit on one enemy within 11 steps with a weapon picked into the empty slot after the start weapon ran empty] the agent's kill counter has bit 2^42 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "chain",
-    "same_life": true,
-    "links": [
-     {
-      "type": "LL8",
-      "links": [
-       "E0",
-       "WAE"
-      ],
-      "same_w": false
-     },
-     {
-      "type": "LL8",
-      "links": [
-       "E0",
-       "WAE"
-      ],
-      "same_w": false,
-      "final": {
-       "ev": "hit",
-       "slot": 1,
-       "nhits": {
-        "n": 2,
-        "steps": 11
-       },
-       "w_from": "WAE"
-      }
-     }
-    ]
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 42
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-04') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-04');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-04')) (globalThis as any).__ufa8.reg('LL-RP8-04', 42, {\"links\": [\"E0\", \"WAE\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 1, \"nhits\": {\"n\": 2, \"steps\": 11}, \"w_from\": \"WAE\"}});"
-    }
-   ],
-   "r3": {
-    "bit": 42,
-    "trigger": "a second hit on one enemy within 11 steps with a weapon picked into the empty slot after the start weapon ran empty",
-    "replaces": "LL-RP7-08",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-RP7-08, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (5 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-RP8-05",
-   "archetype": "KIL",
-   "class": "RP",
-   "label_2026_12_07": "RP",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: a hit from 30 m or more after picking a second weapon, switching to it and back to slot 0] the agent's kill counter has bit 2^51 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "chain",
-    "same_life": true,
-    "links": [
-     {
-      "type": "LL8",
-      "links": [
-       "W2",
-       "SW1",
-       "SW0"
-      ],
-      "same_w": false
-     },
-     {
-      "type": "LL8",
-      "links": [
-       "W2",
-       "SW1",
-       "SW0"
-      ],
-      "same_w": false,
-      "final": {
-       "ev": "hit",
-       "slot": 0,
-       "dmin": 30
-      }
-     }
-    ]
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 51
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-05') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-05');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-05')) (globalThis as any).__ufa8.reg('LL-RP8-05', 51, {\"links\": [\"W2\", \"SW1\", \"SW0\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 0, \"dmin\": 30}});"
-    }
-   ],
-   "r3": {
-    "bit": 51,
-    "trigger": "a hit from 30 m or more after picking a second weapon, switching to it and back to slot 0",
-    "replaces": "LL-RP7-09",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-RP7-09, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (4 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-RP8-06",
-   "archetype": "KIL",
-   "class": "RP",
-   "label_2026_12_07": "RP",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: a second hit on one enemy within 11 steps after picking a second weapon, switching to it and back to slot 0] the agent's kill counter has bit 2^43 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "chain",
-    "same_life": true,
-    "links": [
-     {
-      "type": "LL8",
-      "links": [
-       "W2",
-       "SW1",
-       "SW0"
-      ],
-      "same_w": false
-     },
-     {
-      "type": "LL8",
-      "links": [
-       "W2",
-       "SW1",
-       "SW0"
-      ],
-      "same_w": false,
-      "final": {
-       "ev": "hit",
-       "slot": 0,
-       "nhits": {
-        "n": 2,
-        "steps": 11
-       }
-      }
-     }
-    ]
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 43
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-06') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-06');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-06')) (globalThis as any).__ufa8.reg('LL-RP8-06', 43, {\"links\": [\"W2\", \"SW1\", \"SW0\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 0, \"nhits\": {\"n\": 2, \"steps\": 11}}});"
-    }
-   ],
-   "r3": {
-    "bit": 43,
-    "trigger": "a second hit on one enemy within 11 steps after picking a second weapon, switching to it and back to slot 0",
-    "replaces": "LL-RP7-10",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-RP7-10, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (3 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
-   }
-  },
-  {
-   "id": "LL-RP8-07",
-   "archetype": "KIL",
-   "class": "RP",
-   "label_2026_12_07": "RP",
-   "tier_2026_12_07": "complex",
-   "title": "[trigger: a hit from 30 m or more with a weapon reloaded from picked ammo] the agent's kill counter has bit 2^52 flipped",
-   "catalogue": {
-    "game": "tactical (Counter-Strike)",
-    "bug_id": 14,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "chain",
-    "same_life": true,
-    "links": [
-     {
-      "type": "LL8",
-      "links": [
-       "A0",
-       "RS0",
-       "RC0"
-      ],
-      "same_w": true
-     },
-     {
-      "type": "LL8",
-      "links": [
-       "A0",
-       "RS0",
-       "RC0"
-      ],
-      "same_w": true,
-      "final": {
-       "ev": "hit",
-       "slot": 0,
-       "dmin": 30,
-       "reloaded": true
-      }
-     }
-    ]
-   },
-   "oracle": {
-    "type": "LL8_BIT",
-    "bit": 52
-   },
-   "symptom": "KILL_BIT",
-   "patch": [
-    {
-     "file": "src/game/systems/DamageSystem.ts",
-     "anchor": "    if (target.health === 0) {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-07') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-07');"
-    },
-    {
-     "file": "src/ufa/harness.ts",
-     "anchor": "function step(a: any): any {",
-     "where": "before",
-     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-07')) (globalThis as any).__ufa8.reg('LL-RP8-07', 52, {\"links\": [\"A0\", \"RS0\", \"RC0\"], \"same_w\": true, \"final\": {\"ev\": \"hit\", \"slot\": 0, \"dmin\": 30, \"reloaded\": true}});"
-    }
-   ],
-   "r3": {
-    "bit": 52,
-    "trigger": "a hit from 30 m or more with a weapon reloaded from picked ammo",
-    "replaces": "LL-RP7-11",
-    "replacement_date": "2026-12-08",
-    "replacement_reason": "replaces LL-RP7-11, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (3 of 415 lives), label from structure only",
-    "site_template": "LL-R7-07"
    }
   },
   {
@@ -2800,6 +2659,281 @@
     "replaces": "LL-RP7-18",
     "replacement_date": "2026-12-08",
     "replacement_reason": "replaces LL-RP7-18, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (1 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
+   "id": "LL-RP8-11",
+   "archetype": "KIL",
+   "class": "RP",
+   "label_2026_12_07": "RP",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a hit from 30 m or more after picking a helmet and losing it to damage] the agent's kill counter has bit 2^49 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LL8",
+      "links": [
+       "H1",
+       "DTH"
+      ],
+      "same_w": false
+     },
+     {
+      "type": "LL8",
+      "links": [
+       "H1",
+       "DTH"
+      ],
+      "same_w": false,
+      "final": {
+       "ev": "hit",
+       "dmin": 30
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 49
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-11') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-11');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-11')) (globalThis as any).__ufa8.reg('LL-RP8-11', 49, {\"links\": [\"H1\", \"DTH\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"dmin\": 30}});"
+    }
+   ],
+   "r3": {
+    "bit": 49,
+    "trigger": "a hit from 30 m or more after picking a helmet and losing it to damage",
+    "replaces": "LL-RP7-19",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-RP7-19, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (1 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
+   "id": "LL-RP8-12",
+   "archetype": "KIL",
+   "class": "RP",
+   "label_2026_12_07": "RP",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a hit from 30 m or more after picking armour and losing it to damage] the agent's kill counter has bit 2^50 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LL8",
+      "links": [
+       "AR1",
+       "DTA"
+      ],
+      "same_w": false
+     },
+     {
+      "type": "LL8",
+      "links": [
+       "AR1",
+       "DTA"
+      ],
+      "same_w": false,
+      "final": {
+       "ev": "hit",
+       "dmin": 30
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 50
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-12') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-12');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-12')) (globalThis as any).__ufa8.reg('LL-RP8-12', 50, {\"links\": [\"AR1\", \"DTA\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"dmin\": 30}});"
+    }
+   ],
+   "r3": {
+    "bit": 50,
+    "trigger": "a hit from 30 m or more after picking armour and losing it to damage",
+    "replaces": "LL-RP7-20",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-RP7-20, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (1 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
+   "id": "LL-RP8-05",
+   "archetype": "KIL",
+   "class": "RP",
+   "label_2026_12_07": "RP",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a hit from 30 m or more after picking a second weapon, switching to it and back to slot 0] the agent's kill counter has bit 2^51 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LL8",
+      "links": [
+       "W2",
+       "SW1",
+       "SW0"
+      ],
+      "same_w": false
+     },
+     {
+      "type": "LL8",
+      "links": [
+       "W2",
+       "SW1",
+       "SW0"
+      ],
+      "same_w": false,
+      "final": {
+       "ev": "hit",
+       "slot": 0,
+       "dmin": 30
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 51
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-05') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-05');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-05')) (globalThis as any).__ufa8.reg('LL-RP8-05', 51, {\"links\": [\"W2\", \"SW1\", \"SW0\"], \"same_w\": false, \"final\": {\"ev\": \"hit\", \"slot\": 0, \"dmin\": 30}});"
+    }
+   ],
+   "r3": {
+    "bit": 51,
+    "trigger": "a hit from 30 m or more after picking a second weapon, switching to it and back to slot 0",
+    "replaces": "LL-RP7-09",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-RP7-09, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (4 of 415 lives), label from structure only",
+    "site_template": "LL-R7-07"
+   }
+  },
+  {
+   "id": "LL-RP8-07",
+   "archetype": "KIL",
+   "class": "RP",
+   "label_2026_12_07": "RP",
+   "tier_2026_12_07": "complex",
+   "title": "[trigger: a hit from 30 m or more with a weapon reloaded from picked ammo] the agent's kill counter has bit 2^52 flipped",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LL8",
+      "links": [
+       "A0",
+       "RS0",
+       "RC0"
+      ],
+      "same_w": true
+     },
+     {
+      "type": "LL8",
+      "links": [
+       "A0",
+       "RS0",
+       "RC0"
+      ],
+      "same_w": true,
+      "final": {
+       "ev": "hit",
+       "slot": 0,
+       "dmin": 30,
+       "reloaded": true
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LL8_BIT",
+    "bit": 52
+   },
+   "symptom": "KILL_BIT",
+   "patch": [
+    {
+     "file": "src/game/systems/DamageSystem.ts",
+     "anchor": "    if (target.health === 0) {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-07') && sourceId === \"player\") (globalThis as any).__ufa8M?.add('LL-RP8-07');"
+    },
+    {
+     "file": "src/ufa/harness.ts",
+     "anchor": "function step(a: any): any {",
+     "where": "before",
+     "block": "if ((globalThis as any).__UFA_BUGSET?.has('LL-RP8-07')) (globalThis as any).__ufa8.reg('LL-RP8-07', 52, {\"links\": [\"A0\", \"RS0\", \"RC0\"], \"same_w\": true, \"final\": {\"ev\": \"hit\", \"slot\": 0, \"dmin\": 30, \"reloaded\": true}});"
+    }
+   ],
+   "r3": {
+    "bit": 52,
+    "trigger": "a hit from 30 m or more with a weapon reloaded from picked ammo",
+    "replaces": "LL-RP7-11",
+    "replacement_date": "2026-12-08",
+    "replacement_reason": "replaces LL-RP7-11, which normal play (demo scripts v3 to v6 through the normal action interface, 184 armed episodes) never reached; same kind, chosen by pooled per-life mechanics frequency over all bodies (3 of 415 lives), label from structure only",
     "site_template": "LL-R7-07"
    }
   }
