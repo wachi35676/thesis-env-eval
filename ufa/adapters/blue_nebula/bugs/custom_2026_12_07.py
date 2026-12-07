@@ -55,7 +55,7 @@ def _tab(s):
     A = [s.me(t).get("ammo_mag") for t in range(n)]
     ev = []
     for t in range(n):
-        e = {"shots": [], "kills": [], "hits": [], "hurtby": set(), "pick": False, "sw": None, "rel0": None, "deaths": []}
+        e = {"nf": {}, "shots": [], "kills": [], "hits": [], "hurtby": set(), "pick": False, "sw": None, "rel0": None, "deaths": []}
         if t > 0:
             for i, x in enumerate(s.events(t)):
                 ty = x.get("type")
@@ -63,6 +63,7 @@ def _tab(s):
                 tk = x.get("tick")
                 if ty == "weapon_fired" and x.get("source") == AGENT:
                     e["shots"].append((d.get("weapon"), tk, i))
+                    e["nf"][d.get("weapon")] = e["nf"].get(d.get("weapon"), 0) + 1
                 elif ty == "kill" and x.get("source") == AGENT and not d.get("friendly") and not d.get("self"):
                     e["kills"].append((x.get("target"), d.get("weapon"), int(d.get("flags") or 0), tk, i))
                 elif ty == "hit" and x.get("source") == AGENT and not d.get("friendly") and not d.get("self") \
@@ -87,8 +88,10 @@ def _tab(s):
             same = alive[t] and alive[t - 1] and life[t] is not None and life[t] == life[t - 1]
             if same and not e["pick"] and W[t] != W[t - 1] and W[t] is not None:
                 e["sw"] = W[t]
-            if same and not e["pick"] and W[t] == W[t - 1] and W[t] is not None and A[t - 1] == 0 \
-                    and isinstance(A[t], int) and A[t] > 0:
+            # reload from an empty magazine (the server's oldammo == 0, server.cpp 4717-4726): the magazine rises in step t and the
+            # shots of step t had emptied what was left at the end of step t-1 (adjustment of 2026-12-08 03:20: an automatic reload
+            # right after the last round inside one step is never observed at 0)
+            if same and not e["pick"] and W[t] == W[t - 1] and W[t] is not None and isinstance(A[t - 1], int) and isinstance(A[t], int) and A[t] > A[t - 1] and A[t - 1] - e["nf"].get(W[t], 0) <= 0:
                 e["rel0"] = W[t]
         ev.append(e)
     # cnt[t]: counters of the life alive at the end of step t-1, from its steps up to t-1 (strictly before t)
