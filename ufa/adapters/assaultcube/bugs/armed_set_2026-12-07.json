@@ -1617,8 +1617,8 @@
      "airborne",
      "distance 20 to 80"
     ],
-    "old_id": "AC-KIL-RP2 and AC-KIL-RP5 reflex region",
-    "note": ""
+    "old_id": "",
+    "note": "text fix 2026-12-07 (relabel audit): the earlier note named AC-KIL-RP2 and AC-KIL-RP5 as its reflex region, but those gates are an airborne kill under 20 units; their nearest new row is AC-R05. AC-R21 is a new row"
    },
    "site": "KILL",
    "code": {
