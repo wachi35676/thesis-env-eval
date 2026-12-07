@@ -267,12 +267,20 @@ def _step_status(link: dict, s: Stream, t: int, tl: "Timeline") -> tuple[str, in
     if t0 is None or t1 is None or not s.alive(t - 1):
         return None
     res = None
+    nextw = bool((s.action(t) or {}).get("next_weapon"))
     if ev == "dryleave":
         wn = link.get("weapon", "super_shotgun")
         shellw = any(_wnum(e.get("detail")) in (W_SG, W_SSG) for e in fired)
         if w0 == wn and picks:
-            if a0[0] == 0 or shellw:
-                res = ("maybe", t0, t1)
+            nshots = sum(_wnum(e.get("detail")) in (W_SG, W_SSG) for e in fired)
+            if (a0[0] == 0 or shellw) and a0[0] <= 2 * nshots:
+                # shells can be 0 inside the step; the weapon leaves only by a next_weapon press, a weapon pickup's own
+                # switch (an items bit gained), or the game's forced switch from an empty weapon, which comes 29 to 44
+                # frames after the last shell shot (attack_finished + 0.5 or 0.7 s, client.qc 1192, weapons.qc 1069-1083)
+                L = _last_shell_shot(tl, t, t1)
+                forced = L is not None and L + FORCED_MIN <= t1 and L + FORCED_MAX >= t0
+                if nextw or any(_bits(e.get("detail")) for e in picks) or forced:
+                    res = ("maybe", t0, t1)
         elif w0 == wn and w1 != wn and a1[0] == 0 and not any(_wnum(e.get("detail")) == (W_SG if wn == "super_shotgun" else W_SSG) for e in fired):
             res = ("pass", t0, t1)
     elif ev == "switchup":
@@ -281,7 +289,17 @@ def _step_status(link: dict, s: Stream, t: int, tl: "Timeline") -> tuple[str, in
             if w0 == "axe":
                 res = ("pass", ks[0], ks[-1])
             elif w0 in ("shotgun", "super_shotgun"):
-                res = ("maybe", ks[0], ks[-1])      # the game's dry switch to the axe may come before or after the pickup
+                # the game's forced switch from the empty shotgun comes 29 to 44 frames after the last shell shot (above); it
+                # lands on the axe only if no other weapon has ammo (W_BestWeapon weapons.qc 990-1005)
+                L = _last_shell_shot(tl, t, t1)
+                it = int(s.extra(t - 1, "items") or 0)
+                other = ((it & 12) and a0[1] > 0) or ((it & 48) and a0[2] > 0) or ((it & 64) and a0[3] > 0)
+                if nextw or other or L is None:
+                    res = ("maybe", ks[0], ks[-1])
+                elif ks[0] > L + FORCED_MAX:
+                    res = ("pass", ks[0], ks[-1])        # the axe was certainly held at every pickup of the step
+                elif ks[-1] >= L + FORCED_MIN:
+                    res = ("maybe", ks[0], ks[-1])
     elif ev == "single":
         f2 = sorted(int(e["tick"]) for e in fired if _wnum(e.get("detail")) == W_SSG)
         if f2:
@@ -309,6 +327,17 @@ def _step_status(link: dict, s: Stream, t: int, tl: "Timeline") -> tuple[str, in
     if res and res[0] == "pass" and not s.alive(t):
         res = ("maybe", res[1], res[2])
     return res
+
+
+FORCED_MIN, FORCED_MAX = 29, 44     # frames from a shell shot to the game's forced switch off an empty weapon (0.5 to 0.7 s, with margin)
+
+
+def _last_shell_shot(tl, t, t1):
+    """Tick of the agent's last shotgun or super shotgun weapon_fired event at or before t1 in the life of step t."""
+    life = max(l for l, st in tl.life_start_step.items() if st <= t - 1) if t >= 1 else 0
+    ks = [k for (k, st, lf, e) in tl.ev if lf == life and k <= t1 and e.get("type") == "weapon_fired"
+          and e.get("source") == AGENT and _wnum(e.get("detail")) in (W_SG, W_SSG)]
+    return max(ks) if ks else None
 
 
 # ---------------------------------------------------------------- the chain
