@@ -7,7 +7,9 @@ Nothing here reads the armed list. All 27 freeze 3 bugs are kept unchanged; thes
 
 New R, BB-TRK-xx: a wave 1 kill made while the agent held one pure strafe for h control steps AND landed a hit on the
 killed enemy on each of the last r control steps (the kill step included). The skill is tracking: keeping the aim on one
-moving target over several steps while the body itself slides sideways. No weapon condition. (Reach numbers of the design
+moving target over several steps while the body itself slides sideways. The gate names no weapon, but the label audit
+(LABEL-AUDIT-2026-12-07b.md, reading 6) notes that hits on consecutive control steps are in practice possible only with
+the rifle (every other weapon fires slower than once per 0.133 s step), so the gates carry an implicit weapon condition. (Reach numbers of the design
 are in DESIGN-2026-12-07b.md, not here, so that the label auditor can read this module without seeing them.)
 
   held h   the move action is the same pure strafe (3 or 4) on steps t-h+1..t, each a clean step (custom_2026_12_07).
