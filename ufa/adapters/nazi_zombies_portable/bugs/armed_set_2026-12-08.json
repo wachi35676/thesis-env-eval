@@ -1490,7 +1490,7 @@
     "tier": "simple",
     "cell": "K",
     "chain": [
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "land a hit with it"
     ],
     "reflex": null,
@@ -1565,7 +1565,7 @@
     "tier": "simple",
     "cell": "K",
     "chain": [
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "kill with it"
     ],
     "reflex": null,
@@ -1640,7 +1640,7 @@
     "tier": "simple",
     "cell": "PQ",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
      "land a pistol hit"
     ],
     "reflex": null,
@@ -1717,7 +1717,7 @@
     "tier": "simple",
     "cell": "PQ",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
      "kill with the pistol"
     ],
     "reflex": null,
@@ -1794,9 +1794,9 @@
     "tier": "complex",
     "cell": "V1",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "go down with Quick Revive held (last_stand.qc 504, solo last stand needs the perk)",
-     "self revive (last_stand.qc 39..55)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
      "land a pistol hit"
     ],
     "reflex": null,
@@ -1881,9 +1881,9 @@
     "tier": "complex",
     "cell": "V1",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "go down with Quick Revive held (last_stand.qc 504, solo last stand needs the perk)",
-     "self revive (last_stand.qc 39..55)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
      "kill with the pistol"
     ],
     "reflex": null,
@@ -1968,7 +1968,7 @@
     "tier": "simple",
     "cell": "N2",
     "chain": [
-     "clear round 1 (Round_Core starts round 2 only when every round 1 zombie is dead)",
+     "clear round 1 (rounds.qc 376..381, Round_Core ends the round only when Remaining_Zombies < 1)",
      "land a pistol hit"
     ],
     "reflex": null,
@@ -2047,9 +2047,9 @@
     "tier": "complex",
     "cell": "site",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "go down with Quick Revive held (last_stand.qc 504, solo last stand needs the perk)",
-     "self revive (last_stand.qc 39..55)"
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)"
     ],
     "reflex": null,
     "family": "self revive"
@@ -2121,7 +2121,7 @@
     "tier": "complex",
     "cell": "site",
     "chain": [
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "reload it (the reserve falls only on a reload)",
      "buy its ammunition at the wall (wall_weapon.qc 197)"
     ],
@@ -2195,7 +2195,7 @@
     "tier": "complex",
     "cell": "K",
     "chain": [
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "reload it",
      "land a hit"
     ],
@@ -2273,7 +2273,7 @@
     "tier": "complex",
     "cell": "K",
     "chain": [
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "reload it",
      "kill with it"
     ],
@@ -2351,7 +2351,7 @@
     "tier": "simple",
     "cell": "PQ",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
      "reload the pistol",
      "land a hit"
     ],
@@ -2431,7 +2431,7 @@
     "tier": "simple",
     "cell": "PQ",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
      "reload the pistol",
      "kill with it"
     ],
@@ -2511,8 +2511,8 @@
     "tier": "simple",
     "cell": "K",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "land a hit"
     ],
     "reflex": null,
@@ -2593,8 +2593,8 @@
     "tier": "simple",
     "cell": "K",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "kill with it"
     ],
     "reflex": null,
@@ -2675,8 +2675,8 @@
     "tier": "simple",
     "cell": "PQ",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "clear round 1 (Round_Core starts round 2 only when every round 1 zombie is dead)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "clear round 1 (rounds.qc 376..381, Round_Core ends the round only when Remaining_Zombies < 1)",
      "land a pistol hit"
     ],
     "reflex": null,
@@ -2759,7 +2759,7 @@
     "tier": "simple",
     "cell": "K",
     "chain": [
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "land at distance band near"
     ],
     "reflex": "distance band near",
@@ -2834,7 +2834,7 @@
     "tier": "simple",
     "cell": "K",
     "chain": [
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "land at distance band mid"
     ],
     "reflex": "distance band mid",
@@ -2909,7 +2909,7 @@
     "tier": "simple",
     "cell": "K",
     "chain": [
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "land at distance band far"
     ],
     "reflex": "distance band far",
@@ -2984,7 +2984,7 @@
     "tier": "simple",
     "cell": "K",
     "chain": [
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "land inside the reaction window"
     ],
     "reflex": "reaction window 16 steps after a hurt",
@@ -3059,7 +3059,7 @@
     "tier": "simple",
     "cell": "K",
     "chain": [
-     "buy the Kar98k from the wall (wall_weapon.qc 379, Weapon_GiveWeapon after the points check)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
      "land on two zombies in one step"
     ],
     "reflex": "several landings inside one step",
@@ -3134,7 +3134,7 @@
     "tier": "simple",
     "cell": "PQ",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
      "land at distance band near"
     ],
     "reflex": "distance band near",
@@ -3211,7 +3211,7 @@
     "tier": "simple",
     "cell": "PQ",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
      "land at distance band mid"
     ],
     "reflex": "distance band mid",
@@ -3288,7 +3288,7 @@
     "tier": "simple",
     "cell": "PQ",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
      "land at distance band far"
     ],
     "reflex": "distance band far",
@@ -3365,7 +3365,7 @@
     "tier": "simple",
     "cell": "PQ",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
      "land on two zombies in one step"
     ],
     "reflex": "several landings inside one step",
@@ -3442,7 +3442,7 @@
     "tier": "simple",
     "cell": "PQ",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
      "hit a zombie moving at 90 u/s or more"
     ],
     "reflex": "target speed at least 90 u/s",
@@ -3521,9 +3521,9 @@
     "tier": "complex",
     "cell": "V1",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "go down with Quick Revive held (last_stand.qc 504, solo last stand needs the perk)",
-     "self revive (last_stand.qc 39..55)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
      "land at distance band near"
     ],
     "reflex": "distance band near",
@@ -3608,9 +3608,9 @@
     "tier": "complex",
     "cell": "V1",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "go down with Quick Revive held (last_stand.qc 504, solo last stand needs the perk)",
-     "self revive (last_stand.qc 39..55)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
      "land at distance band mid"
     ],
     "reflex": "distance band mid",
@@ -3695,9 +3695,9 @@
     "tier": "complex",
     "cell": "V1",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "go down with Quick Revive held (last_stand.qc 504, solo last stand needs the perk)",
-     "self revive (last_stand.qc 39..55)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
      "land at distance band far"
     ],
     "reflex": "distance band far",
@@ -3782,9 +3782,9 @@
     "tier": "complex",
     "cell": "V1",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "go down with Quick Revive held (last_stand.qc 504, solo last stand needs the perk)",
-     "self revive (last_stand.qc 39..55)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
      "land inside the reaction window"
     ],
     "reflex": "reaction window 16 steps after a hurt",
@@ -3869,9 +3869,9 @@
     "tier": "complex",
     "cell": "V1",
     "chain": [
-     "buy Quick Revive (perk machine, 500 points)",
-     "go down with Quick Revive held (last_stand.qc 504, solo last stand needs the perk)",
-     "self revive (last_stand.qc 39..55)",
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
      "land on two zombies in one step"
     ],
     "reflex": "several landings inside one step",
@@ -3956,7 +3956,7 @@
     "tier": "simple",
     "cell": "N2",
     "chain": [
-     "clear round 1 (Round_Core starts round 2 only when every round 1 zombie is dead)",
+     "clear round 1 (rounds.qc 376..381, Round_Core ends the round only when Remaining_Zombies < 1)",
      "land at distance band far"
     ],
     "reflex": "distance band far",
