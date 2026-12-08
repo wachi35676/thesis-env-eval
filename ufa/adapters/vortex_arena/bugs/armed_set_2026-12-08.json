@@ -1,0 +1,1282 @@
+{
+ "game": "vortex_arena",
+ "slug": "vortex_arena",
+ "set": "VA8 (2026-12-08)",
+ "adapter": "adapters14.vortex_arena:VortexArena14Adapter",
+ "params": "params-2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.vortex_arena.bugs.custom_2026_12_08"
+ ],
+ "launch": {
+  "config": {
+   "adapter_fixes": [
+    "contract_1_4"
+   ],
+   "max_steps": 0
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "game_dir": "D:/fps-slr/bugs-2026-12/vortex_arena/build/game-hook"
+   },
+   "patched": {
+    "game_dir": "D:/fps-slr/bugs-2026-12/vortex_arena/build/game-va8"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/vortex_arena/build/game-hook",
+  "patched": "D:/fps-slr/bugs-2026-12/vortex_arena/build/game-va8"
+ },
+ "channel": "extra.map published as 'stormkeep#<bits>' for one observation (bit n of cause n); the bits live only in UfaBugs8's own state",
+ "support": [
+  {
+   "file": "game/net/UfaBugs8.cs",
+   "where": "new file",
+   "block": "the evaluator (whole file, first line 'UFA-BUGS-VA8 FILE')"
+  },
+  {
+   "file": "game/net/NetGame.Ufa.cs",
+   "anchor": "Send(UfaObservation(false)); (mark branch)",
+   "where": "before",
+   "block": "// UFA-BUGS-VA8 BEGIN\nUfaBugs8.Marked = UfaBugs8.On;\n// UFA-BUGS-VA8 END"
+  },
+  {
+   "file": "game/net/NetGame.Ufa.cs",
+   "anchor": "return new Dictionary<string, object?> (UfaObservation)",
+   "where": "before",
+   "block": "// UFA-BUGS-VA8 BEGIN\nif (UfaBugs8.On) extra[\"map\"] = UfaBugs8.Tag(w.MapName ?? \"\", isStep, self, actors, evs, me.OnGround);\n// UFA-BUGS-VA8 END"
+  }
+ ],
+ "armed": [
+  "VA8-R01",
+  "VA8-R02",
+  "VA8-R03",
+  "VA8-R04",
+  "VA8-R05",
+  "VA8-R06",
+  "VA8-R07",
+  "VA8-R08",
+  "VA8-R09",
+  "VA8-R10",
+  "VA8-R11",
+  "VA8-R12",
+  "VA8-P01",
+  "VA8-P02",
+  "VA8-P03",
+  "VA8-P04",
+  "VA8-P05",
+  "VA8-P06",
+  "VA8-P07",
+  "VA8-P08",
+  "VA8-P09",
+  "VA8-P10",
+  "VA8-P11",
+  "VA8-P12",
+  "VA8-RP01",
+  "VA8-RP02",
+  "VA8-RP03",
+  "VA8-RP04",
+  "VA8-RP05",
+  "VA8-RP06",
+  "VA8-RP07",
+  "VA8-RP08",
+  "VA8-RP09",
+  "VA8-RP10",
+  "VA8-RP11",
+  "VA8-RP12"
+ ],
+ "built_not_armed": [],
+ "causes": [
+  {
+   "id": "VA8-R01",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "simple",
+   "family": "distance",
+   "bit": 0,
+   "title": "a direct Blaster hit on an enemy 800 units or more away",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R01"
+   },
+   "full_predicate": "VA8-R01",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R01"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R01\") under the gate of VA8-R01"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R02",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "simple",
+   "family": "distance",
+   "bit": 1,
+   "title": "a direct Blaster hit on an enemy 200 units or less away",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R02"
+   },
+   "full_predicate": "VA8-R02",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R02"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R02\") under the gate of VA8-R02"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R03",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "simple",
+   "family": "hit window",
+   "bit": 2,
+   "title": "a direct Blaster hit within 6 control steps after the life's previous direct hit",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R03"
+   },
+   "full_predicate": "VA8-R03",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R03"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R03\") under the gate of VA8-R03"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R04",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "complex",
+   "family": "distance and motion",
+   "bit": 3,
+   "title": "a direct Blaster hit 500 units or more away while own horizontal speed is 300 or more",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R04"
+   },
+   "full_predicate": "VA8-R04",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R04"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R04\") under the gate of VA8-R04"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R05",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "complex",
+   "family": "distance and motion",
+   "bit": 4,
+   "title": "a direct Blaster hit 500 units or more away while airborne",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R05"
+   },
+   "full_predicate": "VA8-R05",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R05"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R05\") under the gate of VA8-R05"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R06",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "simple",
+   "family": "reaction",
+   "bit": 5,
+   "title": "a direct Blaster hit 1 to 8 control steps after the life's last enemy damage taken",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R06"
+   },
+   "full_predicate": "VA8-R06",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R06"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R06\") under the gate of VA8-R06"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R07",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "complex",
+   "family": "motion",
+   "bit": 6,
+   "title": "a direct Blaster hit while airborne and own horizontal speed 300 or more",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R07"
+   },
+   "full_predicate": "VA8-R07",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R07"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R07\") under the gate of VA8-R07"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R08",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "complex",
+   "family": "reaction",
+   "bit": 7,
+   "title": "a direct Blaster hit 500 units or more away, 1 to 8 steps after the life's last enemy damage taken",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R08"
+   },
+   "full_predicate": "VA8-R08",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R08"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R08\") under the gate of VA8-R08"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R09",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "complex",
+   "family": "hit window",
+   "bit": 8,
+   "title": "a direct Blaster hit within 6 steps after the life's previous direct hit, own speed 300 or more",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R09"
+   },
+   "full_predicate": "VA8-R09",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R09"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R09\") under the gate of VA8-R09"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R10",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "simple",
+   "family": "reaction",
+   "bit": 9,
+   "title": "a direct Blaster hit within 45 control steps after the life's start",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R10"
+   },
+   "full_predicate": "VA8-R10",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R10"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R10\") under the gate of VA8-R10"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R11",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "simple",
+   "family": "kill",
+   "bit": 10,
+   "title": "a killing blow by the agent's own weapon on an enemy 400 units or more away",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R11"
+   },
+   "full_predicate": "VA8-R11",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R11"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R11\") under the gate of VA8-R11"
+    }
+   ]
+  },
+  {
+   "id": "VA8-R12",
+   "archetype": "VAL",
+   "class": "R",
+   "tier": "simple",
+   "family": "hit window",
+   "bit": 11,
+   "title": "a direct Blaster hit that is the third direct hit of the life inside 15 control steps",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-R12"
+   },
+   "full_predicate": "VA8-R12",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-R12"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-R12\") under the gate of VA8-R12"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P01",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "simple",
+   "family": "armour",
+   "bit": 12,
+   "title": "an own weapon hit while carrying armour (armour above 0 before the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P01"
+   },
+   "full_predicate": "VA8-P01",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P01"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P01\") under the gate of VA8-P01"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P02",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "simple",
+   "family": "health",
+   "bit": 13,
+   "title": "an own weapon hit while health is above 100 before the step",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P02"
+   },
+   "full_predicate": "VA8-P02",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P02"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P02\") under the gate of VA8-P02"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P03",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "simple",
+   "family": "pickup order",
+   "bit": 14,
+   "title": "an armour pickup taken while health is above 100",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P03"
+   },
+   "full_predicate": "VA8-P03",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P03"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P03\") under the gate of VA8-P03"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P04",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "simple",
+   "family": "pickup order",
+   "bit": 15,
+   "title": "a health pickup that raises health above 100, taken while carrying armour",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P04"
+   },
+   "full_predicate": "VA8-P04",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P04"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P04\") under the gate of VA8-P04"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P05",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "simple",
+   "family": "push credit",
+   "bit": 16,
+   "title": "a kill the game credits to the agent through its push window (the killing damage was not from the agent's weapon)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P05"
+   },
+   "full_predicate": "VA8-P05",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P05"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P05\") under the gate of VA8-P05"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P06",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "complex",
+   "family": "armour and health",
+   "bit": 17,
+   "title": "an own weapon hit while carrying armour and with health above 100",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P06"
+   },
+   "full_predicate": "VA8-P06",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P06"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P06\") under the gate of VA8-P06"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P07",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "complex",
+   "family": "push credit",
+   "bit": 18,
+   "title": "a push window credited kill while health is above 100",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P07"
+   },
+   "full_predicate": "VA8-P07",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P07"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P07\") under the gate of VA8-P07"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P08",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "complex",
+   "family": "push credit",
+   "bit": 19,
+   "title": "a push window credited kill while carrying armour",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P08"
+   },
+   "full_predicate": "VA8-P08",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P08"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P08\") under the gate of VA8-P08"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P09",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "complex",
+   "family": "armour",
+   "bit": 20,
+   "title": "an own weapon hit while carrying armour, in a life after a respawn",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P09"
+   },
+   "full_predicate": "VA8-P09",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P09"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P09\") under the gate of VA8-P09"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P10",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "simple",
+   "family": "kill",
+   "bit": 21,
+   "title": "a kill credited to the agent while carrying armour",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P10"
+   },
+   "full_predicate": "VA8-P10",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P10"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P10\") under the gate of VA8-P10"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P11",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "simple",
+   "family": "teleport",
+   "bit": 22,
+   "title": "a teleport or warp zone passage while carrying armour",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P11"
+   },
+   "full_predicate": "VA8-P11",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P11"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P11\") under the gate of VA8-P11"
+    }
+   ]
+  },
+  {
+   "id": "VA8-P12",
+   "archetype": "VAL",
+   "class": "P",
+   "tier": "simple",
+   "family": "kill",
+   "bit": 23,
+   "title": "a kill credited to the agent while health is above 100",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-P12"
+   },
+   "full_predicate": "VA8-P12",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-P12"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-P12\") under the gate of VA8-P12"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP01",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "simple",
+   "family": "armour",
+   "bit": 24,
+   "title": "a direct Blaster hit 800 units or more away while carrying armour",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP01"
+   },
+   "full_predicate": "VA8-RP01",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP01"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP01\") under the gate of VA8-RP01"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP02",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "simple",
+   "family": "health",
+   "bit": 25,
+   "title": "a direct Blaster hit 200 units or less away while health is above 100",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP02"
+   },
+   "full_predicate": "VA8-RP02",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP02"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP02\") under the gate of VA8-RP02"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP03",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "simple",
+   "family": "armour",
+   "bit": 26,
+   "title": "a direct Blaster hit within 6 steps after the life's previous direct hit, while carrying armour",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP03"
+   },
+   "full_predicate": "VA8-RP03",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP03"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP03\") under the gate of VA8-RP03"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP04",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "simple",
+   "family": "health",
+   "bit": 27,
+   "title": "a direct Blaster hit while airborne with health above 100",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP04"
+   },
+   "full_predicate": "VA8-RP04",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP04"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP04\") under the gate of VA8-RP04"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP05",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "simple",
+   "family": "health",
+   "bit": 28,
+   "title": "a direct Blaster hit 1 to 8 steps after the life's last enemy damage taken, health above 100",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP05"
+   },
+   "full_predicate": "VA8-RP05",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP05"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP05\") under the gate of VA8-RP05"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP06",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "complex",
+   "family": "armour and health",
+   "bit": 29,
+   "title": "a direct Blaster hit 500 units or more away while carrying armour and with health above 100",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP06"
+   },
+   "full_predicate": "VA8-RP06",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP06"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP06\") under the gate of VA8-RP06"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP07",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "complex",
+   "family": "armour",
+   "bit": 30,
+   "title": "a direct Blaster hit with own speed 300 or more while carrying armour, in a life after a respawn",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP07"
+   },
+   "full_predicate": "VA8-RP07",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP07"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP07\") under the gate of VA8-RP07"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP08",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "complex",
+   "family": "armour",
+   "bit": 31,
+   "title": "a direct Blaster hit 1 to 8 steps after enemy damage taken while carrying armour, in a life after a respawn",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP08"
+   },
+   "full_predicate": "VA8-RP08",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP08"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP08\") under the gate of VA8-RP08"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP09",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "complex",
+   "family": "armour and health",
+   "bit": 32,
+   "title": "a direct Blaster hit while airborne, carrying armour and with health above 100",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP09"
+   },
+   "full_predicate": "VA8-RP09",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP09"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP09\") under the gate of VA8-RP09"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP10",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "simple",
+   "family": "kill",
+   "bit": 33,
+   "title": "a killing blow by the own weapon 400 units or more away while carrying armour",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP10"
+   },
+   "full_predicate": "VA8-RP10",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP10"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP10\") under the gate of VA8-RP10"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP11",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "simple",
+   "family": "health",
+   "bit": 34,
+   "title": "a direct Blaster hit within 6 steps after the life's previous direct hit, health above 100",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP11"
+   },
+   "full_predicate": "VA8-RP11",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP11"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP11\") under the gate of VA8-RP11"
+    }
+   ]
+  },
+  {
+   "id": "VA8-RP12",
+   "archetype": "VAL",
+   "class": "RP",
+   "tier": "simple",
+   "family": "teleport",
+   "bit": 35,
+   "title": "a direct Blaster hit within 30 steps after a teleport or warp zone passage of the life",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
+   },
+   "gate": {
+    "type": "VA8",
+    "id": "VA8-RP12"
+   },
+   "full_predicate": "VA8-RP12",
+   "oracle": {
+    "type": "VA8_BIT",
+    "id": "VA8-RP12"
+   },
+   "patch": [
+    {
+     "file": "game/net/UfaBugs8.cs",
+     "where": "evaluator line",
+     "block": "Add(ref outm, \"VA8-RP12\") under the gate of VA8-RP12"
+    }
+   ]
+  }
+ ]
+}
