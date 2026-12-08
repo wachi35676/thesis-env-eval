@@ -523,50 +523,6 @@
    ]
   },
   {
-   "id": "XN8-R12",
-   "class": "R",
-   "tier": "complex",
-   "archetype": "KIL",
-   "custom_archetype": "XN8",
-   "title": "kill of a moving victim at 500 units or more",
-   "label_rule": "one event with 2 reflex condition(s)",
-   "chain": [
-    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
-   ],
-   "reflex": [
-    "target motion: the victim moved 30 units or more horizontally in the step before its death",
-    "distance bound: victim at 500 units or more at the kill step"
-   ],
-   "catalogue": {
-    "game": "arcade - arena (Xonotic)",
-    "bug_id": 9,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997",
-    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
-   },
-   "gate": {
-    "type": "XN8",
-    "id": "XN8-R12",
-    "predicate_qc": "ufa8_K && ufa8_vmove >= 30 && ufa8_vdist >= 500"
-   },
-   "oracle": {
-    "type": "XN8_BIT",
-    "id": "XN8-R12",
-    "bit": 11
-   },
-   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
-   "patch": [
-    {
-     "file": "qcsrc/server/world.qc",
-     "anchor": "\tIL_ENDFRAME();",
-     "where": "after",
-     "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R12\") && ufa8_K && ufa8_vmove >= 30 && ufa8_vdist >= 500)\n\t\tufa8_code = ufa8_code | 2048;"
-    }
-   ]
-  },
-  {
    "id": "XN8-R13",
    "class": "R",
    "tier": "complex",
@@ -597,7 +553,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-R13",
-    "bit": 12
+    "bit": 11
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -606,7 +562,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R13\") && ufa8_H && ufa8_hs >= 250 && ufa8_hdmin >= 400)\n\t\tufa8_code = ufa8_code | 4096;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R13\") && ufa8_H && ufa8_hs >= 250 && ufa8_hdmin >= 400)\n\t\tufa8_code = ufa8_code | 2048;"
     }
    ]
   },
@@ -639,7 +595,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-P01",
-    "bit": 13
+    "bit": 12
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -648,7 +604,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P01\") && ufa8_K && ufa8_inP)\n\t\tufa8_code = ufa8_code | 8192;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P01\") && ufa8_K && ufa8_inP)\n\t\tufa8_code = ufa8_code | 4096;"
     }
    ]
   },
@@ -682,7 +638,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-P03",
-    "bit": 14
+    "bit": 13
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -691,7 +647,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P03\") && ufa8_K && ufa8_lifekills >= 3)\n\t\tufa8_code = ufa8_code | 16384;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P03\") && ufa8_K && ufa8_lifekills >= 3)\n\t\tufa8_code = ufa8_code | 8192;"
     }
    ]
   },
@@ -724,7 +680,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-P04",
-    "bit": 15
+    "bit": 14
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -733,7 +689,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P04\") && ufa8_fire && ufa8_inP && ufa8_res0 > 0 && ufa8_res <= 0)\n\t\tufa8_code = ufa8_code | 32768;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P04\") && ufa8_fire && ufa8_inP && ufa8_res0 > 0 && ufa8_res <= 0)\n\t\tufa8_code = ufa8_code | 16384;"
     }
    ]
   },
@@ -748,7 +704,7 @@
    "chain": [
     "a weapon pickup: Item_GiveTo adds the weapons the player does not hold (qcsrc/server/items/items.qc:552-556); weapons reset to the start weapons at every respawn (qcsrc/server/client.qc:608), so a picked weapon is of this life",
     "a death of the agent (deadflag set, qcsrc/server/damage.qc; the life's kill count is reset at damage.qc:480)",
-    "a respawn: only from a dead state, after a button press (qcsrc/server/client.qc:2176-2198, respawn at 2198)"
+    "a respawn: only from the dead state (qcsrc/server/client.qc:2170-2198, respawn at 2198), ended by a button press or by a forced respawn (client.qc:1421-1422)"
    ],
    "reflex": [],
    "catalogue": {
@@ -767,7 +723,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-P05",
-    "bit": 16
+    "bit": 15
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -776,7 +732,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P05\") && ufa8_respawn && ufa8_prevheld)\n\t\tufa8_code = ufa8_code | 65536;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P05\") && ufa8_respawn && ufa8_prevheld)\n\t\tufa8_code = ufa8_code | 32768;"
     }
    ]
   },
@@ -809,7 +765,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-P11",
-    "bit": 17
+    "bit": 16
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -818,7 +774,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P11\") && ufa8_H && ufa8_inP)\n\t\tufa8_code = ufa8_code | 131072;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P11\") && ufa8_H && ufa8_inP)\n\t\tufa8_code = ufa8_code | 65536;"
     }
    ]
   },
@@ -865,7 +821,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-RP02",
-    "bit": 18
+    "bit": 17
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -874,63 +830,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP02\") && ufa8_K && ufa8_inP && ufa8_vdist >= 500)\n\t\tufa8_code = ufa8_code | 262144;"
-    }
-   ]
-  },
-  {
-   "id": "XN8-RP03",
-   "class": "RP",
-   "tier": "simple",
-   "archetype": "KIL",
-   "custom_archetype": "XN8",
-   "title": "hit burst while holding a picked weapon",
-   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
-   "chain": [
-    "a weapon pickup: Item_GiveTo adds the weapons the player does not hold (qcsrc/server/items/items.qc:552-556); weapons reset to the start weapons at every respawn (qcsrc/server/client.qc:608), so a picked weapon is of this life",
-    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
-   ],
-   "reflex": [
-    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before"
-   ],
-   "catalogue": {
-    "game": "arcade - arena (Xonotic)",
-    "bug_id": 9,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997",
-    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
-   },
-   "gate": {
-    "type": "chain",
-    "id": "XN8-RP03",
-    "predicate_qc": "ufa8_H && ufa8_inP && ufa8_burst",
-    "links": [
-     {
-      "type": "XN8_PART",
-      "id": "XN8-RP03",
-      "part": "prefix"
-     },
-     {
-      "type": "XN8_PART",
-      "id": "XN8-RP03",
-      "part": "link"
-     }
-    ]
-   },
-   "oracle": {
-    "type": "XN8_BIT",
-    "id": "XN8-RP03",
-    "bit": 19
-   },
-   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
-   "patch": [
-    {
-     "file": "qcsrc/server/world.qc",
-     "anchor": "\tIL_ENDFRAME();",
-     "where": "after",
-     "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP03\") && ufa8_H && ufa8_inP && ufa8_burst)\n\t\tufa8_code = ufa8_code | 524288;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP02\") && ufa8_K && ufa8_inP && ufa8_vdist >= 500)\n\t\tufa8_code = ufa8_code | 131072;"
     }
    ]
   },
@@ -977,7 +877,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-RP04",
-    "bit": 20
+    "bit": 18
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -986,63 +886,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP04\") && ufa8_H && ufa8_inP && ufa8_vz >= 30)\n\t\tufa8_code = ufa8_code | 1048576;"
-    }
-   ]
-  },
-  {
-   "id": "XN8-RP05",
-   "class": "RP",
-   "tier": "simple",
-   "archetype": "KIL",
-   "custom_archetype": "XN8",
-   "title": "kill credit within 0.9 s of taking damage while holding a picked weapon",
-   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
-   "chain": [
-    "a weapon pickup: Item_GiveTo adds the weapons the player does not hold (qcsrc/server/items/items.qc:552-556); weapons reset to the start weapons at every respawn (qcsrc/server/client.qc:608), so a picked weapon is of this life",
-    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
-   ],
-   "reflex": [
-    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
-   ],
-   "catalogue": {
-    "game": "arcade - arena (Xonotic)",
-    "bug_id": 9,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997",
-    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
-   },
-   "gate": {
-    "type": "chain",
-    "id": "XN8-RP05",
-    "predicate_qc": "ufa8_K && ufa8_inP && ufa8_react",
-    "links": [
-     {
-      "type": "XN8_PART",
-      "id": "XN8-RP05",
-      "part": "prefix"
-     },
-     {
-      "type": "XN8_PART",
-      "id": "XN8-RP05",
-      "part": "link"
-     }
-    ]
-   },
-   "oracle": {
-    "type": "XN8_BIT",
-    "id": "XN8-RP05",
-    "bit": 21
-   },
-   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
-   "patch": [
-    {
-     "file": "qcsrc/server/world.qc",
-     "anchor": "\tIL_ENDFRAME();",
-     "where": "after",
-     "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP05\") && ufa8_K && ufa8_inP && ufa8_react)\n\t\tufa8_code = ufa8_code | 2097152;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP04\") && ufa8_H && ufa8_inP && ufa8_vz >= 30)\n\t\tufa8_code = ufa8_code | 262144;"
     }
    ]
   },
@@ -1089,7 +933,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-RP06",
-    "bit": 22
+    "bit": 19
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -1098,7 +942,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP06\") && ufa8_K && ufa8_inP && ufa8_hs >= 250)\n\t\tufa8_code = ufa8_code | 4194304;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP06\") && ufa8_K && ufa8_inP && ufa8_hs >= 250)\n\t\tufa8_code = ufa8_code | 524288;"
     }
    ]
   },
@@ -1146,7 +990,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-RP07",
-    "bit": 23
+    "bit": 20
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -1155,7 +999,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP07\") && ufa8_K && ufa8_lifekills >= 3 && ufa8_vdist >= 500)\n\t\tufa8_code = ufa8_code | 8388608;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP07\") && ufa8_K && ufa8_lifekills >= 3 && ufa8_vdist >= 500)\n\t\tufa8_code = ufa8_code | 1048576;"
     }
    ]
   },
@@ -1203,7 +1047,7 @@
    "oracle": {
     "type": "XN8_BIT",
     "id": "XN8-RP10",
-    "bit": 24
+    "bit": 21
    },
    "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
    "patch": [
@@ -1212,7 +1056,7 @@
      "anchor": "\tIL_ENDFRAME();",
      "where": "after",
      "comment": "//",
-     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP10\") && ufa8_K && ufa8_lifekills >= 3 && ufa8_hs >= 250)\n\t\tufa8_code2 = ufa8_code2 | 1;"
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP10\") && ufa8_K && ufa8_lifekills >= 3 && ufa8_hs >= 250)\n\t\tufa8_code = ufa8_code | 2097152;"
     }
    ]
   }

@@ -30,7 +30,6 @@ SPEC: list[tuple[str, str, str, Any]] = [
     ("XN8-R09", "R", "C", lambda f: f["K"] and f["hs"] >= RUN_HS2 and f["react"]),
     ("XN8-R10", "R", "C", lambda f: f["K"] and f["hs"] >= RUN_HS2 and f["vmove"] >= TARGET_MOVE),
     ("XN8-R11", "R", "C", lambda f: f["H"] and f["burst"] and f["hs"] >= RUN_HS2),
-    ("XN8-R12", "R", "C", lambda f: f["K"] and f["vmove"] >= TARGET_MOVE and f["vdist"] >= MID_RANGE),
     ("XN8-R13", "R", "C", lambda f: f["H"] and f["hs"] >= RUN_HS2 and f["hdmin"] >= HIT_RANGE),
     ("XN8-P01", "P", "S", lambda f: f["K"] and f["inP"]),
     ("XN8-P03", "P", "C", lambda f: f["K"] and f["lifekills"] >= 3),
@@ -38,9 +37,7 @@ SPEC: list[tuple[str, str, str, Any]] = [
     ("XN8-P05", "P", "C", lambda f: f["respawn"] and f["prevheld"]),
     ("XN8-P11", "P", "S", lambda f: f["H"] and f["inP"]),
     ("XN8-RP02", "RP", "S", lambda f: f["K"] and f["inP"] and f["vdist"] >= MID_RANGE),
-    ("XN8-RP03", "RP", "S", lambda f: f["H"] and f["inP"] and f["burst"]),
     ("XN8-RP04", "RP", "S", lambda f: f["H"] and f["inP"] and f["vz"] >= AIR_VZ),
-    ("XN8-RP05", "RP", "S", lambda f: f["K"] and f["inP"] and f["react"]),
     ("XN8-RP06", "RP", "S", lambda f: f["K"] and f["inP"] and f["hs"] >= RUN_HS2),
     ("XN8-RP07", "RP", "C", lambda f: f["K"] and f["lifekills"] >= 3 and f["vdist"] >= MID_RANGE),
     ("XN8-RP10", "RP", "C", lambda f: f["K"] and f["lifekills"] >= 3 and f["hs"] >= RUN_HS2),
@@ -229,9 +226,7 @@ def gate_steps(observations: Sequence[Mapping[str, Any]]) -> dict:
 # R link is the last event with its reflex terms and without the prefix terms. Analysis only; the patch evaluates the whole gate.
 PARTS: dict = {
     "XN8-RP02": (lambda f: f["K"] and f["inP"], lambda f: f["K"] and f["vdist"] >= MID_RANGE),
-    "XN8-RP03": (lambda f: f["H"] and f["inP"], lambda f: f["H"] and f["burst"]),
     "XN8-RP04": (lambda f: f["H"] and f["inP"], lambda f: f["H"] and f["vz"] >= AIR_VZ),
-    "XN8-RP05": (lambda f: f["K"] and f["inP"], lambda f: f["K"] and f["react"]),
     "XN8-RP06": (lambda f: f["K"] and f["inP"], lambda f: f["K"] and f["hs"] >= RUN_HS2),
     "XN8-RP07": (lambda f: f["K"] and f["lifekills"] >= 3, lambda f: f["K"] and f["vdist"] >= MID_RANGE),
     "XN8-RP10": (lambda f: f["K"] and f["lifekills"] >= 3, lambda f: f["K"] and f["hs"] >= RUN_HS2),
