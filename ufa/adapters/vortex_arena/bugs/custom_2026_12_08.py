@@ -206,6 +206,14 @@ class Eval:
         if wkill_400 and arm: out.add("VA8-RP10")
         if win_hit and over: out.add("VA8-RP11")
         if win_tele: out.add("VA8-RP12")
+        # ---------------- prefix states of the RP chains (spec form only, not in the evaluator): the state at the END of
+        # this step, which is the "before the step" state the full gate of the NEXT step reads; tele marks the teleport step.
+        if alive and armor > 0.0: out.add("S:arm")
+        if alive and hp > 100.0: out.add("S:over")
+        if alive and armor > 0.0 and hp > 100.0: out.add("S:arm_over")
+        if alive and armor > 0.0 and self.lives >= 1: out.add("S:arm_life2")
+        if alive and hp > 100.0 and self.lives >= 1: out.add("S:over_life2")
+        if tele: out.add("S:tele")
         # ---------------- state update (after the gates, so "previous" means an earlier step)
         if dh:
             self.last_dh = t
@@ -232,6 +240,11 @@ def gate_steps(observations: Iterable[dict]) -> list[set]:
     for o in it:
         res.append(ev.step(o))
     return res
+
+
+def gate_steps_ids(observations) -> list:
+    """gate_steps without the prefix state entries (the evaluator's own output)."""
+    return [{c for c in x if not c.startswith("S:")} for x in gate_steps(observations)]
 
 
 def decode_bits(map_value: str) -> set:
@@ -263,8 +276,8 @@ def _cached(s):
 
 
 def gate_va8(s, P, cfg: dict) -> list:
-    """cfg {"id": <cause id>}: the steps whose gate passed."""
-    cid = cfg["id"]
+    """cfg {"id": <cause id>} or {"state": <prefix state>}: the steps whose gate (or prefix state) passed."""
+    cid = cfg.get("id") or "S:" + cfg["state"]
     g = _cached(s)
     return [t for t in range(len(g)) if cid in g[t]]
 

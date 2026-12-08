@@ -92,7 +92,7 @@
  "causes": [
   {
    "id": "VA8-R01",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "simple",
    "family": "distance",
@@ -118,14 +118,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R01\") under the gate of VA8-R01"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (dh_far) Add(ref outm, \"VA8-R01\");"
     }
    ]
   },
   {
    "id": "VA8-R02",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "simple",
    "family": "distance",
@@ -151,14 +152,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R02\") under the gate of VA8-R02"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (dh_close) Add(ref outm, \"VA8-R02\");"
     }
    ]
   },
   {
    "id": "VA8-R03",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "simple",
    "family": "hit window",
@@ -184,14 +186,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R03\") under the gate of VA8-R03"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (win_hit) Add(ref outm, \"VA8-R03\");"
     }
    ]
   },
   {
    "id": "VA8-R04",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "complex",
    "family": "distance and motion",
@@ -217,14 +220,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R04\") under the gate of VA8-R04"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (dh_mid && fast) Add(ref outm, \"VA8-R04\");"
     }
    ]
   },
   {
    "id": "VA8-R05",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "complex",
    "family": "distance and motion",
@@ -250,14 +254,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R05\") under the gate of VA8-R05"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (dh_mid && air) Add(ref outm, \"VA8-R05\");"
     }
    ]
   },
   {
    "id": "VA8-R06",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "simple",
    "family": "reaction",
@@ -283,14 +288,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R06\") under the gate of VA8-R06"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (win_dmg) Add(ref outm, \"VA8-R06\");"
     }
    ]
   },
   {
    "id": "VA8-R07",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "complex",
    "family": "motion",
@@ -316,14 +322,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R07\") under the gate of VA8-R07"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (dh && air && fast) Add(ref outm, \"VA8-R07\");"
     }
    ]
   },
   {
    "id": "VA8-R08",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "complex",
    "family": "reaction",
@@ -349,14 +356,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R08\") under the gate of VA8-R08"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (win_dmg && dh_mid) Add(ref outm, \"VA8-R08\");"
     }
    ]
   },
   {
    "id": "VA8-R09",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "complex",
    "family": "hit window",
@@ -382,14 +390,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R09\") under the gate of VA8-R09"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (win_hit && fast) Add(ref outm, \"VA8-R09\");"
     }
    ]
   },
   {
    "id": "VA8-R10",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "simple",
    "family": "reaction",
@@ -415,14 +424,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R10\") under the gate of VA8-R10"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (win_spawn) Add(ref outm, \"VA8-R10\");"
     }
    ]
   },
   {
    "id": "VA8-R11",
-   "archetype": "VAL",
+   "archetype": "KIL",
    "class": "R",
    "tier": "simple",
    "family": "kill",
@@ -448,14 +458,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R11\") under the gate of VA8-R11"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (wkill_400) Add(ref outm, \"VA8-R11\");"
     }
    ]
   },
   {
    "id": "VA8-R12",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "R",
    "tier": "simple",
    "family": "hit window",
@@ -481,14 +492,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-R12\") under the gate of VA8-R12"
+     "anchor": "        // R",
+     "where": "after",
+     "block": "        if (win3) Add(ref outm, \"VA8-R12\");"
     }
    ]
   },
   {
    "id": "VA8-P01",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "P",
    "tier": "simple",
    "family": "armour",
@@ -514,14 +526,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P01\") under the gate of VA8-P01"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (whit && arm) Add(ref outm, \"VA8-P01\");"
     }
    ]
   },
   {
    "id": "VA8-P02",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "P",
    "tier": "simple",
    "family": "health",
@@ -547,14 +560,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P02\") under the gate of VA8-P02"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (whit && over) Add(ref outm, \"VA8-P02\");"
     }
    ]
   },
   {
    "id": "VA8-P03",
-   "archetype": "VAL",
+   "archetype": "PKR",
    "class": "P",
    "tier": "simple",
    "family": "pickup order",
@@ -580,14 +594,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P03\") under the gate of VA8-P03"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (armor_up && over) Add(ref outm, \"VA8-P03\");"
     }
    ]
   },
   {
    "id": "VA8-P04",
-   "archetype": "VAL",
+   "archetype": "PKR",
    "class": "P",
    "tier": "simple",
    "family": "pickup order",
@@ -613,14 +628,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P04\") under the gate of VA8-P04"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (over_up && arm) Add(ref outm, \"VA8-P04\");"
     }
    ]
   },
   {
    "id": "VA8-P05",
-   "archetype": "VAL",
+   "archetype": "KIL",
    "class": "P",
    "tier": "simple",
    "family": "push credit",
@@ -646,14 +662,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P05\") under the gate of VA8-P05"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (ekill) Add(ref outm, \"VA8-P05\");"
     }
    ]
   },
   {
    "id": "VA8-P06",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "P",
    "tier": "complex",
    "family": "armour and health",
@@ -679,14 +696,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P06\") under the gate of VA8-P06"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (whit && arm && over) Add(ref outm, \"VA8-P06\");"
     }
    ]
   },
   {
    "id": "VA8-P07",
-   "archetype": "VAL",
+   "archetype": "KIL",
    "class": "P",
    "tier": "complex",
    "family": "push credit",
@@ -712,14 +730,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P07\") under the gate of VA8-P07"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (ekill && over) Add(ref outm, \"VA8-P07\");"
     }
    ]
   },
   {
    "id": "VA8-P08",
-   "archetype": "VAL",
+   "archetype": "KIL",
    "class": "P",
    "tier": "complex",
    "family": "push credit",
@@ -745,14 +764,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P08\") under the gate of VA8-P08"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (ekill && arm) Add(ref outm, \"VA8-P08\");"
     }
    ]
   },
   {
    "id": "VA8-P09",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "P",
    "tier": "complex",
    "family": "armour",
@@ -778,14 +798,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P09\") under the gate of VA8-P09"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (whit && arm && life2) Add(ref outm, \"VA8-P09\");"
     }
    ]
   },
   {
    "id": "VA8-P10",
-   "archetype": "VAL",
+   "archetype": "KIL",
    "class": "P",
    "tier": "simple",
    "family": "kill",
@@ -811,14 +832,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P10\") under the gate of VA8-P10"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (kill_any && arm) Add(ref outm, \"VA8-P10\");"
     }
    ]
   },
   {
    "id": "VA8-P11",
-   "archetype": "VAL",
+   "archetype": "TEL",
    "class": "P",
    "tier": "simple",
    "family": "teleport",
@@ -844,14 +866,16 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P11\") under the gate of VA8-P11"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (tele && arm) Add(ref outm, \"VA8-P11\");"
     }
-   ]
+   ],
+   "custom_archetype": true
   },
   {
    "id": "VA8-P12",
-   "archetype": "VAL",
+   "archetype": "KIL",
    "class": "P",
    "tier": "simple",
    "family": "kill",
@@ -877,14 +901,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-P12\") under the gate of VA8-P12"
+     "anchor": "        // P",
+     "where": "after",
+     "block": "        if (kill_any && over) Add(ref outm, \"VA8-P12\");"
     }
    ]
   },
   {
    "id": "VA8-RP01",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "simple",
    "family": "armour",
@@ -899,10 +924,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP01"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "arm"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP01"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP01",
+   "prefix": [
+    "arm"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP01"
@@ -910,14 +949,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP01\") under the gate of VA8-RP01"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (dh_far && arm) Add(ref outm, \"VA8-RP01\");"
     }
    ]
   },
   {
    "id": "VA8-RP02",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "simple",
    "family": "health",
@@ -932,10 +972,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP02"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "over"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP02"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP02",
+   "prefix": [
+    "over"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP02"
@@ -943,14 +997,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP02\") under the gate of VA8-RP02"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (dh_close && over) Add(ref outm, \"VA8-RP02\");"
     }
    ]
   },
   {
    "id": "VA8-RP03",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "simple",
    "family": "armour",
@@ -965,10 +1020,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP03"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "arm"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP03"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP03",
+   "prefix": [
+    "arm"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP03"
@@ -976,14 +1045,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP03\") under the gate of VA8-RP03"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (win_hit && arm) Add(ref outm, \"VA8-RP03\");"
     }
    ]
   },
   {
    "id": "VA8-RP04",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "simple",
    "family": "health",
@@ -998,10 +1068,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP04"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "over"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP04"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP04",
+   "prefix": [
+    "over"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP04"
@@ -1009,14 +1093,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP04\") under the gate of VA8-RP04"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (dh && air && over) Add(ref outm, \"VA8-RP04\");"
     }
    ]
   },
   {
    "id": "VA8-RP05",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "simple",
    "family": "health",
@@ -1031,10 +1116,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP05"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "over"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP05"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP05",
+   "prefix": [
+    "over"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP05"
@@ -1042,14 +1141,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP05\") under the gate of VA8-RP05"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (win_dmg && over) Add(ref outm, \"VA8-RP05\");"
     }
    ]
   },
   {
    "id": "VA8-RP06",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "complex",
    "family": "armour and health",
@@ -1064,10 +1164,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP06"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "arm_over"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP06"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP06",
+   "prefix": [
+    "arm_over"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP06"
@@ -1075,14 +1189,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP06\") under the gate of VA8-RP06"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (dh_mid && arm && over) Add(ref outm, \"VA8-RP06\");"
     }
    ]
   },
   {
    "id": "VA8-RP07",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "complex",
    "family": "armour",
@@ -1097,10 +1212,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP07"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "arm_life2"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP07"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP07",
+   "prefix": [
+    "arm_life2"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP07"
@@ -1108,14 +1237,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP07\") under the gate of VA8-RP07"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (dh && fast && arm && life2) Add(ref outm, \"VA8-RP07\");"
     }
    ]
   },
   {
    "id": "VA8-RP08",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "complex",
    "family": "armour",
@@ -1130,10 +1260,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP08"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "arm_life2"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP08"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP08",
+   "prefix": [
+    "arm_life2"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP08"
@@ -1141,14 +1285,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP08\") under the gate of VA8-RP08"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (win_dmg && arm && life2) Add(ref outm, \"VA8-RP08\");"
     }
    ]
   },
   {
    "id": "VA8-RP09",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "complex",
    "family": "armour and health",
@@ -1163,10 +1308,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP09"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "arm_over"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP09"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP09",
+   "prefix": [
+    "arm_over"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP09"
@@ -1174,14 +1333,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP09\") under the gate of VA8-RP09"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (dh && air && arm && over) Add(ref outm, \"VA8-RP09\");"
     }
    ]
   },
   {
    "id": "VA8-RP10",
-   "archetype": "VAL",
+   "archetype": "KIL",
    "class": "RP",
    "tier": "simple",
    "family": "kill",
@@ -1196,10 +1356,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP10"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "arm"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP10"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP10",
+   "prefix": [
+    "arm"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP10"
@@ -1207,14 +1381,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP10\") under the gate of VA8-RP10"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (wkill_400 && arm) Add(ref outm, \"VA8-RP10\");"
     }
    ]
   },
   {
    "id": "VA8-RP11",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "simple",
    "family": "health",
@@ -1229,10 +1404,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP11"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "over"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP11"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP11",
+   "prefix": [
+    "over"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP11"
@@ -1240,14 +1429,15 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP11\") under the gate of VA8-RP11"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (win_hit && over) Add(ref outm, \"VA8-RP11\");"
     }
    ]
   },
   {
    "id": "VA8-RP12",
-   "archetype": "VAL",
+   "archetype": "DMG",
    "class": "RP",
    "tier": "simple",
    "family": "teleport",
@@ -1262,10 +1452,24 @@
     "description": "a wrong value is written to a game variable when the trigger condition holds (here the published map name)"
    },
    "gate": {
-    "type": "VA8",
-    "id": "VA8-RP12"
+    "type": "chain",
+    "links": [
+     {
+      "type": "VA8",
+      "state": "tele"
+     },
+     {
+      "type": "VA8",
+      "id": "VA8-RP12"
+     }
+    ],
+    "same_life": false,
+    "strict": false
    },
    "full_predicate": "VA8-RP12",
+   "prefix": [
+    "tele"
+   ],
    "oracle": {
     "type": "VA8_BIT",
     "id": "VA8-RP12"
@@ -1273,10 +1477,27 @@
    "patch": [
     {
      "file": "game/net/UfaBugs8.cs",
-     "where": "evaluator line",
-     "block": "Add(ref outm, \"VA8-RP12\") under the gate of VA8-RP12"
+     "anchor": "        // RP",
+     "where": "after",
+     "block": "        if (win_tele) Add(ref outm, \"VA8-RP12\");"
     }
    ]
   }
- ]
+ ],
+ "builds": {
+  "patched": {
+   "sha256": "5cb54678f62ebc861cb204d90d6c371d1ff54c0d76b41907051e96dbd3fca0ea",
+   "tree": "D:/fps-slr/bugs-2026-12/vortex_arena/build/game-va8",
+   "how": "core_reflex/run.py _tree_sha of the folder (sorted relative paths and contents)",
+   "host_dll": "data_VortexArena_windows_x86_64/VortexArena.dll",
+   "host_dll_sha256": "f8452a4cccfc2b8343db50c41f9efb70cb08f9f8e939b5b75e6e3cbde5840714",
+   "game_libraries_equal_clean_pin": true
+  },
+  "hook_only": {
+   "sha256": "4925bbffce8196f03a1a7c2fb103ab782c53c3950c148e4c467b484c208856ba",
+   "tree": "D:/fps-slr/bugs-2026-12/vortex_arena/build/game-hook",
+   "how": "the same tree hash; its exe and six assemblies equal the CORE clean pin"
+  }
+ },
+ "note": "frozen 2026-12-09 as bugs-vortex_arena-freeze1: 36 armed (R 12, P 12, RP 12) under the precedent reading, FLAGGED precedent only (D18): strict reading R 24, P 3 (VA8-P05, P07, P08, the push window credit), RP 0, A 9. builds.patched.sha256 is the tree hash of build/game-va8 as core_reflex/run.py takes it, measured before the first patched run (2026-12-08 20:31) and after the last (2026-12-09 03:18), equal; only VortexArena.dll differs from the clean pin (f8452a4c...). Gate VA8 and oracle VA8_BIT in custom_2026_12_08.py; RP gates are written as chains (prefix state, full gate) with the same passes as the full gate (checked on every armed stream)."
 }
