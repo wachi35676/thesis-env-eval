@@ -30,11 +30,11 @@
   "steps_source": "the frozen CORE step count of this game, 1000",
   "builds": {
    "hook_only": {
-    "game_dir": "/mnt/d/fps-slr/bugs-2026-12/dungeon_of_quake/b1208/hook_only/game",
+    "game_dir": "/root/ufa-R00105/b1208/hook_only/game",
     "wine_prefix": "/root/ufa-R00105/bugs1203/wp"
    },
    "patched": {
-    "game_dir": "/mnt/d/fps-slr/bugs-2026-12/dungeon_of_quake/b1208/patched/game",
+    "game_dir": "/root/ufa-R00105/b1208/patched/game",
     "wine_prefix": "/root/ufa-R00105/bugs1203/wp"
    }
   }
@@ -42,6 +42,23 @@
  "copies": {
   "hook_only": "D:/fps-slr/bugs-2026-12/dungeon_of_quake/trees/hook_only",
   "patched": "D:/fps-slr/bugs-2026-12/dungeon_of_quake/trees/patched8"
+ },
+ "builds": {
+  "patched": {
+   "sha256": "e9a51a07f70cdf27f48ee4ffd658b016c6e00df4347009959b6c15a7c9eb9c44",
+   "file": "/root/ufa-R00105/b1208/patched/game/UFAHK.dll",
+   "game_dir": "/root/ufa-R00105/b1208/patched/game",
+   "dq_ufa_exe_sha256": "5155fb8a8cc9d4224dfcdf01f6a0b44b23680eae8031f5c6280ccfcb9f6c4bfe",
+   "source_sha256": "ffed75282fa32f1400c08057f725c80d65c0df510077e7d6821ea7ce4ccfc4eb",
+   "source": "D:/fps-slr/bugs-2026-12/dungeon_of_quake/trees/patched8/ufahk.c",
+   "measured": "before the first run 2026-12-08 07:51, after the last run 2026-12-08 12:24"
+  },
+  "hook_only": {
+   "sha256": "39ec1a44120799b460cb513971b6ea4c9f9d7f369efc6880dd7782895fb56078",
+   "file": "/root/ufa-R00105/b1208/hook_only/game/UFAHK.dll",
+   "game_dir": "/root/ufa-R00105/b1208/hook_only/game",
+   "note": "the pinned CORE hook DLL, byte for byte"
+  }
  },
  "armed": [
   "DQ8-R01",
