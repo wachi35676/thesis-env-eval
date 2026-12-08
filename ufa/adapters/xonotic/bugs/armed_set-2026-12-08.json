@@ -3,7 +3,7 @@
  "slug": "xonotic",
  "set": "XN8",
  "written": "2026-12-08",
- "status": "design, not frozen",
+ "status": "frozen 2026-12-08 as bugs-xonotic-freeze1 (set XN8)",
  "tracker": "ufa/adapters/xonotic/bugs/custom_2026_12_08.py (Tracker, SPEC, decode)",
  "plugins": [
   "ufa.adapters.xonotic.bugs.custom_2026_12_08"
@@ -1115,5 +1115,88 @@
     }
    ]
   }
- ]
+ ],
+ "armed": [
+  "XN8-R08",
+  "XN8-R09",
+  "XN8-R10",
+  "XN8-R11",
+  "XN8-R13",
+  "XN8-P01",
+  "XN8-P03",
+  "XN8-P04",
+  "XN8-P05",
+  "XN8-P11",
+  "XN8-RP02",
+  "XN8-RP04",
+  "XN8-RP06",
+  "XN8-RP07",
+  "XN8-RP10"
+ ],
+ "spares": [
+  "XN8-R01",
+  "XN8-R02",
+  "XN8-R03",
+  "XN8-R04",
+  "XN8-R05",
+  "XN8-R06",
+  "XN8-R07"
+ ],
+ "not_counted": {},
+ "counts": {
+  "R": 5,
+  "P": 5,
+  "RP": 5
+ },
+ "counts_complex": {
+  "R": 5,
+  "P": 2,
+  "RP": 2
+ },
+ "builds": {
+  "patched": {
+   "progs_dir": "/mnt/d/fps-slr/bugs-2026-12/xonotic/build8/patched",
+   "sha256": "2b05cfbf6d4a2f7c3409ef928093498ebb5b9e8c5dba79003da3fe7d1b08bf3e",
+   "sha256_is": "folder tree sha256 (one file, progs.dat), as core_reflex.run.hash_patched_build computes it",
+   "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+   "strip_hash_pass": true,
+   "measured": [
+    {
+     "at": "2026-12-08 09:44:24",
+     "when": "build record (make8), before the first run of the patched build",
+     "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+     "tree_sha256": "2b05cfbf6d4a2f7c3409ef928093498ebb5b9e8c5dba79003da3fe7d1b08bf3e"
+    },
+    {
+     "at": "2026-12-08 12:16",
+     "when": "after D8, F8 and the L8 twin, before L8 armed",
+     "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+     "tree_sha256": "2b05cfbf6d4a2f7c3409ef928093498ebb5b9e8c5dba79003da3fe7d1b08bf3e"
+    },
+    {
+     "at": "2026-12-08 12:34:31",
+     "when": "after the last L8 armed run",
+     "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+     "tree_sha256": "2b05cfbf6d4a2f7c3409ef928093498ebb5b9e8c5dba79003da3fe7d1b08bf3e"
+    },
+    {
+     "at": "2026-12-08 12:34:41",
+     "when": "at the freeze",
+     "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+     "tree_sha256": "2b05cfbf6d4a2f7c3409ef928093498ebb5b9e8c5dba79003da3fe7d1b08bf3e"
+    }
+   ],
+   "cause_blocks": 22,
+   "note": "holds all 22 cause blocks; a block acts only when its id is in ufa_bugs"
+  },
+  "clean": {
+   "what": "the shipped Xonotic 0.8.6 progs (no progs_dir); core_reflex games.py pins the clean hooked binary",
+   "hook_only_copy": "D:/fps-slr/bugs-2026-12/xonotic/copies/hook"
+  }
+ },
+ "run_py": {
+  "build_key": "progs_dir",
+  "patched_build": "/mnt/d/fps-slr/bugs-2026-12/xonotic/build8/patched",
+  "bugs_key": "ufa_bugs"
+ }
 }
