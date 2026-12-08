@@ -1888,5 +1888,12 @@
    "class": "A",
    "why": "class A (ambient), not counted; never reached on DEV"
   }
- ]
+ ],
+ "builds": {
+  "patched": {
+   "path": "D:/fps-slr/bugs-2026-12/xo_beta/more/build/patched",
+   "sha256": "8e8a48d84469ac8755d9db41c6b06eb3d6e0303647df20b62fd449e6bf1135f1",
+   "how": "tree sha256 as core_reflex/run.py _tree_sha computes it (node_modules junction followed)"
+  }
+ }
 }
