@@ -1557,5 +1557,21 @@
   "OF8-RP09",
   "OF8-RP10",
   "OF8-RP14"
- ]
+ ],
+ "builds": {
+  "patched": {
+   "sha256": "b09b9d46038850132f58bed7b1fa1fce7c5c0552bbfe4926674e66d768c4215f",
+   "tree": "D:/fps-slr/bugs-2026-12/openfire/more1208/b1208/patched",
+   "files": 3520,
+   "how": "plain tree hash of the served folder (sorted relative paths and contents, every file, .godot included; core_reflex/run.py _tree_sha); measured 2026-12-08 23:43:27 before the first patched launch, 2026-12-09 01:05:00 during the runs and 01:53:24 after the last run: equal (evidence8/tree-hashes.jsonl); the game writes nothing into the tree at run time",
+   "skip_godot_sha256": "17faf022f9e200bfc9b4276ab8f870e64d2bd8452ef5fe7ef14b3730e7f6babc"
+  },
+  "hook_only": {
+   "sha256": "1c3a85428b953597353785e750789df54bb08919714125b515fa6721e98eb2ec",
+   "tree": "D:/fps-slr/bugs-2026-12/openfire/more1208/b1208/hook_only",
+   "files": 3520,
+   "how": "plain tree hash as above; with .godot skipped (ufa.c14_pilot.tree_hash) d5ec19ee5fa1e62bdae9e799f2a8a60de5f176a5734aab6b0d46718cb62f4284, equal to the CORE clean runtime D:/fps-slr/core-games-2026-11-26/openfire/runtime"
+  }
+ },
+ "note": "frozen 2026-12-09 as bugs-openfire-freeze2: 15 armed (R 5, P 5, RP 5); 15 spares built and proven, not armed; 4 struck by the blind audit. Strict reading (blind auditor): R 8, P 5, RP 2 (RP04, RP05, RP13 are R). Arming through the adapter needs launch.config.bug_numbers and the served tree bound as adapters14.openfire.OWN_RUNTIME (the adapter overwrites the runtime key)."
 }
