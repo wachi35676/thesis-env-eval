@@ -1,0 +1,1892 @@
+{
+ "game": "xo_beta",
+ "version": "2026-12-08-more",
+ "label_rule": "BUG-LABEL-RULE-2026-12-07 (labels from gate structure and the unmodified source; adopted after reach numbers had been seen on frozen games)",
+ "adapter": "ufa.adapters.xo_beta.adapter:XoBetaAdapter",
+ "params": "params-2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.xo_beta.bugs.custom_2026_12_08"
+ ],
+ "launch": {
+  "config": {
+   "port_block": [
+    41460,
+    41479
+   ]
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "game_root": "D:/fps-slr/bugs-2026-12/xo_beta/build/hook_only"
+   },
+   "patched": {
+    "game_root": "D:/fps-slr/bugs-2026-12/xo_beta/more/build/patched"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/xo_beta/build/hook_only",
+  "patched": "D:/fps-slr/bugs-2026-12/xo_beta/more/build/patched"
+ },
+ "ignore": [
+  "node_modules/*"
+ ],
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "tests/ufa/ufa_bridge.ts",
+   "anchor": "const TICKS_PER_STEP = 8; // 8 x 1/60 s = 133.33 ms",
+   "block": "(globalThis as any).__UFA_BUGSET = new Set<string>((process.env.UFA_BUGS || '').split(',').filter((x) => x));"
+  },
+  {
+   "id": "XO2-CORE",
+   "file": "src/sim/match.ts",
+   "anchor": "function clampPitch(p: number): number {",
+   "where": "before",
+   "block": "(function () {\n  // XO2 step evaluator core (more-bugs round 2026-12-08), JS port of bugs-work/more/xo2_eval.py. Plain JS, valid in\n  // the game's TypeScript (tsx strips no types here) and in node for the offline equivalence test. One evaluator per\n  // control step, called by the bridge with each reset and step reply. It only reads the reply and writes the count\n  // of each armed cause's passes into reply.stats.ufa_marks, a field no game system and no agent reads. With no XO2\n  // id in UFA_BUGS nothing is constructed and the reply is untouched.\n  var g = globalThis;\n  var WALK = 6.6, CROUCH = 4.4, STEP_S = 8.0 / 60.0, DEG2RAD = 0.017453292519943295, RAD2DEG = 180.0 / Math.PI;\n  var COS20 = 0.9396926207859084, COS15 = 0.9659258262890683, COS60 = 0.5000000000000001;\n  function sq(x) { return x * x; }\n  function notGun(w) { return w === undefined || w === null || w === 'fists' || w === 'melee'; }\n  function nz(x) { return x === undefined ? null : x; }\n  function wrapDeg(a) { a = a % 360.0; if (a <= -180.0) a += 360.0; else if (a > 180.0) a -= 360.0; return a; }\n  function cosSinDeg(d) {\n    var r = d * DEG2RAD, x2 = r * r;\n    var c = 1.0 - x2 / 2.0 * (1.0 - x2 / 12.0 * (1.0 - x2 / 30.0 * (1.0 - x2 / 56.0 * (1.0 - x2 / 90.0 * (\n      1.0 - x2 / 132.0 * (1.0 - x2 / 182.0 * (1.0 - x2 / 240.0 * (1.0 - x2 / 306.0 * (1.0 - x2 / 380.0)))))))));\n    var s = r * (1.0 - x2 / 6.0 * (1.0 - x2 / 20.0 * (1.0 - x2 / 42.0 * (1.0 - x2 / 72.0 * (1.0 - x2 / 110.0 * (\n      1.0 - x2 / 156.0 * (1.0 - x2 / 210.0 * (1.0 - x2 / 272.0 * (1.0 - x2 / 342.0 * (1.0 - x2 / 420.0))))))))));\n    return [c, s];\n  }\n  function hdist2(p, q) { var dx = q[0] - p[0], dy = q[1] - p[1]; return dx * dx + dy * dy; }\n  function facing(v, tp, cosThr) {\n    var cs = cosSinDeg(v.yaw), dx = tp[0] - v.pos[0], dy = tp[1] - v.pos[1], d2 = dx * dx + dy * dy;\n    if (d2 <= 0.0) return false;\n    var dot = dx * cs[0] + dy * cs[1];\n    return dot > 0.0 && dot * dot >= cosThr * cosThr * d2;\n  }\n  function actor(v, id) {\n    if (v === null) return null;\n    for (var i = 0; i < v.actors.length; i++) if (v.actors[i].id === id) return v.actors[i];\n    return null;\n  }\n  function aliveBefore(p, id) { var a = actor(p, id); return a === null || a.alive !== false; }\n  function has(list, x) { for (var i = 0; i < list.length; i++) if (list[i] === x) return true; return false; }\n  function within(n, list, lo, hi) { for (var i = 0; i < list.length; i++) { var d = n - list[i]; if (lo <= d && d <= hi) return true; } return false; }\n  var H = { sq: sq, hdist2: hdist2, facing: facing, actor: actor, within: within, has: has, notGun: notGun,\n    WALK: WALK, CROUCH: CROUCH, STEP_S: STEP_S, COS20: COS20, wrapDeg: wrapDeg };\n\n  // The view of one bridge reply, with the adapter's conversions (adapter.py _to_canonical).\n  function viewFromReply(r) {\n    var actors = [], events = [], i, b, e;\n    for (i = 0; i < r.actors.length; i++) {\n      b = r.actors[i];\n      actors.push({ id: b.id, pos: b.pos, alive: b.alive === true, hostile: b.hostile === true, los: nz(b.los) });\n    }\n    for (i = 0; i < r.events.length; i++) {\n      e = r.events[i];\n      events.push({ type: e.type, source: nz(e.source), target: nz(e.target),\n        detail: (e.detail === undefined || e.detail === null) ? {} : e.detail });\n    }\n    return {\n      pos: r.pos, vel: r.vel, yaw: wrapDeg(90.0 + r.yaw * RAD2DEG), hp: r.health + r.shield, sh: r.shield,\n      weapon: nz(r.weapon), mag: nz(r.ammo), reserve: nz(r.reserve), alive: r.alive === true,\n      crouched: r.crouched === true, reloading: nz(r.reloading), mag_size: nz(r.mag), slots: r.slots,\n      grounded: nz(r.grounded), deployed: nz(r.deployed), actors: actors, events: events,\n    };\n  }\n\n  function Ev(preds) { this.preds = preds; this.reset(null); }\n  Ev.prototype.reset = function (v) {\n    this.n = 0; this.prev = v; this.prev2 = null;\n    this.landed = !!(v !== null && v.deployed && v.grounded);\n    this.fist = []; this.taken = []; this.trk = []; this.ground_n = -99;\n    this.wpick = []; this.chest = []; this.chest_pick = []; this.fired = 0; this.rl_done = []; this.switched = [];\n    this.gunhit = []; this.rls = 0; this.elite = []; this.rare_pick = []; this.heal_done = [];\n  };\n  Ev.prototype.context = function (v) {\n    var n = this.n, p = this.prev, ev = v.events, i, j, e, a, k;\n    var fist_now = [], taken_now = [], trk_new = [], pick_now = [], chest_now = false, shots_now = [];\n    var gunhit_now = [], fistkill_now = false, gunkill_now = false;\n    for (i = 0; i < ev.length; i++) {\n      e = ev[i];\n      if (e.type === 'hit' && e.source === 'self' && e.detail.weapon === 'melee' && aliveBefore(p, e.target)) {\n        a = actor(v, e.target);\n        fist_now.push([e.target, a !== null ? hdist2(v.pos, a.pos) : -1.0]);\n      }\n    }\n    for (i = 0; i < ev.length; i++) {\n      e = ev[i];\n      if (e.type === 'damage_taken' && e.target === 'self' && e.source !== null\n          && e.detail.self_damage !== true && e.detail.hazard !== true) taken_now.push(e.source);\n    }\n    for (i = 0; i < v.actors.length; i++) {\n      a = v.actors[i];\n      if (a.alive && a.hostile && a.los === true && hdist2(v.pos, a.pos) <= sq(10.0) && facing(v, a.pos, COS15)) {\n        k = 1;\n        for (j = 0; j < this.trk.length; j++) if (this.trk[j][0] === a.id) k = this.trk[j][1] + 1;\n        trk_new.push([a.id, k]);\n      }\n    }\n    for (i = 0; i < ev.length; i++) {\n      e = ev[i];\n      if (e.type === 'pickup' && e.source === 'self') pick_now.push(nz(e.detail.kind));\n      if (e.type === 'objective' && e.source === 'self' && e.detail.kind === 'chest_opened') chest_now = true;\n      if (e.type === 'weapon_fired' && e.source === 'self' && !notGun(e.detail.weapon)) shots_now.push(e.detail.weapon);\n    }\n    for (i = 0; i < ev.length; i++) {\n      e = ev[i];\n      if (e.type === 'hit' && e.source === 'self' && !notGun(e.detail.weapon) && aliveBefore(p, e.target)) {\n        a = actor(v, e.target);\n        gunhit_now.push([e.target, a !== null ? hdist2(v.pos, a.pos) : -1.0, e.detail.headshot === true, e.detail.weapon]);\n      }\n    }\n    for (i = 0; i < ev.length; i++) {\n      e = ev[i];\n      if (e.type === 'kill' && e.source === 'self' && notGun(e.detail.weapon) && aliveBefore(p, e.target)) fistkill_now = true;\n      if (e.type === 'kill' && e.source === 'self' && !notGun(e.detail.weapon) && aliveBefore(p, e.target)) gunkill_now = true;\n    }\n    var gun_held = !notGun(v.weapon);\n    var fisthead_now = false, rare_now = false, elite_now = false;\n    for (i = 0; i < ev.length; i++) {\n      e = ev[i];\n      if (e.type === 'hit' && e.source === 'self' && e.detail.weapon === 'melee' && e.detail.headshot === true\n          && aliveBefore(p, e.target)) fisthead_now = true;\n      if (e.type === 'pickup' && e.source === 'self' && e.detail.rare === true) rare_now = true;\n      if (e.type === 'objective' && e.source === 'self' && e.detail.kind === 'chest_opened'\n          && (e.detail.tier === 'elite' || e.detail.tier === 'vault')) elite_now = true;\n    }\n    var p2 = this.prev2;\n    var turn2 = p2 !== null ? Math.abs(wrapDeg(v.yaw - p2.yaw)) : 0.0;\n    var health_up = !!(p !== null && v.alive && p.alive && v.hp - v.sh > p.hp - p.sh + 0.5);\n    var shield_up = !!(p !== null && v.alive && p.alive && v.sh > p.sh + 0.5);\n    var ng = 0, npg = 0, x;\n    for (i = 0; i < v.slots.length; i++) { x = v.slots[i]; if (x !== null && x !== undefined && x !== 'medkit' && x !== 'shieldpot') ng += 1; }\n    if (p !== null) for (i = 0; i < p.slots.length; i++) { x = p.slots[i]; if (x !== null && x !== undefined && x !== 'medkit' && x !== 'shieldpot') npg += 1; }\n    return {\n      n: n, p: p, p2: this.prev2, v: v, fist_now: fist_now, taken_now: taken_now,\n      sp2: v.vel[0] * v.vel[0] + v.vel[1] * v.vel[1], trk_new: trk_new, pick_now: pick_now, chest_now: chest_now,\n      shots_now: shots_now, gunhit_now: gunhit_now, fistkill_now: fistkill_now, gunkill_now: gunkill_now,\n      gun_held: gun_held, had_pick: this.wpick.length > 0,\n      rl_start: !!(p !== null && !p.reloading && v.reloading && gun_held && p.weapon === v.weapon),\n      rl_full: !!(p !== null && p.reloading && !v.reloading && gun_held && p.weapon === v.weapon\n        && v.mag !== null && v.mag === v.mag_size),\n      switch_now: !!(p !== null && !notGun(p.weapon) && gun_held && p.weapon !== v.weapon && pick_now.length === 0),\n      fisthead_now: fisthead_now, rare_now: rare_now, elite_now: elite_now, turn2: turn2,\n      health_up: health_up, shield_up: shield_up, guns_n: ng, guns_p: npg,\n    };\n  };\n  Ev.prototype.update = function (c) {\n    var n = c.n, p = c.p, v = c.v, i, a;\n    for (i = 0; i < c.fist_now.length; i++) this.fist.push([n, c.fist_now[i][0], c.fist_now[i][1]]);\n    this.fist = this.fist.filter(function (q) { return n - q[0] < 12; });\n    for (i = 0; i < c.taken_now.length; i++) {\n      a = actor(v, c.taken_now[i]);\n      this.taken.push([n, c.taken_now[i], a === null || facing(v, a.pos, COS60)]);\n    }\n    this.taken = this.taken.filter(function (q) { return n - q[0] <= 3; });\n    this.trk = c.trk_new;\n    if (p !== null && !p.grounded && v.grounded && this.landed) this.ground_n = n;\n    if (v.deployed && v.grounded) this.landed = true;\n    if (has(c.pick_now, 'weapon')) this.wpick.push(n);\n    if (c.pick_now.length > 0 && within(n, this.chest, 1, 10)) this.chest_pick.push(n);\n    if (c.chest_now) this.chest.push(n);\n    this.fired += c.shots_now.length;\n    if (c.rl_full) this.rl_done.push(n);\n    if (c.switch_now && !has(this.switched, v.weapon)) this.switched.push(v.weapon);\n    for (i = 0; i < c.gunhit_now.length; i++) this.gunhit.push([n, c.gunhit_now[i][0]]);\n    this.gunhit = this.gunhit.filter(function (q) { return n - q[0] <= 3; });\n    if (c.rl_start) this.rls += 1;\n    if (c.rare_now && within(n, this.elite, 1, 10)) this.rare_pick.push(n);\n    if (c.elite_now) this.elite.push(n);\n    if (c.health_up || c.shield_up) this.heal_done.push(n);\n    this.prev2 = p; this.prev = v;\n  };\n  Ev.prototype.step = function (v) {\n    this.n += 1;\n    var c = this.context(v), out = [];\n    for (var i = 0; i < this.preds.length; i++) if (this.preds[i][1](c, this, H) === true) out.push(this.preds[i][0]);\n    this.update(c);\n    return out;\n  };\n\n  var cur = null, marks = null;\n  function armedPreds() {\n    var set = g.__UFA_BUGSET, reg = g.__UFA_XO2_REG || [], out = [];\n    if (!set) return out;\n    for (var i = 0; i < reg.length; i++) if (set.has(reg[i][0])) out.push(reg[i]);\n    return out;\n  }\n  function publish(reply) { var o = {}; for (var k in marks) o[k] = marks[k]; reply.stats.ufa_marks = o; }\n  g.__UFA_XO2 = {\n    Ev: Ev, viewFromReply: viewFromReply, H: H,\n    reset: function (reply) {\n      var preds = armedPreds();\n      if (preds.length === 0 || !reply || !reply.stats) { cur = null; return; }\n      cur = new Ev(preds);\n      cur.reset(viewFromReply(reply));\n      marks = {};\n      for (var i = 0; i < preds.length; i++) marks[preds[i][0]] = 0;\n      publish(reply);\n    },\n    step: function (reply) {\n      if (cur === null || !reply || !reply.stats) return;\n      var ids = cur.step(viewFromReply(reply));\n      for (var i = 0; i < ids.length; i++) marks[ids[i]] += 1;\n      publish(reply);\n    },\n  };\n})();\n"
+  },
+  {
+   "id": "XO2-RST",
+   "file": "tests/ufa/ufa_bridge.ts",
+   "anchor": "                await sess.reset(Number(msg.seed) | 0, String(msg.map ?? 'neocity') as MapId, String(msg.difficulty ?? 'hard') as Difficulty, msg.skip_drop === true, Array.isArray(msg.loadout) ? (msg.loadout as string[]) : [], msg.auto_sprint === true);\r\n                reply = sess.state();",
+   "block": "                (globalThis as any).__UFA_XO2?.reset(reply);"
+  },
+  {
+   "id": "XO2-STP",
+   "file": "tests/ufa/ufa_bridge.ts",
+   "anchor": "                sess.step(msg.action as AgentAction);\r\n                reply = sess.state();",
+   "block": "                (globalThis as any).__UFA_XO2?.step(reply);"
+  }
+ ],
+ "causes": [
+  {
+   "id": "XO2-R01",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist while moving",
+   "title": "fist hit while moving at walk speed or faster",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R01"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R01"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R01', function (c, st, H) { return c.fist_now.length > 0 && c.sp2 >= H.sq(H.WALK); }]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-R02",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist on a moving target",
+   "title": "fist hit on a target that moved at walk speed over the step before",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R02"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R02"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R02', function (c, st, H) {\n  if (c.p === null || c.p2 === null) return false;\n  for (var i = 0; i < c.fist_now.length; i++) {\n    var a1 = H.actor(c.p, c.fist_now[i][0]), a0 = H.actor(c.p2, c.fist_now[i][0]);\n    if (a1 !== null && a0 !== null && H.hdist2(a0.pos, a1.pos) >= H.sq(H.WALK * H.STEP_S)) return true;\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-R03",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist burst on one target",
+   "title": "three fist hits on one target within 8 steps",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R03"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R03"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R03', function (c, st, H) {\n  for (var i = 0; i < c.fist_now.length; i++) {\n    var t = c.fist_now[i][0], k = 1;\n    for (var j = 0; j < st.fist.length; j++) if (st.fist[j][1] === t && c.n - st.fist[j][0] < 8) k += 1;\n    if (k >= 3) return true;\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-R04",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist retaliation window",
+   "title": "fist hit on the actor that hurt the agent 1 or 2 steps before",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R04"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R04"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R04', function (c, st, H) {\n  for (var i = 0; i < c.fist_now.length; i++)\n    for (var j = 0; j < st.taken.length; j++) {\n      var r = st.taken[j];\n      if (r[1] === c.fist_now[i][0] && 1 <= c.n - r[0] && c.n - r[0] <= 2) return true;\n    }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-R05",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist kill",
+   "title": "fist kill",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R05"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R05"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R05', function (c, st, H) { return c.fistkill_now; }]);"
+    }
+   ],
+   "archetype": "KIL"
+  },
+  {
+   "id": "XO2-R06",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist while airborne",
+   "title": "fist hit while airborne after the first landing",
+   "kept": true,
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 107,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R06"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R06"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R06', function (c, st, H) { return c.fist_now.length > 0 && c.p !== null && st.landed && !c.p.grounded && !c.v.grounded; }]);"
+    }
+   ],
+   "archetype": "COL"
+  },
+  {
+   "id": "XO2-R07",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist while crouched",
+   "title": "fist hit while crouched",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R07"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R07"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R07', function (c, st, H) { return c.fist_now.length > 0 && c.p !== null && !!c.p.crouched && !!c.v.crouched; }]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-R09",
+   "class": "R",
+   "tier": "complex",
+   "family": "fist at range while moving",
+   "title": "fist hit at 2 m or more while moving at walk speed or faster",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R09"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R09"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R09', function (c, st, H) {\n  var f = false;\n  for (var i = 0; i < c.fist_now.length; i++) if (c.fist_now[i][1] >= H.sq(2.0)) f = true;\n  return f && c.sp2 >= H.sq(H.WALK);\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-R10",
+   "class": "R",
+   "tier": "complex",
+   "family": "turn to an unseen attacker",
+   "title": "turn to face an attacker that was more than 60 deg off, within 3 steps",
+   "kept": true,
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 136,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R10"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R10"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R10', function (c, st, H) {\n  for (var j = 0; j < st.taken.length; j++) {\n    var r = st.taken[j];\n    if (1 <= c.n - r[0] && c.n - r[0] <= 3 && !r[2]) {\n      var a = H.actor(c.v, r[1]);\n      if (a !== null && a.alive && H.facing(c.v, a.pos, H.COS20)) return true;\n    }\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "VIEW",
+   "custom_archetype": "VIEW"
+  },
+  {
+   "id": "XO2-R11",
+   "class": "R",
+   "tier": "complex",
+   "family": "sustained tracking",
+   "title": "one opponent kept within 15 deg, 10 m and in sight for 8 steps",
+   "kept": true,
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 136,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R11"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R11"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R11', function (c, st, H) {\n  var f = false;\n  for (var i = 0; i < c.trk_new.length; i++) if (c.trk_new[i][1] >= 8) f = true;\n  return f && !!c.v.alive;\n}]);"
+    }
+   ],
+   "archetype": "VIEW",
+   "custom_archetype": "VIEW"
+  },
+  {
+   "id": "XO2-R12",
+   "class": "R",
+   "tier": "complex",
+   "family": "fist just after landing",
+   "title": "fist hit within 2 steps after landing from a jump or fall",
+   "kept": true,
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 107,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R12"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R12"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R12', function (c, st, H) { return c.fist_now.length > 0 && 1 <= c.n - st.ground_n && c.n - st.ground_n <= 2; }]);"
+    }
+   ],
+   "archetype": "COL"
+  },
+  {
+   "id": "XO2-R13",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist head hit",
+   "title": "fist head hit",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R13"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R13"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R13', function (c, st, H) { return c.fisthead_now; }]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-R14",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist on a vertically moving target",
+   "title": "fist hit on a target whose height changed by 0.3 m or more over the step before",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R14"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R14"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R14', function (c, st, H) {\n  if (c.p === null || c.p2 === null) return false;\n  for (var i = 0; i < c.fist_now.length; i++) {\n    var a1 = H.actor(c.p, c.fist_now[i][0]), a0 = H.actor(c.p2, c.fist_now[i][0]);\n    if (a1 !== null && a0 !== null && Math.abs(a1.pos[2] - a0.pos[2]) >= 0.3) return true;\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-R15",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist after a fast turn",
+   "title": "fist hit after turning 45 deg or more over the last two steps",
+   "kept": true,
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 136,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R15"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R15"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R15', function (c, st, H) { return c.fist_now.length > 0 && c.turn2 >= 45.0; }]);"
+    }
+   ],
+   "archetype": "VIEW",
+   "custom_archetype": "VIEW"
+  },
+  {
+   "id": "XO2-R16",
+   "class": "R",
+   "tier": "simple",
+   "family": "fist on a target just out of sight",
+   "title": "fist hit on a target that was out of sight one or two steps before",
+   "kept": false,
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 136,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R16"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R16"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R16', function (c, st, H) {\n  for (var i = 0; i < c.fist_now.length; i++) {\n    var a1 = H.actor(c.p, c.fist_now[i][0]), a0 = H.actor(c.p2, c.fist_now[i][0]);\n    if ((a1 !== null && a1.los === false) || (a0 !== null && a0.los === false)) return true;\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "VIEW",
+   "custom_archetype": "VIEW"
+  },
+  {
+   "id": "XO2-R17",
+   "class": "R",
+   "tier": "complex",
+   "family": "fist on a moving target while moving",
+   "title": "fist hit on a target that moved at walk speed over the step before, while own speed is walk speed or more",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-R17"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-R17"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-R17', function (c, st, H) {\n  if (!(c.sp2 >= H.sq(H.WALK)) || c.p === null || c.p2 === null) return false;\n  for (var i = 0; i < c.fist_now.length; i++) {\n    var a1 = H.actor(c.p, c.fist_now[i][0]), a0 = H.actor(c.p2, c.fist_now[i][0]);\n    if (a1 !== null && a0 !== null && H.hdist2(a0.pos, a1.pos) >= H.sq(H.WALK * H.STEP_S)) return true;\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-P02",
+   "class": "P",
+   "tier": "simple",
+   "family": "tactical reload start",
+   "title": "tactical reload start after a gun shot",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P02"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P02"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P02', function (c, st, H) { return c.rl_start && st.fired > 0 && c.p.mag !== null && c.p.mag > 0; }]);"
+    }
+   ],
+   "archetype": "AMM"
+  },
+  {
+   "id": "XO2-P03",
+   "class": "P",
+   "tier": "simple",
+   "family": "empty reload start",
+   "title": "empty reload start after firing the magazine dry",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P03"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P03"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P03', function (c, st, H) { return c.rl_start && c.had_pick && c.p.mag === 0 && (st.fired > 0 || c.shots_now.length > 0); }]);"
+    }
+   ],
+   "archetype": "AMM"
+  },
+  {
+   "id": "XO2-P04",
+   "class": "P",
+   "tier": "complex",
+   "family": "reload completed full",
+   "title": "reload completed to a full magazine after a gun shot",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P04"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P04"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P04', function (c, st, H) { return c.rl_full && st.fired > 0; }]);"
+    }
+   ],
+   "archetype": "AMM"
+  },
+  {
+   "id": "XO2-P07",
+   "class": "P",
+   "tier": "complex",
+   "family": "medkit used",
+   "title": "health rises within a Match (a completed medkit use)",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 47,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P07"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P07"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P07', function (c, st, H) { return c.health_up; }]);"
+    }
+   ],
+   "archetype": "LAT"
+  },
+  {
+   "id": "XO2-P08",
+   "class": "P",
+   "tier": "complex",
+   "family": "reload cancelled by a switch",
+   "title": "reload in progress cancelled by a switch to another gun",
+   "kept": true,
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 141,
+    "truelove_type": "Interrupted Event",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P08"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P08"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P08', function (c, st, H) { return c.p !== null && !!c.p.reloading && c.switch_now && st.fired > 0; }]);"
+    }
+   ],
+   "archetype": "AMM"
+  },
+  {
+   "id": "XO2-P09",
+   "class": "P",
+   "tier": "complex",
+   "family": "shot with a switched gun",
+   "title": "gun shot with a gun switched to in this Match",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P09"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P09"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P09', function (c, st, H) { return c.shots_now.length > 0 && H.has(st.switched, c.v.weapon); }]);"
+    }
+   ],
+   "archetype": "WSW"
+  },
+  {
+   "id": "XO2-P10",
+   "class": "P",
+   "tier": "simple",
+   "family": "ammo pickup for the held gun",
+   "title": "ammo pickup that raises the held gun's reserve",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 8,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P10"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P10"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P10', function (c, st, H) {\n  return c.p !== null && c.gun_held && c.p.weapon === c.v.weapon && !c.v.reloading && !c.p.reloading\n    && c.v.reserve !== null && c.p.reserve !== null && c.v.reserve > c.p.reserve && H.has(c.pick_now, 'ammo');\n}]);"
+    }
+   ],
+   "archetype": "PKR"
+  },
+  {
+   "id": "XO2-P11",
+   "class": "P",
+   "tier": "complex",
+   "family": "shield cell used",
+   "title": "shield rises within a Match (a completed shield cell use)",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 47,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P11"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P11"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P11', function (c, st, H) { return c.shield_up; }]);"
+    }
+   ],
+   "archetype": "LAT"
+  },
+  {
+   "id": "XO2-P14",
+   "class": "P",
+   "tier": "simple",
+   "family": "gun fired completely dry",
+   "title": "gun shot that leaves the held gun with an empty magazine and an empty reserve, after a reload",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P14"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P14"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P14', function (c, st, H) { return c.shots_now.length > 0 && c.gun_held && c.v.mag === 0 && c.v.reserve === 0 && st.rls > 0; }]);"
+    }
+   ],
+   "archetype": "AMM"
+  },
+  {
+   "id": "XO2-P15",
+   "class": "P",
+   "tier": "simple",
+   "family": "third gun carried",
+   "title": "a third gun enters the slots",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 8,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P15"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P15"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P15', function (c, st, H) { return c.p !== null && c.guns_n >= 3 && c.guns_p < 3; }]);"
+    }
+   ],
+   "archetype": "PKR"
+  },
+  {
+   "id": "XO2-P16",
+   "class": "P",
+   "tier": "simple",
+   "family": "gun kill",
+   "title": "gun kill",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P16"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P16"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P16', function (c, st, H) { return c.had_pick && c.gunkill_now; }]);"
+    }
+   ],
+   "archetype": "KIL"
+  },
+  {
+   "id": "XO2-P17",
+   "class": "P",
+   "tier": "complex",
+   "family": "gun hit after a full reload",
+   "title": "gun hit within 15 steps after a completed reload",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P17"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P17"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P17', function (c, st, H) { return c.gunhit_now.length > 0 && H.within(c.n, st.rl_done, 1, 15); }]);"
+    }
+   ],
+   "archetype": "AMM"
+  },
+  {
+   "id": "XO2-P18",
+   "class": "P",
+   "tier": "complex",
+   "family": "hit with a switched gun",
+   "title": "gun hit with a gun switched to in this Match",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P18"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P18"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P18', function (c, st, H) {\n  for (var i = 0; i < c.gunhit_now.length; i++)\n    if (c.gunhit_now[i][3] === c.v.weapon && H.has(st.switched, c.gunhit_now[i][3])) return true;\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "WSW"
+  },
+  {
+   "id": "XO2-P19",
+   "class": "P",
+   "tier": "simple",
+   "family": "gun hit after chest loot",
+   "title": "gun hit within 40 steps after a pickup that followed a chest open",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 8,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P19"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P19"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P19', function (c, st, H) { return c.gunhit_now.length > 0 && H.within(c.n, st.chest_pick, 1, 40); }]);"
+    }
+   ],
+   "archetype": "PKR"
+  },
+  {
+   "id": "XO2-P20",
+   "class": "P",
+   "tier": "simple",
+   "family": "gun hit after elite chest loot",
+   "title": "gun hit within 60 steps after a rare pickup from an elite or vault chest",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 8,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P20"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P20"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P20', function (c, st, H) { return c.gunhit_now.length > 0 && H.within(c.n, st.rare_pick, 1, 60); }]);"
+    }
+   ],
+   "archetype": "PKR"
+  },
+  {
+   "id": "XO2-P21",
+   "class": "P",
+   "tier": "complex",
+   "family": "gun hit after a heal",
+   "title": "gun hit within 30 steps after a completed heal",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 47,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-P21"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-P21"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-P21', function (c, st, H) { return c.had_pick && c.gunhit_now.length > 0 && H.within(c.n, st.heal_done, 1, 30); }]);"
+    }
+   ],
+   "archetype": "LAT"
+  },
+  {
+   "id": "XO2-RP01",
+   "class": "RP",
+   "tier": "simple",
+   "family": "gun hit at long range",
+   "title": "gun hit at 15 m or more",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-WPICK"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP01"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP01"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP01', function (c, st, H) {\n  var f = false;\n  for (var i = 0; i < c.gunhit_now.length; i++) if (c.gunhit_now[i][1] >= H.sq(15.0)) f = true;\n  return c.had_pick && f;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-RP02",
+   "class": "RP",
+   "tier": "simple",
+   "family": "gun head hit",
+   "title": "gun head hit",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-WPICK"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP02"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP02"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP02', function (c, st, H) {\n  var f = false;\n  for (var i = 0; i < c.gunhit_now.length; i++) if (c.gunhit_now[i][2]) f = true;\n  return c.had_pick && f;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-RP07",
+   "class": "RP",
+   "tier": "simple",
+   "family": "gun hit while moving",
+   "title": "gun hit while moving faster than a crouch walk",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-WPICK"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP07"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP07"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP07', function (c, st, H) { return c.had_pick && c.gunhit_now.length > 0 && c.sp2 >= H.sq(H.CROUCH); }]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-RP08",
+   "class": "RP",
+   "tier": "simple",
+   "family": "gun burst on one target",
+   "title": "two gun hits on one target within 3 steps",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-WPICK"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP08"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP08"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP08', function (c, st, H) {\n  if (!c.had_pick) return false;\n  for (var i = 0; i < c.gunhit_now.length; i++) {\n    var t = c.gunhit_now[i][0], k = 0, j;\n    for (j = 0; j < st.gunhit.length; j++) { var r = st.gunhit[j]; if (r[1] === t && 1 <= c.n - r[0] && c.n - r[0] <= 2) return true; }\n    for (j = 0; j < c.gunhit_now.length; j++) if (c.gunhit_now[j][0] === t) k += 1;\n    if (k >= 2) return true;\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-RP09",
+   "class": "RP",
+   "tier": "simple",
+   "family": "gun retaliation window",
+   "title": "gun hit on the actor that hurt the agent 1 to 3 steps before",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-WPICK"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP09"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP09"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP09', function (c, st, H) {\n  if (!c.had_pick) return false;\n  for (var i = 0; i < c.gunhit_now.length; i++)\n    for (var j = 0; j < st.taken.length; j++) {\n      var r = st.taken[j];\n      if (r[1] === c.gunhit_now[i][0] && 1 <= c.n - r[0] && c.n - r[0] <= 3) return true;\n    }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-RP11",
+   "class": "RP",
+   "tier": "simple",
+   "family": "gun hit while airborne",
+   "title": "gun hit while airborne after the first landing",
+   "kept": true,
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 107,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-WPICK"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP11"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP11"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP11', function (c, st, H) { return c.had_pick && c.gunhit_now.length > 0 && c.p !== null && st.landed && !c.p.grounded && !c.v.grounded; }]);"
+    }
+   ],
+   "archetype": "COL"
+  },
+  {
+   "id": "XO2-RP13",
+   "class": "RP",
+   "tier": "simple",
+   "family": "gun hit on a moving target",
+   "title": "gun hit on a target that moved at walk speed over the step before",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-WPICK"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP13"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP13"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP13', function (c, st, H) {\n  if (!c.had_pick || c.p === null || c.p2 === null) return false;\n  for (var i = 0; i < c.gunhit_now.length; i++) {\n    var a1 = H.actor(c.p, c.gunhit_now[i][0]), a0 = H.actor(c.p2, c.gunhit_now[i][0]);\n    if (a1 !== null && a0 !== null && H.hdist2(a0.pos, a1.pos) >= H.sq(H.WALK * H.STEP_S)) return true;\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-RP15",
+   "class": "RP",
+   "tier": "simple",
+   "family": "gun hit while crouched",
+   "title": "gun hit while crouched",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-WPICK"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP15"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP15"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP15', function (c, st, H) { return c.had_pick && c.gunhit_now.length > 0 && c.p !== null && !!c.p.crouched && !!c.v.crouched; }]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-RP16",
+   "class": "RP",
+   "tier": "simple",
+   "family": "gun hit at close range",
+   "title": "gun hit at 5 m or less",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-WPICK"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP16"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP16"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP16', function (c, st, H) {\n  var f = false;\n  for (var i = 0; i < c.gunhit_now.length; i++) if (0.0 <= c.gunhit_now[i][1] && c.gunhit_now[i][1] <= H.sq(5.0)) f = true;\n  return c.had_pick && f;\n}]);"
+    }
+   ],
+   "archetype": "DMG"
+  },
+  {
+   "id": "XO2-RP17",
+   "class": "RP",
+   "tier": "simple",
+   "family": "gun hit after a fast turn",
+   "title": "gun hit after turning 45 deg or more over the last two steps",
+   "kept": true,
+   "catalogue": {
+    "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
+    "bug_id": 136,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-WPICK"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP17"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP17"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP17', function (c, st, H) { return c.had_pick && c.gunhit_now.length > 0 && c.turn2 >= 45.0; }]);"
+    }
+   ],
+   "archetype": "VIEW",
+   "custom_archetype": "VIEW"
+  },
+  {
+   "id": "XO2-RP18",
+   "class": "RP",
+   "tier": "complex",
+   "family": "switched gun hit while moving",
+   "title": "gun hit with a gun switched to in this Match while moving faster than a crouch walk",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-SWITCH"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP18"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP18"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP18', function (c, st, H) {\n  if (!(c.sp2 >= H.sq(H.CROUCH))) return false;\n  for (var i = 0; i < c.gunhit_now.length; i++)\n    if (c.gunhit_now[i][3] === c.v.weapon && H.has(st.switched, c.gunhit_now[i][3])) return true;\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "WSW"
+  },
+  {
+   "id": "XO2-RP19",
+   "class": "RP",
+   "tier": "complex",
+   "family": "switched gun hit on a moving target",
+   "title": "gun hit with a gun switched to in this Match on a target that moved at walk speed over the step before",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-SWITCH"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP19"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP19"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP19', function (c, st, H) {\n  var sw = false, i;\n  for (i = 0; i < c.gunhit_now.length; i++) if (c.gunhit_now[i][3] === c.v.weapon && H.has(st.switched, c.gunhit_now[i][3])) sw = true;\n  if (!sw || !c.had_pick || c.p === null || c.p2 === null) return false;\n  for (i = 0; i < c.gunhit_now.length; i++) {\n    var a1 = H.actor(c.p, c.gunhit_now[i][0]), a0 = H.actor(c.p2, c.gunhit_now[i][0]);\n    if (a1 !== null && a0 !== null && H.hdist2(a0.pos, a1.pos) >= H.sq(H.WALK * H.STEP_S)) return true;\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "WSW"
+  },
+  {
+   "id": "XO2-RP20",
+   "class": "RP",
+   "tier": "complex",
+   "family": "switched gun retaliation",
+   "title": "gun hit with a gun switched to in this Match on the actor that hurt the agent 1 to 3 steps before",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 133,
+    "truelove_type": "Interrupted Event",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-SWITCH"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP20"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP20"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP20', function (c, st, H) {\n  for (var i = 0; i < c.gunhit_now.length; i++) {\n    var g = c.gunhit_now[i];\n    if (g[3] !== c.v.weapon || !H.has(st.switched, g[3])) continue;\n    for (var j = 0; j < st.taken.length; j++) {\n      var r = st.taken[j];\n      if (r[1] === g[0] && 1 <= c.n - r[0] && c.n - r[0] <= 3) return true;\n    }\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "WSW"
+  },
+  {
+   "id": "XO2-RP21",
+   "class": "RP",
+   "tier": "complex",
+   "family": "hit while moving after a full reload",
+   "title": "gun hit while moving faster than a crouch walk, after a reload completed to a full magazine in this Match",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-RLFULL"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP21"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP21"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP21', function (c, st, H) { return st.rl_done.length > 0 && c.gunhit_now.length > 0 && c.sp2 >= H.sq(H.CROUCH); }]);"
+    }
+   ],
+   "archetype": "AMM"
+  },
+  {
+   "id": "XO2-RP22",
+   "class": "RP",
+   "tier": "complex",
+   "family": "hit on a moving target after a full reload",
+   "title": "gun hit on a target that moved at walk speed over the step before, after a reload completed to a full magazine in this Match",
+   "kept": true,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-RLFULL"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP22"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP22"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP22', function (c, st, H) {\n  if (st.rl_done.length === 0 || !c.had_pick || c.p === null || c.p2 === null) return false;\n  for (var i = 0; i < c.gunhit_now.length; i++) {\n    var a1 = H.actor(c.p, c.gunhit_now[i][0]), a0 = H.actor(c.p2, c.gunhit_now[i][0]);\n    if (a1 !== null && a0 !== null && H.hdist2(a0.pos, a1.pos) >= H.sq(H.WALK * H.STEP_S)) return true;\n  }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "AMM"
+  },
+  {
+   "id": "XO2-RP23",
+   "class": "RP",
+   "tier": "complex",
+   "family": "retaliation after a full reload",
+   "title": "gun hit on the actor that hurt the agent 1 to 3 steps before, after a reload completed to a full magazine in this Match",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "XO2",
+      "pred": "XO2-PRE-RLFULL"
+     },
+     {
+      "type": "XO2",
+      "pred": "XO2-RP23"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-RP23"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-RP23', function (c, st, H) {\n  if (st.rl_done.length === 0) return false;\n  for (var i = 0; i < c.gunhit_now.length; i++)\n    for (var j = 0; j < st.taken.length; j++) {\n      var r = st.taken[j];\n      if (r[1] === c.gunhit_now[i][0] && 1 <= c.n - r[0] && c.n - r[0] <= 3) return true;\n    }\n  return false;\n}]);"
+    }
+   ],
+   "archetype": "AMM"
+  },
+  {
+   "id": "XO2-A01",
+   "class": "A",
+   "tier": "simple",
+   "family": "weapon pickup after a chest",
+   "title": "weapon pickup within 10 steps after opening a chest",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 8,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-A01"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-A01"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-A01', function (c, st, H) { return H.has(c.pick_now, 'weapon') && H.within(c.n, st.chest, 1, 10); }]);"
+    }
+   ],
+   "archetype": "PKR"
+  },
+  {
+   "id": "XO2-A02",
+   "class": "A",
+   "tier": "simple",
+   "family": "rare pickup after an elite chest",
+   "title": "rare weapon pickup within 10 steps after opening an elite or vault chest",
+   "kept": false,
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 8,
+    "truelove_type": "Action",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "XO2",
+    "pred": "XO2-A02"
+   },
+   "oracle": {
+    "type": "XO2_MARK",
+    "id": "XO2-A02"
+   },
+   "patch": [
+    {
+     "file": "src/sim/match.ts",
+     "anchor": "function clampPitch(p: number): number {",
+     "where": "before",
+     "block": "(globalThis as any).__UFA_XO2_REG = ((globalThis as any).__UFA_XO2_REG || []);\n(globalThis as any).__UFA_XO2_REG.push(['XO2-A02', function (c, st, H) { return c.rare_now && H.within(c.n, st.elite, 1, 10); }]);"
+    }
+   ],
+   "archetype": "PKR"
+  }
+ ],
+ "armed": {
+  "R": [
+   "XO2-R03",
+   "XO2-R04",
+   "XO2-R06",
+   "XO2-R07",
+   "XO2-R09",
+   "XO2-R10",
+   "XO2-R11",
+   "XO2-R12",
+   "XO2-R13",
+   "XO2-R15",
+   "XO2-R17"
+  ],
+  "P": [
+   "XO2-P02",
+   "XO2-P03",
+   "XO2-P04",
+   "XO2-P08",
+   "XO2-P09",
+   "XO2-P10",
+   "XO2-P11",
+   "XO2-P14",
+   "XO2-P15",
+   "XO2-P16",
+   "XO2-P17"
+  ],
+  "RP": [
+   "XO2-RP02",
+   "XO2-RP08",
+   "XO2-RP11",
+   "XO2-RP15",
+   "XO2-RP16",
+   "XO2-RP17",
+   "XO2-RP18",
+   "XO2-RP19",
+   "XO2-RP20",
+   "XO2-RP21",
+   "XO2-RP22"
+  ]
+ },
+ "spares": [
+  {
+   "id": "XO2-R01",
+   "class": "R",
+   "why": "nested: R09 and R17 (kept) each imply it (audit F1)"
+  },
+  {
+   "id": "XO2-R02",
+   "class": "R",
+   "why": "nested: R17 (kept) implies it (audit F1)"
+  },
+  {
+   "id": "XO2-R05",
+   "class": "R",
+   "why": "R only through the built in melee reach (audit section 5, R or A); also seen only inside R04 steps"
+  },
+  {
+   "id": "XO2-R14",
+   "class": "R",
+   "why": "never reached on DEV by any body (136 streams)"
+  },
+  {
+   "id": "XO2-R16",
+   "class": "R",
+   "why": "one DEV step only, and that step lay inside R15 (kept); weak"
+  },
+  {
+   "id": "XO2-P07",
+   "class": "P",
+   "why": "never reached on DEV (no medkit use by any body)"
+  },
+  {
+   "id": "XO2-P18",
+   "class": "P",
+   "why": "nested: RP18, RP19 and RP20 (kept) each imply it (audit F5)"
+  },
+  {
+   "id": "XO2-P19",
+   "class": "P",
+   "why": "weak, item step near automatic after a chest (audit section 5); P is capped at 11 to keep counts equal"
+  },
+  {
+   "id": "XO2-P20",
+   "class": "P",
+   "why": "never reached on DEV; per Match nested with A02 (audit F2)"
+  },
+  {
+   "id": "XO2-P21",
+   "class": "P",
+   "why": "never reached on DEV"
+  },
+  {
+   "id": "XO2-RP01",
+   "class": "RP",
+   "why": "threshold twin of RP16 (kept): same distance quantity, same gun hit (audit F3)"
+  },
+  {
+   "id": "XO2-RP07",
+   "class": "RP",
+   "why": "nested: RP18 and RP21 (kept) imply it (audit F5)"
+  },
+  {
+   "id": "XO2-RP09",
+   "class": "RP",
+   "why": "nested: RP20 (kept) implies it (audit F5); RP20 kept for the complex tier"
+  },
+  {
+   "id": "XO2-RP13",
+   "class": "RP",
+   "why": "nested: RP19 and RP22 (kept) imply it (audit F5)"
+  },
+  {
+   "id": "XO2-RP23",
+   "class": "RP",
+   "why": "never reached on DEV; nested in RP09"
+  },
+  {
+   "id": "XO2-A01",
+   "class": "A",
+   "why": "class A (ambient), not counted (audit section 5)"
+  },
+  {
+   "id": "XO2-A02",
+   "class": "A",
+   "why": "class A (ambient), not counted; never reached on DEV"
+  }
+ ]
+}
