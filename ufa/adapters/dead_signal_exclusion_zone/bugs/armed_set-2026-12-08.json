@@ -45,7 +45,7 @@
   {
    "id": "RESET8",
    "file": "src/core/Game.ts",
-   "anchor": "    this.contamWall.visible = false;\n    this.renderer.grade.uniforms.uToxic.value = 0;",
+   "anchor": "    this.renderer.grade.uniforms.uToxic.value = 0;",
    "block": "    UFA8_RESET(this);",
    "where": "after",
    "comment": "//"
@@ -53,7 +53,7 @@
   {
    "id": "EVAL8",
    "file": "src/core/Game.ts",
-   "anchor": "    if (!v.alive) this.onDeath();\n    else if (this.mission.outcome === 'timeout') this.onTimeout();",
+   "anchor": "    else if (this.mission.outcome === 'timeout') this.onTimeout();",
    "block": "    UFA8_EVAL(this);",
    "where": "after",
    "comment": "//"
@@ -69,9 +69,9 @@
   {
    "id": "TAP8-HURT",
    "file": "src/core/Game.ts",
-   "anchor": "  private onPlayerHit(dmg: number, fromX: number, fromZ: number, heavy: boolean): void {\n    if (this.state !== 'playing') return;",
+   "anchor": "    const r = applyDamage(v, dmg);",
    "block": "    if (UFA8_ON) UFA8_T.dt++;",
-   "where": "after",
+   "where": "before",
    "comment": "//"
   },
   {
@@ -1328,7 +1328,6 @@
   "DS8-P06",
   "DS8-P07",
   "DS8-P08",
-  "DS8-P09",
   "DS8-P10",
   "DS8-P11",
   "DS8-RP01",
@@ -1342,7 +1341,6 @@
   "DS8-RP09",
   "DS8-RP10",
   "DS8-RP11",
-  "DS8-RP12",
-  "DS8-RP13"
+  "DS8-RP12"
  ]
 }
