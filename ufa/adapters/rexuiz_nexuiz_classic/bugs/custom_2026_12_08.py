@@ -35,7 +35,7 @@ FIRST_PICK_ID, LAST_PICK_ID = 3, 24   # weapon ids that are not start weapons (1
 NEVER = -100000
 
 # ---------------------------------------------------------------- the causes (id, kind, tier, predicate). Bits are fixed by this list.
-# Predicates read the per step feature dict f of Tracker._eval (alive steps only). "C" = complex, "S" = simple (design tiers).
+# Predicates read the per step feature dict f of Tracker._eval (alive steps only). K is a DIRECT kill by the agent (audit 2026-12-08). "C" = complex, "S" = simple (design tiers).
 SPEC: list[tuple[str, str, str, Any]] = [
     ("RX8-R01", "R", "S", lambda f: f["K"] and f["vdist"] >= LONG_KILL),
     ("RX8-R02", "R", "S", lambda f: f["K"] and f["vz"] >= AIR_VZ),
@@ -121,6 +121,18 @@ def _hit_targets(obs: Mapping[str, Any]) -> set:
     return out
 
 
+def _direct_victims(obs: Mapping[str, Any]) -> set:
+    """ids of the bots the hook names as the agent's victims of a DIRECT kill in this step (its per frame rule: the game's kill
+    counter rose and the matched victim, dead this frame with pusher = the agent, carried a fresh pushltime stamp; kill credit for
+    a bot that died later of a hazard or a fall is tagged pushed_into_hazard and is not taken). Audit finding 1 and 3, 2026-12-08."""
+    out = set()
+    for e in obs.get("events") or ():
+        if (e.get("type") == "kill" and e.get("source") == "self" and e.get("detail") == "direct"
+                and isinstance(e.get("target"), int)):
+            out.add(e["target"])
+    return out
+
+
 class Tracker:
     """Step by step state machine over one episode's observations. ``step(obs)`` takes step t's obs (t = 0 is the reset obs) and
     returns the set of cause ids whose predicate holds at t. The QuakeC evaluator is a port of this method."""
@@ -151,17 +163,18 @@ class Tracker:
                _num(x.get("frags")))
         bots = _bots(obs)
         hits = _hit_targets(obs)
+        vict = _direct_victims(obs)
         fired: set = set()
         self.feat = {}
         if self.prev is not None:
-            fired = self._eval(t, self.prev, cur, bots, hits)
+            fired = self._eval(t, self.prev, cur, bots, hits, vict)
         else:
             self.L = 0
         self.bots2, self.bots1 = self.bots1, bots
         self.prev = cur
         return fired
 
-    def _eval(self, t, p, c, bots, hits) -> set:
+    def _eval(self, t, p, c, bots, hits, vict) -> set:
         A0, pos0, vel0, hp0, ar0, wid0, res0, mask0, fr0 = p
         A, pos, vel, hp, ar, wid, res, mask, fr = c
         out: set = set()
@@ -179,18 +192,18 @@ class Tracker:
             for w in range(FIRST_PICK_ID, LAST_PICK_ID + 1):
                 if (mask >> (w - 1)) & 1 and not (mask0 >> (w - 1)) & 1:
                     self.picked |= 1 << (w - 1)
-        K = fr > fr0
+        Kany = fr > fr0           # the game's kill counter rose (any credited kill): counts the kills of this life
+        K = len(vict) > 0         # a DIRECT kill by the agent this step (the gates' kill event)
         H = len(hits) > 0
         D = both and (hp + ar) < (hp0 + ar0) - DMG_DROP_C
-        if K:
+        if Kany:
             self.lifekills += 1
         vdist, vmove, hdmin = -1.0, -1.0, -1.0
         for bid, (bp, balive) in bots.items():
-            q = self.bots1.get(bid)
-            if q is not None and q[1] and not balive:
+            if bid in vict:
                 vdist = max(vdist, _d3(pos, bp))
-                r = self.bots2.get(bid)
-                if r is not None:
+                q, r = self.bots1.get(bid), self.bots2.get(bid)
+                if q is not None and r is not None:
                     vmove = max(vmove, math.hypot(q[0][0] - r[0][0], q[0][1] - r[0][1]))
             if bid in hits:
                 d = _d3(pos, bp)
@@ -204,7 +217,7 @@ class Tracker:
                and (self.picked >> (wid - 1)) & 1 == 1)
         inP = FIRST_PICK_ID <= wid <= LAST_PICK_ID and (self.picked >> (wid - 1)) & 1 == 1
         L = self.L
-        f = {"K": K, "H": H, "D": D, "vdist": vdist, "vmove": vmove, "hdmin": hdmin, "hs": hs, "vz": vz,
+        f = {"K": K, "Kany": Kany, "H": H, "D": D, "vdist": vdist, "vmove": vmove, "hdmin": hdmin, "hs": hs, "vz": vz,
              "fire": fire, "refill": refill, "swP": swP, "inP": inP, "L": L, "lifekills": self.lifekills, "picked": self.picked,
              "respawn": respawn, "prevheld": prevheld,
              "burst": self.h2 >= max(L, t - BURST_W), "react": self.dprev >= max(L, t - REACT_W),
