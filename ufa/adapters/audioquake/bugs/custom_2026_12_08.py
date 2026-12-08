@@ -44,6 +44,7 @@ MELEE = 96.0          # axe reach bound (W_FireAxe traces 64 units from the eye;
 REACT_W = 8           # reaction: opponent damage taken in this life at most 8 steps (1.07 s) before
 DOUBLE_W = 22         # double kill: previous kill of this life at most 22 steps (2.93 s) before
 BURST_W = 11          # hit burst: two earlier hit steps of this life within the 11 steps before
+QUIET_W = 20          # projectile quiet window (blind audit finding 7): no nail / rocket spent in the 20 steps (2.67 s) up to t
 
 # ------------------------------------------------------------------ the candidate causes (id, kind, tier, predicate)
 # Predicates read the feature dict f of Tracker._feat (steps alive at both ends, no respawn in the step).
@@ -151,9 +152,9 @@ FINAL: list[tuple[str, str, str, str, str]] = [
     ("AQ8-P01", "P01", "P", "simple", "ufa_held == 2 && ufa_nh > 0"),
     ("AQ8-P02", "P02", "P", "simple", "ufa_held == 4 && ufa_nh > 0"),
     ("AQ8-P03", "P04", "P", "simple", "ufa_held == 64 && ufa_pl.ammo_cells < ufa_sc"),
-    ("AQ8-P04", "P07", "P", "complex", "ufa_sW == 2 && ufa_ss > 0 && ufa_pl.ammo_shells <= 0"),
-    ("AQ8-P05", "P08", "P", "complex", "ufa_sW == 4 && ufa_sn > 0 && ufa_pl.ammo_nails <= 0"),
-    ("AQ8-P06", "P16", "P", "complex", "ufa_sW == 64 && ufa_sc > 0 && ufa_pl.ammo_cells <= 0"),
+    ("AQ8-P04", "P07", "P", "simple", "ufa_sW == 2 && ufa_ss > 0 && ufa_pl.ammo_shells <= 0"),
+    ("AQ8-P05", "P08", "P", "simple", "ufa_sW == 4 && ufa_sn > 0 && ufa_pl.ammo_nails <= 0"),
+    ("AQ8-P06", "P16", "P", "simple", "ufa_sW == 64 && ufa_sc > 0 && ufa_pl.ammo_cells <= 0"),
     ("AQ8-P07", "P23", "P", "complex", "(ufa_si & 4) && ufa_sn <= 0 && ufa_pl.ammo_nails > ufa_sn"),
     ("AQ8-P08", "P24", "P", "complex", "(ufa_si & 64) && ufa_sc <= 0 && ufa_pl.ammo_cells > ufa_sc"),
     ("AQ8-RP01", "RP01", "RP", "simple", "ufa_held == 2 && ufa_nk > 0 && ufa_vd >= 300"),
@@ -165,8 +166,27 @@ FINAL: list[tuple[str, str, str, str, str]] = [
     ("AQ8-RP07", "RP11", "RP", "complex", "ufa_held == 4 && ufa_nk > 0 && ufa_react && ufa_vd >= 300"),
     ("AQ8-RP08", "RP18", "RP", "complex", "ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250"),
 ]
+# Blind audit finding 7 (applied 2026-12-08 before any patched run): a hit or kill gate on a hitscan weapon (shotgun, super shotgun,
+# lightning gun) also needs no nail and no rocket spent in the 20 steps up to the step ("qnr"), a nailgun gate no rocket ("qr"),
+# so a nail or grenade fired before a switch cannot meet it.
+QUIET = {"AQ8-R01": "qnr", "AQ8-R02": "qnr", "AQ8-R03": "qnr", "AQ8-R04": "qnr", "AQ8-R05": "qnr", "AQ8-R06": "qnr", "AQ8-R07": "qnr",
+         "AQ8-R08": "qnr", "AQ8-P01": "qnr", "AQ8-P02": "qr", "AQ8-RP01": "qnr", "AQ8-RP02": "qnr", "AQ8-RP03": "qnr", "AQ8-RP04": "qnr",
+         "AQ8-RP05": "qr", "AQ8-RP06": "qnr", "AQ8-RP07": "qr", "AQ8-RP08": "qr"}
+QC_QUIET = {"qnr": "ufa_qnr", "qr": "ufa_qr"}
 _PRED = {cid: pred for cid, _k, _t, pred in CAND}
-SPEC: list[tuple[str, str, str, Any]] = [(cid, kind, tier, _PRED[draft]) for cid, draft, kind, tier, _qc in FINAL]
+
+
+def _with_quiet(cid, pred):
+    q = QUIET.get(cid)
+    return pred if q is None else (lambda f, _p=pred, _q=q: _p(f) and f[_q])
+
+
+SPEC: list[tuple[str, str, str, Any]] = [(cid, kind, tier, _with_quiet(cid, _PRED[draft])) for cid, draft, kind, tier, _qc in FINAL]
+
+
+def qc_expr(cid: str) -> str:
+    e = {c: q for c, _d, _k, _t, q in FINAL}[cid]
+    return e if cid not in QUIET else f"{e} && {QC_QUIET[QUIET[cid]]}"
 CAUSES = [(cid, kind) for cid, kind, _t, _p in SPEC]
 BIT = {cid: n for n, (cid, _k) in enumerate(CAUSES)}       # guard bit; channel slot = bit + 1
 KIND = dict(CAUSES)
@@ -229,6 +249,7 @@ class Tracker:
         self.lifekills = 0
         self.k1 = self.h1 = self.h2 = self.dprev = NEVER
         self.latched: set = set()
+        self.ln = self.lr = NEVER   # last step at which nails / rockets fell (any step t >= 1, alive or not)
         self.feat: dict = {}
         self.preds: set = set()   # causes whose predicate holds at t (latch ignored), analysis only
 
@@ -246,6 +267,10 @@ class Tracker:
         self.feat, self.preds = {}, set()
         if self.prev is not None:
             ev = step_events(obs)
+            if cur["ammo"][NAILS] < self.prev["ammo"][NAILS]:
+                self.ln = t
+            if cur["ammo"][ROCKETS] < self.prev["ammo"][ROCKETS]:
+                self.lr = t
             if ev["resp"]:
                 self.L, self.lifekills, self.latched = t, 0, set()
                 self.k1 = self.h1 = self.h2 = self.dprev = NEVER
@@ -298,7 +323,8 @@ class Tracker:
                 "dry": [p["ammo"][i] > 0 and c["ammo"][i] <= 0 for i in range(4)],
                 "refill": [c["ammo"][i] > p["ammo"][i] for i in range(4)],
                 "z0": [p["ammo"][i] <= 0 for i in range(4)], "own0": p["items"],
-                "lifekills": self.lifekills}
+                "lifekills": self.lifekills,
+                "qnr": self.ln < t - QUIET_W and self.lr < t - QUIET_W, "qr": self.lr < t - QUIET_W}
 
 
 def gate_steps(observations: Sequence[Mapping[str, Any]], spec=None) -> dict:
@@ -336,6 +362,9 @@ def part_steps(observations: Sequence[Mapping[str, Any]]) -> dict:
         if not f:
             continue
         for cid, (pre, lnk) in PARTS.items():
+            q = QUIET.get(cid)
+            if q and not f[q]:
+                continue
             if pre(f):
                 out[(cid, "prefix")].append(t)
             if lnk(f):

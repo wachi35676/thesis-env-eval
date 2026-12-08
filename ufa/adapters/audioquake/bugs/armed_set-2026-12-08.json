@@ -84,7 +84,7 @@
    "file": "qc/qw/defs.qc",
    "anchor": ".float suicide_time;\t// can't suicide sooner than this",
    "where": "after",
-   "block": "float\tufa_mask;\t// UFA_BUGS guard mask, read at every map load (worldspawn) from the user cvar ufa_bugs\nfloat\tufa_fc, ufa_ev, ufa_go, ufa_t, ufa_ph8;\t// server frames since the map load; evaluation frame; predicates on; step index\nentity\tufa_pl, ufa_e, ufa_i;\t// the agent (the client whose infokey isbot is not 1); loop variables\nfloat\tufa_pv, ufa_pdead, ufa_ph, ufa_dn, ufa_own;\t// the agent at the end of the previous server frame (hook p_valid, p_dead, p_health)\nfloat\tufa_nk, ufa_nh, ufa_dmgo, ufa_resp;\t// the step's events so far: kills, distinct hit targets, opponent damage, respawn\nentity\tufa_k1, ufa_k2, ufa_k3, ufa_k4, ufa_h1, ufa_h2, ufa_h3, ufa_h4;\t// the step's victims and hit targets\nfloat\tufa_sv, ufa_sA, ufa_sW, ufa_ss, ufa_sn, ufa_sr, ufa_sc, ufa_si;\t// the previous step end: valid, alive, weapon, ammo, items\nfloat\tufa_A, ufa_W, ufa_held, ufa_vd, ufa_hd, ufa_hs, ufa_vz, ufa_react, ufa_burst, ufa_d, ufa_m;\t// step features\nvector\tufa_v3;\nfloat\tufa_L, ufa_lk, ufa_kt, ufa_ht1, ufa_ht2, ufa_dt;\t// life start step, kills, last kill step, last two hit steps, last hurt step\nfloat\tufa_lat, ufa_pend, ufa_code, ufa_b, ufa_chan;\t// causes fired in this life, causes waiting for the channel, channel value\n.float\tufa_v, ufa_eh;\t// per player: valid at the previous frame and its health then (hook e_valid, e_health)"
+   "block": "float\tufa_mask;\t// UFA_BUGS guard mask, read at every map load (worldspawn) from the user cvar ufa_bugs\nfloat\tufa_fc, ufa_ev, ufa_go, ufa_t, ufa_ph8;\t// server frames since the map load; evaluation frame; predicates on; step index\nentity\tufa_pl, ufa_e, ufa_i;\t// the agent (the client whose infokey isbot is not 1); loop variables\nfloat\tufa_pv, ufa_pdead, ufa_ph, ufa_dn, ufa_own;\t// the agent at the end of the previous server frame (hook p_valid, p_dead, p_health)\nfloat\tufa_nk, ufa_nh, ufa_dmgo, ufa_resp;\t// the step's events so far: kills, distinct hit targets, opponent damage, respawn\nentity\tufa_k1, ufa_k2, ufa_k3, ufa_k4, ufa_h1, ufa_h2, ufa_h3, ufa_h4;\t// the step's victims and hit targets\nfloat\tufa_sv, ufa_sA, ufa_sW, ufa_ss, ufa_sn, ufa_sr, ufa_sc, ufa_si;\t// the previous step end: valid, alive, weapon, ammo, items\nfloat\tufa_A, ufa_W, ufa_held, ufa_vd, ufa_hd, ufa_hs, ufa_vz, ufa_react, ufa_burst, ufa_d, ufa_m;\t// step features\nvector\tufa_v3;\nfloat\tufa_L, ufa_lk, ufa_kt, ufa_ht1, ufa_ht2, ufa_dt;\t// life start step, kills, last kill step, last two hit steps, last hurt step\nfloat\tufa_lat, ufa_pend, ufa_code, ufa_b, ufa_chan;\t// causes fired in this life, causes waiting for the channel, channel value\nfloat\tufa_ln, ufa_lr, ufa_qnr, ufa_qr;\t// last step nails / rockets fell; no nail and no rocket (qnr), no rocket (qr) spent in the 20 steps up to t\n.float\tufa_v, ufa_eh;\t// per player: valid at the previous frame and its health then (hook e_valid, e_health)"
   },
   {
    "id": "AQ8-GUARD-READ",
@@ -98,7 +98,7 @@
    "file": "qc/qw/world.qc",
    "anchor": "\tframecount = framecount + 1;",
    "where": "before",
-   "block": "\t// AQ8 per server frame: the hook's frame events (ufa_hook.c 214-321) for the frame that just ended, then the step evaluator\n\tif (ufa_mask)\n\t{\n\t\tufa_fc = ufa_fc + 1;\n\t\tufa_pl = world;\n\t\tufa_e = find (world, classname, \"player\");\n\t\twhile (ufa_e)\n\t\t{\n\t\t\tif (infokey (ufa_e, \"isbot\") != \"1\")\n\t\t\t\tufa_pl = ufa_e;\n\t\t\tufa_e = find (ufa_e, classname, \"player\");\n\t\t}\n\t\tufa_ev = 0;\n\t\tufa_go = 0;\n\t\tif (ufa_pl != world)\n\t\t{\n\t\t\tif (ufa_pl.deadflag || ufa_pl.health <= 0)\n\t\t\t\tufa_dn = 1;\n\t\t\telse\n\t\t\t\tufa_dn = 0;\n\t\t\tif (ufa_pv)\n\t\t\t{\n\t\t\t\tif (ufa_pl.health < ufa_ph && !ufa_pdead)\n\t\t\t\t{\n\t\t\t\t\tufa_e = ufa_pl.dmg_inflictor;\n\t\t\t\t\tif (ufa_e != world)\n\t\t\t\t\t{\n\t\t\t\t\t\tif (ufa_e.owner != world)\n\t\t\t\t\t\t\tufa_e = ufa_e.owner;\n\t\t\t\t\t\tif (ufa_e != ufa_pl && ufa_e.classname == \"player\")\n\t\t\t\t\t\t\tif (ufa_pl.dmg_inflictor.classname != \"teledeath\")\n\t\t\t\t\t\t\t\tufa_dmgo = 1;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tif (!ufa_dn && ufa_pdead)\n\t\t\t\t\tufa_resp = 1;\n\t\t\t}\n\t\t\tufa_ph = ufa_pl.health;\n\t\t\tufa_pdead = ufa_dn;\n\t\t\tufa_pv = 1;\n\t\t\tufa_e = find (world, classname, \"player\");\n\t\t\twhile (ufa_e)\n\t\t\t{\n\t\t\t\tif (ufa_e != ufa_pl)\n\t\t\t\t{\n\t\t\t\t\tif (ufa_e.ufa_v && ufa_e.health < ufa_e.ufa_eh && ufa_e.ufa_eh > 0)\n\t\t\t\t\t{\n\t\t\t\t\t\tufa_i = ufa_e.dmg_inflictor;\n\t\t\t\t\t\tufa_own = 0;\n\t\t\t\t\t\tif (ufa_i == ufa_pl)\n\t\t\t\t\t\t\tufa_own = 1;\n\t\t\t\t\t\telse if (ufa_i != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tif (ufa_i.owner == ufa_pl)\n\t\t\t\t\t\t\t\tufa_own = 1;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_own && ufa_i.classname != \"teledeath\")\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tif (ufa_h1 != ufa_e && ufa_h2 != ufa_e && ufa_h3 != ufa_e && ufa_h4 != ufa_e)\n\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\tif (ufa_h1 == world)\n\t\t\t\t\t\t\t\t\tufa_h1 = ufa_e;\n\t\t\t\t\t\t\t\telse if (ufa_h2 == world)\n\t\t\t\t\t\t\t\t\tufa_h2 = ufa_e;\n\t\t\t\t\t\t\t\telse if (ufa_h3 == world)\n\t\t\t\t\t\t\t\t\tufa_h3 = ufa_e;\n\t\t\t\t\t\t\t\telse if (ufa_h4 == world)\n\t\t\t\t\t\t\t\t\tufa_h4 = ufa_e;\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\tif (ufa_e.health <= 0)\n\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\tufa_nk = ufa_nk + 1;\n\t\t\t\t\t\t\t\tif (ufa_k1 != ufa_e && ufa_k2 != ufa_e && ufa_k3 != ufa_e && ufa_k4 != ufa_e)\n\t\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\t\tif (ufa_k1 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k1 = ufa_e;\n\t\t\t\t\t\t\t\t\telse if (ufa_k2 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k2 = ufa_e;\n\t\t\t\t\t\t\t\t\telse if (ufa_k3 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k3 = ufa_e;\n\t\t\t\t\t\t\t\t\telse if (ufa_k4 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k4 = ufa_e;\n\t\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tufa_e.ufa_eh = ufa_e.health;\n\t\t\t\t\tufa_e.ufa_v = 1;\n\t\t\t\t}\n\t\t\t\tufa_e = find (ufa_e, classname, \"player\");\n\t\t\t}\n\t\t\t// the evaluator: the first frame after a step's last frame (probe P8: 74 frames to the reset sample, then 8 a step)\n\t\t\tufa_ph8 = ufa_fc - 75;\n\t\t\tif (ufa_ph8 >= 0 && ufa_ph8 == 8 * floor (ufa_ph8 / 8))\n\t\t\t{\n\t\t\t\tufa_ev = 1;\n\t\t\t\tufa_t = ufa_ph8 / 8;\n\t\t\t\tufa_A = 1 - ufa_dn;\n\t\t\t\tufa_nh = 0;\n\t\t\t\tif (ufa_h1 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_h2 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_h3 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_h4 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_t == 0)\n\t\t\t\t{\n\t\t\t\t\tufa_L = 0;\n\t\t\t\t\tufa_lk = 0;\n\t\t\t\t\tufa_lat = 0;\n\t\t\t\t\tufa_pend = 0;\n\t\t\t\t\tufa_kt = -100000;\n\t\t\t\t\tufa_ht1 = -100000;\n\t\t\t\t\tufa_ht2 = -100000;\n\t\t\t\t\tufa_dt = -100000;\n\t\t\t\t}\n\t\t\t\tif (ufa_sv)\n\t\t\t\t{\n\t\t\t\t\tif (ufa_resp)\n\t\t\t\t\t{\n\t\t\t\t\t\tufa_L = ufa_t;\n\t\t\t\t\t\tufa_lk = 0;\n\t\t\t\t\t\tufa_lat = 0;\n\t\t\t\t\t\tufa_kt = -100000;\n\t\t\t\t\t\tufa_ht1 = -100000;\n\t\t\t\t\t\tufa_ht2 = -100000;\n\t\t\t\t\t\tufa_dt = -100000;\n\t\t\t\t\t}\n\t\t\t\t\tif (ufa_sA && ufa_A && !ufa_resp)\n\t\t\t\t\t{\n\t\t\t\t\t\tufa_go = 1;\n\t\t\t\t\t\tufa_W = ufa_pl.weapon;\n\t\t\t\t\t\tif (ufa_W == ufa_sW)\n\t\t\t\t\t\t\tufa_held = ufa_W;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_held = 0;\n\t\t\t\t\t\tufa_vd = -1;\n\t\t\t\t\t\tif (ufa_k1 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k1.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_k2 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k2.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_k3 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k3.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_k4 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k4.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tufa_hd = -1;\n\t\t\t\t\t\tif (ufa_h1 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h1.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_h2 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h2.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_h3 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h3.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_h4 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h4.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tufa_v3 = ufa_pl.velocity;\n\t\t\t\t\t\tufa_v3_z = 0;\n\t\t\t\t\t\tufa_hs = vlen (ufa_v3);\n\t\t\t\t\t\tufa_vz = ufa_pl.velocity_z;\n\t\t\t\t\t\tif (ufa_vz < 0)\n\t\t\t\t\t\t\tufa_vz = 0 - ufa_vz;\n\t\t\t\t\t\tufa_m = ufa_L;\n\t\t\t\t\t\tif (ufa_t - 8 > ufa_m)\n\t\t\t\t\t\t\tufa_m = ufa_t - 8;\n\t\t\t\t\t\tif (ufa_dt >= ufa_m)\n\t\t\t\t\t\t\tufa_react = 1;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_react = 0;\n\t\t\t\t\t\tufa_m = ufa_L;\n\t\t\t\t\t\tif (ufa_t - 11 > ufa_m)\n\t\t\t\t\t\t\tufa_m = ufa_t - 11;\n\t\t\t\t\t\tif (ufa_ht2 >= ufa_m)\n\t\t\t\t\t\t\tufa_burst = 1;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_burst = 0;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}"
+   "block": "\t// AQ8 per server frame: the hook's frame events (ufa_hook.c 214-321) for the frame that just ended, then the step evaluator\n\tif (ufa_mask)\n\t{\n\t\tufa_fc = ufa_fc + 1;\n\t\tufa_pl = world;\n\t\tufa_e = find (world, classname, \"player\");\n\t\twhile (ufa_e)\n\t\t{\n\t\t\tif (infokey (ufa_e, \"isbot\") != \"1\")\n\t\t\t\tufa_pl = ufa_e;\n\t\t\tufa_e = find (ufa_e, classname, \"player\");\n\t\t}\n\t\tufa_ev = 0;\n\t\tufa_go = 0;\n\t\tif (ufa_pl != world)\n\t\t{\n\t\t\tif (ufa_pl.deadflag || ufa_pl.health <= 0)\n\t\t\t\tufa_dn = 1;\n\t\t\telse\n\t\t\t\tufa_dn = 0;\n\t\t\tif (ufa_pv)\n\t\t\t{\n\t\t\t\tif (ufa_pl.health < ufa_ph && !ufa_pdead)\n\t\t\t\t{\n\t\t\t\t\tufa_e = ufa_pl.dmg_inflictor;\n\t\t\t\t\tif (ufa_e != world)\n\t\t\t\t\t{\n\t\t\t\t\t\tif (ufa_e.owner != world)\n\t\t\t\t\t\t\tufa_e = ufa_e.owner;\n\t\t\t\t\t\tif (ufa_e != ufa_pl && ufa_e.classname == \"player\")\n\t\t\t\t\t\t\tif (ufa_pl.dmg_inflictor.classname != \"teledeath\")\n\t\t\t\t\t\t\t\tufa_dmgo = 1;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tif (!ufa_dn && ufa_pdead)\n\t\t\t\t\tufa_resp = 1;\n\t\t\t}\n\t\t\tufa_ph = ufa_pl.health;\n\t\t\tufa_pdead = ufa_dn;\n\t\t\tufa_pv = 1;\n\t\t\tufa_e = find (world, classname, \"player\");\n\t\t\twhile (ufa_e)\n\t\t\t{\n\t\t\t\tif (ufa_e != ufa_pl)\n\t\t\t\t{\n\t\t\t\t\tif (ufa_e.ufa_v && ufa_e.health < ufa_e.ufa_eh && ufa_e.ufa_eh > 0)\n\t\t\t\t\t{\n\t\t\t\t\t\tufa_i = ufa_e.dmg_inflictor;\n\t\t\t\t\t\tufa_own = 0;\n\t\t\t\t\t\tif (ufa_i == ufa_pl)\n\t\t\t\t\t\t\tufa_own = 1;\n\t\t\t\t\t\telse if (ufa_i != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tif (ufa_i.owner == ufa_pl)\n\t\t\t\t\t\t\t\tufa_own = 1;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_own && ufa_i.classname != \"teledeath\")\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tif (ufa_h1 != ufa_e && ufa_h2 != ufa_e && ufa_h3 != ufa_e && ufa_h4 != ufa_e)\n\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\tif (ufa_h1 == world)\n\t\t\t\t\t\t\t\t\tufa_h1 = ufa_e;\n\t\t\t\t\t\t\t\telse if (ufa_h2 == world)\n\t\t\t\t\t\t\t\t\tufa_h2 = ufa_e;\n\t\t\t\t\t\t\t\telse if (ufa_h3 == world)\n\t\t\t\t\t\t\t\t\tufa_h3 = ufa_e;\n\t\t\t\t\t\t\t\telse if (ufa_h4 == world)\n\t\t\t\t\t\t\t\t\tufa_h4 = ufa_e;\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\tif (ufa_e.health <= 0)\n\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\tufa_nk = ufa_nk + 1;\n\t\t\t\t\t\t\t\tif (ufa_k1 != ufa_e && ufa_k2 != ufa_e && ufa_k3 != ufa_e && ufa_k4 != ufa_e)\n\t\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\t\tif (ufa_k1 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k1 = ufa_e;\n\t\t\t\t\t\t\t\t\telse if (ufa_k2 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k2 = ufa_e;\n\t\t\t\t\t\t\t\t\telse if (ufa_k3 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k3 = ufa_e;\n\t\t\t\t\t\t\t\t\telse if (ufa_k4 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k4 = ufa_e;\n\t\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tufa_e.ufa_eh = ufa_e.health;\n\t\t\t\t\tufa_e.ufa_v = 1;\n\t\t\t\t}\n\t\t\t\tufa_e = find (ufa_e, classname, \"player\");\n\t\t\t}\n\t\t\t// the evaluator: the first frame after a step's last frame (probe P8: 74 frames to the reset sample, then 8 a step)\n\t\t\tufa_ph8 = ufa_fc - 75;\n\t\t\tif (ufa_ph8 >= 0 && ufa_ph8 == 8 * floor (ufa_ph8 / 8))\n\t\t\t{\n\t\t\t\tufa_ev = 1;\n\t\t\t\tufa_t = ufa_ph8 / 8;\n\t\t\t\tufa_A = 1 - ufa_dn;\n\t\t\t\tufa_nh = 0;\n\t\t\t\tif (ufa_h1 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_h2 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_h3 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_h4 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_t == 0)\n\t\t\t\t{\n\t\t\t\t\tufa_L = 0;\n\t\t\t\t\tufa_lk = 0;\n\t\t\t\t\tufa_lat = 0;\n\t\t\t\t\tufa_pend = 0;\n\t\t\t\t\tufa_kt = -100000;\n\t\t\t\t\tufa_ht1 = -100000;\n\t\t\t\t\tufa_ht2 = -100000;\n\t\t\t\t\tufa_dt = -100000;\n\t\t\t\t\tufa_ln = -100000;\n\t\t\t\t\tufa_lr = -100000;\n\t\t\t\t}\n\t\t\t\tif (ufa_sv)\n\t\t\t\t{\n\t\t\t\t\tif (ufa_pl.ammo_nails < ufa_sn)\n\t\t\t\t\t\tufa_ln = ufa_t;\n\t\t\t\t\tif (ufa_pl.ammo_rockets < ufa_sr)\n\t\t\t\t\t\tufa_lr = ufa_t;\n\t\t\t\t\tif (ufa_resp)\n\t\t\t\t\t{\n\t\t\t\t\t\tufa_L = ufa_t;\n\t\t\t\t\t\tufa_lk = 0;\n\t\t\t\t\t\tufa_lat = 0;\n\t\t\t\t\t\tufa_kt = -100000;\n\t\t\t\t\t\tufa_ht1 = -100000;\n\t\t\t\t\t\tufa_ht2 = -100000;\n\t\t\t\t\t\tufa_dt = -100000;\n\t\t\t\t\t}\n\t\t\t\t\tif (ufa_sA && ufa_A && !ufa_resp)\n\t\t\t\t\t{\n\t\t\t\t\t\tufa_go = 1;\n\t\t\t\t\t\tufa_W = ufa_pl.weapon;\n\t\t\t\t\t\tif (ufa_W == ufa_sW)\n\t\t\t\t\t\t\tufa_held = ufa_W;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_held = 0;\n\t\t\t\t\t\tufa_vd = -1;\n\t\t\t\t\t\tif (ufa_k1 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k1.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_k2 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k2.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_k3 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k3.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_k4 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k4.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tufa_hd = -1;\n\t\t\t\t\t\tif (ufa_h1 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h1.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_h2 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h2.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_h3 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h3.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_h4 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h4.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tufa_v3 = ufa_pl.velocity;\n\t\t\t\t\t\tufa_v3_z = 0;\n\t\t\t\t\t\tufa_hs = vlen (ufa_v3);\n\t\t\t\t\t\tufa_vz = ufa_pl.velocity_z;\n\t\t\t\t\t\tif (ufa_vz < 0)\n\t\t\t\t\t\t\tufa_vz = 0 - ufa_vz;\n\t\t\t\t\t\tufa_m = ufa_L;\n\t\t\t\t\t\tif (ufa_t - 8 > ufa_m)\n\t\t\t\t\t\t\tufa_m = ufa_t - 8;\n\t\t\t\t\t\tif (ufa_dt >= ufa_m)\n\t\t\t\t\t\t\tufa_react = 1;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_react = 0;\n\t\t\t\t\t\tufa_m = ufa_L;\n\t\t\t\t\t\tif (ufa_t - 11 > ufa_m)\n\t\t\t\t\t\t\tufa_m = ufa_t - 11;\n\t\t\t\t\t\tif (ufa_ht2 >= ufa_m)\n\t\t\t\t\t\t\tufa_burst = 1;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_burst = 0;\n\t\t\t\t\t\tif (ufa_lr < ufa_t - 20)\n\t\t\t\t\t\t\tufa_qr = 1;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_qr = 0;\n\t\t\t\t\t\tif (ufa_qr && ufa_ln < ufa_t - 20)\n\t\t\t\t\t\t\tufa_qnr = 1;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_qnr = 0;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}"
   },
   {
    "id": "AQ8-STEP-END",
@@ -144,7 +144,7 @@
    "gate": {
     "type": "AQ8",
     "id": "AQ8-R01",
-    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_vd >= 400",
+    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_vd >= 400 && ufa_qnr",
     "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
    },
    "oracle": {
@@ -158,7 +158,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 1) && !(ufa_lat & 1))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_vd >= 400)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 1;\n\t\t\tufa_pend = ufa_pend | 1;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 1) && !(ufa_lat & 1))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_vd >= 400 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 1;\n\t\t\tufa_pend = ufa_pend | 1;\n\t\t}"
     }
    ]
   },
@@ -190,7 +190,7 @@
    "gate": {
     "type": "AQ8",
     "id": "AQ8-R02",
-    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_react",
+    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_react && ufa_qnr",
     "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
    },
    "oracle": {
@@ -204,7 +204,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 2) && !(ufa_lat & 2))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_react)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 2;\n\t\t\tufa_pend = ufa_pend | 2;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 2) && !(ufa_lat & 2))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_react && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 2;\n\t\t\tufa_pend = ufa_pend | 2;\n\t\t}"
     }
    ]
   },
@@ -236,7 +236,7 @@
    "gate": {
     "type": "AQ8",
     "id": "AQ8-R03",
-    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_burst",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_burst && ufa_qnr",
     "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
    },
    "oracle": {
@@ -250,7 +250,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 4) && !(ufa_lat & 4))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_burst)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 4;\n\t\t\tufa_pend = ufa_pend | 4;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 4) && !(ufa_lat & 4))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_burst && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 4;\n\t\t\tufa_pend = ufa_pend | 4;\n\t\t}"
     }
    ]
   },
@@ -283,7 +283,7 @@
    "gate": {
     "type": "AQ8",
     "id": "AQ8-R04",
-    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_react && ufa_vd >= 300",
+    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_react && ufa_vd >= 300 && ufa_qnr",
     "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
    },
    "oracle": {
@@ -297,7 +297,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 8) && !(ufa_lat & 8))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_react && ufa_vd >= 300)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 8;\n\t\t\tufa_pend = ufa_pend | 8;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 8) && !(ufa_lat & 8))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_react && ufa_vd >= 300 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 8;\n\t\t\tufa_pend = ufa_pend | 8;\n\t\t}"
     }
    ]
   },
@@ -330,7 +330,7 @@
    "gate": {
     "type": "AQ8",
     "id": "AQ8-R05",
-    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250 && ufa_qnr",
     "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
    },
    "oracle": {
@@ -344,7 +344,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 16) && !(ufa_lat & 16))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 16;\n\t\t\tufa_pend = ufa_pend | 16;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 16) && !(ufa_lat & 16))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 16;\n\t\t\tufa_pend = ufa_pend | 16;\n\t\t}"
     }
    ]
   },
@@ -377,7 +377,7 @@
    "gate": {
     "type": "AQ8",
     "id": "AQ8-R06",
-    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_react && ufa_hs >= 250",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_react && ufa_hs >= 250 && ufa_qnr",
     "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
    },
    "oracle": {
@@ -391,7 +391,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 32) && !(ufa_lat & 32))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_react && ufa_hs >= 250)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 32;\n\t\t\tufa_pend = ufa_pend | 32;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 32) && !(ufa_lat & 32))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_react && ufa_hs >= 250 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 32;\n\t\t\tufa_pend = ufa_pend | 32;\n\t\t}"
     }
    ]
   },
@@ -424,7 +424,7 @@
    "gate": {
     "type": "AQ8",
     "id": "AQ8-R07",
-    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300",
+    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300 && ufa_qnr",
     "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
    },
    "oracle": {
@@ -438,7 +438,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 64) && !(ufa_lat & 64))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 64;\n\t\t\tufa_pend = ufa_pend | 64;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 64) && !(ufa_lat & 64))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 64;\n\t\t\tufa_pend = ufa_pend | 64;\n\t\t}"
     }
    ]
   },
@@ -471,7 +471,7 @@
    "gate": {
     "type": "AQ8",
     "id": "AQ8-R08",
-    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_hs >= 250 && ufa_hd >= 300",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_hs >= 250 && ufa_hd >= 300 && ufa_qnr",
     "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
    },
    "oracle": {
@@ -485,7 +485,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 128) && !(ufa_lat & 128))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_hs >= 250 && ufa_hd >= 300)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 128;\n\t\t\tufa_pend = ufa_pend | 128;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 128) && !(ufa_lat & 128))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_hs >= 250 && ufa_hd >= 300 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 128;\n\t\t\tufa_pend = ufa_pend | 128;\n\t\t}"
     }
    ]
   },
@@ -516,7 +516,7 @@
    "gate": {
     "type": "AQ8",
     "id": "AQ8-P01",
-    "predicate_qc": "ufa_held == 2 && ufa_nh > 0",
+    "predicate_qc": "ufa_held == 2 && ufa_nh > 0 && ufa_qnr",
     "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
    },
    "oracle": {
@@ -530,7 +530,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 256) && !(ufa_lat & 256))\n\t\tif (ufa_held == 2 && ufa_nh > 0)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 256;\n\t\t\tufa_pend = ufa_pend | 256;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 256) && !(ufa_lat & 256))\n\t\tif (ufa_held == 2 && ufa_nh > 0 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 256;\n\t\t\tufa_pend = ufa_pend | 256;\n\t\t}"
     }
    ]
   },
@@ -545,7 +545,7 @@
    "family": "NG use",
    "label_rule": "2 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
    "chain": [
-    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
     "land a hit while the nailgun is held at both ends of the step"
    ],
    "reflex": [],
@@ -561,7 +561,7 @@
    "gate": {
     "type": "AQ8",
     "id": "AQ8-P02",
-    "predicate_qc": "ufa_held == 4 && ufa_nh > 0",
+    "predicate_qc": "ufa_held == 4 && ufa_nh > 0 && ufa_qr",
     "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
    },
    "oracle": {
@@ -575,7 +575,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 512) && !(ufa_lat & 512))\n\t\tif (ufa_held == 4 && ufa_nh > 0)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 512;\n\t\t\tufa_pend = ufa_pend | 512;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 512) && !(ufa_lat & 512))\n\t\tif (ufa_held == 4 && ufa_nh > 0 && ufa_qr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 512;\n\t\t\tufa_pend = ufa_pend | 512;\n\t\t}"
     }
    ]
   },
@@ -590,7 +590,7 @@
    "family": "LG use",
    "label_rule": "2 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
    "chain": [
-    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
+    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
     "fire it: cells fall in a step while the lightning gun is held at both ends (the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.qc 616); nothing else spends cells)"
    ],
    "reflex": [],
@@ -628,7 +628,7 @@
    "id": "AQ8-P04",
    "draft_id": "P07",
    "class": "P",
-   "tier": "complex",
+   "tier": "simple",
    "archetype": "STK",
    "custom_archetype": "AQ8",
    "title": "empty a picked up super shotgun",
@@ -637,7 +637,7 @@
    "chain": [
     "pick up the super shotgun (weapon_touch items.qc 560-685: the items bit IT_SUPER_SHOTGUN is granted at 647, +5 shells at 610, the switch to it at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (-880, -896), not at a spawn point",
     "fire it: the super shotgun spends 2 shells a shot (W_FireSuperShotgun weapons.qc 381)",
-    "spend the last shell: shells reach 0 in a step that began with the super shotgun held (at 0 the game itself switches away from the empty weapon on the next attack (W_Attack weapons.qc 1166, W_CheckNoAmmo 1130-1144))"
+    "shells reach 0 (by any shell weapon; the shotgun also spends shells, weapons.qc 353) in a step that began with the super shotgun held (at 0 the game itself switches away from the empty weapon on the next attack (W_Attack weapons.qc 1166, W_CheckNoAmmo 1130-1144))"
    ],
    "reflex": [],
    "dependency": "none",
@@ -674,14 +674,14 @@
    "id": "AQ8-P05",
    "draft_id": "P08",
    "class": "P",
-   "tier": "complex",
+   "tier": "simple",
    "archetype": "STK",
    "custom_archetype": "AQ8",
    "title": "empty a picked up nailgun",
    "family": "NG dry",
    "label_rule": "3 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
    "chain": [
-    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
     "fire it: the nailgun spends 1 nail a shot (W_FireSpikes weapons.qc 815); nothing else spends nails (no super nailgun on agdm01)",
     "spend the last nail: nails reach 0 in a step that began with the nailgun held (at 0 the game itself switches away from the empty weapon on the next attack (W_Attack weapons.qc 1166, W_CheckNoAmmo 1130-1144))"
    ],
@@ -720,14 +720,14 @@
    "id": "AQ8-P06",
    "draft_id": "P16",
    "class": "P",
-   "tier": "complex",
+   "tier": "simple",
    "archetype": "STK",
    "custom_archetype": "AQ8",
    "title": "empty a picked up lightning gun",
    "family": "LG dry",
    "label_rule": "3 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
    "chain": [
-    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
+    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
     "fire it: the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.qc 616); nothing else spends cells",
     "spend the last cell: cells reach 0 in a step that began with the lightning gun held (at 0 the game itself switches away from the empty weapon on the next attack (W_Attack weapons.qc 1166, W_CheckNoAmmo 1130-1144))"
    ],
@@ -773,9 +773,9 @@
    "family": "NG refill from empty",
    "label_rule": "3 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
    "chain": [
-    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
     "spend every nail: the spawn gives 0 nails (client.qc 108) and the pickup 30, and the nailgun spends 1 nail a shot (W_FireSpikes weapons.qc 815); nothing else spends nails (no super nailgun on agdm01), so nails at 0 with the nailgun owned means it was fired empty",
-    "gain nails again (a spikes box, ammo_touch items.qc 794-869, a backpack or the nailgun again) while the nailgun is owned"
+    "gain nails again (a spikes box, ammo_touch items.qc 794-880, a backpack or the nailgun again) while the nailgun is owned"
    ],
    "reflex": [],
    "dependency": "follows AQ8-P05 in the same life",
@@ -819,9 +819,9 @@
    "family": "LG refill from empty",
    "label_rule": "3 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
    "chain": [
-    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
+    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
     "spend every cell: the spawn gives 0 cells (client.qc 110) and the pickup 15, and the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.qc 616); nothing else spends cells, so cells at 0 with the lightning gun owned means it was fired empty",
-    "gain cells again (a cells box, ammo_touch items.qc 794-869, a backpack or the lightning gun again) while the lightning gun is owned"
+    "gain cells again (a cells box, ammo_touch items.qc 794-880, a backpack or the lightning gun again) while the lightning gun is owned"
    ],
    "reflex": [],
    "dependency": "follows AQ8-P06 in the same life",
@@ -883,7 +883,7 @@
    "gate": {
     "type": "chain",
     "id": "AQ8-RP01",
-    "predicate_qc": "ufa_held == 2 && ufa_nk > 0 && ufa_vd >= 300",
+    "predicate_qc": "ufa_held == 2 && ufa_nk > 0 && ufa_vd >= 300 && ufa_qnr",
     "links": [
      {
       "type": "AQ8_PART",
@@ -920,7 +920,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 65536) && !(ufa_lat & 65536))\n\t\tif (ufa_held == 2 && ufa_nk > 0 && ufa_vd >= 300)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 65536;\n\t\t\tufa_pend = ufa_pend | 65536;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 65536) && !(ufa_lat & 65536))\n\t\tif (ufa_held == 2 && ufa_nk > 0 && ufa_vd >= 300 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 65536;\n\t\t\tufa_pend = ufa_pend | 65536;\n\t\t}"
     }
    ]
   },
@@ -953,7 +953,7 @@
    "gate": {
     "type": "chain",
     "id": "AQ8-RP02",
-    "predicate_qc": "ufa_held == 2 && ufa_nh > 0 && ufa_react",
+    "predicate_qc": "ufa_held == 2 && ufa_nh > 0 && ufa_react && ufa_qnr",
     "links": [
      {
       "type": "AQ8_PART",
@@ -990,7 +990,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 131072) && !(ufa_lat & 131072))\n\t\tif (ufa_held == 2 && ufa_nh > 0 && ufa_react)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 131072;\n\t\t\tufa_pend = ufa_pend | 131072;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 131072) && !(ufa_lat & 131072))\n\t\tif (ufa_held == 2 && ufa_nh > 0 && ufa_react && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 131072;\n\t\t\tufa_pend = ufa_pend | 131072;\n\t\t}"
     }
    ]
   },
@@ -1005,7 +1005,7 @@
    "family": "LG tracking",
    "label_rule": "a strict chain whose last step carries 1 reflex condition(s)",
    "chain": [
-    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
+    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
     "(reflex) hit while it is held at both ends of the step"
    ],
    "reflex": [
@@ -1023,7 +1023,7 @@
    "gate": {
     "type": "chain",
     "id": "AQ8-RP03",
-    "predicate_qc": "ufa_held == 64 && ufa_nh > 0 && ufa_burst",
+    "predicate_qc": "ufa_held == 64 && ufa_nh > 0 && ufa_burst && ufa_qnr",
     "links": [
      {
       "type": "AQ8_PART",
@@ -1060,7 +1060,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 262144) && !(ufa_lat & 262144))\n\t\tif (ufa_held == 64 && ufa_nh > 0 && ufa_burst)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 262144;\n\t\t\tufa_pend = ufa_pend | 262144;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 262144) && !(ufa_lat & 262144))\n\t\tif (ufa_held == 64 && ufa_nh > 0 && ufa_burst && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 262144;\n\t\t\tufa_pend = ufa_pend | 262144;\n\t\t}"
     }
    ]
   },
@@ -1094,7 +1094,7 @@
    "gate": {
     "type": "chain",
     "id": "AQ8-RP04",
-    "predicate_qc": "ufa_held == 2 && ufa_nh > 0 && ufa_hd >= 300 && ufa_react",
+    "predicate_qc": "ufa_held == 2 && ufa_nh > 0 && ufa_hd >= 300 && ufa_react && ufa_qnr",
     "links": [
      {
       "type": "AQ8_PART",
@@ -1131,7 +1131,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 524288) && !(ufa_lat & 524288))\n\t\tif (ufa_held == 2 && ufa_nh > 0 && ufa_hd >= 300 && ufa_react)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 524288;\n\t\t\tufa_pend = ufa_pend | 524288;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 524288) && !(ufa_lat & 524288))\n\t\tif (ufa_held == 2 && ufa_nh > 0 && ufa_hd >= 300 && ufa_react && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 524288;\n\t\t\tufa_pend = ufa_pend | 524288;\n\t\t}"
     }
    ]
   },
@@ -1146,7 +1146,7 @@
    "family": "NG tracking under fire",
    "label_rule": "a strict chain whose last step carries 2 reflex condition(s)",
    "chain": [
-    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
     "(reflex) hit while it is held at both ends of the step"
    ],
    "reflex": [
@@ -1165,7 +1165,7 @@
    "gate": {
     "type": "chain",
     "id": "AQ8-RP05",
-    "predicate_qc": "ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_react",
+    "predicate_qc": "ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_react && ufa_qr",
     "links": [
      {
       "type": "AQ8_PART",
@@ -1202,7 +1202,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 1048576) && !(ufa_lat & 1048576))\n\t\tif (ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_react)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 1048576;\n\t\t\tufa_pend = ufa_pend | 1048576;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 1048576) && !(ufa_lat & 1048576))\n\t\tif (ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_react && ufa_qr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 1048576;\n\t\t\tufa_pend = ufa_pend | 1048576;\n\t\t}"
     }
    ]
   },
@@ -1236,7 +1236,7 @@
    "gate": {
     "type": "chain",
     "id": "AQ8-RP06",
-    "predicate_qc": "ufa_held == 2 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300",
+    "predicate_qc": "ufa_held == 2 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300 && ufa_qnr",
     "links": [
      {
       "type": "AQ8_PART",
@@ -1273,7 +1273,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 2097152) && !(ufa_lat & 2097152))\n\t\tif (ufa_held == 2 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 2097152;\n\t\t\tufa_pend = ufa_pend | 2097152;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 2097152) && !(ufa_lat & 2097152))\n\t\tif (ufa_held == 2 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 2097152;\n\t\t\tufa_pend = ufa_pend | 2097152;\n\t\t}"
     }
    ]
   },
@@ -1288,7 +1288,7 @@
    "family": "NG reaction kill at range",
    "label_rule": "a strict chain whose last step carries 2 reflex condition(s)",
    "chain": [
-    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
     "(reflex) kill while it is held at both ends of the step"
    ],
    "reflex": [
@@ -1307,7 +1307,7 @@
    "gate": {
     "type": "chain",
     "id": "AQ8-RP07",
-    "predicate_qc": "ufa_held == 4 && ufa_nk > 0 && ufa_react && ufa_vd >= 300",
+    "predicate_qc": "ufa_held == 4 && ufa_nk > 0 && ufa_react && ufa_vd >= 300 && ufa_qr",
     "links": [
      {
       "type": "AQ8_PART",
@@ -1344,7 +1344,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 4194304) && !(ufa_lat & 4194304))\n\t\tif (ufa_held == 4 && ufa_nk > 0 && ufa_react && ufa_vd >= 300)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 4194304;\n\t\t\tufa_pend = ufa_pend | 4194304;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 4194304) && !(ufa_lat & 4194304))\n\t\tif (ufa_held == 4 && ufa_nk > 0 && ufa_react && ufa_vd >= 300 && ufa_qr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 4194304;\n\t\t\tufa_pend = ufa_pend | 4194304;\n\t\t}"
     }
    ]
   },
@@ -1359,7 +1359,7 @@
    "family": "NG tracking while moving",
    "label_rule": "a strict chain whose last step carries 2 reflex condition(s)",
    "chain": [
-    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
     "(reflex) hit while it is held at both ends of the step"
    ],
    "reflex": [
@@ -1378,7 +1378,7 @@
    "gate": {
     "type": "chain",
     "id": "AQ8-RP08",
-    "predicate_qc": "ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250",
+    "predicate_qc": "ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250 && ufa_qr",
     "links": [
      {
       "type": "AQ8_PART",
@@ -1415,7 +1415,7 @@
      "file": "qc/qw/world.qc",
      "anchor": "\tframecount = framecount + 1;",
      "where": "before",
-     "block": "\tif (ufa_go && (ufa_mask & 8388608) && !(ufa_lat & 8388608))\n\t\tif (ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 8388608;\n\t\t\tufa_pend = ufa_pend | 8388608;\n\t\t}"
+     "block": "\tif (ufa_go && (ufa_mask & 8388608) && !(ufa_lat & 8388608))\n\t\tif (ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250 && ufa_qr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 8388608;\n\t\t\tufa_pend = ufa_pend | 8388608;\n\t\t}"
     }
    ]
   }
