@@ -1,0 +1,1539 @@
+{
+ "game": "chaosesque_anthology",
+ "slug": "chaosesque_anthology",
+ "set": "CE8",
+ "written": "2026-12-08",
+ "status": "design, not frozen",
+ "tracker": "ufa/adapters/chaosesque_anthology/bugs/custom_2026_12_08.py (Tracker, SPEC, decode)",
+ "plugins": [
+  "ufa.adapters.chaosesque_anthology.bugs.custom_2026_12_08"
+ ],
+ "channel": "every bot's netname '<own name>#<a>.<b>' (a and b decimal: bits 24..47 and 0..23 of the step's code) on a step with an armed bit; the engine copies netname into client->name (sv_main.c SV_UpdateToReliableMessages), which the hook prints as actors[].name",
+ "arming": "the cvar ufa_bugs (the adapter's own route: the armed ids joined by commas); the QuakeC reads each id's last two characters as its number n (bit n - 1). The shipped progs use 65530 of 65535 globals, so the guard costs one global (a string buffer handle) and no per id string",
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/chaosesque_anthology/copies/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/chaosesque_anthology/copies/patched8"
+ },
+ "launch": {
+  "bugs_key": "ufa_bugs",
+  "build_key": "progs_dir"
+ },
+ "cut_before_any_run": {
+  "CE8-P16": "reload completes (shot, reload; P simple): spent random episode rate 1.000 (rates-475040.txt), ambient",
+  "CE8-P19": "reserve of the held weapon exhausted (shots and reloads; P): spent random episode rate 1.000, ambient"
+ },
+ "support": [
+  {
+   "id": "CE8-GDECL",
+   "file": "qcsrc/server/defs.qh",
+   "anchor": "noref float require_spawnfunc_prefix; // if this float exists, only functions with spawnfunc_ name prefix qualify as spawn functions",
+   "where": "after",
+   "comment": "//",
+   "block": "float ufa_ce8; // CE8 (bug worker chaosesque 2026-12-08): handle of the one string buffer of the evaluator, 0 when ufa_bugs is empty\n.entity pusher;\n.float pushltime;\n#define CE8G(s) stof(bufstr_get(ufa_ce8, (s)))\n#define CE8S(s, v) bufstr_set(ufa_ce8, (s), ftos(v))\n#define CE8A(j) CE8G(ce8_r + (j))\n#define CE8W(j, v) CE8S(ce8_r + (j), v)"
+  },
+  {
+   "id": "CE8-LOAD",
+   "file": "qcsrc/server/g_world.qc",
+   "anchor": "\tcheck_unacceptable_compiler_bugs();",
+   "where": "after",
+   "comment": "//",
+   "block": "\tufa_ce8 = 0;\n\tif (cvar_string(\"ufa_bugs\") != \"\")\n\t{\n\t\tufa_ce8 = buf_create();\n\t\tn = tokenizebyseparator(cvar_string(\"ufa_bugs\"), \",\");\n\t\tfor (i = 0; i < n; ++i)\n\t\t\tbufstr_set(ufa_ce8, stof(substring(argv(i), strlen(argv(i)) - 2, 2)), \"1\");\n\t}"
+  },
+  {
+   "id": "CE8-PRE",
+   "file": "qcsrc/server/g_world.qc",
+   "anchor": "\taltime = time + frametime * (1 + autocvar_g_antilag_nudge);",
+   "where": "before",
+   "comment": "//",
+   "block": "\t// CE8 evaluator (bug worker chaosesque 2026-12-08), a port of the Python gate tracker custom_2026_12_08.Tracker\n\tentity ce8_me, ce8_e;\n\tfloat ce8_r, ce8_b, ce8_x, ce8_y, ce8_k, ce8_ev, ce8_c1, ce8_c2;\n\tstring ce8_s;\n\tce8_ev = 0; ce8_c1 = 0; ce8_c2 = 0; ce8_k = -1; ce8_r = 0;\n\tce8_me = world;\n\tif (ufa_ce8)\n\t{\n\t\tFOR_EACH_REALCLIENT(ce8_e)\n\t\t{\n\t\t\tif (ce8_me == world)\n\t\t\t\tce8_me = ce8_e;\n\t\t}\n\t}\n\tif (ce8_me != world)\n\t{\n\t\tce8_r = num_for_edict(ce8_me) * 64;\n\t\tif (!CE8A(0))\n\t\tif (ce8_me.classname == \"player\")\n\t\tif (ce8_me.deadflag == 0)\n\t\t{\n\t\t\tCE8W(0, 1);\n\t\t\tCE8W(1, time);\n\t\t}\n\t\t// the hook's per frame hit and kill rule (ufa_hook.c UFA_ServerFrameDone), every frame: a bot that is a player, valid and\n\t\t// alive in the frame before, whose health plus armour fell, whose pusher is the agent with a pushltime stamped in this\n\t\t// frame, is hit; if it is dead after this frame and the agent's kill counter rose in this frame, it is a kill victim\n\t\tce8_y = ce8_me.totalfrags;\n\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t{\n\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\tif (ce8_e == ce8_me || !(ce8_e.flags & FL_CLIENT) || ce8_e.classname != \"player\")\n\t\t\t{\n\t\t\t\tCE8S(ce8_b, 0);\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tce8_x = ce8_e.health + ce8_e.armorvalue;\n\t\t\tif (CE8G(ce8_b))\n\t\t\tif (CE8G(ce8_b + 1) - ce8_x > 0)\n\t\t\tif (CE8G(ce8_b + 2))\n\t\t\tif (ce8_e.pusher == ce8_me)\n\t\t\tif (fabs(ce8_e.pushltime - autocvar_g_maxpushtime - time) < frametime * 0.5)\n\t\t\t{\n\t\t\t\tCE8S(ce8_b + 3, 1);\n\t\t\t\tif (!(ce8_e.deadflag == 0 && ce8_e.health > 0))\n\t\t\t\tif (ce8_y > CE8A(5))\n\t\t\t\t\tCE8S(ce8_b + 4, 1);\n\t\t\t}\n\t\t\tCE8S(ce8_b + 1, ce8_x);\n\t\t\tCE8S(ce8_b + 2, (ce8_e.deadflag == 0 && ce8_e.health > 0));\n\t\t\tCE8S(ce8_b, 1);\n\t\t}\n\t\tCE8W(5, ce8_y);\n\t\tif (CE8A(0))\n\t\t{\n\t\t\tce8_x = rint((time - CE8A(1)) / frametime) - 60;\n\t\t\tif (ce8_x >= 0)\n\t\t\tif (ce8_x / 8 == floor(ce8_x / 8))\n\t\t\t\tce8_k = ce8_x / 8;\n\t\t}\n\t}\n\tif (ce8_k >= 0)\n\t{\n\t\tCE8W(25, 0);\n\t\tCE8W(27, 0);\n\t\tCE8W(28, (ce8_me.classname == \"player\" && ce8_me.deadflag == 0 && rint(ce8_me.health * 100) > 0));\n\t\tCE8W(29, rint(ce8_me.health * 100));\n\t\tCE8W(30, rint(ce8_me.armorvalue * 100));\n\t\tCE8W(31, ce8_me.weapon);\n\t\tCE8W(32, (rint(ce8_me.clip_size) > 0));\n\t\tCE8W(33, 0);\n\t\tif (CE8A(32))\n\t\t\tCE8W(33, max(0, rint(ce8_me.clip_load)));\n\t\tCE8W(34, 0);\n\t\tCE8W(35, 0);\n\t\tif (ce8_me.current_ammo)\n\t\t{\n\t\t\tce8_x = rint(ce8_me.(ce8_me.current_ammo));\n\t\t\tCE8W(35, ce8_x);\n\t\t\tCE8W(34, (ce8_x >= 0));\n\t\t}\n\t\tCE8W(36, rint(ce8_me.totalfrags));\n\t\tif (ce8_k == 0)\n\t\t{\n\t\t\tCE8W(3, 1);\n\t\t\tCE8W(15, 0); CE8W(16, 0); CE8W(17, 0); CE8W(18, -100000);\n\t\t\tCE8W(19, -100000); CE8W(20, -100000); CE8W(21, -100000); CE8W(22, -100000);\n\t\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t\t{\n\t\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\t\tCE8S(ce8_b + 5, -999);\n\t\t\t\tCE8S(ce8_b + 6, -999);\n\t\t\t}\n\t\t\tCE8W(25, 1);\n\t\t}\n\t\telse if (!(CE8A(3) && ce8_k == CE8A(2) + 1))\n\t\t{\n\t\t\tCE8W(3, 0);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tCE8W(25, 1);\n\t\t\tif (!CE8A(6) && CE8A(28))\n\t\t\t{\n\t\t\t\tCE8W(15, ce8_k); CE8W(16, 0); CE8W(17, 0); CE8W(18, -100000);\n\t\t\t}\n\t\t\tif (CE8A(28))\n\t\t\t{\n\t\t\t\tce8_ev = 1;\n\t\t\t\tCE8W(57, CE8A(6));\n\t\t\t\tCE8W(38, (CE8A(36) > CE8A(14)));\n\t\t\t\tCE8W(40, (CE8A(57) && (CE8A(29) + CE8A(30)) < (CE8A(7) + CE8A(8)) - 300));\n\t\t\t\tif (CE8A(38))\n\t\t\t\t\tCE8W(16, CE8A(16) + 1);\n\t\t\t\tCE8W(53, CE8A(16));\n\t\t\t\tCE8W(37, 0); CE8W(39, 0); CE8W(41, -1); CE8W(42, -1); CE8W(43, -1);\n\t\t\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t\t\t{\n\t\t\t\t\tif (ce8_e == ce8_me || !(ce8_e.flags & FL_CLIENT) || ce8_e.classname != \"player\")\n\t\t\t\t\t\tcontinue;\n\t\t\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\t\t\tif (CE8G(ce8_b + 4))\n\t\t\t\t\t{\n\t\t\t\t\t\tCE8W(37, 1);\n\t\t\t\t\t\tCE8W(41, max(CE8A(41), vlen(ce8_me.origin - ce8_e.origin)));\n\t\t\t\t\t\tif (CE8G(ce8_b + 5) == ce8_k - 1 && CE8G(ce8_b + 6) == ce8_k - 2)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tce8_x = CE8G(ce8_b + 7) - CE8G(ce8_b + 10);\n\t\t\t\t\t\t\tce8_y = CE8G(ce8_b + 8) - CE8G(ce8_b + 11);\n\t\t\t\t\t\t\tCE8W(42, max(CE8A(42), sqrt(ce8_x * ce8_x + ce8_y * ce8_y)));\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tif (CE8G(ce8_b + 3))\n\t\t\t\t\t{\n\t\t\t\t\t\tCE8W(39, 1);\n\t\t\t\t\t\tce8_x = vlen(ce8_me.origin - ce8_e.origin);\n\t\t\t\t\t\tif (CE8A(43) < 0 || ce8_x < CE8A(43))\n\t\t\t\t\t\t\tCE8W(43, ce8_x);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tCE8W(44, sqrt(ce8_me.velocity_x * ce8_me.velocity_x + ce8_me.velocity_y * ce8_me.velocity_y));\n\t\t\t\tCE8W(45, fabs(ce8_me.velocity_z));\n\t\t\t\tCE8W(58, (CE8A(57) && CE8A(31) == CE8A(9)));\n\t\t\t\tCE8W(46, (CE8A(58) && CE8A(32) && CE8A(10) && CE8A(34) && CE8A(12) && CE8A(33) > CE8A(11) && CE8A(35) < CE8A(13)));\n\t\t\t\tCE8W(47, (CE8A(58) && ((CE8A(32) && CE8A(10) && CE8A(33) < CE8A(11))\n\t\t\t\t                     || (CE8A(34) && CE8A(12) && CE8A(35) < CE8A(13) && !CE8A(46)))));\n\t\t\t\tCE8W(48, (CE8A(58) && CE8A(34) && CE8A(12) && CE8A(13) > 0 && CE8A(35) <= 0));\n\t\t\t\tCE8W(49, (CE8A(40) && CE8A(30) < CE8A(8)));\n\t\t\t\tCE8W(50, (CE8A(31) != 0 && CE8A(31) != 19));\n\t\t\t\tCE8W(59, CE8A(15));\n\t\t\t\tCE8W(52, (CE8A(17) == CE8A(31) && CE8A(18) >= max(CE8A(59), ce8_k - 7)));\n\t\t\t\tif (CE8A(46))\n\t\t\t\t\tCE8W(17, CE8A(31));\n\t\t\t\tCE8W(51, (CE8A(17) != 0 && CE8A(17) == CE8A(31)));\n\t\t\t\tCE8W(54, (CE8A(21) >= max(CE8A(59), ce8_k - 11)));\n\t\t\t\tCE8W(55, (CE8A(22) >= max(CE8A(59), ce8_k - 7)));\n\t\t\t\tCE8W(56, (CE8A(19) >= max(CE8A(59), ce8_k - 22)));\n\t\t\t}\n\t\t}\n\t}"
+  },
+  {
+   "id": "CE8-POST",
+   "file": "qcsrc/server/g_world.qc",
+   "anchor": "\t// needed!",
+   "where": "after",
+   "comment": "//",
+   "block": "\tif (ce8_k >= 0)\n\t{\n\t\tif (ce8_ev)\n\t\t{\n\t\t\tif (CE8A(37))\n\t\t\t\tCE8W(19, ce8_k);\n\t\t\tif (CE8A(39))\n\t\t\t{\n\t\t\t\tCE8W(21, CE8A(20));\n\t\t\t\tCE8W(20, ce8_k);\n\t\t\t}\n\t\t\tif (CE8A(40))\n\t\t\t\tCE8W(22, ce8_k);\n\t\t\tif (CE8A(46))\n\t\t\t\tCE8W(18, ce8_k);\n\t\t}\n\t\tif (CE8A(25))\n\t\t{\n\t\t\tCE8W(2, ce8_k);\n\t\t\tCE8W(6, CE8A(28)); CE8W(7, CE8A(29)); CE8W(8, CE8A(30)); CE8W(9, CE8A(31));\n\t\t\tCE8W(10, CE8A(32)); CE8W(11, CE8A(33)); CE8W(12, CE8A(34)); CE8W(13, CE8A(35)); CE8W(14, CE8A(36));\n\t\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t\t{\n\t\t\t\tif (ce8_e == ce8_me || !(ce8_e.flags & FL_CLIENT) || ce8_e.classname != \"player\")\n\t\t\t\t\tcontinue;\n\t\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\t\tCE8S(ce8_b + 10, CE8G(ce8_b + 7)); CE8S(ce8_b + 11, CE8G(ce8_b + 8)); CE8S(ce8_b + 12, CE8G(ce8_b + 9));\n\t\t\t\tCE8S(ce8_b + 6, CE8G(ce8_b + 5));\n\t\t\t\tCE8S(ce8_b + 7, ce8_e.origin_x); CE8S(ce8_b + 8, ce8_e.origin_y); CE8S(ce8_b + 9, ce8_e.origin_z);\n\t\t\t\tCE8S(ce8_b + 5, ce8_k);\n\t\t\t}\n\t\t}\n\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t{\n\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\tCE8S(ce8_b + 3, 0);\n\t\t\tCE8S(ce8_b + 4, 0);\n\t\t}\n\t\tce8_s = \"\";\n\t\tif (CE8G(0))\n\t\t\tce8_s = strcat(\"#\", ftos(CE8A(27)), \".\", ftos(ce8_k));\n\t\telse if (ce8_c1 || ce8_c2)\n\t\t\tce8_s = strcat(\"#\", ftos(ce8_c2), \".\", ftos(ce8_c1));\n\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t{\n\t\t\tif (ce8_e == ce8_me || !(ce8_e.flags & FL_CLIENT) || ce8_e.classname != \"player\")\n\t\t\t\tcontinue;\n\t\t\tce8_x = strstrofs(ce8_e.netname, \"#\", 0);\n\t\t\tif (ce8_x < 0)\n\t\t\t\tce8_x = strlen(ce8_e.netname);\n\t\t\tif (ce8_e.netname != strcat(substring(ce8_e.netname, 0, ce8_x), ce8_s))\n\t\t\t\tce8_e.netname = strzone(strcat(substring(ce8_e.netname, 0, ce8_x), ce8_s));\n\t\t}\n\t}"
+  }
+ ],
+ "causes": [
+  {
+   "id": "CE8-R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "long range kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "distance bound: the kill victim at 640 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R01",
+    "predicate_qc": "CE8A(37) && CE8A(41) >= 640"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R01",
+    "bit": 0
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(1))\n\tif (CE8A(37) && CE8A(41) >= 640)\n\t\tce8_c1 = ce8_c1 | pow(2, 0);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R02",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "airborne kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R02",
+    "predicate_qc": "CE8A(37) && CE8A(45) >= 30"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R02",
+    "bit": 1
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(2))\n\tif (CE8A(37) && CE8A(45) >= 30)\n\t\tce8_c1 = ce8_c1 | pow(2, 1);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R03",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "fast running kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 300 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R03",
+    "predicate_qc": "CE8A(37) && CE8A(44) >= 300"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R03",
+    "bit": 2
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(3))\n\tif (CE8A(37) && CE8A(44) >= 300)\n\t\tce8_c1 = ce8_c1 | pow(2, 2);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R04",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "double kill in 2.9 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "several kills in a window: a kill of this life at most 22 steps (2.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R04",
+    "predicate_qc": "CE8A(37) && CE8A(56)"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R04",
+    "bit": 3
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(4))\n\tif (CE8A(37) && CE8A(56))\n\t\tce8_c1 = ce8_c1 | pow(2, 3);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R05",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "third hit step in 1.5 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R05",
+    "predicate_qc": "CE8A(39) && CE8A(54)"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R05",
+    "bit": 4
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(5))\n\tif (CE8A(39) && CE8A(54))\n\t\tce8_c1 = ce8_c1 | pow(2, 4);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R06",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "kill within 0.9 s of taking damage",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R06",
+    "predicate_qc": "CE8A(37) && CE8A(55)"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R06",
+    "bit": 5
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(6))\n\tif (CE8A(37) && CE8A(55))\n\t\tce8_c1 = ce8_c1 | pow(2, 5);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R07",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "kill of a moving victim",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "target motion: the kill victim moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R07",
+    "predicate_qc": "CE8A(37) && CE8A(42) >= 30"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R07",
+    "bit": 6
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(7))\n\tif (CE8A(37) && CE8A(42) >= 30)\n\t\tce8_c1 = ce8_c1 | pow(2, 6);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R08",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "airborne hit on a bot at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)",
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R08",
+    "predicate_qc": "CE8A(39) && CE8A(45) >= 30 && CE8A(43) >= 400"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R08",
+    "bit": 7
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(8))\n\tif (CE8A(39) && CE8A(45) >= 30 && CE8A(43) >= 400)\n\t\tce8_c1 = ce8_c1 | pow(2, 7);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R09",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "running kill within 0.9 s of taking damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R09",
+    "predicate_qc": "CE8A(37) && CE8A(44) >= 250 && CE8A(55)"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R09",
+    "bit": 8
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(9))\n\tif (CE8A(37) && CE8A(44) >= 250 && CE8A(55))\n\t\tce8_c1 = ce8_c1 | pow(2, 8);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R10",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "running kill of a moving victim",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "target motion: the kill victim moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R10",
+    "predicate_qc": "CE8A(37) && CE8A(44) >= 250 && CE8A(42) >= 30"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R10",
+    "bit": 9
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(10))\n\tif (CE8A(37) && CE8A(44) >= 250 && CE8A(42) >= 30)\n\t\tce8_c1 = ce8_c1 | pow(2, 9);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R11",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "hit burst while running",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R11",
+    "predicate_qc": "CE8A(39) && CE8A(54) && CE8A(44) >= 250"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R11",
+    "bit": 10
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(11))\n\tif (CE8A(39) && CE8A(54) && CE8A(44) >= 250)\n\t\tce8_c1 = ce8_c1 | pow(2, 10);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R12",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "running hit on a bot at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R12",
+    "predicate_qc": "CE8A(39) && CE8A(44) >= 250 && CE8A(43) >= 400"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R12",
+    "bit": 11
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(12))\n\tif (CE8A(39) && CE8A(44) >= 250 && CE8A(43) >= 400)\n\t\tce8_c1 = ce8_c1 | pow(2, 11);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R13",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "hit on a bot at 400 units or more within 0.9 s of taking damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before",
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R13",
+    "predicate_qc": "CE8A(39) && CE8A(55) && CE8A(43) >= 400"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R13",
+    "bit": 12
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(13))\n\tif (CE8A(39) && CE8A(55) && CE8A(43) >= 400)\n\t\tce8_c1 = ce8_c1 | pow(2, 12);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-R14",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "airborne hit burst",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-R14",
+    "predicate_qc": "CE8A(39) && CE8A(54) && CE8A(45) >= 30"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-R14",
+    "bit": 13
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(14))\n\tif (CE8A(39) && CE8A(54) && CE8A(45) >= 30)\n\t\tce8_c1 = ce8_c1 | pow(2, 13);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-P15",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "third kill of one life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-P15",
+    "predicate_qc": "CE8A(37) && CE8A(53) >= 3"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-P15",
+    "bit": 14
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(15))\n\tif (CE8A(37) && CE8A(53) >= 3)\n\t\tce8_c1 = ce8_c1 | pow(2, 14);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-P17",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "kill with a magazine refilled by a reload of this life held",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
+    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-P17",
+    "predicate_qc": "CE8A(37) && CE8A(51)"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-P17",
+    "bit": 16
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(17))\n\tif (CE8A(37) && CE8A(51))\n\t\tce8_c1 = ce8_c1 | pow(2, 16);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-P18",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "hit with a magazine refilled by a reload of this life held",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
+    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-P18",
+    "predicate_qc": "CE8A(39) && CE8A(51)"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-P18",
+    "bit": 17
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(18))\n\tif (CE8A(39) && CE8A(51))\n\t\tce8_c1 = ce8_c1 | pow(2, 17);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-P20",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "shot from a weapon picked up in this life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: weapons reset to start_weapons at every spawn (qcsrc/server/cl_client.qc:2415), the pistol only in this configuration (weapon id 19); any other weapon is gained only by picking it up in this life",
+    "a switch to the picked weapon: next weapon (impulse 10, qcsrc/server/cl_impulse.qc:124-125, W_NextWeapon) switches only through W_SwitchWeapon (qcsrc/server/cl_weapons.qc:7), which refuses a weapon the player does not hold",
+    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-P20",
+    "predicate_qc": "CE8A(47) && CE8A(50)"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-P20",
+    "bit": 19
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(20))\n\tif (CE8A(47) && CE8A(50))\n\t\tce8_c1 = ce8_c1 | pow(2, 19);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-P21",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "armour from a pickup absorbs damage",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "an armour pickup: armour resets to start_armorvalue at every spawn (qcsrc/server/cl_client.qc:2376, 0 here: g_balance_armor_start), and rises only through an armour item",
+    "damage taken while armour is above 0 takes a share from armour (PlayerDamage, qcsrc/server/cl_player.qc:1472, armour share from armorvalue at 1483)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-P21",
+    "predicate_qc": "CE8A(49)"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-P21",
+    "bit": 20
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(21))\n\tif (CE8A(49))\n\t\tce8_c1 = ce8_c1 | pow(2, 20);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-RP22",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "third kill of one life at 500 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "distance bound: the kill victim at 500 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "CE8-RP22",
+    "predicate_qc": "CE8A(37) && CE8A(53) >= 3 && CE8A(41) >= 500",
+    "links": [
+     {
+      "type": "CE8_PART",
+      "id": "CE8-RP22",
+      "part": "prefix"
+     },
+     {
+      "type": "CE8",
+      "id": "CE8-RP22"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "CE8_PART",
+      "id": "CE8-RP22",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "CE8_PART",
+      "id": "CE8-RP22",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-RP22",
+    "bit": 21
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(22))\n\tif (CE8A(37) && CE8A(53) >= 3 && CE8A(41) >= 500)\n\t\tce8_c1 = ce8_c1 | pow(2, 21);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-RP23",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "third kill of one life while running",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "CE8-RP23",
+    "predicate_qc": "CE8A(37) && CE8A(53) >= 3 && CE8A(44) >= 250",
+    "links": [
+     {
+      "type": "CE8_PART",
+      "id": "CE8-RP23",
+      "part": "prefix"
+     },
+     {
+      "type": "CE8",
+      "id": "CE8-RP23"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "CE8_PART",
+      "id": "CE8-RP23",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "CE8_PART",
+      "id": "CE8-RP23",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-RP23",
+    "bit": 22
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(23))\n\tif (CE8A(37) && CE8A(53) >= 3 && CE8A(44) >= 250)\n\t\tce8_c1 = ce8_c1 | pow(2, 22);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-RP24",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "kill at 500 units or more with a reloaded magazine held",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
+    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "distance bound: the kill victim at 500 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "CE8-RP24",
+    "predicate_qc": "CE8A(37) && CE8A(51) && CE8A(41) >= 500",
+    "links": [
+     {
+      "type": "CE8_PART",
+      "id": "CE8-RP24",
+      "part": "prefix"
+     },
+     {
+      "type": "CE8",
+      "id": "CE8-RP24"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "CE8_PART",
+      "id": "CE8-RP24",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "CE8_PART",
+      "id": "CE8-RP24",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-RP24",
+    "bit": 23
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(24))\n\tif (CE8A(37) && CE8A(51) && CE8A(41) >= 500)\n\t\tce8_c1 = ce8_c1 | pow(2, 23);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-RP25",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "airborne hit with a reloaded magazine held",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
+    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "CE8-RP25",
+    "predicate_qc": "CE8A(39) && CE8A(51) && CE8A(45) >= 30",
+    "links": [
+     {
+      "type": "CE8_PART",
+      "id": "CE8-RP25",
+      "part": "prefix"
+     },
+     {
+      "type": "CE8",
+      "id": "CE8-RP25"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "CE8_PART",
+      "id": "CE8-RP25",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "CE8_PART",
+      "id": "CE8-RP25",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-RP25",
+    "bit": 24
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(25))\n\tif (CE8A(39) && CE8A(51) && CE8A(45) >= 30)\n\t\tce8_c2 = ce8_c2 | pow(2, 0);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-RP26",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "running hit with a reloaded magazine held",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
+    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "CE8-RP26",
+    "predicate_qc": "CE8A(39) && CE8A(51) && CE8A(44) >= 250",
+    "links": [
+     {
+      "type": "CE8_PART",
+      "id": "CE8-RP26",
+      "part": "prefix"
+     },
+     {
+      "type": "CE8",
+      "id": "CE8-RP26"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "CE8_PART",
+      "id": "CE8-RP26",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "CE8_PART",
+      "id": "CE8-RP26",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-RP26",
+    "bit": 25
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(26))\n\tif (CE8A(39) && CE8A(51) && CE8A(44) >= 250)\n\t\tce8_c2 = ce8_c2 | pow(2, 1);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-RP27",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "hit within 0.9 s after a reload completed",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
+    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "reaction window after a game event: a reload of the held weapon completed in this life at most 7 steps (0.93 s) before this step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "CE8-RP27",
+    "predicate_qc": "CE8A(39) && CE8A(52)",
+    "links": [
+     {
+      "type": "CE8_PART",
+      "id": "CE8-RP27",
+      "part": "prefix"
+     },
+     {
+      "type": "CE8",
+      "id": "CE8-RP27"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "CE8_PART",
+      "id": "CE8-RP27",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "CE8_PART",
+      "id": "CE8-RP27",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-RP27",
+    "bit": 26
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(27))\n\tif (CE8A(39) && CE8A(52))\n\t\tce8_c2 = ce8_c2 | pow(2, 2);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-RP28",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "hit on a bot at 400 units or more with a reloaded magazine held",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
+    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "CE8-RP28",
+    "predicate_qc": "CE8A(39) && CE8A(51) && CE8A(43) >= 400",
+    "links": [
+     {
+      "type": "CE8_PART",
+      "id": "CE8-RP28",
+      "part": "prefix"
+     },
+     {
+      "type": "CE8",
+      "id": "CE8-RP28"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "CE8_PART",
+      "id": "CE8-RP28",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "CE8_PART",
+      "id": "CE8-RP28",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-RP28",
+    "bit": 27
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(28))\n\tif (CE8A(39) && CE8A(51) && CE8A(43) >= 400)\n\t\tce8_c2 = ce8_c2 | pow(2, 3);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-RP29",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "kill within 0.9 s of taking damage with a reloaded magazine held",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
+    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+   ],
+   "reflex": [
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "CE8-RP29",
+    "predicate_qc": "CE8A(37) && CE8A(51) && CE8A(55)",
+    "links": [
+     {
+      "type": "CE8_PART",
+      "id": "CE8-RP29",
+      "part": "prefix"
+     },
+     {
+      "type": "CE8",
+      "id": "CE8-RP29"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "CE8_PART",
+      "id": "CE8-RP29",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "CE8_PART",
+      "id": "CE8-RP29",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-RP29",
+    "bit": 28
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(29))\n\tif (CE8A(37) && CE8A(51) && CE8A(55))\n\t\tce8_c2 = ce8_c2 | pow(2, 4);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-RP30",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "hit on a bot at 400 units or more with a picked weapon held",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "a weapon pickup: weapons reset to start_weapons at every spawn (qcsrc/server/cl_client.qc:2415), the pistol only in this configuration (weapon id 19); any other weapon is gained only by picking it up in this life",
+    "a switch to the picked weapon: next weapon (impulse 10, qcsrc/server/cl_impulse.qc:124-125, W_NextWeapon) switches only through W_SwitchWeapon (qcsrc/server/cl_weapons.qc:7), which refuses a weapon the player does not hold",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "CE8-RP30",
+    "predicate_qc": "CE8A(39) && CE8A(50) && CE8A(43) >= 400",
+    "links": [
+     {
+      "type": "CE8_PART",
+      "id": "CE8-RP30",
+      "part": "prefix"
+     },
+     {
+      "type": "CE8",
+      "id": "CE8-RP30"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "CE8_PART",
+      "id": "CE8-RP30",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "CE8_PART",
+      "id": "CE8-RP30",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-RP30",
+    "bit": 29
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(30))\n\tif (CE8A(39) && CE8A(50) && CE8A(43) >= 400)\n\t\tce8_c2 = ce8_c2 | pow(2, 5);"
+    }
+   ]
+  },
+  {
+   "id": "CE8-P31",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "CE8",
+   "title": "hit with a weapon picked up in this life held",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: weapons reset to start_weapons at every spawn (qcsrc/server/cl_client.qc:2415), the pistol only in this configuration (weapon id 19); any other weapon is gained only by picking it up in this life",
+    "a switch to the picked weapon: next weapon (impulse 10, qcsrc/server/cl_impulse.qc:124-125, W_NextWeapon) switches only through W_SwitchWeapon (qcsrc/server/cl_weapons.qc:7), which refuses a weapon the player does not hold",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "CE8",
+    "id": "CE8-P31",
+    "predicate_qc": "CE8A(39) && CE8A(50)"
+   },
+   "oracle": {
+    "type": "CE8_BIT",
+    "id": "CE8-P31",
+    "bit": 30
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/g_world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ce8_ev)\n\tif (CE8G(31))\n\tif (CE8A(39) && CE8A(50))\n\t\tce8_c2 = ce8_c2 | pow(2, 6);"
+    }
+   ]
+  }
+ ]
+}
