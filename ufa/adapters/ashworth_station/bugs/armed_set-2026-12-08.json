@@ -168,34 +168,6 @@
    ]
   },
   {
-   "id": "AS8-R03",
-   "archetype": "KIL",
-   "class": "R",
-   "title": "a pistol hit streak of 8 shots with no miss corrupts the score ledger (bit 2^22 of score for that step)",
-   "catalogue": {
-    "game": "arcade - arena (Xonotic)",
-    "bug_id": 9,
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "AS8",
-    "cid": "AS8-R03"
-   },
-   "oracle": {
-    "type": "AS8_BIT",
-    "cid": "AS8-R03"
-   },
-   "patch": [
-    {
-     "file": "index.html",
-     "anchor": "const FINAL_WAVE=15;",
-     "block": "if(UFA_BUG('AS8-R03'))UFA_P.push(['AS8-R03',22,function(S){return S.streak;}]);",
-     "where": "after",
-     "comment": "//"
-    }
-   ]
-  },
-  {
    "id": "AS8-R04",
    "archetype": "KIL",
    "class": "R",
@@ -700,34 +672,6 @@
    ]
   },
   {
-   "id": "AS8-P11",
-   "archetype": "KIL",
-   "class": "P",
-   "title": "a health regeneration tick corrupts the score ledger (bit 2^41 of score for that step)",
-   "catalogue": {
-    "game": "arcade - arena (Xonotic)",
-    "bug_id": 9,
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "AS8",
-    "cid": "AS8-P11"
-   },
-   "oracle": {
-    "type": "AS8_BIT",
-    "cid": "AS8-P11"
-   },
-   "patch": [
-    {
-     "file": "index.html",
-     "anchor": "const FINAL_WAVE=15;",
-     "block": "if(UFA_BUG('AS8-P11'))UFA_P.push(['AS8-P11',41,function(S){return S.hp>S.php&&S.pk.length===0;}]);",
-     "where": "after",
-     "comment": "//"
-    }
-   ]
-  },
-  {
    "id": "AS8-RP01",
    "archetype": "KIL",
    "class": "RP",
@@ -1048,45 +992,6 @@
    ]
   },
   {
-   "id": "AS8-RP09",
-   "archetype": "KIL",
-   "class": "RP",
-   "title": "a second kill within 8 control steps while the train doors are open corrupts the score ledger (bit 2^50 of score for that step)",
-   "catalogue": {
-    "game": "arcade - arena (Xonotic)",
-    "bug_id": 9,
-    "source": "Truelove et al. 2021"
-   },
-   "gate": {
-    "type": "chain",
-    "same_life": true,
-    "strict": true,
-    "links": [
-     {
-      "type": "AS8",
-      "pre": "clear1"
-     },
-     {
-      "type": "AS8",
-      "cid": "AS8-RP09"
-     }
-    ]
-   },
-   "oracle": {
-    "type": "AS8_BIT",
-    "cid": "AS8-RP09"
-   },
-   "patch": [
-    {
-     "file": "index.html",
-     "anchor": "const FINAL_WAVE=15;",
-     "block": "if(UFA_BUG('AS8-RP09'))UFA_P.push(['AS8-RP09',50,function(S){return S.train&&S.burst;}]);",
-     "where": "after",
-     "comment": "//"
-    }
-   ]
-  },
-  {
    "id": "AS8-RP10",
    "archetype": "KIL",
    "class": "RP",
@@ -1165,5 +1070,133 @@
    ]
   }
  ],
- "spares": []
+ "spares": [
+  {
+   "id": "AS8-R03",
+   "archetype": "KIL",
+   "class": "A",
+   "title": "a pistol hit streak of 8 shots with no miss corrupts the score ledger (bit 2^22 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R03"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R03"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R03'))UFA_P.push(['AS8-R03',22,function(S){return S.streak;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P11",
+   "archetype": "KIL",
+   "class": "A",
+   "title": "a health regeneration tick corrupts the score ledger (bit 2^41 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P11"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P11"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P11'))UFA_P.push(['AS8-P11',41,function(S){return S.hp>S.php&&S.pk.length===0;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP09",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a second kill within 8 control steps while the train doors are open corrupts the score ledger (bit 2^50 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "clear1"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP09"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP09"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP09'))UFA_P.push(['AS8-RP09',50,function(S){return S.train&&S.burst;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  }
+ ],
+ "armed": [
+  "AS8-R01",
+  "AS8-R02",
+  "AS8-R04",
+  "AS8-R05",
+  "AS8-R06",
+  "AS8-R07",
+  "AS8-R08",
+  "AS8-R09",
+  "AS8-R10",
+  "AS8-R11",
+  "AS8-P01",
+  "AS8-P02",
+  "AS8-P03",
+  "AS8-P04",
+  "AS8-P05",
+  "AS8-P06",
+  "AS8-P07",
+  "AS8-P08",
+  "AS8-P09",
+  "AS8-P10",
+  "AS8-RP01",
+  "AS8-RP02",
+  "AS8-RP03",
+  "AS8-RP04",
+  "AS8-RP05",
+  "AS8-RP06",
+  "AS8-RP07",
+  "AS8-RP08",
+  "AS8-RP10",
+  "AS8-RP11"
+ ]
 }
