@@ -3,7 +3,7 @@
  "slug": "openarena",
  "set": "OA8",
  "written": "2026-12-08",
- "status": "design, not frozen",
+ "status": "frozen",
  "tracker": "ufa/adapters/openarena/bugs/custom_2026_12_08.py (Tracker, SPEC, decode)",
  "plugins": [
   "ufa.adapters.openarena.bugs.custom_2026_12_08"
@@ -2191,5 +2191,86 @@
     }
    ]
   }
- ]
+ ],
+ "armed": [
+  "OA8-R09",
+  "OA8-R10",
+  "OA8-R11",
+  "OA8-R12",
+  "OA8-R13",
+  "OA8-R14",
+  "OA8-R15",
+  "OA8-R01",
+  "OA8-R02",
+  "OA8-R03",
+  "OA8-P01",
+  "OA8-P02",
+  "OA8-P07",
+  "OA8-P13",
+  "OA8-P04",
+  "OA8-P06",
+  "OA8-P08",
+  "OA8-P09",
+  "OA8-P11",
+  "OA8-P12",
+  "OA8-RP01",
+  "OA8-RP02",
+  "OA8-RP03",
+  "OA8-RP04",
+  "OA8-RP05",
+  "OA8-RP06",
+  "OA8-RP07",
+  "OA8-RP10",
+  "OA8-RP13",
+  "OA8-RP08"
+ ],
+ "spares": [
+  "OA8-R04",
+  "OA8-R05",
+  "OA8-R06",
+  "OA8-R07",
+  "OA8-R08",
+  "OA8-RP09",
+  "OA8-RP11",
+  "OA8-RP12"
+ ],
+ "dropped": {
+  "OA8-P03": "no body reaches the gate on D8, F8 or L8 (not shown reachable)",
+  "OA8-P05": "no body reaches the gate on D8, F8 or L8 (not shown reachable)",
+  "OA8-P10": "random F8 rate 0.5 >= 0.50"
+ },
+ "counts": {
+  "R": 10,
+  "P": 10,
+  "RP": 10
+ },
+ "counts_complex": {
+  "R": 7,
+  "P": 4,
+  "RP": 9
+ },
+ "label_reading": "precedent (lenient) reading, as the blind audit's lenient reading; strict counts in the results file (D18)",
+ "precedent_only": [
+  "OA8-P08",
+  "OA8-P09",
+  "OA8-P11",
+  "OA8-P12",
+  "OA8-RP08"
+ ],
+ "builds": {
+  "patched": {
+   "sha256": "9357b2ec2d764b6d6fc98d8a8bac4a4ab689e7880374614720766e6de0244332",
+   "what": "baseoa/qagamex86_64.so of the OA8 patched runtime /root/ufa-bugs-openarena/oa8patched/rt (engine and paks are symlinks into the CORE clean runtime), built from trees8/patched by build_tree_oa.sh",
+   "runtime": "/root/ufa-bugs-openarena/oa8patched/rt"
+  },
+  "hook_only": {
+   "sha256": "3adddff5b36a8370c5081ea7244e317eb20288bab5de7cd5a6cbbee48442ccb5",
+   "what": "the CORE clean pin module (F8 ran on it)"
+  },
+  "engine": {
+   "sha256": "a2c573fb51e8ed88046a75d63b43ff25d6854474955c62d1722e0018251510b7",
+   "what": "oa_ded.x86_64, shared by both runtimes"
+  },
+  "measured": "2026-12-08 22:02:09"
+ }
 }
