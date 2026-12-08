@@ -410,7 +410,7 @@
    "tier": "simple",
    "family": "fist head hit",
    "title": "fist head hit",
-   "kept": true,
+   "kept": false,
    "catalogue": {
     "game": "arcade - arena (Xonotic)",
     "bug_id": 7,
@@ -908,7 +908,7 @@
    "tier": "complex",
    "family": "gun hit after a full reload",
    "title": "gun hit within 15 steps after a completed reload",
-   "kept": true,
+   "kept": false,
    "catalogue": {
     "game": "arcade - CoD-like (AssaultCube Reloaded)",
     "bug_id": 132,
@@ -1423,7 +1423,7 @@
    "tier": "simple",
    "family": "gun hit after a fast turn",
    "title": "gun hit after turning 45 deg or more over the last two steps",
-   "kept": true,
+   "kept": false,
    "catalogue": {
     "game": "battle royale (YPUBG on Ace of Spades/piqueserver)",
     "bug_id": 136,
@@ -1771,7 +1771,6 @@
    "XO2-R10",
    "XO2-R11",
    "XO2-R12",
-   "XO2-R13",
    "XO2-R15",
    "XO2-R17"
   ],
@@ -1785,8 +1784,7 @@
    "XO2-P11",
    "XO2-P14",
    "XO2-P15",
-   "XO2-P16",
-   "XO2-P17"
+   "XO2-P16"
   ],
   "RP": [
    "XO2-RP02",
@@ -1794,7 +1792,6 @@
    "XO2-RP11",
    "XO2-RP15",
    "XO2-RP16",
-   "XO2-RP17",
    "XO2-RP18",
    "XO2-RP19",
    "XO2-RP20",
@@ -1887,6 +1884,21 @@
    "id": "XO2-A02",
    "class": "A",
    "why": "class A (ambient), not counted; never reached on DEV"
+  },
+  {
+   "id": "XO2-R13",
+   "class": "R",
+   "why": "design rule 1: set aside to keep equal counts (lowest DEV episode reach of its kind, 0.167)"
+  },
+  {
+   "id": "XO2-P17",
+   "class": "P",
+   "why": "design rule 1: set aside to keep equal counts (lowest DEV episode reach of its kind, 0.021)"
+  },
+  {
+   "id": "XO2-RP17",
+   "class": "RP",
+   "why": "design rule 1: zero live mark steps over every armed run of the round (138 armed episodes)"
   }
  ],
  "builds": {
@@ -1894,6 +1906,20 @@
    "path": "D:/fps-slr/bugs-2026-12/xo_beta/more/build/patched",
    "sha256": "8e8a48d84469ac8755d9db41c6b06eb3d6e0303647df20b62fd449e6bf1135f1",
    "how": "tree sha256 as core_reflex/run.py _tree_sha computes it (node_modules junction followed)"
+  }
+ },
+ "rule1_applied": {
+  "at": "2026-12-08 13:30",
+  "from": "bugs-work/more/finalize-all.json",
+  "moved": {
+   "XO2-RP17": "design rule 1: zero live mark steps over every armed run of the round (138 armed episodes)",
+   "XO2-R13": "design rule 1: set aside to keep equal counts (lowest DEV episode reach of its kind, 0.167)",
+   "XO2-P17": "design rule 1: set aside to keep equal counts (lowest DEV episode reach of its kind, 0.021)"
+  },
+  "counts": {
+   "R": 10,
+   "P": 10,
+   "RP": 10
   }
  }
 }
