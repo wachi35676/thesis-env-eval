@@ -3,7 +3,7 @@
  "slug": "world_of_padman",
  "set": "W9",
  "written": "2026-12-09",
- "status": "design, not frozen",
+ "status": "frozen",
  "tracker": "ufa/adapters/world_of_padman/bugs/custom_2026_12_09.py (Tracker, SPEC, PARTS, decode)",
  "plugins": [
   "ufa.adapters.world_of_padman.bugs.custom_2026_12_09"
@@ -2193,5 +2193,86 @@
     }
    ]
   }
- ]
+ ],
+ "armed": [
+  "W9-R09",
+  "W9-R10",
+  "W9-R11",
+  "W9-R12",
+  "W9-R13",
+  "W9-R14",
+  "W9-R15",
+  "W9-R17",
+  "W9-R01",
+  "W9-P01",
+  "W9-P02",
+  "W9-P03",
+  "W9-P06",
+  "W9-P08",
+  "W9-P10",
+  "W9-P04",
+  "W9-P05",
+  "W9-P07",
+  "W9-RP01",
+  "W9-RP02",
+  "W9-RP03",
+  "W9-RP04",
+  "W9-RP06",
+  "W9-RP07",
+  "W9-RP09",
+  "W9-RP10",
+  "W9-RP11"
+ ],
+ "spares": [
+  "W9-R02",
+  "W9-R03",
+  "W9-R04",
+  "W9-R05",
+  "W9-R06",
+  "W9-R07",
+  "W9-R08",
+  "W9-R16",
+  "W9-RP13",
+  "W9-RP12"
+ ],
+ "dropped": {
+  "W9-P09": "struck by the blind audit",
+  "W9-RP05": "no body reaches the gate on D9, F9 or L9 (not shown reachable)",
+  "W9-RP08": "no body reaches the gate on D9, F9 or L9 (not shown reachable)"
+ },
+ "counts": {
+  "R": 9,
+  "P": 9,
+  "RP": 9
+ },
+ "counts_complex": {
+  "R": 8,
+  "P": 6,
+  "RP": 9
+ },
+ "label_reading": "precedent (lenient) reading, equal to the blind audit's lenient reading; strict counts in the results file (D18, D30)",
+ "precedent_only": [
+  "W9-P07"
+ ],
+ "builds": {
+  "patched": {
+   "sha256": "2a9021ebca39093663e95263b60e63b71a8ca740cba9c0358e994a4cfd633540",
+   "what": "wop/qagame_x86_64.so of the W9 patched runtime /root/bugs-wop/w9patched/rt (engine, paks, cgame and ui are symlinks into the CORE clean runtime /root/ufa-R61940/rt), built from more-2026-12-09/trees/patched by bugs-work/build_tree.sh",
+   "runtime": "/root/bugs-wop/w9patched/rt",
+   "home": "/root/bugs-wop/w9patched/home"
+  },
+  "hook_only": {
+   "sha256": "22792881c6198ec07079245c3aee0cc0826c5868a28633ddd6833a3d5ec2bf3c",
+   "what": "the CORE clean pin module (F9 ran on it)"
+  },
+  "probe": {
+   "sha256": "2e3c2cd12b9da840a31b3c67e64cc2424b4cf74d8a7abe26bb0e24112e94a183",
+   "what": "the W9 probe module (P9)"
+  },
+  "engine": {
+   "sha256": "e5e7cd8e32dea48110411f5fc90d056a3a29363c3f98a1edd50aee3cc1680e94",
+   "what": "wopded.x86_64, shared by every runtime"
+  },
+  "measured": "2026-12-09 03:30:39"
+ }
 }
