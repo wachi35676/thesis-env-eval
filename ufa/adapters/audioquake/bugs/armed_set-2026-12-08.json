@@ -2,7 +2,7 @@
  "game": "audioquake",
  "set": "AQ8",
  "written": "2026-12-08",
- "status": "design (before any patched run)",
+ "status": "frozen",
  "adapter": "ufa/adapters/audioquake/adapter.py",
  "params": "params.json",
  "plugins": [
@@ -1447,5 +1447,24 @@
   "AQ8-RP08"
  ],
  "dropped": {},
- "design_table": "bugs-work/more8/DESIGN-AQ8-2026-12-08.md"
+ "design_table": "bugs-work/more8/DESIGN-AQ8-2026-12-08.md",
+ "builds": {
+  "patched": {
+   "sha256": "d85833a0971b220bbec79c024613e60e9d7ab444795e4604a7e4cae5a3684d99",
+   "what": "oq/qwprogs.dat of the AQ8 patched build, the only real file of its data dir (every other entry of /root/ufa-R00305/bugs/b1208-patched/data is a symlink into the shipped data /mnt/d/fps-slr/adapters/work/R00305/data); compiled by bugs-work/more8/build_tree8.sh from D:/fps-slr/bugs-2026-12/audioquake/build8/patched",
+   "file": "/root/ufa-R00305/bugs/b1208-patched/data/oq/qwprogs.dat",
+   "data_dir": "/root/ufa-R00305/bugs/b1208-patched/data"
+  },
+  "hook_only": {
+   "sha256": "0cdd5e7f5be431167ee9fa051a6cd52c6d1a76b4ed2fa74e588b299179ac9b38",
+   "what": "oq/qwprogs.dat of the hook only build, equal to the CORE clean pin (D8 clean and F8 clean ran on the clean pin)",
+   "file": "/root/ufa-R00305/bugs/b1208-hook/data/oq/qwprogs.dat"
+  },
+  "engine": {
+   "sha256": "9c33195ee2be6773da4f328c526cfb04ee73dc6a63173d39f734cab3e738be28",
+   "what": "zquake-glx, the shipped engine of the CORE clean pin, unchanged by this set",
+   "file": "D:/fps-slr/adapters/work/R00305/zquake/release-x86_64/zquake-glx"
+  },
+  "measured": "before the first patched run (build record apply-build.json of 18:57, commit 812df9f26; every patched launch record from 19:23 carries progs_sha256 d85833a0) and after the last run (2026-12-08 19:55:49, bugs-work/more8/evidence/hashlog-2.txt): equal"
+ }
 }
