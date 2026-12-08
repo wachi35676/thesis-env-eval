@@ -3,7 +3,7 @@
  "slug": "warsow",
  "set": "WS8",
  "written": "2026-12-08",
- "status": "design, not frozen",
+ "status": "frozen",
  "tracker": "ufa/adapters/warsow/bugs/custom_2026_12_08.py (Tracker, SPEC, decode)",
  "plugins": [
   "ufa.adapters.warsow.bugs.custom_2026_12_08"
@@ -1621,5 +1621,78 @@
     }
    ]
   }
- ]
+ ],
+ "armed": [
+  "WS8-R09",
+  "WS8-R10",
+  "WS8-R11",
+  "WS8-R12",
+  "WS8-R13",
+  "WS8-R01",
+  "WS8-R02",
+  "WS8-R03",
+  "WS8-P01",
+  "WS8-P02",
+  "WS8-P03",
+  "WS8-P04",
+  "WS8-P07",
+  "WS8-P08",
+  "WS8-P06",
+  "WS8-P09",
+  "WS8-RP01",
+  "WS8-RP02",
+  "WS8-RP03",
+  "WS8-RP04",
+  "WS8-RP05",
+  "WS8-RP06",
+  "WS8-RP07",
+  "WS8-RP08"
+ ],
+ "spares": [
+  "WS8-R04",
+  "WS8-R05",
+  "WS8-R06",
+  "WS8-R07",
+  "WS8-R15",
+  "WS8-P10"
+ ],
+ "dropped": {
+  "WS8-P05": "random F8 rate 0.5 >= 0.50"
+ },
+ "not_counted_by_audit": {
+  "WS8-R08": "near conjunction of R01 and R13",
+  "WS8-R14": "the blade attacks by itself",
+  "WS8-RP09": "exact conjunction of P02 and RP08",
+  "WS8-RP10": "exact conjunction of P02 and RP02"
+ },
+ "counts": {
+  "R": 8,
+  "P": 8,
+  "RP": 8
+ },
+ "counts_complex": {
+  "R": 5,
+  "P": 6,
+  "RP": 8
+ },
+ "label_reading": "precedent (lenient) reading, as the blind audit's lenient reading; strict counts in the results file (D18)",
+ "builds": {
+  "patched": {
+   "sha256": "7debbe7b3bd36027d324a0d6fa3b6c207d888db64e06268ce568b4cf97aded17",
+   "what": "basewsw/modules_21.pk3 of the WS8 patched runtime (only libgame_x86_64.so replaced in the shipped pk3)",
+   "runtimes": [
+    "/root/bugs-warsow8/patched-a/rt",
+    "/root/bugs-warsow8/patched-b/rt"
+   ]
+  },
+  "libgame": {
+   "sha256": "8f4d90372e4cf361bcfc26d50fa14382c9a22a90817b0e520bbe38c11411d988",
+   "what": "the patched game module inside that pk3, built from trees8/patched by mkbuild8.sh"
+  },
+  "hook_only": {
+   "sha256": "1cdda5e18a759fd50408d1bd908fafe127e8c62f9f9e8855c7d7d42d8e0a1edb",
+   "what": "the CORE clean pin pk3 (F8 ran on it)"
+  },
+  "measured": "2026-12-08 17:35:51"
+ }
 }
