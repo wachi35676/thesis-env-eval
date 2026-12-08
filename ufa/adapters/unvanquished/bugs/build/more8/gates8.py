@@ -12,7 +12,6 @@ CAUSES = [
     ("UN8-R04", "R", "simple", "K && burst", "kill, hit window"),
     ("UN8-R05", "R", "simple", "K && react", "kill, reaction window"),
     ("UN8-R06", "R", "simple", "K && tmove", "kill, target motion"),
-    ("UN8-R07", "R", "simple", "K && jog", "kill, own speed"),
     ("UN8-R08", "R", "complex", "H && mid && jog", "distance, own speed"),
     ("UN8-R09", "R", "complex", "H && burst && jog", "hit window, own speed"),
     ("UN8-R10", "R", "complex", "H && far && tmove", "distance, target motion"),
@@ -22,7 +21,6 @@ CAUSES = [
     ("UN8-R14", "R", "complex", "H && air && mid", "airborne, distance"),
     ("UN8-P01", "P", "complex", "RDONE", "reload"),
     ("UN8-P02", "P", "complex", "RDONE && rl2", "reload"),
-    ("UN8-P03", "P", "simple", "DRY", "magazine counter"),
     ("UN8-P04", "P", "complex", "H && rl", "reloaded rifle"),
     ("UN8-P05", "P", "complex", "K && rl", "reloaded rifle"),
     ("UN8-P06", "P", "simple", "REFILL", "armoury refill"),
@@ -45,7 +43,6 @@ CAUSES = [
     ("UN8-RP10", "RP", "simple", "H && low && mid", "magazine counter"),
     ("UN8-RP11", "RP", "simple", "H && low && burst", "magazine counter"),
     ("UN8-RP12", "RP", "simple", "HB && mid", "blaster"),
-    ("UN8-RP13", "RP", "simple", "K && evo && mid", "evolved opponent"),
 ]
 IDS = [c[0] for c in CAUSES]
 KIND = {c[0]: c[1] for c in CAUSES}
