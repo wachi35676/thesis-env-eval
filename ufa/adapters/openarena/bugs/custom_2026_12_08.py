@@ -211,6 +211,8 @@ class Tracker:
         self.m1 = self.m2 = NEVER  # last two MG hit steps before t
         self.p1 = self.p2 = NEVER  # last two picked-weapon hit steps before t
         self.dprev = NEVER        # last step with damage from an enemy
+        self.a1 = self.a2 = NEVER  # last two hit steps (any weapon) before t, analysis only (PARTS)
+        self.wany = NEVER         # last listed weapon pickup step of this life, analysis only (PARTS)
         self.wpick = {}           # weapon tag -> last step of this life with an agent pickup of its listed item
         self.vict = []            # (step, pos) of the agent's kill victims in this life
         self.feat = {}
@@ -242,6 +244,7 @@ class Tracker:
         respawn = (not A0) and A
         if respawn:
             self.L, self.lifekills, self.vict, self.wpick = t, 0, [], {}
+            self.wany = NEVER
         if not A:
             self.feat = {}
             return out
@@ -314,6 +317,23 @@ class Tracker:
                     hdP = d if hdP < 0 or d < hdP else hdP
         hs = math.sqrt(vel[0] * vel[0] + vel[1] * vel[1])
         air = not gr
+        # analysis only (PARTS, not ported to C, never part of a gate)
+        Hany = len(ev["dmg"]) > 0
+        hdany = vmoveany = -1.0
+        for (vid, _m) in ev["dmg"]:
+            b = bots.get(vid)
+            if b is not None:
+                d = _d3(pos, b[0])
+                hdany = d if hdany < 0 or d < hdany else hdany
+        for (vid, _m) in ev["kills"]:
+            q = self.bots1.get(vid)
+            r = self.bots2.get(vid)
+            if t >= 2 and q is not None and r is not None:
+                vmoveany = max(vmoveany, _d2(q[0], r[0]))
+        burstany = self.a2 >= max(L, t - BURST_W)
+        wfresh = self.wany >= max(L, t - FRESH_W)
+        pickany = len(ev["picks"]) > 0
+        dpickk = any(k_ == "D" for k_, _g in ev["picks"]) and self.k1 >= max(L, t - LOOT_FAST_W)
         heldP = _isP(wid, wm)
         empty = A0 and heldP and wid == wid0 and ev["shots"] > 0 and am0 > 0 and am == 0
         refill = A0 and heldP and wid == wid0 and am > am0 and ammo_held and not wpick_held
@@ -330,7 +350,9 @@ class Tracker:
              "vmovem": vmovem, "vmoveP": vmoveP, "hs": hs, "air": air, "burstm": burstm, "burstP": burstP, "react": react,
              "dbl": dbl, "lifekills": self.lifekills, "empty": empty, "loot": loot, "lootfast": lootfast, "repick": repick,
              "refill": refill, "switchP": switchP, "fireP": fireP, "selfsplash": selfsplash, "arsave": arsave, "arstack": arstack,
-             "hpick": hpick, "freshP": freshP, "t": t, "L": L, "wid": wid, "am": am, "wm": wm}
+             "hpick": hpick, "freshP": freshP, "t": t, "L": L, "wid": wid, "am": am, "wm": wm,
+             "Hany": Hany, "hdany": hdany, "vmoveany": vmoveany, "burstany": burstany, "wfresh": wfresh, "pickany": pickany,
+             "dpickk": dpickk}
         for cid, _k, _t, pred in SPEC:
             if pred(f):
                 out.add(cid)
@@ -344,6 +366,10 @@ class Tracker:
                     self.vict.append((t, b[0]))
         if Hm:
             self.m2, self.m1 = self.m1, t
+        if Hany:
+            self.a2, self.a1 = self.a1, t
+        if any(k_ == "W" for k_, _g in ev["picks"]):
+            self.wany = t
         if HP:
             self.p2, self.p1 = self.p1, t
         if ev["in_enemy"] > 0:
@@ -368,6 +394,54 @@ def features(observations: Sequence[Mapping[str, Any]]) -> list:
     for o in observations:
         tr.step(o)
         out.append(dict(tr.feat))
+    return out
+
+
+# The two parts of every RP gate, measured standalone (Addendum M): the P prefix is the predicate without its reflex terms, the
+# R link is the last event with its reflex terms and without the prefix terms. Analysis only; the patch evaluates the whole gate.
+def _HP(f):
+    return f["HP"]
+
+
+def _KP(f):
+    return f["KP"]
+
+
+def _K2(f):
+    return f["K"] and f["lifekills"] >= 2
+
+
+PARTS: dict = {
+    "OA8-RP01": (_HP, lambda f: f["Hany"] and f["hdany"] >= P_RANGE),
+    "OA8-RP02": (_HP, lambda f: f["Hany"] and f["hs"] >= RUN_HS2),
+    "OA8-RP03": (_HP, lambda f: f["Hany"] and f["air"]),
+    "OA8-RP04": (_KP, lambda f: f["K"] and f["kd"] >= KILLP_RANGE),
+    "OA8-RP05": (_HP, lambda f: f["Hany"] and f["burstany"]),
+    "OA8-RP06": (_HP, lambda f: f["Hany"] and f["react"]),
+    "OA8-RP07": (_KP, lambda f: f["K"] and f["vmoveany"] >= TARGET_MOVE),
+    "OA8-RP08": (_K2, lambda f: f["K"] and f["kd"] >= KILL2_RANGE),
+    "OA8-RP09": (_K2, lambda f: f["K"] and f["hs"] >= RUN_HS2),
+    "OA8-RP10": (_HP, lambda f: f["Hany"] and f["wfresh"]),
+    "OA8-RP11": (lambda f: f["hpick"], lambda f: f["pickany"] and f["react"]),
+    "OA8-RP12": (lambda f: f["loot"], lambda f: f["dpickk"]),
+    "OA8-RP13": (_KP, lambda f: f["K"] and f["dbl"]),
+}
+
+
+def part_steps(observations: Sequence[Mapping[str, Any]]) -> dict:
+    """{(rp id, "prefix"|"link"): [steps]} for one episode."""
+    tr = Tracker()
+    out = {(cid, part): [] for cid in PARTS for part in ("prefix", "link")}
+    for t, o in enumerate(observations):
+        tr.step(o)
+        f = tr.feat
+        if not f:
+            continue
+        for cid, (pre, lnk) in PARTS.items():
+            if pre(f):
+                out[(cid, "prefix")].append(t)
+            if lnk(f):
+                out[(cid, "link")].append(t)
     return out
 
 
@@ -422,7 +496,12 @@ def _register() -> None:
         return [Firing(step=t, time=s.time(t), body=AGENT, check="oa8_bit", detail={"id": cfg["id"], "bit": BIT[cfg["id"]]})
                 for t in oracle_steps(obs)[cfg["id"]]]
 
+    def gate_oa8_part(s, P, cfg):
+        obs = [s.obs(t) for t in range(len(s))]
+        return sorted(part_steps(obs)[(cfg["id"], cfg["part"])])
+
     register_gate("OA8", gate_oa8, replace=True)
+    register_gate("OA8_PART", gate_oa8_part, replace=True)
     register_oracle("OA8_BIT", oracle_oa8, replace=True)
 
 
