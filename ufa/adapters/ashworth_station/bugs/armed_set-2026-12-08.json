@@ -1198,5 +1198,15 @@
   "AS8-RP08",
   "AS8-RP10",
   "AS8-RP11"
- ]
+ ],
+ "builds": {
+  "patched": {
+   "src_root": "D:/fps-slr/bugs-2026-12/ashworth_station/build8/patched",
+   "sha256": "bd108a6ce9723323ac698c34a438de2a5127e914939fe3441e8f4be78d210c4f"
+  },
+  "hook_only": {
+   "src_root": "D:/fps-slr/bugs-2026-12/ashworth_station/build8/hook_only",
+   "sha256": "ae38099261d39ee5492c35d89912d398e21f8d679cfa7e15b647a467d217242e"
+  }
+ }
 }
