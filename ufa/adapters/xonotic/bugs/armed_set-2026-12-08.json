@@ -812,11 +812,22 @@
       "part": "prefix"
      },
      {
+      "type": "XN8",
+      "id": "XN8-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8_PART",
+      "id": "XN8-RP02",
+      "part": "prefix"
+     },
+     "link": {
       "type": "XN8_PART",
       "id": "XN8-RP02",
       "part": "link"
      }
-    ]
+    }
    },
    "oracle": {
     "type": "XN8_BIT",
@@ -868,11 +879,22 @@
       "part": "prefix"
      },
      {
+      "type": "XN8",
+      "id": "XN8-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8_PART",
+      "id": "XN8-RP04",
+      "part": "prefix"
+     },
+     "link": {
       "type": "XN8_PART",
       "id": "XN8-RP04",
       "part": "link"
      }
-    ]
+    }
    },
    "oracle": {
     "type": "XN8_BIT",
@@ -924,11 +946,22 @@
       "part": "prefix"
      },
      {
+      "type": "XN8",
+      "id": "XN8-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8_PART",
+      "id": "XN8-RP06",
+      "part": "prefix"
+     },
+     "link": {
       "type": "XN8_PART",
       "id": "XN8-RP06",
       "part": "link"
      }
-    ]
+    }
    },
    "oracle": {
     "type": "XN8_BIT",
@@ -981,11 +1014,22 @@
       "part": "prefix"
      },
      {
+      "type": "XN8",
+      "id": "XN8-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8_PART",
+      "id": "XN8-RP07",
+      "part": "prefix"
+     },
+     "link": {
       "type": "XN8_PART",
       "id": "XN8-RP07",
       "part": "link"
      }
-    ]
+    }
    },
    "oracle": {
     "type": "XN8_BIT",
@@ -1038,11 +1082,22 @@
       "part": "prefix"
      },
      {
+      "type": "XN8",
+      "id": "XN8-RP10"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8_PART",
+      "id": "XN8-RP10",
+      "part": "prefix"
+     },
+     "link": {
       "type": "XN8_PART",
       "id": "XN8-RP10",
       "part": "link"
      }
-    ]
+    }
    },
    "oracle": {
     "type": "XN8_BIT",
