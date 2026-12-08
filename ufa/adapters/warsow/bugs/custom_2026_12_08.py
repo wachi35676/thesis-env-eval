@@ -160,7 +160,8 @@ def _events(obs: Mapping[str, Any]) -> dict:
 # ---------------------------------------------------------------- the causes (id, kind, tier, predicate). Bits are fixed by this list.
 # R gates read gunblade events only (mod 36 or 37): the gunblade is given at every respawn (dm.as GT_PlayerRespawn, lines 324-325),
 # so no pickup chain can stand behind an R event. P and RP gates read events of a weapon picked up in this life, or the kill
-# counter of this life. "C" = complex tier by BUG-LABEL-RULE-2026-12-07, as designed (the blind audit may change tiers).
+# counter of this life. Blind audit 2026-12-08 (bugs-work/more8/blind_audit_findings.md), applied before any patched run:
+# R08, R14, RP09 and RP10 dropped (exact or near conjunctions of other gates; the blade fires by itself). "C" = complex tier by BUG-LABEL-RULE-2026-12-07, as designed (the blind audit may change tiers).
 SPEC: list[tuple[str, str, str, Any]] = [
     ("WS8-R01", "R", "S", lambda f: f["Kg"] and f["kdg"] >= LONG_KILL),
     ("WS8-R02", "R", "S", lambda f: f["Kg"] and f["vz"] >= AIR_VZ),
@@ -169,13 +170,11 @@ SPEC: list[tuple[str, str, str, Any]] = [
     ("WS8-R05", "R", "S", lambda f: f["Hg"] and f["burstg"]),
     ("WS8-R06", "R", "S", lambda f: f["Kg"] and f["react"]),
     ("WS8-R07", "R", "S", lambda f: f["Kg"] and f["vmoveg"] >= TARGET_MOVE),
-    ("WS8-R08", "R", "C", lambda f: f["Kg"] and f["kdg"] >= LONG_KILL and f["hs"] >= RUN_HS2),
     ("WS8-R09", "R", "C", lambda f: f["Kg"] and f["hs"] >= RUN_HS2 and f["react"]),
     ("WS8-R10", "R", "C", lambda f: f["Kg"] and f["hs"] >= RUN_HS2 and f["vmoveg"] >= TARGET_MOVE),
     ("WS8-R11", "R", "C", lambda f: f["Hg"] and f["burstg"] and f["hs"] >= RUN_HS2),
     ("WS8-R12", "R", "C", lambda f: f["Hg"] and f["react"] and f["hdg"] >= HIT_RANGE),
     ("WS8-R13", "R", "C", lambda f: f["Hg"] and f["hs"] >= RUN_HS2 and f["hdg"] >= HIT_RANGE),
-    ("WS8-R14", "R", "S", lambda f: f["Hblade"] and f["hs"] >= RUN_HS2),
     ("WS8-R15", "R", "S", lambda f: f["Kg"] and f["vriseg"] >= TARGET_RISE),
     ("WS8-P01", "P", "C", lambda f: f["HP"]),
     ("WS8-P02", "P", "C", lambda f: f["KP"]),
@@ -195,8 +194,6 @@ SPEC: list[tuple[str, str, str, Any]] = [
     ("WS8-RP06", "RP", "C", lambda f: f["K"] and f["lifekills"] >= 3 and f["kd"] >= KILL3_RANGE),
     ("WS8-RP07", "RP", "C", lambda f: f["K"] and f["lifekills"] >= 3 and f["hs"] >= RUN_HS2),
     ("WS8-RP08", "RP", "C", lambda f: f["HP"] and f["react"]),
-    ("WS8-RP09", "RP", "C", lambda f: f["KP"] and f["react"]),
-    ("WS8-RP10", "RP", "C", lambda f: f["KP"] and f["hs"] >= RUN_HS2),
 ]
 CAUSES: list[tuple[str, str]] = [(c, k) for c, k, _t, _p in SPEC]
 TIER = {c: t for c, _k, t, _p in SPEC}
@@ -232,6 +229,7 @@ class Tracker:
         self.k1 = NEVER           # last kill step before t
         self.g1 = self.g2 = NEVER  # last two gunblade hit steps before t
         self.p1 = self.p2 = NEVER  # last two picked-weapon hit steps before t
+        self.a1 = self.a2 = NEVER  # last two hit steps (any weapon) before t, analysis only (PARTS)
         self.dprev = NEVER        # last step with damage from an enemy
         self.vict = []            # (step, pos) of the agent's kill victims in this life
         self.feat = {}
@@ -327,6 +325,15 @@ class Tracker:
                     hdg = d if hdg < 0 or d < hdg else hdg
                 if isP:
                     hdP = d if hdP < 0 or d < hdP else hdP
+        # analysis only (PARTS, not ported): any hit this step, its nearest victim, and a hit window over all hits
+        Hany = len(ev["hits"]) > 0
+        hdany = -1.0
+        for (vid, _m) in ev["hits"]:
+            b = bots.get(vid)
+            if b is not None:
+                d = _d3(pos, b[0])
+                hdany = d if hdany < 0 or d < hdany else hdany
+        burstany = self.a2 >= max(L, t - BURST_W)
         hs = math.sqrt(vel[0] * vel[0] + vel[1] * vel[1])
         vz = abs(vel[2])
         heldP = _isP(wid, self.picked)
@@ -342,7 +349,7 @@ class Tracker:
              "hdP": hdP, "vmoveg": vmoveg, "vriseg": vriseg, "hs": hs, "vz": vz, "burstg": burstg, "burstP": burstP,
              "react": react, "dbl": dbl, "lifekills": self.lifekills, "respawn": respawn, "prevheld": prevheld, "empty": empty,
              "loot": loot, "repick": repick, "refill": refill, "arsave": ev["arsave"], "arstack": arstack, "t": t, "L": L,
-             "picked": self.picked, "wid": wid, "am": am}
+             "picked": self.picked, "wid": wid, "am": am, "Hany": Hany, "hdany": hdany, "burstany": burstany}
         for cid, _k, _t, pred in SPEC:
             if pred(f):
                 out.add(cid)
@@ -354,6 +361,8 @@ class Tracker:
                 b = bots.get(vid)
                 if b is not None and len(self.vict) < CAP_VI:
                     self.vict.append((t, b[0]))
+        if Hany:
+            self.a2, self.a1 = self.a1, t
         if Hg:
             self.g2, self.g1 = self.g1, t
         if HP:
@@ -370,6 +379,37 @@ def gate_steps(observations: Sequence[Mapping[str, Any]]) -> dict:
     for t, o in enumerate(observations):
         for cid in tr.step(o):
             out[cid].append(t)
+    return out
+
+
+# The two parts of every RP gate, measured standalone (Addendum M): the P prefix is the predicate without its reflex terms, the
+# R link is the last event with its reflex terms and without the prefix terms. Analysis only; the patch evaluates the whole gate.
+PARTS: dict = {
+    "WS8-RP01": (lambda f: f["HP"], lambda f: f["Hany"] and f["hdany"] >= P_RANGE),
+    "WS8-RP02": (lambda f: f["HP"], lambda f: f["Hany"] and f["hs"] >= RUN_HS2),
+    "WS8-RP03": (lambda f: f["HP"], lambda f: f["Hany"] and f["vz"] >= AIR_VZ),
+    "WS8-RP04": (lambda f: f["KP"], lambda f: f["K"] and f["kd"] >= KILLP_RANGE),
+    "WS8-RP05": (lambda f: f["HP"], lambda f: f["Hany"] and f["burstany"]),
+    "WS8-RP06": (lambda f: f["K"] and f["lifekills"] >= 3, lambda f: f["K"] and f["kd"] >= KILL3_RANGE),
+    "WS8-RP07": (lambda f: f["K"] and f["lifekills"] >= 3, lambda f: f["K"] and f["hs"] >= RUN_HS2),
+    "WS8-RP08": (lambda f: f["HP"], lambda f: f["Hany"] and f["react"]),
+}
+
+
+def part_steps(observations: Sequence[Mapping[str, Any]]) -> dict:
+    """{(rp id, "prefix"|"link"): [steps]} for one episode."""
+    tr = Tracker()
+    out = {(cid, part): [] for cid in PARTS for part in ("prefix", "link")}
+    for t, o in enumerate(observations):
+        tr.step(o)
+        f = tr.feat
+        if not f:
+            continue
+        for cid, (pre, lnk) in PARTS.items():
+            if pre(f):
+                out[(cid, "prefix")].append(t)
+            if lnk(f):
+                out[(cid, "link")].append(t)
     return out
 
 
@@ -421,7 +461,12 @@ def _register() -> None:
         return [Firing(step=t, time=s.time(t), body=AGENT, check="ws8_bit", detail={"id": cfg["id"], "bit": BIT[cfg["id"]]})
                 for t in oracle_steps(obs)[cfg["id"]]]
 
+    def gate_ws8_part(s, P, cfg):
+        obs = [s.obs(t) for t in range(len(s))]
+        return sorted(part_steps(obs)[(cfg["id"], cfg["part"])])
+
     register_gate("WS8", gate_ws8, replace=True)
+    register_gate("WS8_PART", gate_ws8_part, replace=True)
     register_oracle("WS8_BIT", oracle_ws8, replace=True)
 
 
