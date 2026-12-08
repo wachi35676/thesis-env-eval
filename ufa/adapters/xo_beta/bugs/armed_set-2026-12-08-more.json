@@ -1909,7 +1909,7 @@
   }
  },
  "rule1_applied": {
-  "at": "2026-12-08 13:30",
+  "at": "2026-12-08 13:23",
   "from": "bugs-work/more/finalize-all.json",
   "moved": {
    "XO2-RP17": "design rule 1: zero live mark steps over every armed run of the round (138 armed episodes)",
