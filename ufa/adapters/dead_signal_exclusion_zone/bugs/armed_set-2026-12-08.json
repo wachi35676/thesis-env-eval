@@ -1346,5 +1346,15 @@
   "DS8-P09": "out of count: A (blind label audit)",
   "DS8-RP13": "out of count: prefix not an enforced chain (blind label audit)",
   "DS8-P11": "out of count: random episode rate 0.50 on the fresh block F8, not under the A bar"
+ },
+ "builds": {
+  "patched": {
+   "dist_root": "D:/fps-slr/bugs-2026-12/dead_signal_exclusion_zone/build8/patched/dist-ufa",
+   "sha256": "d2f5cd35aa4adc02fe7bdbd109d49a9efd08e732fe62173e96915103839408cb"
+  },
+  "hook_only": {
+   "dist_root": "D:/fps-slr/adapters/work/R26875/game/dist-ufa",
+   "sha256": "5dea708a13c75778880acd6e97ef037ce7717672cc4037449bd9a16e1a51345e"
+  }
  }
 }
