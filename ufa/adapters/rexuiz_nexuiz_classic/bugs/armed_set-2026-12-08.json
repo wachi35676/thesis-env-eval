@@ -3,7 +3,7 @@
  "slug": "rexuiz_nexuiz_classic",
  "set": "RX8",
  "written": "2026-12-08",
- "status": "design, not frozen",
+ "status": "frozen 2026-12-08 as bugs-rexuiz_nexuiz_classic-freeze1 (set RX8)",
  "tracker": "ufa/adapters/rexuiz_nexuiz_classic/bugs/custom_2026_12_08.py (Tracker, SPEC, decode)",
  "plugins": [
   "ufa.adapters.rexuiz_nexuiz_classic.bugs.custom_2026_12_08"
@@ -1461,5 +1461,95 @@
     }
    ]
   }
- ]
+ ],
+ "armed": [
+  "RX8-R08",
+  "RX8-R09",
+  "RX8-R10",
+  "RX8-R11",
+  "RX8-R13",
+  "RX8-P01",
+  "RX8-P03",
+  "RX8-P04",
+  "RX8-P08",
+  "RX8-P11",
+  "RX8-RP02",
+  "RX8-RP04",
+  "RX8-RP06",
+  "RX8-RP07",
+  "RX8-RP10"
+ ],
+ "spares": [
+  "RX8-R01",
+  "RX8-R02",
+  "RX8-R03",
+  "RX8-R04",
+  "RX8-R05",
+  "RX8-R06",
+  "RX8-R07",
+  "RX8-R14",
+  "RX8-R16",
+  "RX8-RP11",
+  "RX8-RP13",
+  "RX8-RP15"
+ ],
+ "not_counted": {
+  "RX8-P05": "fails rule 1 of design 1.6: random episode rate on the fresh clean block F8 is 0.611, not under 0.50 (D8 armed 8 of 18); every other proof passed"
+ },
+ "counts": {
+  "R": 5,
+  "P": 5,
+  "RP": 5
+ },
+ "counts_complex": {
+  "R": 5,
+  "P": 1,
+  "RP": 2
+ },
+ "builds": {
+  "patched": {
+   "progs_dir": "/mnt/d/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/rx8/build8/patched",
+   "sha256": "a479fd0718779d49ef5382035c53fc512f5eb7db6abd41ed2aef57905f349718",
+   "sha256_is": "folder tree sha256 (one file, progs.dat), as core_reflex.run.hash_patched_build computes it",
+   "progs_sha256": "6421391a6206500793b4e0c1c07410f1dbf84f35d8e2dd935865057b8d1d2202",
+   "strip_hash_pass": true,
+   "measured": [
+    {
+     "at": "2026-12-08 18:51:27",
+     "when": "build record (before the first patched run, D8 at 19:09)",
+     "progs_sha256": "6421391a6206500793b4e0c1c07410f1dbf84f35d8e2dd935865057b8d1d2202",
+     "tree_sha256": "a479fd0718779d49ef5382035c53fc512f5eb7db6abd41ed2aef57905f349718"
+    },
+    {
+     "at": "2026-12-08 19:57:55",
+     "when": "takeover after the power cut, before L8",
+     "progs_sha256": "6421391a6206500793b4e0c1c07410f1dbf84f35d8e2dd935865057b8d1d2202",
+     "tree_sha256": "a479fd0718779d49ef5382035c53fc512f5eb7db6abd41ed2aef57905f349718"
+    },
+    {
+     "at": "2026-12-08 20:08:27",
+     "when": "after the last run (L8 ended 20:06:14), before the freeze",
+     "progs_sha256": "6421391a6206500793b4e0c1c07410f1dbf84f35d8e2dd935865057b8d1d2202",
+     "tree_sha256": "a479fd0718779d49ef5382035c53fc512f5eb7db6abd41ed2aef57905f349718"
+    },
+    {
+     "at": "2026-12-08 20:08:27",
+     "when": "at the freeze",
+     "progs_sha256": "6421391a6206500793b4e0c1c07410f1dbf84f35d8e2dd935865057b8d1d2202",
+     "tree_sha256": "a479fd0718779d49ef5382035c53fc512f5eb7db6abd41ed2aef57905f349718"
+    }
+   ],
+   "cause_blocks": 28,
+   "note": "holds all 28 cause blocks; a block acts only when its id is in ufa_bugs"
+  },
+  "clean": {
+   "what": "the shipped Rexuiz progs.dat (sha256 23a724b9..., no progs_dir); the hook only copy compiles to it byte for byte (build8/hook.build.json)",
+   "hook_only_copy": "D:/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/copies/hook"
+  }
+ },
+ "run_py": {
+  "build_key": "progs_dir",
+  "patched_build": "/mnt/d/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/rx8/build8/patched",
+  "bugs_key": "ufa_bugs"
+ }
 }
