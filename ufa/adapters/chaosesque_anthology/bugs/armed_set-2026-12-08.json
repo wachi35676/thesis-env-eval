@@ -20,6 +20,7 @@
  },
  "cut_before_any_run": {
   "CE8-P16": "reload completes (shot, reload; P simple): spent random episode rate 1.000 (rates-475040.txt), ambient",
+  "CE8-RP29": "kill with a reloaded magazine within 0.9 s of damage: exactly CE8-P17 and CE8-R06 (blind audit F6, cut before any run)",
   "CE8-P19": "reserve of the held weapon exhausted (shots and reloads; P): spent random episode rate 1.000, ambient"
  },
  "support": [
@@ -29,7 +30,7 @@
    "anchor": "noref float require_spawnfunc_prefix; // if this float exists, only functions with spawnfunc_ name prefix qualify as spawn functions",
    "where": "after",
    "comment": "//",
-   "block": "float ufa_ce8; // CE8 (bug worker chaosesque 2026-12-08): handle of the one string buffer of the evaluator, 0 when ufa_bugs is empty\n.entity pusher;\n.float pushltime;\n#define CE8G(s) stof(bufstr_get(ufa_ce8, (s)))\n#define CE8S(s, v) bufstr_set(ufa_ce8, (s), ftos(v))\n#define CE8A(j) CE8G(ce8_r + (j))\n#define CE8W(j, v) CE8S(ce8_r + (j), v)"
+   "block": "float ufa_ce8; // CE8 (bug worker chaosesque 2026-12-08): 1 + the handle of the one string buffer of the evaluator (the first handle is 0), 0 when ufa_bugs is empty\n.entity pusher;\n.float pushltime;\n#define CE8G(s) stof(bufstr_get(ufa_ce8 - 1, (s)))\n#define CE8S(s, v) bufstr_set(ufa_ce8 - 1, (s), ftos(v))\n#define CE8A(j) CE8G(ce8_r + (j))\n#define CE8W(j, v) CE8S(ce8_r + (j), v)"
   },
   {
    "id": "CE8-LOAD",
@@ -37,7 +38,7 @@
    "anchor": "\tcheck_unacceptable_compiler_bugs();",
    "where": "after",
    "comment": "//",
-   "block": "\tufa_ce8 = 0;\n\tif (cvar_string(\"ufa_bugs\") != \"\")\n\t{\n\t\tufa_ce8 = buf_create();\n\t\tn = tokenizebyseparator(cvar_string(\"ufa_bugs\"), \",\");\n\t\tfor (i = 0; i < n; ++i)\n\t\t\tbufstr_set(ufa_ce8, stof(substring(argv(i), strlen(argv(i)) - 2, 2)), \"1\");\n\t}"
+   "block": "\tufa_ce8 = 0;\n\tif (cvar_string(\"ufa_bugs\") != \"\")\n\t{\n\t\tufa_ce8 = buf_create() + 1;\n\t\tn = tokenizebyseparator(cvar_string(\"ufa_bugs\"), \",\");\n\t\tfor (i = 0; i < n; ++i)\n\t\t\tbufstr_set(ufa_ce8 - 1, stof(substring(argv(i), strlen(argv(i)) - 2, 2)), \"1\");\n\t}"
   },
   {
    "id": "CE8-PRE",
@@ -45,7 +46,7 @@
    "anchor": "\taltime = time + frametime * (1 + autocvar_g_antilag_nudge);",
    "where": "before",
    "comment": "//",
-   "block": "\t// CE8 evaluator (bug worker chaosesque 2026-12-08), a port of the Python gate tracker custom_2026_12_08.Tracker\n\tentity ce8_me, ce8_e;\n\tfloat ce8_r, ce8_b, ce8_x, ce8_y, ce8_k, ce8_ev, ce8_c1, ce8_c2;\n\tstring ce8_s;\n\tce8_ev = 0; ce8_c1 = 0; ce8_c2 = 0; ce8_k = -1; ce8_r = 0;\n\tce8_me = world;\n\tif (ufa_ce8)\n\t{\n\t\tFOR_EACH_REALCLIENT(ce8_e)\n\t\t{\n\t\t\tif (ce8_me == world)\n\t\t\t\tce8_me = ce8_e;\n\t\t}\n\t}\n\tif (ce8_me != world)\n\t{\n\t\tce8_r = num_for_edict(ce8_me) * 64;\n\t\tif (!CE8A(0))\n\t\tif (ce8_me.classname == \"player\")\n\t\tif (ce8_me.deadflag == 0)\n\t\t{\n\t\t\tCE8W(0, 1);\n\t\t\tCE8W(1, time);\n\t\t}\n\t\t// the hook's per frame hit and kill rule (ufa_hook.c UFA_ServerFrameDone), every frame: a bot that is a player, valid and\n\t\t// alive in the frame before, whose health plus armour fell, whose pusher is the agent with a pushltime stamped in this\n\t\t// frame, is hit; if it is dead after this frame and the agent's kill counter rose in this frame, it is a kill victim\n\t\tce8_y = ce8_me.totalfrags;\n\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t{\n\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\tif (ce8_e == ce8_me || !(ce8_e.flags & FL_CLIENT) || ce8_e.classname != \"player\")\n\t\t\t{\n\t\t\t\tCE8S(ce8_b, 0);\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tce8_x = ce8_e.health + ce8_e.armorvalue;\n\t\t\tif (CE8G(ce8_b))\n\t\t\tif (CE8G(ce8_b + 1) - ce8_x > 0)\n\t\t\tif (CE8G(ce8_b + 2))\n\t\t\tif (ce8_e.pusher == ce8_me)\n\t\t\tif (fabs(ce8_e.pushltime - autocvar_g_maxpushtime - time) < frametime * 0.5)\n\t\t\t{\n\t\t\t\tCE8S(ce8_b + 3, 1);\n\t\t\t\tif (!(ce8_e.deadflag == 0 && ce8_e.health > 0))\n\t\t\t\tif (ce8_y > CE8A(5))\n\t\t\t\t\tCE8S(ce8_b + 4, 1);\n\t\t\t}\n\t\t\tCE8S(ce8_b + 1, ce8_x);\n\t\t\tCE8S(ce8_b + 2, (ce8_e.deadflag == 0 && ce8_e.health > 0));\n\t\t\tCE8S(ce8_b, 1);\n\t\t}\n\t\tCE8W(5, ce8_y);\n\t\tif (CE8A(0))\n\t\t{\n\t\t\tce8_x = rint((time - CE8A(1)) / frametime) - 60;\n\t\t\tif (ce8_x >= 0)\n\t\t\tif (ce8_x / 8 == floor(ce8_x / 8))\n\t\t\t\tce8_k = ce8_x / 8;\n\t\t}\n\t}\n\tif (ce8_k >= 0)\n\t{\n\t\tCE8W(25, 0);\n\t\tCE8W(27, 0);\n\t\tCE8W(28, (ce8_me.classname == \"player\" && ce8_me.deadflag == 0 && rint(ce8_me.health * 100) > 0));\n\t\tCE8W(29, rint(ce8_me.health * 100));\n\t\tCE8W(30, rint(ce8_me.armorvalue * 100));\n\t\tCE8W(31, ce8_me.weapon);\n\t\tCE8W(32, (rint(ce8_me.clip_size) > 0));\n\t\tCE8W(33, 0);\n\t\tif (CE8A(32))\n\t\t\tCE8W(33, max(0, rint(ce8_me.clip_load)));\n\t\tCE8W(34, 0);\n\t\tCE8W(35, 0);\n\t\tif (ce8_me.current_ammo)\n\t\t{\n\t\t\tce8_x = rint(ce8_me.(ce8_me.current_ammo));\n\t\t\tCE8W(35, ce8_x);\n\t\t\tCE8W(34, (ce8_x >= 0));\n\t\t}\n\t\tCE8W(36, rint(ce8_me.totalfrags));\n\t\tif (ce8_k == 0)\n\t\t{\n\t\t\tCE8W(3, 1);\n\t\t\tCE8W(15, 0); CE8W(16, 0); CE8W(17, 0); CE8W(18, -100000);\n\t\t\tCE8W(19, -100000); CE8W(20, -100000); CE8W(21, -100000); CE8W(22, -100000);\n\t\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t\t{\n\t\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\t\tCE8S(ce8_b + 5, -999);\n\t\t\t\tCE8S(ce8_b + 6, -999);\n\t\t\t}\n\t\t\tCE8W(25, 1);\n\t\t}\n\t\telse if (!(CE8A(3) && ce8_k == CE8A(2) + 1))\n\t\t{\n\t\t\tCE8W(3, 0);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tCE8W(25, 1);\n\t\t\tif (!CE8A(6) && CE8A(28))\n\t\t\t{\n\t\t\t\tCE8W(15, ce8_k); CE8W(16, 0); CE8W(17, 0); CE8W(18, -100000);\n\t\t\t}\n\t\t\tif (CE8A(28))\n\t\t\t{\n\t\t\t\tce8_ev = 1;\n\t\t\t\tCE8W(57, CE8A(6));\n\t\t\t\tCE8W(38, (CE8A(36) > CE8A(14)));\n\t\t\t\tCE8W(40, (CE8A(57) && (CE8A(29) + CE8A(30)) < (CE8A(7) + CE8A(8)) - 300));\n\t\t\t\tif (CE8A(38))\n\t\t\t\t\tCE8W(16, CE8A(16) + 1);\n\t\t\t\tCE8W(53, CE8A(16));\n\t\t\t\tCE8W(37, 0); CE8W(39, 0); CE8W(41, -1); CE8W(42, -1); CE8W(43, -1);\n\t\t\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t\t\t{\n\t\t\t\t\tif (ce8_e == ce8_me || !(ce8_e.flags & FL_CLIENT) || ce8_e.classname != \"player\")\n\t\t\t\t\t\tcontinue;\n\t\t\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\t\t\tif (CE8G(ce8_b + 4))\n\t\t\t\t\t{\n\t\t\t\t\t\tCE8W(37, 1);\n\t\t\t\t\t\tCE8W(41, max(CE8A(41), vlen(ce8_me.origin - ce8_e.origin)));\n\t\t\t\t\t\tif (CE8G(ce8_b + 5) == ce8_k - 1 && CE8G(ce8_b + 6) == ce8_k - 2)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tce8_x = CE8G(ce8_b + 7) - CE8G(ce8_b + 10);\n\t\t\t\t\t\t\tce8_y = CE8G(ce8_b + 8) - CE8G(ce8_b + 11);\n\t\t\t\t\t\t\tCE8W(42, max(CE8A(42), sqrt(ce8_x * ce8_x + ce8_y * ce8_y)));\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tif (CE8G(ce8_b + 3))\n\t\t\t\t\t{\n\t\t\t\t\t\tCE8W(39, 1);\n\t\t\t\t\t\tce8_x = vlen(ce8_me.origin - ce8_e.origin);\n\t\t\t\t\t\tif (CE8A(43) < 0 || ce8_x < CE8A(43))\n\t\t\t\t\t\t\tCE8W(43, ce8_x);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tCE8W(44, sqrt(ce8_me.velocity_x * ce8_me.velocity_x + ce8_me.velocity_y * ce8_me.velocity_y));\n\t\t\t\tCE8W(45, fabs(ce8_me.velocity_z));\n\t\t\t\tCE8W(58, (CE8A(57) && CE8A(31) == CE8A(9)));\n\t\t\t\tCE8W(46, (CE8A(58) && CE8A(32) && CE8A(10) && CE8A(34) && CE8A(12) && CE8A(33) > CE8A(11) && CE8A(35) < CE8A(13)));\n\t\t\t\tCE8W(47, (CE8A(58) && ((CE8A(32) && CE8A(10) && CE8A(33) < CE8A(11))\n\t\t\t\t                     || (CE8A(34) && CE8A(12) && CE8A(35) < CE8A(13) && !CE8A(46)))));\n\t\t\t\tCE8W(48, (CE8A(58) && CE8A(34) && CE8A(12) && CE8A(13) > 0 && CE8A(35) <= 0));\n\t\t\t\tCE8W(49, (CE8A(40) && CE8A(30) < CE8A(8)));\n\t\t\t\tCE8W(50, (CE8A(31) != 0 && CE8A(31) != 19));\n\t\t\t\tCE8W(59, CE8A(15));\n\t\t\t\tCE8W(52, (CE8A(17) == CE8A(31) && CE8A(18) >= max(CE8A(59), ce8_k - 7)));\n\t\t\t\tif (CE8A(46))\n\t\t\t\t\tCE8W(17, CE8A(31));\n\t\t\t\tCE8W(51, (CE8A(17) != 0 && CE8A(17) == CE8A(31)));\n\t\t\t\tCE8W(54, (CE8A(21) >= max(CE8A(59), ce8_k - 11)));\n\t\t\t\tCE8W(55, (CE8A(22) >= max(CE8A(59), ce8_k - 7)));\n\t\t\t\tCE8W(56, (CE8A(19) >= max(CE8A(59), ce8_k - 22)));\n\t\t\t}\n\t\t}\n\t}"
+   "block": "\t// CE8 evaluator (bug worker chaosesque 2026-12-08), a port of the Python gate tracker custom_2026_12_08.Tracker\n\tentity ce8_me, ce8_e;\n\tfloat ce8_r, ce8_b, ce8_x, ce8_y, ce8_k, ce8_ev, ce8_c1, ce8_c2;\n\tstring ce8_s;\n\tce8_ev = 0; ce8_c1 = 0; ce8_c2 = 0; ce8_k = -1; ce8_r = 0;\n\tce8_me = world;\n\tif (ufa_ce8)\n\t{\n\t\tFOR_EACH_REALCLIENT(ce8_e)\n\t\t{\n\t\t\tif (ce8_me == world)\n\t\t\t\tce8_me = ce8_e;\n\t\t}\n\t}\n\tif (ce8_me != world)\n\t{\n\t\tce8_r = num_for_edict(ce8_me) * 64;\n\t\tif (!CE8A(0))\n\t\tif (ce8_me.classname == \"player\")\n\t\tif (ce8_me.deadflag == 0)\n\t\t{\n\t\t\tCE8W(0, 1);\n\t\t\tCE8W(1, time);\n\t\t}\n\t\t// the hook's per frame hit and kill rule (ufa_hook.c UFA_ServerFrameDone), every frame: a bot that is a player, valid and\n\t\t// alive in the frame before, whose health plus armour fell, whose pusher is the agent with a pushltime stamped in this\n\t\t// frame, is hit; if it is dead after this frame and the agent's kill counter rose in this frame, it is a kill victim\n\t\tce8_y = ce8_me.totalfrags;\n\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t{\n\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\tif (ce8_e == ce8_me || !(ce8_e.flags & FL_CLIENT) || ce8_e.classname != \"player\")\n\t\t\t{\n\t\t\t\tCE8S(ce8_b, 0);\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tce8_x = ce8_e.health + ce8_e.armorvalue;\n\t\t\tif (CE8G(ce8_b))\n\t\t\tif (CE8G(ce8_b + 1) - ce8_x > 0)\n\t\t\tif (CE8G(ce8_b + 2))\n\t\t\tif (ce8_e.pusher == ce8_me)\n\t\t\tif (fabs(ce8_e.pushltime - autocvar_g_maxpushtime - time) < frametime * 0.5)\n\t\t\t{\n\t\t\t\tCE8S(ce8_b + 3, 1);\n\t\t\t\tif (!(ce8_e.deadflag == 0 && ce8_e.health > 0))\n\t\t\t\tif (ce8_y > CE8A(5))\n\t\t\t\t\tCE8S(ce8_b + 4, 1);\n\t\t\t}\n\t\t\tCE8S(ce8_b + 1, ce8_x);\n\t\t\tCE8S(ce8_b + 2, (ce8_e.deadflag == 0 && ce8_e.health > 0));\n\t\t\tCE8S(ce8_b, 1);\n\t\t}\n\t\tCE8W(5, ce8_y);\n\t\tif (CE8A(0))\n\t\t{\n\t\t\tce8_x = rint((time - CE8A(1)) / frametime) - 60;\n\t\t\tif (ce8_x >= 0)\n\t\t\tif (ce8_x / 8 == floor(ce8_x / 8))\n\t\t\t\tce8_k = ce8_x / 8;\n\t\t}\n\t}\n\tif (ce8_k >= 0)\n\t{\n\t\tCE8W(25, 0);\n\t\tCE8W(27, 0);\n\t\tCE8W(28, (ce8_me.classname == \"player\" && ce8_me.deadflag == 0 && rint(ce8_me.health * 100) > 0));\n\t\tCE8W(29, rint(ce8_me.health * 100));\n\t\tCE8W(30, rint(ce8_me.armorvalue * 100));\n\t\tCE8W(31, ce8_me.weapon);\n\t\tCE8W(32, (rint(ce8_me.clip_size) > 0));\n\t\tCE8W(33, 0);\n\t\tif (CE8A(32))\n\t\t\tCE8W(33, max(0, rint(ce8_me.clip_load)));\n\t\tCE8W(34, 0);\n\t\tCE8W(35, 0);\n\t\tif (ce8_me.current_ammo)\n\t\t{\n\t\t\tce8_x = rint(ce8_me.(ce8_me.current_ammo));\n\t\t\tCE8W(35, ce8_x);\n\t\t\tCE8W(34, (ce8_x >= 0));\n\t\t}\n\t\tCE8W(36, rint(ce8_me.totalfrags));\n\t\tCE8W(26, (ce8_me.clip_load < 0));\n\t\tif (ce8_k == 0)\n\t\t{\n\t\t\tCE8W(3, 1);\n\t\t\tCE8W(15, 0); CE8W(16, 0); CE8W(17, 0); CE8W(18, -100000);\n\t\t\tCE8W(19, -100000); CE8W(20, -100000); CE8W(21, -100000); CE8W(22, -100000);\n\t\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t\t{\n\t\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\t\tCE8S(ce8_b + 5, -999);\n\t\t\t\tCE8S(ce8_b + 6, -999);\n\t\t\t}\n\t\t\tCE8W(25, 1);\n\t\t}\n\t\telse if (!(CE8A(3) && ce8_k == CE8A(2) + 1))\n\t\t{\n\t\t\tCE8W(3, 0);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tCE8W(25, 1);\n\t\t\tif (!CE8A(6) && CE8A(28))\n\t\t\t{\n\t\t\t\tCE8W(15, ce8_k); CE8W(16, 0); CE8W(17, 0); CE8W(18, -100000);\n\t\t\t}\n\t\t\tif (CE8A(28))\n\t\t\t{\n\t\t\t\tce8_ev = 1;\n\t\t\t\tCE8W(57, CE8A(6));\n\t\t\t\tCE8W(38, (CE8A(36) > CE8A(14)));\n\t\t\t\tCE8W(40, (CE8A(57) && (CE8A(29) + CE8A(30)) < (CE8A(7) + CE8A(8)) - 300));\n\t\t\t\tif (CE8A(38))\n\t\t\t\t\tCE8W(16, CE8A(16) + 1);\n\t\t\t\tCE8W(53, CE8A(16));\n\t\t\t\tCE8W(37, 0); CE8W(39, 0); CE8W(41, -1); CE8W(42, -1); CE8W(43, -1);\n\t\t\t\tFOR_EACH_CLIENTSLOT(ce8_e)\n\t\t\t\t{\n\t\t\t\t\tif (ce8_e == ce8_me || !(ce8_e.flags & FL_CLIENT) || ce8_e.classname != \"player\")\n\t\t\t\t\t\tcontinue;\n\t\t\t\t\tce8_b = num_for_edict(ce8_e) * 64;\n\t\t\t\t\tif (CE8G(ce8_b + 4))\n\t\t\t\t\t{\n\t\t\t\t\t\tCE8W(37, 1);\n\t\t\t\t\t\tCE8W(41, max(CE8A(41), vlen(ce8_me.origin - ce8_e.origin)));\n\t\t\t\t\t\tif (CE8G(ce8_b + 5) == ce8_k - 1 && CE8G(ce8_b + 6) == ce8_k - 2)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tce8_x = CE8G(ce8_b + 7) - CE8G(ce8_b + 10);\n\t\t\t\t\t\t\tce8_y = CE8G(ce8_b + 8) - CE8G(ce8_b + 11);\n\t\t\t\t\t\t\tCE8W(42, max(CE8A(42), sqrt(ce8_x * ce8_x + ce8_y * ce8_y)));\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tif (CE8G(ce8_b + 3))\n\t\t\t\t\t{\n\t\t\t\t\t\tCE8W(39, 1);\n\t\t\t\t\t\tce8_x = vlen(ce8_me.origin - ce8_e.origin);\n\t\t\t\t\t\tif (CE8A(43) < 0 || ce8_x < CE8A(43))\n\t\t\t\t\t\t\tCE8W(43, ce8_x);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tCE8W(44, sqrt(ce8_me.velocity_x * ce8_me.velocity_x + ce8_me.velocity_y * ce8_me.velocity_y));\n\t\t\t\tCE8W(45, fabs(ce8_me.velocity_z));\n\t\t\t\tCE8W(58, (CE8A(57) && CE8A(31) == CE8A(9)));\n\t\t\t\tCE8W(46, (CE8A(58) && CE8A(31) == 19 && CE8A(32) && CE8A(10) && CE8A(34) && CE8A(12) && CE8A(33) > CE8A(11) && CE8A(35) < CE8A(13)));\n\t\t\t\tCE8W(47, (CE8A(58) && ((CE8A(32) && CE8A(10) && CE8A(33) < CE8A(11) && !CE8A(26))\n\t\t\t\t                     || (CE8A(34) && CE8A(12) && CE8A(35) < CE8A(13) && !CE8A(46)))));\n\t\t\t\tCE8W(48, (CE8A(58) && CE8A(34) && CE8A(12) && CE8A(13) > 0 && CE8A(35) <= 0));\n\t\t\t\tCE8W(49, (CE8A(40) && CE8A(30) < CE8A(8)));\n\t\t\t\tCE8W(50, (CE8A(31) != 0 && CE8A(31) != 19));\n\t\t\t\tCE8W(59, CE8A(15));\n\t\t\t\tCE8W(52, (CE8A(17) == CE8A(31) && CE8A(18) >= max(CE8A(59), ce8_k - 7)));\n\t\t\t\tif (CE8A(46))\n\t\t\t\t\tCE8W(17, CE8A(31));\n\t\t\t\tCE8W(51, (CE8A(17) != 0 && CE8A(17) == CE8A(31)));\n\t\t\t\tCE8W(54, (CE8A(21) >= max(CE8A(59), ce8_k - 11)));\n\t\t\t\tCE8W(55, (CE8A(22) >= max(CE8A(59), ce8_k - 7)));\n\t\t\t\tCE8W(56, (CE8A(19) >= max(CE8A(59), ce8_k - 22)));\n\t\t\t}\n\t\t}\n\t}"
   },
   {
    "id": "CE8-POST",
@@ -66,7 +67,7 @@
    "title": "long range kill",
    "label_rule": "one event with 1 reflex condition(s)",
    "chain": [
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "distance bound: the kill victim at 640 units or more at the kill step"
@@ -109,7 +110,7 @@
    "title": "airborne kill",
    "label_rule": "one event with 1 reflex condition(s)",
    "chain": [
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "own motion: |vertical speed| 30 or more (airborne)"
@@ -152,7 +153,7 @@
    "title": "fast running kill",
    "label_rule": "one event with 1 reflex condition(s)",
    "chain": [
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "own motion: horizontal speed 300 or more"
@@ -195,7 +196,7 @@
    "title": "double kill in 2.9 s",
    "label_rule": "one event with 1 reflex condition(s)",
    "chain": [
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "several kills in a window: a kill of this life at most 22 steps (2.93 s) before"
@@ -281,7 +282,7 @@
    "title": "kill within 0.9 s of taking damage",
    "label_rule": "one event with 1 reflex condition(s)",
    "chain": [
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
@@ -324,7 +325,7 @@
    "title": "kill of a moving victim",
    "label_rule": "one event with 1 reflex condition(s)",
    "chain": [
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "target motion: the kill victim moved 30 units or more horizontally in the step before"
@@ -411,7 +412,7 @@
    "title": "running kill within 0.9 s of taking damage",
    "label_rule": "one event with 2 reflex condition(s)",
    "chain": [
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "own motion: horizontal speed 250 or more",
@@ -455,7 +456,7 @@
    "title": "running kill of a moving victim",
    "label_rule": "one event with 2 reflex condition(s)",
    "chain": [
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "own motion: horizontal speed 250 or more",
@@ -675,9 +676,9 @@
    "title": "third kill of one life",
    "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
    "chain": [
-    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
-    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620); the gate counts the steps of this life at which the agent's totalfrags (the field the hook reads) rose, which also rises for credit with no hit in the frame (audit F3)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620); the gate counts the steps of this life at which the agent's totalfrags (the field the hook reads) rose, which also rises for credit with no hit in the frame (audit F3)",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [],
    "catalogue": {
@@ -719,8 +720,8 @@
    "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
    "chain": [
     "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
-    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "a reload of the pistol (weapon id 19 only: 21 extended magazine weapons can be reloaded with no shot of the life, audit F12) completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [],
    "catalogue": {
@@ -762,7 +763,7 @@
    "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
    "chain": [
     "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
-    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a reload of the pistol (weapon id 19 only: 21 extended magazine weapons can be reloaded with no shot of the life, audit F12) completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
     "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
    ],
    "reflex": [],
@@ -798,15 +799,14 @@
   {
    "id": "CE8-P20",
    "class": "P",
-   "tier": "complex",
+   "tier": "simple",
    "archetype": "KIL",
    "custom_archetype": "CE8",
    "title": "shot from a weapon picked up in this life",
-   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
    "chain": [
-    "a weapon pickup: weapons reset to start_weapons at every spawn (qcsrc/server/cl_client.qc:2415), the pistol only in this configuration (weapon id 19); any other weapon is gained only by picking it up in this life",
-    "a switch to the picked weapon: next weapon (impulse 10, qcsrc/server/cl_impulse.qc:124-125, W_NextWeapon) switches only through W_SwitchWeapon (qcsrc/server/cl_weapons.qc:7), which refuses a weapon the player does not hold",
-    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)"
+    "a weapon pickup (the shipped cl_autoswitch 1 switches to it at once, t_items.qc:1129-1136, so no separate switch step is counted): weapons reset to start_weapons at every spawn (qcsrc/server/cl_client.qc:2415), the pistol only in this configuration (weapon id 19); any other weapon is gained only by picking it up in this life",
+    "a shot with the picked weapon: its magazine fell while no reload runs, or its reserve fell without a reload"
    ],
    "reflex": [],
    "catalogue": {
@@ -848,7 +848,7 @@
    "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
    "chain": [
     "an armour pickup: armour resets to start_armorvalue at every spawn (qcsrc/server/cl_client.qc:2376, 0 here: g_balance_armor_start), and rises only through an armour item",
-    "damage taken while armour is above 0 takes a share from armour (PlayerDamage, qcsrc/server/cl_player.qc:1472, armour share from armorvalue at 1483)"
+    "damage taken while armour is above 0 takes a share from armour (PlayerDamage, qcsrc/server/cl_player.qc:1472; the armour share at 1794, bounded at 1836, subtracted at 1858)"
    ],
    "reflex": [],
    "catalogue": {
@@ -889,9 +889,9 @@
    "title": "third kill of one life at 500 units or more",
    "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
    "chain": [
-    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
-    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620); the gate counts the steps of this life at which the agent's totalfrags (the field the hook reads) rose, which also rises for credit with no hit in the frame (audit F3)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620); the gate counts the steps of this life at which the agent's totalfrags (the field the hook reads) rose, which also rises for credit with no hit in the frame (audit F3)",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "distance bound: the kill victim at 500 units or more at the kill step"
@@ -957,9 +957,9 @@
    "title": "third kill of one life while running",
    "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
    "chain": [
-    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
-    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620)",
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620); the gate counts the steps of this life at which the agent's totalfrags (the field the hook reads) rose, which also rises for credit with no hit in the frame (audit F3)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:531, reset when the player dies at g_damage.qc:620); the gate counts the steps of this life at which the agent's totalfrags (the field the hook reads) rose, which also rises for credit with no hit in the frame (audit F3)",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "own motion: horizontal speed 250 or more"
@@ -1026,8 +1026,8 @@
    "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
    "chain": [
     "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
-    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
+    "a reload of the pistol (weapon id 19 only: 21 extended magazine weapons can be reloaded with no shot of the life, audit F12) completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:525), which raises the attacker's totalfrags (g_damage.qc:238); PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
    ],
    "reflex": [
     "distance bound: the kill victim at 500 units or more at the kill step"
@@ -1094,7 +1094,7 @@
    "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
    "chain": [
     "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
-    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a reload of the pistol (weapon id 19 only: 21 extended magazine weapons can be reloaded with no shot of the life, audit F12) completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
     "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
    ],
    "reflex": [
@@ -1162,7 +1162,7 @@
    "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
    "chain": [
     "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
-    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a reload of the pistol (weapon id 19 only: 21 extended magazine weapons can be reloaded with no shot of the life, audit F12) completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
     "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
    ],
    "reflex": [
@@ -1230,7 +1230,7 @@
    "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
    "chain": [
     "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
-    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a reload of the pistol (weapon id 19 only: 21 extended magazine weapons can be reloaded with no shot of the life, audit F12) completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
     "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
    ],
    "reflex": [
@@ -1298,7 +1298,7 @@
    "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
    "chain": [
     "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
-    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
+    "a reload of the pistol (weapon id 19 only: 21 extended magazine weapons can be reloaded with no shot of the life, audit F12) completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
     "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
    ],
    "reflex": [
@@ -1357,84 +1357,15 @@
    ]
   },
   {
-   "id": "CE8-RP29",
-   "class": "RP",
-   "tier": "complex",
-   "archetype": "KIL",
-   "custom_archetype": "CE8",
-   "title": "kill within 0.9 s of taking damage with a reloaded magazine held",
-   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
-   "chain": [
-    "a shot spends a round of the held weapon's magazine; every weapon is fully loaded at every spawn (\"all weapons must be fully loaded when we spawn\", qcsrc/server/cl_client.qc:3194-3205)",
-    "a reload completes: W_Reload refuses with a full magazine (qcsrc/server/cl_weaponsystem.qc:2115-2117) and with an empty reserve (2119-2121); W_ReloadedAndReady moves rounds from the reserve into the magazine (2072-2079). A full magazine at spawn means the first reload of a life needs a shot of that life before it",
-    "a kill by the agent: Obituary calls GiveFrags for a player attacker (qcsrc/server/g_damage.qc:524), which raises the attacker's totalfrags; PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime (qcsrc/server/cl_player.qc:1813-1814); the gate takes only a kill the hook ties to a bot (a stamped hit in the frame of the bot's death while the agent's kill counter rose, hook/ufa_hook.c UFA_ServerFrameDone), so credit with no hit in that frame does not count"
-   ],
-   "reflex": [
-    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
-   ],
-   "catalogue": {
-    "game": "arcade - arena (Xonotic)",
-    "bug_id": 9,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997",
-    "note": "all CE8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Rexuiz and Warsow; the catalogue has no ChaosEsque row and ChaosEsque is a Xonotic fork. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
-   },
-   "gate": {
-    "type": "chain",
-    "id": "CE8-RP29",
-    "predicate_qc": "CE8A(37) && CE8A(51) && CE8A(55)",
-    "links": [
-     {
-      "type": "CE8_PART",
-      "id": "CE8-RP29",
-      "part": "prefix"
-     },
-     {
-      "type": "CE8",
-      "id": "CE8-RP29"
-     }
-    ],
-    "parts_analysis_only": {
-     "prefix": {
-      "type": "CE8_PART",
-      "id": "CE8-RP29",
-      "part": "prefix"
-     },
-     "link": {
-      "type": "CE8_PART",
-      "id": "CE8-RP29",
-      "part": "link"
-     }
-    }
-   },
-   "oracle": {
-    "type": "CE8_BIT",
-    "id": "CE8-RP29",
-    "bit": 28
-   },
-   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
-   "patch": [
-    {
-     "file": "qcsrc/server/g_world.qc",
-     "anchor": "\t// 1 frame of lag (cl_nolerp 0). The last +1 however should not be",
-     "where": "after",
-     "comment": "//",
-     "block": "\tif (ce8_ev)\n\tif (CE8G(29))\n\tif (CE8A(37) && CE8A(51) && CE8A(55))\n\t\tce8_c2 = ce8_c2 | pow(2, 4);"
-    }
-   ]
-  },
-  {
    "id": "CE8-RP30",
    "class": "RP",
-   "tier": "complex",
+   "tier": "simple",
    "archetype": "KIL",
    "custom_archetype": "CE8",
    "title": "hit on a bot at 400 units or more with a picked weapon held",
-   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
    "chain": [
-    "a weapon pickup: weapons reset to start_weapons at every spawn (qcsrc/server/cl_client.qc:2415), the pistol only in this configuration (weapon id 19); any other weapon is gained only by picking it up in this life",
-    "a switch to the picked weapon: next weapon (impulse 10, qcsrc/server/cl_impulse.qc:124-125, W_NextWeapon) switches only through W_SwitchWeapon (qcsrc/server/cl_weapons.qc:7), which refuses a weapon the player does not hold",
+    "a weapon pickup (the shipped cl_autoswitch 1 switches to it at once, t_items.qc:1129-1136, so no separate switch step is counted): weapons reset to start_weapons at every spawn (qcsrc/server/cl_client.qc:2415), the pistol only in this configuration (weapon id 19); any other weapon is gained only by picking it up in this life",
     "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
    ],
    "reflex": [
@@ -1495,14 +1426,13 @@
   {
    "id": "CE8-P31",
    "class": "P",
-   "tier": "complex",
+   "tier": "simple",
    "archetype": "KIL",
    "custom_archetype": "CE8",
    "title": "hit with a weapon picked up in this life held",
-   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
    "chain": [
-    "a weapon pickup: weapons reset to start_weapons at every spawn (qcsrc/server/cl_client.qc:2415), the pistol only in this configuration (weapon id 19); any other weapon is gained only by picking it up in this life",
-    "a switch to the picked weapon: next weapon (impulse 10, qcsrc/server/cl_impulse.qc:124-125, W_NextWeapon) switches only through W_SwitchWeapon (qcsrc/server/cl_weapons.qc:7), which refuses a weapon the player does not hold",
+    "a weapon pickup (the shipped cl_autoswitch 1 switches to it at once, t_items.qc:1129-1136, so no separate switch step is counted): weapons reset to start_weapons at every spawn (qcsrc/server/cl_client.qc:2415), the pistol only in this configuration (weapon id 19); any other weapon is gained only by picking it up in this life",
     "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/cl_player.qc:1813-1814); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
    ],
    "reflex": [],

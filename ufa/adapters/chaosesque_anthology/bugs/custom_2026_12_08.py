@@ -59,7 +59,7 @@ SPEC: list[tuple[str, str, str, Any]] = [
     ("CE8-P15", "P", "C", lambda f: f["K"] and f["lifekills"] >= 3),
     ("CE8-P17", "P", "C", lambda f: f["K"] and f["magR"]),
     ("CE8-P18", "P", "C", lambda f: f["H"] and f["magR"]),
-    ("CE8-P20", "P", "C", lambda f: f["fire"] and f["inP"]),
+    ("CE8-P20", "P", "S", lambda f: f["fire"] and f["inP"]),
     ("CE8-P21", "P", "S", lambda f: f["armabs"]),
     ("CE8-RP22", "RP", "C", lambda f: f["K"] and f["lifekills"] >= 3 and f["vdist"] >= MID_RANGE),
     ("CE8-RP23", "RP", "C", lambda f: f["K"] and f["lifekills"] >= 3 and f["hs"] >= RUN_HS2),
@@ -68,9 +68,8 @@ SPEC: list[tuple[str, str, str, Any]] = [
     ("CE8-RP26", "RP", "C", lambda f: f["H"] and f["magR"] and f["hs"] >= RUN_HS2),
     ("CE8-RP27", "RP", "C", lambda f: f["H"] and f["rlrecent"]),
     ("CE8-RP28", "RP", "C", lambda f: f["H"] and f["magR"] and f["hdmin"] >= HIT_RANGE),
-    ("CE8-RP29", "RP", "C", lambda f: f["K"] and f["magR"] and f["react"]),
-    ("CE8-RP30", "RP", "C", lambda f: f["H"] and f["inP"] and f["hdmin"] >= HIT_RANGE),
-    ("CE8-P31", "P", "C", lambda f: f["H"] and f["inP"]),
+    ("CE8-RP30", "RP", "S", lambda f: f["H"] and f["inP"] and f["hdmin"] >= HIT_RANGE),
+    ("CE8-P31", "P", "S", lambda f: f["H"] and f["inP"]),
 ]
 CAUSES: list[tuple[str, str]] = [(c, k) for c, k, _t, _p in SPEC]
 TIER = {c: t for c, _k, t, _p in SPEC}
@@ -138,7 +137,7 @@ class Tracker:
 
     def __init__(self) -> None:
         self.t = -1
-        self.prev = None          # (A, pos, vel, hp, ar, wid, mag, res, frags)
+        self.prev = None          # (A, pos, vel, hp, ar, wid, mag, res, frags, reloading)
         self.bots1 = {}           # bots at t-1
         self.bots2 = {}           # bots at t-2
         self.L = 0                # first step of the current life
@@ -160,7 +159,7 @@ class Tracker:
         cur = (bool(s.get("alive")), tuple(_num(v) for v in (s.get("pos") or [0, 0, 0])[:3]),
                tuple(_num(v) for v in (s.get("vel") or [0, 0, 0])[:3]), _c(s.get("hp")), _c(s.get("armor")),
                int(_num(x.get("weapon_id"))), None if mag is None else int(_num(mag)), None if res is None else int(_num(res)),
-               _num(x.get("frags")))
+               _num(x.get("frags")), bool(x.get("reloading")))
         bots = _bots(obs)
         hits = _hit_targets(obs)
         vict = _direct_victims(obs)
@@ -175,8 +174,8 @@ class Tracker:
         return fired
 
     def _eval(self, t, p, c, bots, hits, vict) -> set:
-        A0, pos0, vel0, hp0, ar0, wid0, mag0, res0, fr0 = p
-        A, pos, vel, hp, ar, wid, mag, res, fr = c
+        A0, pos0, vel0, hp0, ar0, wid0, mag0, res0, fr0, _rl0 = p
+        A, pos, vel, hp, ar, wid, mag, res, fr, rlg = c
         out: set = set()
         respawn = (not A0) and A
         if respawn:
@@ -204,8 +203,8 @@ class Tracker:
         vz = abs(vel[2])
         same = both and wid == wid0
         magv, magv0, resv, resv0 = mag is not None, mag0 is not None, res is not None, res0 is not None
-        RL = same and magv and magv0 and resv and resv0 and mag > mag0 and res < res0
-        fire = same and ((magv and magv0 and mag < mag0) or (resv and resv0 and res < res0 and not RL))
+        RL = same and wid == START_WID and magv and magv0 and resv and resv0 and mag > mag0 and res < res0
+        fire = same and ((magv and magv0 and mag < mag0 and not rlg) or (resv and resv0 and res < res0 and not RL))
         resout = same and resv and resv0 and res0 > 0 and res <= 0
         armabs = D and ar < ar0
         inP = wid != 0 and wid != START_WID
@@ -264,7 +263,6 @@ PARTS: dict = {
     "CE8-RP26": (lambda f: f["H"] and f["magR"], lambda f: f["H"] and f["hs"] >= RUN_HS2),
     "CE8-RP27": (lambda f: f["H"] and f["magR"], lambda f: f["H"] and f["rlrecent"]),
     "CE8-RP28": (lambda f: f["H"] and f["magR"], lambda f: f["H"] and f["hdmin"] >= HIT_RANGE),
-    "CE8-RP29": (lambda f: f["K"] and f["magR"], lambda f: f["K"] and f["react"]),
     "CE8-RP30": (lambda f: f["H"] and f["inP"], lambda f: f["H"] and f["hdmin"] >= HIT_RANGE),
 }
 
