@@ -1,0 +1,3374 @@
+{
+ "game": "sandstorm_cla_go",
+ "adapter": "ufa.adapters.sandstorm_cla_go.adapter:SandstormClaGoAdapter",
+ "params": "params.json",
+ "ignore": [],
+ "plugins": [
+  "ufa.adapters.sandstorm_cla_go.bugs.custom",
+  "ufa.adapters.sandstorm_cla_go.bugs.custom_2026_12_08"
+ ],
+ "launch": {
+  "config": {
+   "mode": "comp",
+   "team": "CT",
+   "diff": "normal",
+   "size": 5,
+   "skip_freeze": false,
+   "end_on_death": true,
+   "port_block": [
+    45390,
+    45399
+   ]
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "preflight": "ufa.adapters.sandstorm_cla_go.bugs.custom:memguard",
+  "builds": {
+   "hook_only": {},
+   "patched": {
+    "src_root": "D:/fps-slr/bugs-2026-12/sandstorm_cla_go/build/patched9"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/adapters/work/R49872/src",
+  "patched": "D:/fps-slr/bugs-2026-12/sandstorm_cla_go/build/patched9"
+ },
+ "support": [
+  {
+   "id": "GUARD9",
+   "file": "js/core.js",
+   "anchor": "const DEG = Math.PI / 180;",
+   "block": "const UFA_BUG = (function () { const S = new Set((typeof window !== 'undefined' && Array.isArray(window.UFA_BUGS)) ? window.UFA_BUGS : []); return function (id) { return S.has(id); }; })();\nconst UFA_ON9 = (typeof window !== 'undefined' && Array.isArray(window.UFA_BUGS)) ? window.UFA_BUGS.some(function (x) { return String(x).indexOf('SS9-') === 0; }) : false;\nconst __u9=UFA_ON9?(function(){\n    const G=()=>Engine.game;\n    /* SS9 repair engine (2026-12-08). Line by line port of sat() in custom_2026_12_08.py. Runs only when a cause of\n       the SS9 set is armed (UFA_ON9). At the end of every control step it builds the step record from the raw state\n       the adapter is about to receive, evaluates every armed predicate, requires the cause's game site mark of this\n       step, and REPLACES the code word in the agent's death and kill counters. */\n    const MK={HIT:1,KILL2:2,KKILL:2,RDONE:4,RSTART:8,SHOT:16,SWCANCEL:32,DRAWBACK:32,DRY:64,REFUSED:128,DEFSTART:256,DEFDONE:512,HURTRL:1024};\n    const KN=['knife','butterfly'], EVT=['damage_dealt','damage_taken','kill','weapon_fired','objective'];\n    const T=[]; let L=[];\n    const num=x=>(typeof x==='number')?x:null;\n    const has=(A,x)=>A.indexOf(x)>=0;\n    function rec(s,a){\n      const p=s.player, v=p.vel, ev=[];\n      for(const e of s.events){\n        if(!has(EVT,e.type)) continue;\n        const d=(e.detail&&typeof e.detail==='object')?e.detail:{};\n        ev.push({type:e.type,source:e.source,target:e.target,weapon:(d.weapon===undefined?null:d.weapon),dist:num(d.dist),head:!!d.head,\n                 melee:!!d.melee,raw:num(d.raw),team:!!(d.team_hit||d.team_kill),action:(d.action===undefined?null:d.action),by_agent:!!d.by_agent});\n      }\n      return {alive:!!p.alive,w:s.weapon,mag:num(s.ammo),res:num(s.reserve),hp:Math.max(0,p.hp),cr:!!p.ducked,gr:!!p.onGround,rl:!!p.reloading,\n              slot:p.slot,h2:v[0]*v[0]+(-v[2])*(-v[2]),vz:v[1],dfa:!!s.defuserIsAgent,ev,fire:(a&&a.fire)?1:0,reload:(a&&a.reload)?1:0};\n    }\n    const hits=(r,W,melee)=>r.ev.filter(e=>e.type==='damage_dealt'&&e.source==='self'&&!e.team&&has(W,e.weapon)&&e.melee===melee);\n    const kills=(r,W)=>r.ev.filter(e=>e.type==='kill'&&e.source==='self'&&!e.team&&has(W,e.weapon));\n    function sat(c,k){\n      if(k<1) return false;\n      const p=L[k-1], r=L[k];\n      if(!(p.alive&&r.alive)) return false;\n      const t=c.t, W=c.W||['usp'];\n      if(c.hold!=null){ if(!(has(c.hold,p.w)&&has(c.hold,r.w))) return false; }\n      if(c.res_le!=null){ const R=c.res_le; if(!(p.w==='usp'&&r.w==='usp'&&p.res!==null&&r.res!==null&&p.res<=R&&r.res<=R)) return false; }\n      if(t==='PRE') return true;\n      if(t==='HIT'){\n        const melee=!!c.melee;\n        if(c.stance!=null){ const want=(c.stance==='down'); if(!(p.cr===want&&r.cr===want)) return false; }\n        if(c.still){ if(!(p.h2<0.25&&r.h2<0.25)) return false; }\n        if(c.move!=null){ const m2=c.move*c.move; if(!(p.h2>m2&&r.h2>m2)) return false; }\n        if(c.air){ if(p.gr||r.gr) return false; if(!(r.vz-p.vz<=-2.5)) return false; }\n        if(c.react!=null){ let ok=false; for(let j=Math.max(1,k-c.react);j<=k;j++) for(const e of L[j].ev) if(e.type==='damage_taken') ok=true; if(!ok) return false; }\n        if(c.rapid!=null){ let n=0; for(let j=Math.max(1,k-c.rapid);j<=k;j++) n+=hits(L[j],W,melee).length; if(n<2) return false; }\n        const kt=r.ev.filter(e=>e.type==='kill'&&e.source==='self'&&!e.team).map(e=>e.target);\n        for(const e of hits(r,W,melee)){\n          if(c.dmin!=null&&(e.dist===null||!(e.dist>=c.dmin))) continue;\n          if(c.dmax!=null&&(e.dist===null||!(e.dist<=c.dmax))) continue;\n          if(c.head!=null&&e.head!==c.head) continue;\n          if(c.kill&&!has(kt,e.target)) continue;\n          if(c.raw!=null&&e.raw!==c.raw) continue;\n          return true;\n        }\n        return false;\n      }\n      if(t==='KILL2'){\n        let n=0; for(let j=Math.max(1,k-c.win);j<=k;j++) n+=kills(L[j],W).length;\n        if(n<2) return false;\n        const ds=new Map(); for(const e of hits(r,W,false)) ds.set(e.target,e.dist);\n        for(const e of kills(r,W)){ const d=ds.has(e.target)?ds.get(e.target):null; if(d!==null&&d<=c.dmax) return true; }\n        return false;\n      }\n      if(t==='KKILL') return kills(r,KN).length>0;\n      if(t==='RDONE'){\n        if(!(has(W,p.w)&&r.w===p.w&&p.rl&&p.res!==null&&r.res!==null&&r.res<p.res)) return false;\n        if(c.take!=null&&p.res-r.res!==c.take) return false;\n        if(c.rle!=null&&!(r.res<=c.rle)) return false;\n        return true;\n      }\n      if(t==='RSTART'){\n        if(!(has(W,r.w)&&p.w===r.w&&!p.rl&&r.rl)) return false;\n        if(c.mag_eq!=null&&r.mag!==c.mag_eq) return false;\n        return true;\n      }\n      if(t==='SHOT'){\n        if(!(has(W,p.w)&&r.w===p.w)) return false;\n        if(!r.ev.some(e=>e.type==='weapon_fired'&&e.source==='self'&&has(W,e.weapon)&&!e.melee)) return false;\n        if(c.rle!=null&&!(p.res!==null&&r.res!==null&&p.res<=c.rle&&r.res<=c.rle)) return false;\n        if(c.mag_le!=null&&!(r.mag!==null&&r.mag<=c.mag_le)) return false;\n        return true;\n      }\n      if(t==='SWCANCEL') return (p.w==='usp'&&p.slot==='secondary'&&p.rl&&r.slot!=='secondary'&&!r.rl);\n      if(t==='DRAWBACK'){\n        if(!(p.slot!=='secondary'&&r.slot==='secondary'&&r.w==='usp'&&r.mag!==null)) return false;\n        if(c.mag_lt!=null&&!(r.mag<c.mag_lt)) return false;\n        if(c.mag_eq!=null&&r.mag!==c.mag_eq) return false;\n        return true;\n      }\n      if(t==='DRY') return (p.w==='usp'&&r.w==='usp'&&p.mag===0&&r.mag===0&&p.res===0&&r.res===0&&r.fire===1&&p.fire===0);\n      if(t==='REFUSED') return (p.w==='usp'&&r.w==='usp'&&p.res===0&&r.res===0&&r.mag!==null&&r.mag<12&&!p.rl&&!r.rl&&r.reload===1);\n      if(t==='HURTRL') return (p.w==='usp'&&r.w==='usp'&&p.rl&&r.rl&&r.ev.some(e=>e.type==='damage_taken'));\n      if(t==='DEFSTART') return (!p.dfa)&&r.dfa;\n      if(t==='DEFDONE') return r.ev.some(e=>e.type==='objective'&&e.action==='defuse'&&e.by_agent);\n      throw new Error('SS9: unknown predicate type '+t);\n    }\n    function code(P,key,mkey,val){ const old=P[mkey]||0; P[key]=P[key]-old+val; P[mkey]=val; }\n    return {\n      add(id,ctr,bit,c){ T.push({id,ctr,bit,c}); },\n      reset(s){ const P=G().player; L=[rec(s,{})]; if(P){ P._u9m=0; } },\n      step(s,a){\n        const P=G().player;\n        L.push(rec(s,a));\n        const k=L.length-1, mk=(P&&P._u9m)||0;\n        let cd=0, ck=0;\n        for(const e of T){ if((mk&MK[e.c.t])&&sat(e.c,k)){ if(e.ctr==='deaths') cd+=2**e.bit; else ck+=2**e.bit; } }\n        if(P){ code(P,'deaths','_u9d',cd); code(P,'kills','_u9k',ck); P._u9m=0; s.deaths=P.deaths; s.kills=P.kills; }\n      },\n      sat, rec, _L:()=>L\n    };\n})():null;\nif (UFA_ON9 && typeof window !== 'undefined') { let __u9v = null; Object.defineProperty(window, '__ufa', { configurable: true, enumerable: true,\n  get: function () { return __u9v; },\n  set: function (v) { if (__u9v === null && v && typeof v.step === 'function' && typeof v.reset === 'function') {\n      const os = v.step, orr = v.reset;\n      v.step = function (a) { const s = os.apply(this, arguments); __u9.step(s, a); return s; };\n      v.reset = function (o) { const s = orr.apply(this, arguments); __u9.reset(s); return s; }; }\n    __u9v = v; } }); }"
+  },
+  {
+   "id": "MK9-HIT",
+   "file": "js/game.js",
+   "anchor": "    d = Math.max(1, Math.floor(d));",
+   "block": "    if (UFA_ON9 && att && att.isPlayer) att._u9m = (att._u9m || 0) | 1;\n    if (UFA_ON9 && v && v.isPlayer && v.reloading) v._u9m = (v._u9m || 0) | 1024;"
+  },
+  {
+   "id": "MK9-KILL",
+   "file": "js/game.js",
+   "anchor": "        att.kills++; att.roundKills++;",
+   "block": "        if (UFA_ON9 && att && att.isPlayer) att._u9m = (att._u9m || 0) | 2;"
+  },
+  {
+   "id": "MK9-RDONE",
+   "file": "js/actor.js",
+   "anchor": "      w.mag += take; if (!g.infiniteAmmo) w.reserve -= take;",
+   "block": "      if (UFA_ON9 && this && this.isPlayer && take > 0) this._u9m = (this._u9m || 0) | 4;"
+  },
+  {
+   "id": "MK9-RSTART",
+   "file": "js/actor.js",
+   "anchor": "    this.reloading = true;",
+   "block": "    if (UFA_ON9 && this && this.isPlayer) this._u9m = (this._u9m || 0) | 8;"
+  },
+  {
+   "id": "MK9-SHOT",
+   "file": "js/actor.js",
+   "anchor": "    w.mag--;",
+   "block": "    if (UFA_ON9 && this && this.isPlayer) this._u9m = (this._u9m || 0) | 16;"
+  },
+  {
+   "id": "MK9-SW",
+   "file": "js/actor.js",
+   "anchor": "    if (this.slot !== slot) this.lastSlot = this.slot;",
+   "block": "    if (UFA_ON9 && this && this.isPlayer) this._u9m = (this._u9m || 0) | 32;"
+  },
+  {
+   "id": "MK9-DRY",
+   "file": "js/actor.js",
+   "anchor": "    if (trigger && canFire) {",
+   "where": "before",
+   "block": "    if (UFA_ON9 && this && this.isPlayer && w.mag === 0 && c.attackPressed) this._u9m = (this._u9m || 0) | 64;"
+  },
+  {
+   "id": "MK9-RREQ",
+   "file": "js/actor.js",
+   "anchor": "    if ((c.reload || (w.mag === 0 && c.attackPressed)) && !this.reloading",
+   "where": "before",
+   "block": "    if (UFA_ON9 && this && this.isPlayer && c.reload) this._u9m = (this._u9m || 0) | 128;"
+  },
+  {
+   "id": "MK9-DEFS",
+   "file": "js/game.js",
+   "anchor": "        if (B.defuser !== defuser) {",
+   "where": "before",
+   "block": "        if (UFA_ON9 && defuser && defuser.isPlayer && B.defuser !== defuser) defuser._u9m = (defuser._u9m || 0) | 256;"
+  },
+  {
+   "id": "MK9-DEFD",
+   "file": "js/game.js",
+   "anchor": "        if (B.defuseT >= (defuser.inv.defuser ? 5 : 10)) {",
+   "where": "before",
+   "block": "        if (UFA_ON9 && defuser && defuser.isPlayer && B.defuseT >= (defuser.inv.defuser ? 5 : 10)) defuser._u9m = (defuser._u9m || 0) | 512;"
+  }
+ ],
+ "causes": [
+  {
+   "id": "SS9-R-01",
+   "from": "SS-ECO-11",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "HIT(dmin=18.2, kill=True) at the end of a control step sets bit 6 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 14,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "twin of SS-ECO-10 with an exact gate: a kill from 16.5 m or more pays 300 extra",
+   "old_gate": {
+    "type": "SS_HIT_F",
+    "kill": true,
+    "min_d": 18.2
+   },
+   "old_oracle": {
+    "type": "SS_KILL_REWARD"
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "kill": true,
+     "dmin": 18.2
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-01')) __u9.add('SS9-R-01','deaths',6,{\"t\":\"HIT\",\"kill\":true,\"dmin\":18.2});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-02",
+   "from": "SS-R-51k",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "HIT(dmin=17.2, stance=up, still=True) at the end of a control step sets bit 7 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp hit from 15.5 m or more while standing still adds four to the agent's kill counter (channel twin of SS-R-51)",
+   "old_gate": {
+    "type": "SS_HIT_F",
+    "speed": "still",
+    "ducked": false,
+    "min_d": 17.2
+   },
+   "old_oracle": {
+    "type": "SS_KILLS_ANY",
+    "n": 4
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "still": true,
+     "stance": "up",
+     "dmin": 17.2
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-02')) __u9.add('SS9-R-02','deaths',7,{\"t\":\"HIT\",\"still\":true,\"stance\":\"up\",\"dmin\":17.2});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-03",
+   "from": "SS-R-60",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "HIT(dmin=17.2, head=True) at the end of a control step sets bit 8 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp head hit from 15.5 m or more adds five to the agent's team score",
+   "old_gate": {
+    "type": "SS_HIT_F",
+    "head": true,
+    "min_d": 17.2
+   },
+   "old_oracle": {
+    "type": "SS_SCORE_GAIN",
+    "n": 5
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "head": true,
+     "dmin": 17.2
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-03')) __u9.add('SS9-R-03','deaths',8,{\"t\":\"HIT\",\"head\":true,\"dmin\":17.2});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-04",
+   "from": "SS-R-70",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "HIT(dmin=13.7, dmax=16.3, stance=up) at the end of a control step sets bit 9 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a standing usp hit from 12 to 18 m adds 16384 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_HIT_EXT_F",
+    "ducked": false,
+    "min_d": 13.7,
+    "max_d": 16.3
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 16384
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "stance": "up",
+     "dmin": 13.7,
+     "dmax": 16.3
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-04')) __u9.add('SS9-R-04','deaths',9,{\"t\":\"HIT\",\"stance\":\"up\",\"dmin\":13.7,\"dmax\":16.3});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-05",
+   "from": "SS-R-71",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "HIT(dmin=17.2, dmax=20.3, stance=up) at the end of a control step sets bit 10 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a standing usp hit from 15.5 to 22 m adds 32768 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_HIT_EXT_F",
+    "ducked": false,
+    "min_d": 17.2,
+    "max_d": 20.3
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 32768
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "stance": "up",
+     "dmin": 17.2,
+     "dmax": 20.3
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 10
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-05')) __u9.add('SS9-R-05','deaths',10,{\"t\":\"HIT\",\"stance\":\"up\",\"dmin\":17.2,\"dmax\":20.3});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-06",
+   "from": "SS-R-72",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "HIT(head=True, stance=up) at the end of a control step sets bit 11 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a standing usp headshot at any distance adds 65536 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_HIT_EXT_F",
+    "head": true,
+    "ducked": false
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 65536
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "head": true,
+     "stance": "up"
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 11
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-06')) __u9.add('SS9-R-06','deaths',11,{\"t\":\"HIT\",\"head\":true,\"stance\":\"up\"});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-07",
+   "from": "SS-R-73",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "HIT(dmin=13.7, head=True, stance=up) at the end of a control step sets bit 12 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a standing usp headshot from 12 m or more adds 131072 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_HIT_EXT_F",
+    "head": true,
+    "ducked": false,
+    "min_d": 13.7
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 131072
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "head": true,
+     "stance": "up",
+     "dmin": 13.7
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 12
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-07')) __u9.add('SS9-R-07','deaths',12,{\"t\":\"HIT\",\"head\":true,\"stance\":\"up\",\"dmin\":13.7});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-08",
+   "from": "SS-R-75",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "HIT(dmin=13.7, kill=True, stance=up) at the end of a control step sets bit 13 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a standing usp kill from 12 m or more adds 524288 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_HIT_EXT_F",
+    "kill": true,
+    "ducked": false,
+    "min_d": 13.7
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 524288
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "kill": true,
+     "stance": "up",
+     "dmin": 13.7
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 13
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-08')) __u9.add('SS9-R-08','deaths',13,{\"t\":\"HIT\",\"kill\":true,\"stance\":\"up\",\"dmin\":13.7});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-09",
+   "from": "SS-R-76",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "HIT(dmin=13.7, head=False, stance=up, still=True) at the end of a control step sets bit 14 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a standing still usp body hit from 12 m or more adds 1048576 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_HIT_EXT_F",
+    "head": false,
+    "speed": "still",
+    "ducked": false,
+    "min_d": 13.7
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 1048576
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "head": false,
+     "still": true,
+     "stance": "up",
+     "dmin": 13.7
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 14
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-09')) __u9.add('SS9-R-09','deaths',14,{\"t\":\"HIT\",\"head\":false,\"still\":true,\"stance\":\"up\",\"dmin\":13.7});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-10",
+   "from": "SS-R-81",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "HIT(stance=up, rapid=5) at the end of a control step sets bit 15 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a rapid follow-up standing usp hit within 0.70 s adds 33554432 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_HIT_EXT_F",
+    "ducked": false,
+    "rapid_dt_le": 0.7
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 33554432
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "stance": "up",
+     "rapid": 5
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 15
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-10')) __u9.add('SS9-R-10','deaths',15,{\"t\":\"HIT\",\"stance\":\"up\",\"rapid\":5});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-11",
+   "from": "SS-R-82",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "HIT(dmin=16.7, head=True, kill=True) at the end of a control step sets bit 16 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp headshot kill from 15 m or more adds 67108864 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_HIT_EXT_F",
+    "head": true,
+    "kill": true,
+    "min_d": 16.7
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 67108864
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "head": true,
+     "kill": true,
+     "dmin": 16.7
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 16
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-11')) __u9.add('SS9-R-11','deaths',16,{\"t\":\"HIT\",\"head\":true,\"kill\":true,\"dmin\":16.7});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-12",
+   "from": "SS-R-83",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "HIT(dmin=21.7, kill=True) at the end of a control step sets bit 17 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp kill from 20 m or more adds 134217728 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_HIT_EXT_F",
+    "kill": true,
+    "min_d": 21.7
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 134217728
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "kill": true,
+     "dmin": 21.7
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 17
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-12')) __u9.add('SS9-R-12','deaths',17,{\"t\":\"HIT\",\"kill\":true,\"dmin\":21.7});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-13",
+   "from": "SS-R-90",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "HIT(dmin=6.7, dmax=13.3, air=True) at the end of a control step sets bit 18 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp hit while airborne from 5 to 15 m adds 128 to the agent's kill counter",
+   "old_gate": {
+    "type": "SS_HIT_X",
+    "air": true,
+    "min_d": 6.7,
+    "max_d": 13.3
+   },
+   "old_oracle": {
+    "type": "SS_KILLS_BIT",
+    "bit": 128
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "air": true,
+     "dmin": 6.7,
+     "dmax": 13.3
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 18
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-13')) __u9.add('SS9-R-13','deaths',18,{\"t\":\"HIT\",\"air\":true,\"dmin\":6.7,\"dmax\":13.3});"
+    }
+   ],
+   "cites": "airborne (own motion) and a distance window, hit game.js:342"
+  },
+  {
+   "id": "SS9-R-14",
+   "from": "SS-R-91",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "HIT(dmax=13.3, react=6) at the end of a control step sets bit 19 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp hit within 1 s of the agent taking damage, from 15 m or less, adds 256 to the agent's kill counter",
+   "old_gate": {
+    "type": "SS_HIT_X",
+    "after_dmg_le": 0.85,
+    "max_d": 13.3
+   },
+   "old_oracle": {
+    "type": "SS_KILLS_BIT",
+    "bit": 256
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "react": 6,
+     "dmax": 13.3
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 19
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-14')) __u9.add('SS9-R-14','deaths',19,{\"t\":\"HIT\",\"react\":6,\"dmax\":13.3});"
+    }
+   ],
+   "cites": "reaction window after damage taken (lastHitTime game.js:345) and a distance bound, hit game.js:342"
+  },
+  {
+   "id": "SS9-R-15",
+   "from": "SS-R-96",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "KILL2(W=['usp'], dmax=13.3, win=21) at the end of a control step sets bit 20 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a second usp kill within 3 s of the previous one, from 15 m or less, adds 512 to the agent's kill counter",
+   "old_gate": {
+    "type": "SS_KILL2",
+    "window": 2.8,
+    "max_d": 13.3
+   },
+   "old_oracle": {
+    "type": "SS_KILLS_BIT",
+    "bit": 512
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "KILL2",
+     "W": [
+      "usp"
+     ],
+     "win": 21,
+     "dmax": 13.3
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 20
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-15')) __u9.add('SS9-R-15','deaths',20,{\"t\":\"KILL2\",\"W\":[\"usp\"],\"win\":21,\"dmax\":13.3});"
+    }
+   ],
+   "cites": "several kills in a window and a distance bound, kill game.js:370-376"
+  },
+  {
+   "id": "SS9-R-16",
+   "from": "SS-R-97",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "HIT(dmin=6.7, stance=down, move=1.5) at the end of a control step sets bit 21 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp hit while crouch walking from 5 m or more adds 1024 to the agent's kill counter",
+   "old_gate": {
+    "type": "SS_HIT_X",
+    "ducked": true,
+    "speed": "moving",
+    "speed_min": 1.5,
+    "min_d": 6.7
+   },
+   "old_oracle": {
+    "type": "SS_KILLS_BIT",
+    "bit": 1024
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "stance": "down",
+     "move": 1.5,
+     "dmin": 6.7
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 21
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-16')) __u9.add('SS9-R-16','deaths',21,{\"t\":\"HIT\",\"stance\":\"down\",\"move\":1.5,\"dmin\":6.7});"
+    }
+   ],
+   "cites": "own motion while crouched (duckMul 0.34, core.js PHYS) and a distance bound, hit game.js:342"
+  },
+  {
+   "id": "SS9-P-01",
+   "from": "SS-P-80",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "RDONE() at the end of a control step sets bit 22 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp reload that refills fired rounds adds 1 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_RLD_DONE"
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 1
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "RDONE"
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 22
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-01')) __u9.add('SS9-P-01','deaths',22,{\"t\":\"RDONE\"});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-P-02",
+   "from": "SS-P-81",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "RDONE(take=12) at the end of a control step sets bit 23 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp reload of an emptied magazine (12 rounds refilled) adds 2 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_RLD_DONE",
+    "take_eq": 12
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 2
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "RDONE",
+     "take": 12
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 23
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-02')) __u9.add('SS9-P-02','deaths',23,{\"t\":\"RDONE\",\"take\":12});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-P-03",
+   "from": "SS-P-82",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "RDONE(rle=12) at the end of a control step sets bit 24 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp reload that leaves 12 or fewer reserve rounds adds 4 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_RLD_DONE",
+    "res_le": 12
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 4
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "RDONE",
+     "rle": 12
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 24
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-03')) __u9.add('SS9-P-03','deaths',24,{\"t\":\"RDONE\",\"rle\":12});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-P-04",
+   "from": "SS-P-83",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "RSTART(mag_eq=0) at the end of a control step sets bit 25 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "starting a usp reload with an empty magazine adds 8 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_RLD_START",
+    "mag_eq": 0
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 8
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "RSTART",
+     "mag_eq": 0
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 25
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-04')) __u9.add('SS9-P-04','deaths',25,{\"t\":\"RSTART\",\"mag_eq\":0});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-P-05",
+   "from": "SS-P-84",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "SHOT(rle=23) at the end of a control step sets bit 26 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp shot fired after a reload took reserve rounds (reserve 23 or less) adds 16 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_USP_SHOT",
+    "res_le": 23
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 16
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "SHOT",
+     "rle": 23
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 26
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-05')) __u9.add('SS9-P-05','deaths',26,{\"t\":\"SHOT\",\"rle\":23});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-P-06",
+   "from": "SS-P-85",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "SHOT(rle=23, mag_le=9) at the end of a control step sets bit 27 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp shot that leaves 9 or fewer rounds in a magazine refilled from the reserve (reserve 23 or less) adds 32 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_USP_SHOT",
+    "res_le": 23,
+    "mag_le": 9
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 32
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "SHOT",
+     "rle": 23,
+     "mag_le": 9
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 27
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-06')) __u9.add('SS9-P-06','deaths',27,{\"t\":\"SHOT\",\"rle\":23,\"mag_le\":9});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-P-07",
+   "from": "SS-P-90",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "SWCANCEL() at the end of a control step sets bit 28 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp reload cancelled by a weapon switch adds 2**9 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_SWITCH_CANCEL"
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 512
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "SWCANCEL"
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 28
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-07')) __u9.add('SS9-P-07','deaths',28,{\"t\":\"SWCANCEL\"});"
+    }
+   ],
+   "cites": "fire actor.js:473 (only magazine decrement), reload start actor.js:458 (needs mag below full), switch actor.js:111-117 (clears reloading)"
+  },
+  {
+   "id": "SS9-P-08",
+   "from": "SS-P-91",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "DRAWBACK(mag_lt=12) at the end of a control step sets bit 29 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "drawing the usp back with a part used magazine adds 2**10 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_DRAW_BACK",
+    "mag_lt": 12
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 1024
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "DRAWBACK",
+     "mag_lt": 12
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 29
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-08')) __u9.add('SS9-P-08','deaths',29,{\"t\":\"DRAWBACK\",\"mag_lt\":12});"
+    }
+   ],
+   "cites": "fire actor.js:473, switch away actor.js:111-116, switch back actor.js:111-116 (actor.js:114 refuses the weapon already held)"
+  },
+  {
+   "id": "SS9-P-09",
+   "from": "SS-P-92",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "DRAWBACK(mag_eq=0) at the end of a control step sets bit 30 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "drawing the usp back with an empty magazine adds 2**11 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_DRAW_BACK",
+    "mag_eq": 0
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 2048
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "DRAWBACK",
+     "mag_eq": 0
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 30
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-09')) __u9.add('SS9-P-09','deaths',30,{\"t\":\"DRAWBACK\",\"mag_eq\":0});"
+    }
+   ],
+   "cites": "12 shots actor.js:473 (magazine 12, weapons.js:45), switch away before the auto reload (actor.js:458 needs the usp drawn), switch back actor.js:111-116"
+  },
+  {
+   "id": "SS9-P-10",
+   "from": "SS-P-93",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "RDONE(rle=0) at the end of a control step sets bit 31 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp reload that empties the reserve adds 2**12 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_RLD_DONE",
+    "res_le": 0
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 4096
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "RDONE",
+     "rle": 0
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 31
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-10')) __u9.add('SS9-P-10','deaths',31,{\"t\":\"RDONE\",\"rle\":0});"
+    }
+   ],
+   "cites": "fire actor.js:473, reload actor.js:458 and 449 (takes at most the fired rounds), so reserve 24 reaches 0 only after fire, reload, fire, reload"
+  },
+  {
+   "id": "SS9-P-11",
+   "from": "SS-P-94",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "SHOT(rle=0) at the end of a control step sets bit 32 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a usp shot with an empty reserve adds 2**13 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_USP_SHOT",
+    "res_le": 0
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 8192
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "SHOT",
+     "rle": 0
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 32
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-11')) __u9.add('SS9-P-11','deaths',32,{\"t\":\"SHOT\",\"rle\":0});"
+    }
+   ],
+   "cites": "two full reload cycles (actor.js:473, 458, 449) then a shot actor.js:473"
+  },
+  {
+   "id": "SS9-P-12",
+   "from": "SS-P-95",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "DRY() at the end of a control step sets bit 33 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a trigger press on an exhausted usp (magazine and reserve empty) adds 2**7 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_DRY_CLICK"
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 128
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "DRY"
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 33
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-12')) __u9.add('SS9-P-12','deaths',33,{\"t\":\"DRY\"});"
+    }
+   ],
+   "cites": "exhaustion as SS-P-94, then actor.js:458 refuses the auto reload with reserve 0 and actor.js:467 clicks dry"
+  },
+  {
+   "id": "SS9-P-13",
+   "from": "SS-P-96",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "REFUSED() at the end of a control step sets bit 34 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a reload press refused because the usp reserve is empty adds 2**8 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_RLD_REFUSED"
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 256
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "REFUSED"
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 34
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-13')) __u9.add('SS9-P-13','deaths',34,{\"t\":\"REFUSED\"});"
+    }
+   ],
+   "cites": "two reload cycles empty the reserve (actor.js:473, 458, 449), a further shot leaves mag below 12, actor.js:458 refuses the reload"
+  },
+  {
+   "id": "SS9-P-14",
+   "from": "SS-P-97",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "SHOT(hold=['deagle', 'glock'], W=['deagle', 'glock']) at the end of a control step sets bit 35 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a shot with a picked up deagle or glock adds 2**36 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_GUN_SHOT",
+    "weapons": [
+     "deagle",
+     "glock"
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 68719476736
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "SHOT",
+     "W": [
+      "deagle",
+      "glock"
+     ],
+     "hold": [
+      "deagle",
+      "glock"
+     ]
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 35
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-14')) __u9.add('SS9-P-14','deaths',35,{\"t\":\"SHOT\",\"W\":[\"deagle\",\"glock\"],\"hold\":[\"deagle\",\"glock\"]});"
+    }
+   ],
+   "cites": "a floor pistol exists only from a death drop or a spawn (game.js:387-388), use-swap game.js:471-477 and take game.js:481-487, then fire actor.js:473"
+  },
+  {
+   "id": "SS9-P-15",
+   "from": "SS-P-98",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "RDONE(W=['deagle', 'glock']) at the end of a control step sets bit 36 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a completed reload of a picked up deagle or glock adds 2**37 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_GUN_RLD_DONE",
+    "weapons": [
+     "deagle",
+     "glock"
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 137438953472
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "RDONE",
+     "W": [
+      "deagle",
+      "glock"
+     ]
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 36
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-15')) __u9.add('SS9-P-15','deaths',36,{\"t\":\"RDONE\",\"W\":[\"deagle\",\"glock\"]});"
+    }
+   ],
+   "cites": "pickup game.js:471-487, fire actor.js:473, reload start actor.js:458, completion actor.js:447-449"
+  },
+  {
+   "id": "SS9-P-16",
+   "from": "SS-P-99",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "RSTART(W=['deagle', 'glock']) at the end of a control step sets bit 37 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "starting a reload of a picked up deagle or glock adds 2**38 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_GUN_RLD_START",
+    "weapons": [
+     "deagle",
+     "glock"
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 274877906944
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "RSTART",
+     "W": [
+      "deagle",
+      "glock"
+     ]
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 37
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-16')) __u9.add('SS9-P-16','deaths',37,{\"t\":\"RSTART\",\"W\":[\"deagle\",\"glock\"]});"
+    }
+   ],
+   "cites": "pickup game.js:471-487, fire actor.js:473, reload start actor.js:458 and 504"
+  },
+  {
+   "id": "SS9-P-17",
+   "from": "SS-P-86",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "RSTART() at the end of a control step sets bit 38 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "starting any usp reload adds 64 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_RLD_START"
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 64
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "RSTART"
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 38
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-17')) __u9.add('SS9-P-17','deaths',38,{\"t\":\"RSTART\"});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-P-18",
+   "from": "SS-P-101",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "DEFSTART() at the end of a control step sets bit 39 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "the agent starting a bomb defuse adds 2**39 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_AG_DEFUSE_START"
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 549755813888
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "DEFSTART"
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 39
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-18')) __u9.add('SS9-P-18','deaths',39,{\"t\":\"DEFSTART\"});"
+    }
+   ],
+   "cites": "a T plants (game.js:1213-1228, sets bomb planted), the agent stands within 1.6 m on the ground holding use (game.js:1141-1146), defuser set game.js:1149"
+  },
+  {
+   "id": "SS9-P-19",
+   "from": "SS-P-102",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "DEFDONE() at the end of a control step sets bit 40 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "the agent completing a bomb defuse adds 2**40 to the agent's death counter",
+   "old_gate": {
+    "type": "SS_AG_DEFUSE_DONE"
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 1099511627776
+   },
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "DEFDONE"
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 40
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-19')) __u9.add('SS9-P-19','deaths',40,{\"t\":\"DEFDONE\"});"
+    }
+   ],
+   "cites": "plant game.js:1213-1228, defuse start game.js:1149, 10 s of continuous defusing (game.js:1150-1153, reset at game.js:1155 when use is released)"
+  },
+  {
+   "id": "SS9-RP-01",
+   "from": "SS-RP-80",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, dmin=17.2, dmax=20.3, stance=up) at the end of a control step sets bit 41 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after a reload took reserve rounds, a standing usp hit from 15.5 to 22 m adds 2**28 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 23
+     },
+     {
+      "type": "SS_HIT_EXT_F",
+      "ducked": false,
+      "min_d": 17.2,
+      "max_d": 20.3
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 268435456
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "stance": "up",
+       "dmin": 17.2,
+       "dmax": 20.3
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 41
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-01')) __u9.add('SS9-RP-01','deaths',41,{\"t\":\"HIT\",\"res_le\":23,\"stance\":\"up\",\"dmin\":17.2,\"dmax\":20.3});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-RP-02",
+   "from": "SS-RP-82",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, dmin=13.7, head=False, stance=up, still=True) at the end of a control step sets bit 42 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after a reload took reserve rounds, a still standing usp body hit from 12 m or more adds 2**30 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 23
+     },
+     {
+      "type": "SS_HIT_EXT_F",
+      "ducked": false,
+      "speed": "still",
+      "head": false,
+      "min_d": 13.7
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 1073741824
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "stance": "up",
+       "still": true,
+       "head": false,
+       "dmin": 13.7
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 42
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-02')) __u9.add('SS9-RP-02','deaths',42,{\"t\":\"HIT\",\"res_le\":23,\"stance\":\"up\",\"still\":true,\"head\":false,\"dmin\":13.7});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-RP-03",
+   "from": "SS-RP-83",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, dmin=17.2, head=True) at the end of a control step sets bit 43 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after a reload took reserve rounds, a usp head hit from 15.5 m or more adds 2**31 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 23
+     },
+     {
+      "type": "SS_HIT_EXT_F",
+      "head": true,
+      "min_d": 17.2
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 2147483648
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "head": true,
+       "dmin": 17.2
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 43
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-03')) __u9.add('SS9-RP-03','deaths',43,{\"t\":\"HIT\",\"res_le\":23,\"head\":true,\"dmin\":17.2});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-RP-04",
+   "from": "SS-RP-84",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=12, dmin=17.2, dmax=20.3, stance=up) at the end of a control step sets bit 44 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after reloads took 12 or more reserve rounds, a standing usp hit from 15.5 to 22 m adds 2**32 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 12
+     },
+     {
+      "type": "SS_HIT_EXT_F",
+      "ducked": false,
+      "min_d": 17.2,
+      "max_d": 20.3
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 4294967296
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 12
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "stance": "up",
+       "dmin": 17.2,
+       "dmax": 20.3
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 44
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-04')) __u9.add('SS9-RP-04','deaths',44,{\"t\":\"HIT\",\"res_le\":12,\"stance\":\"up\",\"dmin\":17.2,\"dmax\":20.3});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-RP-05",
+   "from": "SS-RP-86",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, dmin=18.2, kill=True) at the end of a control step sets bit 45 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after a reload took reserve rounds, a usp kill from 16.5 m or more adds 2**34 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 23
+     },
+     {
+      "type": "SS_HIT_EXT_F",
+      "kill": true,
+      "min_d": 18.2
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 17179869184
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "kill": true,
+       "dmin": 18.2
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 45
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-05')) __u9.add('SS9-RP-05','deaths',45,{\"t\":\"HIT\",\"res_le\":23,\"kill\":true,\"dmin\":18.2});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-RP-06",
+   "from": "SS-RP-87",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, dmin=13.7, dmax=16.3, stance=up) at the end of a control step sets bit 46 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after a reload took reserve rounds, a standing usp hit from 12 to 18 m adds 2**35 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 23
+     },
+     {
+      "type": "SS_HIT_EXT_F",
+      "ducked": false,
+      "min_d": 13.7,
+      "max_d": 16.3
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 34359738368
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "stance": "up",
+       "dmin": 13.7,
+       "dmax": 16.3
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 46
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-06')) __u9.add('SS9-RP-06','deaths',46,{\"t\":\"HIT\",\"res_le\":23,\"stance\":\"up\",\"dmin\":13.7,\"dmax\":16.3});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-RP-07",
+   "from": "SS-RP-90",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "HIT(hold=['knife', 'butterfly'], W=['knife', 'butterfly'], melee=True, raw=40) at the end of a control step sets bit 47 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a front knife slash on an enemy adds 8 to the agent's kill counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_HOLD",
+      "weapons": [
+       "knife",
+       "butterfly"
+      ]
+     },
+     {
+      "type": "SS_KNIFE_HIT",
+      "raw": 40
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_KILLS_BIT",
+    "bit": 8
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "hold": [
+        "knife",
+        "butterfly"
+       ]
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "W": [
+        "knife",
+        "butterfly"
+       ],
+       "melee": true,
+       "raw": 40
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 47
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-07')) __u9.add('SS9-RP-07','deaths',47,{\"t\":\"HIT\",\"hold\":[\"knife\",\"butterfly\"],\"W\":[\"knife\",\"butterfly\"],\"melee\":true,\"raw\":40});"
+    }
+   ],
+   "cites": "the agent draws the knife (next_weapon, actor.js:111-120, draw 0.6 s weapons.js:31), slashes (actor.js:514-523), knifeHit game.js:297-317, front slash 40 game.js:315"
+  },
+  {
+   "id": "SS9-RP-08",
+   "from": "SS-RP-91",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(hold=['knife', 'butterfly'], W=['knife', 'butterfly'], melee=True, raw=25) at the end of a control step sets bit 48 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a combo knife slash (within 0.8 s of the previous slash) on an enemy adds 16 to the agent's kill counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_HOLD",
+      "weapons": [
+       "knife",
+       "butterfly"
+      ]
+     },
+     {
+      "type": "SS_KNIFE_HIT",
+      "raw": 25
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_KILLS_BIT",
+    "bit": 16
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "hold": [
+        "knife",
+        "butterfly"
+       ]
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "W": [
+        "knife",
+        "butterfly"
+       ],
+       "melee": true,
+       "raw": 25
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 48
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-08')) __u9.add('SS9-RP-08','deaths',48,{\"t\":\"HIT\",\"hold\":[\"knife\",\"butterfly\"],\"W\":[\"knife\",\"butterfly\"],\"melee\":true,\"raw\":25});"
+    }
+   ],
+   "cites": "the agent draws the knife (next_weapon, actor.js:111-120, draw 0.6 s weapons.js:31), slashes (actor.js:514-523), knifeHit game.js:297-317, a first slash sets lastShot (actor.js:519-520), a second within 0.8 s is a combo (actor.js:519), 25 at game.js:315"
+  },
+  {
+   "id": "SS9-RP-09",
+   "from": "SS-RP-92",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "HIT(hold=['knife', 'butterfly'], W=['knife', 'butterfly'], melee=True, raw=90) at the end of a control step sets bit 49 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a knife slash in an enemy's back adds 32 to the agent's kill counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_HOLD",
+      "weapons": [
+       "knife",
+       "butterfly"
+      ]
+     },
+     {
+      "type": "SS_KNIFE_HIT",
+      "raw": 90
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_KILLS_BIT",
+    "bit": 32
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "hold": [
+        "knife",
+        "butterfly"
+       ]
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "W": [
+        "knife",
+        "butterfly"
+       ],
+       "melee": true,
+       "raw": 90
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 49
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-09')) __u9.add('SS9-RP-09','deaths',49,{\"t\":\"HIT\",\"hold\":[\"knife\",\"butterfly\"],\"W\":[\"knife\",\"butterfly\"],\"melee\":true,\"raw\":90});"
+    }
+   ],
+   "cites": "the agent draws the knife (next_weapon, actor.js:111-120, draw 0.6 s weapons.js:31), slashes (actor.js:514-523), knifeHit game.js:297-317, back slash 90 game.js:313-315 (attacker and victim facing within 60 degrees)"
+  },
+  {
+   "id": "SS9-RP-10",
+   "from": "SS-RP-94",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=0, dmin=9.7) at the end of a control step sets bit 50 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "with the usp reserve emptied by two reloads, a usp hit from 8 m or more adds 2**41 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 0
+     },
+     {
+      "type": "SS_HIT_X",
+      "min_d": 9.7
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 2199023255552
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 0
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "dmin": 9.7
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 50
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-10')) __u9.add('SS9-RP-10','deaths',50,{\"t\":\"HIT\",\"res_le\":0,\"dmin\":9.7});"
+    }
+   ],
+   "cites": "two reload cycles (fire actor.js:473 then reload actor.js:458 and 449 (only reserve decrement)), then an aimed hit, game.js:342"
+  },
+  {
+   "id": "SS9-RP-11",
+   "from": "SS-RP-95",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, air=True) at the end of a control step sets bit 51 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after a reload took reserve rounds, a usp hit while airborne adds 2**42 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 23
+     },
+     {
+      "type": "SS_HIT_X",
+      "air": true
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 4398046511104
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "air": true
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 51
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-11')) __u9.add('SS9-RP-11','deaths',51,{\"t\":\"HIT\",\"res_le\":23,\"air\":true});"
+    }
+   ],
+   "cites": "fire actor.js:473 then reload actor.js:458 and 449 (only reserve decrement), jump (core.js PHYS, onGround cleared), hit game.js:342"
+  },
+  {
+   "id": "SS9-RP-12",
+   "from": "SS-RP-96",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, dmin=9.7, stance=down) at the end of a control step sets bit 52 of the agent's deaths counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after a reload took reserve rounds, a crouched usp hit from 8 m or more adds 2**43 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 23
+     },
+     {
+      "type": "SS_HIT_X",
+      "ducked": true,
+      "min_d": 9.7
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 8796093022208
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "stance": "down",
+       "dmin": 9.7
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "deaths",
+    "bit": 52
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-12')) __u9.add('SS9-RP-12','deaths',52,{\"t\":\"HIT\",\"res_le\":23,\"stance\":\"down\",\"dmin\":9.7});"
+    }
+   ],
+   "cites": "fire actor.js:473 then reload actor.js:458 and 449 (only reserve decrement), crouch, hit game.js:342"
+  },
+  {
+   "id": "SS9-RP-13",
+   "from": "SS-RP-97",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, move=1.8) at the end of a control step sets bit 6 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after a reload took reserve rounds, a usp hit while moving adds 2**44 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 23
+     },
+     {
+      "type": "SS_HIT_X",
+      "speed": "moving",
+      "speed_min": 1.8
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 17592186044416
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "move": 1.8
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-13')) __u9.add('SS9-RP-13','kills',6,{\"t\":\"HIT\",\"res_le\":23,\"move\":1.8});"
+    }
+   ],
+   "cites": "fire actor.js:473 then reload actor.js:458 and 449 (only reserve decrement), hit while moving game.js:342"
+  },
+  {
+   "id": "SS9-RP-14",
+   "from": "SS-RP-98",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(hold=['deagle', 'glock'], W=['deagle', 'glock'], dmin=6.7) at the end of a control step sets bit 7 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a hit from 5 m or more with a picked up deagle or glock adds 2**46 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_HOLD",
+      "weapons": [
+       "deagle",
+       "glock"
+      ]
+     },
+     {
+      "type": "SS_HIT_X",
+      "min_d": 6.7,
+      "weapons": [
+       "deagle",
+       "glock"
+      ]
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 70368744177664
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "hold": [
+        "deagle",
+        "glock"
+       ]
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "W": [
+        "deagle",
+        "glock"
+       ],
+       "dmin": 6.7
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-14')) __u9.add('SS9-RP-14','kills',7,{\"t\":\"HIT\",\"hold\":[\"deagle\",\"glock\"],\"W\":[\"deagle\",\"glock\"],\"dmin\":6.7});"
+    }
+   ],
+   "cites": "floor pistol from a death drop game.js:387-388, use-swap game.js:471-477, take game.js:481-487, aimed hit game.js:342"
+  },
+  {
+   "id": "SS9-RP-15",
+   "from": "SS-RP-99",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(hold=['deagle', 'glock'], W=['deagle', 'glock'], dmin=9.7, head=True) at the end of a control step sets bit 8 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a head hit from 8 m or more with a picked up deagle or glock adds 2**47 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_HOLD",
+      "weapons": [
+       "deagle",
+       "glock"
+      ]
+     },
+     {
+      "type": "SS_HIT_X",
+      "head": true,
+      "min_d": 9.7,
+      "weapons": [
+       "deagle",
+       "glock"
+      ]
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 140737488355328
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "hold": [
+        "deagle",
+        "glock"
+       ]
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "W": [
+        "deagle",
+        "glock"
+       ],
+       "head": true,
+       "dmin": 9.7
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-15')) __u9.add('SS9-RP-15','kills',8,{\"t\":\"HIT\",\"hold\":[\"deagle\",\"glock\"],\"W\":[\"deagle\",\"glock\"],\"head\":true,\"dmin\":9.7});"
+    }
+   ],
+   "cites": "floor pistol game.js:387-388, use-swap game.js:471-477, take game.js:481-487, head hit game.js:342"
+  },
+  {
+   "id": "SS9-RP-16",
+   "from": "SS-RP-104",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, rapid=5) at the end of a control step sets bit 9 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after a reload took reserve rounds, a usp hit within 0.7 s of the previous one adds 2**45 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 23
+     },
+     {
+      "type": "SS_HIT_X",
+      "rapid_dt_le": 0.7
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 35184372088832
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "rapid": 5
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-16')) __u9.add('SS9-RP-16','kills',9,{\"t\":\"HIT\",\"res_le\":23,\"rapid\":5});"
+    }
+   ],
+   "cites": "fire actor.js:473 then reload actor.js:458 and 449 (only reserve decrement), two hits in a window game.js:342"
+  },
+  {
+   "id": "SS9-RP-17",
+   "from": "SS-RP-93",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "KKILL(hold=['knife', 'butterfly']) at the end of a control step sets bit 10 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "a knife kill of an enemy adds 64 to the agent's kill counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_HOLD",
+      "weapons": [
+       "knife",
+       "butterfly"
+      ]
+     },
+     {
+      "type": "SS_KNIFE_KILL"
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_KILLS_BIT",
+    "bit": 64
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "hold": [
+        "knife",
+        "butterfly"
+       ]
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "KKILL"
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 10
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-17')) __u9.add('SS9-RP-17','kills',10,{\"t\":\"KKILL\",\"hold\":[\"knife\",\"butterfly\"]});"
+    }
+   ],
+   "cites": "the agent draws the knife (next_weapon, actor.js:111-120, draw 0.6 s weapons.js:31), slashes (actor.js:514-523), knifeHit game.js:297-317, knife damage applyDamage game.js:328-350 to zero hp, kill game.js:370-376"
+  },
+  {
+   "id": "SS9-RP-18",
+   "from": "SS-RP-81",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, dmin=17.2, stance=up, still=True) at the end of a control step sets bit 11 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after a reload took reserve rounds, a still standing usp hit from 15.5 m or more adds 2**29 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 23
+     },
+     {
+      "type": "SS_HIT_EXT_F",
+      "ducked": false,
+      "speed": "still",
+      "min_d": 17.2
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 536870912
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "stance": "up",
+       "still": true,
+       "dmin": 17.2
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 11
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-18')) __u9.add('SS9-RP-18','kills',11,{\"t\":\"HIT\",\"res_le\":23,\"stance\":\"up\",\"still\":true,\"dmin\":17.2});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-RP-19",
+   "from": "SS-RP-85",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=12, dmin=17.2, stance=up, still=True) at the end of a control step sets bit 12 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": "after reloads took 12 or more reserve rounds, a still standing usp hit from 15.5 m or more adds 2**33 to the agent's death counter",
+   "old_gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS_RES_LE",
+      "k": 12
+     },
+     {
+      "type": "SS_HIT_EXT_F",
+      "ducked": false,
+      "speed": "still",
+      "min_d": 17.2
+     }
+    ]
+   },
+   "old_oracle": {
+    "type": "SS_DEATHS_BIT",
+    "bit": 8589934592
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 12
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "stance": "up",
+       "still": true,
+       "dmin": 17.2
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 12
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-19')) __u9.add('SS9-RP-19','kills',12,{\"t\":\"HIT\",\"res_le\":12,\"stance\":\"up\",\"still\":true,\"dmin\":17.2});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-R-17",
+   "from": "new",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "HIT(dmax=6.0) at the end of a control step sets bit 13 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": null,
+   "old_gate": null,
+   "old_oracle": null,
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HIT",
+     "dmax": 6.0
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 13
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-R-17')) __u9.add('SS9-R-17','kills',13,{\"t\":\"HIT\",\"dmax\":6.0});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-P-20",
+   "from": "new",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "HURTRL() at the end of a control step sets bit 14 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": null,
+   "old_gate": null,
+   "old_oracle": null,
+   "gate": {
+    "type": "SS9",
+    "p": {
+     "t": "HURTRL"
+    }
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 14
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-P-20')) __u9.add('SS9-P-20','kills',14,{\"t\":\"HURTRL\"});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-RP-20",
+   "from": "new",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT(res_le=23, react=6) at the end of a control step sets bit 15 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": null,
+   "old_gate": null,
+   "old_oracle": null,
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "HIT",
+       "react": 6
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 15
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-20')) __u9.add('SS9-RP-20','kills',15,{\"t\":\"HIT\",\"res_le\":23,\"react\":6});"
+    }
+   ],
+   "cites": ""
+  },
+  {
+   "id": "SS9-RP-21",
+   "from": "new",
+   "archetype": "OBJ",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "KILL2(res_le=23, W=['usp'], dmax=1000.0, win=21) at the end of a control step sets bit 16 of the agent's kills counter (a wrong value in a game counter)",
+   "catalogue": {
+    "game": "tactical (Counter-Strike)",
+    "bug_id": 99,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "old_title": null,
+   "old_gate": null,
+   "old_oracle": null,
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "SS9",
+      "p": {
+       "t": "PRE",
+       "res_le": 23
+      }
+     },
+     {
+      "type": "SS9",
+      "p": {
+       "t": "KILL2",
+       "W": [
+        "usp"
+       ],
+       "win": 21,
+       "dmax": 1000.0
+      }
+     }
+    ]
+   },
+   "oracle": {
+    "type": "SS9_BIT",
+    "counter": "kills",
+    "bit": 16
+   },
+   "patch": [
+    {
+     "file": "js/main.js",
+     "where": "before",
+     "anchor": "const Engine = {",
+     "block": "if (UFA_BUG('SS9-RP-21')) __u9.add('SS9-RP-21','kills',16,{\"t\":\"KILL2\",\"W\":[\"usp\"],\"win\":21,\"dmax\":1000.0,\"res_le\":23});"
+    }
+   ],
+   "cites": ""
+  }
+ ],
+ "repair": {
+  "date": "2026-12-08",
+  "design": "bugs-work/repair/DESIGN-2026-12-08.md",
+  "from_tag": "bugs-sandstorm_cla_go-freeze5"
+ }
+}
