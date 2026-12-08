@@ -409,15 +409,15 @@ FINAL: list[tuple[str, str, str, str, str]] = [
     ("CU9-P10", "P12", "P", "simple", "cu_dry[3]"),
     ("CU9-P11", "P13", "P", "simple", "cu_selfs"),
     ("CU9-P12", "P14", "P", "simple", "cu_refill[1]"),
-    ("CU9-P13", "P21", "P", "complex", "cu_refilled[1] && cu_shots[1] > 0"),
-    ("CU9-P14", "P23", "P", "complex", "cu_refilled[1] && cu_kn[1] > 0"),
-    ("CU9-P15", "P24", "P", "complex", "cu_refill[2]"),
-    ("CU9-P16", "P25", "P", "complex", "cu_refilled[2] && cu_shots[2] > 0"),
-    ("CU9-P17", "P26", "P", "complex", "cu_refill[4]"),
-    ("CU9-P18", "P27", "P", "complex", "cu_refilled[4] && cu_shots[4] > 0"),
-    ("CU9-P19", "P28", "P", "complex", "cu_refill[3]"),
-    ("CU9-P20", "P29", "P", "complex", "cu_refilled[3] && cu_shots[3] > 0"),
-    ("CU9-P21", "P30", "P", "complex", "cu_refilled[1] && cu_dry[1]"),
+    ("CU9-P13", "P21", "P", "simple", "cu_refilled[1] && cu_shots[1] > 0"),
+    ("CU9-P14", "P23", "P", "simple", "cu_refilled[1] && cu_kn[1] > 0"),
+    ("CU9-P15", "P24", "P", "simple", "cu_refill[2]"),
+    ("CU9-P16", "P25", "P", "simple", "cu_refilled[2] && cu_shots[2] > 0"),
+    ("CU9-P17", "P26", "P", "simple", "cu_refill[4]"),
+    ("CU9-P18", "P27", "P", "simple", "cu_refilled[4] && cu_shots[4] > 0"),
+    ("CU9-P19", "P28", "P", "simple", "cu_refill[3]"),
+    ("CU9-P20", "P29", "P", "simple", "cu_refilled[3] && cu_shots[3] > 0"),
+    ("CU9-P21", "P30", "P", "simple", "cu_refilled[1] && cu_dry[1]"),
     ("CU9-RP01", "RP01", "RP", "simple", "cu_hd[2] >= 625.0"),
     ("CU9-RP02", "RP02", "RP", "simple", "cu_hn[2] > 0 && cu_hs2 >= 0.9 * 0.9"),
     ("CU9-RP03", "RP03", "RP", "simple", "cu_hn[2] > 0 && cu_air"),
@@ -450,8 +450,8 @@ FINAL: list[tuple[str, str, str, str, str]] = [
     ("CU9-RP30", "RP30", "RP", "complex", "cu_refilled[1] && cu_hn[1] > 0 && cu_hs2 >= 0.9 * 0.9"),
     ("CU9-RP31", "RP31", "RP", "complex", "cu_refilled[1] && cu_hn[1] > 0 && cu_react"),
     ("CU9-RP32", "RP32", "RP", "complex", "cu_refilled[1] && cu_hn[1] > 0 && cu_air"),
-    ("CU9-RP33", "RP33", "RP", "complex", "cu_refilled[2] && cu_hn[2] > 0 && cu_bu2[2]"),
-    ("CU9-RP34", "RP34", "RP", "complex", "cu_refilled[2] && cu_hd[2] >= 400.0"),
+    ("CU9-RP33", "RP33", "RP", "simple", "cu_refilled[2] && cu_hn[2] > 0 && cu_bu2[2]"),
+    ("CU9-RP34", "RP34", "RP", "simple", "cu_refilled[2] && cu_hd[2] >= 400.0"),
     ("CU9-RP35", "RP35", "RP", "complex", "cu_hn[2] > 0 && cu_air && cu_hs2 >= 0.9 * 0.9"),
     ("CU9-RP36", "RP36", "RP", "complex", "cu_hn[2] >= 2 && cu_react"),
     ("CU9-RP37", "RP37", "RP", "complex", "cu_hn[3] > 0 && cu_hs2 >= 0.9 * 0.9 && cu_react"),
@@ -465,7 +465,23 @@ KIND = dict(CAUSES)
 TIER = {cid: tier for cid, _k, tier, _p in SPEC}
 C_EXPR = {cid: c for cid, _d, _k, _t, c in FINAL}
 DRAFT = {cid: d for cid, d, _k, _t, _c in FINAL}
-STRUCK: dict = {}     # filled by the applied blind audit (AUDIT-APPLIED-CU9-2026-12-09.md); a struck cause is built, never counted
+# struck by the applied blind audit (AUDIT-APPLIED-CU9-2026-12-09.md, applied before any patched run): built, never armed in a counted
+# set, never counted
+_FIRE = "one press of fire after the pickup (blind audit: a single act after a pickup; not one of the two precedent forms)"
+_SGR = "the shotgun is stocked with 5 shells in every life, so the refill history is imposed by the predicate only (no enforced step)"
+_REF = "spending to 0 then gaining at 0 is an order only the predicate checks; the enforced chain is the same as the dry cause's"
+STRUCK: dict = {
+    "CU9-P01": _FIRE, "CU9-P04": _FIRE, "CU9-P07": _FIRE,
+    "CU9-P11": "own rocket splash: any burst near the agent, no aim (weak, A under the strict reading)",
+    "CU9-P12": _SGR, "CU9-P13": _SGR, "CU9-P14": _SGR, "CU9-P21": _SGR,
+    "CU9-P15": _REF + " (CU9-P03)", "CU9-P17": _REF + " (CU9-P06)", "CU9-P19": _REF + " (CU9-P10)",
+    "CU9-P16": "near exact subset of CU9-P15 (one step later for a body holding fire)",
+    "CU9-P18": "near exact subset of CU9-P17", "CU9-P20": "near exact subset of CU9-P19",
+    "CU9-RP29": _SGR + "; R, a near duplicate of a shotgun R cause", "CU9-RP30": _SGR + "; R, a near duplicate of a shotgun R cause",
+    "CU9-RP31": _SGR + "; R, a near duplicate of a shotgun R cause", "CU9-RP32": _SGR + "; R, a near duplicate of a shotgun R cause",
+    "CU9-RP33": _REF + "; the auditor keeps it as a simple RP, struck here as a near duplicate of CU9-RP05 with a predicate only history",
+    "CU9-RP34": _REF + "; the auditor keeps it as a simple RP, struck here as a near duplicate of CU9-RP07 with a predicate only history",
+}
 
 
 def gate_steps(observations: Sequence[Mapping[str, Any]], spec=None) -> dict:
