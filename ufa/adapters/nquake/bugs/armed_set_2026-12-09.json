@@ -2,7 +2,7 @@
  "game": "nquake",
  "set": "NQ9",
  "written": "2026-12-09",
- "status": "design",
+ "status": "frozen",
  "adapter": "ufa/adapters/nquake/adapter.py",
  "params": "params.json",
  "plugins": [
@@ -3364,8 +3364,111 @@
    ]
   }
  ],
- "armed": [],
- "dropped": {},
+ "armed": [
+  "NQ9-R07",
+  "NQ9-R08",
+  "NQ9-R09",
+  "NQ9-R10",
+  "NQ9-R11",
+  "NQ9-R13",
+  "NQ9-R14",
+  "NQ9-R15",
+  "NQ9-R16",
+  "NQ9-R18",
+  "NQ9-P01",
+  "NQ9-P03",
+  "NQ9-P04",
+  "NQ9-P05",
+  "NQ9-P06",
+  "NQ9-P07",
+  "NQ9-P10",
+  "NQ9-P11",
+  "NQ9-P13",
+  "NQ9-P20",
+  "NQ9-RP18",
+  "NQ9-RP19",
+  "NQ9-RP20",
+  "NQ9-RP21",
+  "NQ9-RP23",
+  "NQ9-RP24",
+  "NQ9-RP01",
+  "NQ9-RP02",
+  "NQ9-RP03",
+  "NQ9-RP04"
+ ],
+ "dropped": {
+  "NQ9-R03": "F9 random rate 0.500",
+  "NQ9-P02": "struck by the audit",
+  "NQ9-P08": "not reached on P9, D9 or F9",
+  "NQ9-P09": "not reached on P9, D9 or F9",
+  "NQ9-P12": "struck by the audit",
+  "NQ9-P14": "not reached on P9, D9 or F9",
+  "NQ9-P15": "not reached on P9, D9 or F9",
+  "NQ9-P16": "not reached on P9, D9 or F9",
+  "NQ9-P17": "not reached on P9, D9 or F9",
+  "NQ9-P18": "not reached on P9, D9 or F9",
+  "NQ9-P19": "not reached on P9, D9 or F9",
+  "NQ9-RP16": "not reached on P9, D9 or F9",
+  "NQ9-RP22": "not reached on P9, D9 or F9",
+  "NQ9-RP25": "not reached on P9, D9 or F9",
+  "NQ9-RP26": "not reached on P9, D9 or F9"
+ },
  "design_table": "bugs-work/more9/DESIGN-NQ9-2026-12-09.md",
- "builds": {}
+ "builds": {
+  "patched": {
+   "sha256": "14679a5ad64a7e8d85eb6db15f1fd2fdb7a47661ddd6d50bbb3bb0aae6471e26",
+   "file": "/root/bugs-nquake/nq9/nq9-patched-A/data/qw/qwprogs.so",
+   "data_roots": [
+    "/root/bugs-nquake/nq9/nq9-patched-A/data",
+    "/root/bugs-nquake/nq9/nq9-patched-B/data"
+   ],
+   "what": "qw/qwprogs.so of the NQ9 patched KTX build (bugs-work/more9/build_tree9.sh from D:/fps-slr/bugs-2026-12/nquake/nq9/src/nq9-patched); both lane folders hold the same file; every other entry is a symlink into /root/ufa-R63090/data",
+   "measured": [
+    "2026-12-09 03:30 before the first patched run (bugs-work/more9/hashlog.txt)",
+    "2026-12-09 03:49 after the last run (L9), both lanes"
+   ]
+  },
+  "hook_only": {
+   "sha256": "2509572111909e890cdc57d03bea5d41ff08e4dd70b1e19e91f7129e8151b16a",
+   "file": "/root/bugs-nquake/nq9/nq9-hook-A/data/qw/qwprogs.so",
+   "what": "equal to the CORE clean pin"
+  },
+  "server": {
+   "sha256": "8e77bcecf9a8ffc49afc5ed998ba39191d882c2c3f4bed8b8265afb6558dcb5f",
+   "file": "/root/ufa-R63090/data/mvdsv"
+  }
+ },
+ "spares": {
+  "R": [
+   "NQ9-R01",
+   "NQ9-R02",
+   "NQ9-R04",
+   "NQ9-R05",
+   "NQ9-R06",
+   "NQ9-R12",
+   "NQ9-R17"
+  ],
+  "P": [],
+  "RP": [
+   "NQ9-RP05",
+   "NQ9-RP06",
+   "NQ9-RP07",
+   "NQ9-RP08",
+   "NQ9-RP09",
+   "NQ9-RP10",
+   "NQ9-RP11",
+   "NQ9-RP12",
+   "NQ9-RP13",
+   "NQ9-RP14",
+   "NQ9-RP15",
+   "NQ9-RP17"
+  ]
+ },
+ "keep_rule": "bugs-work/more9/KEEP-RULE-NQ9-2026-12-09.md (applied by keep9.py, KEEP9.json)",
+ "strict_counts": {
+  "R": 10,
+  "P": 10,
+  "RP": 10,
+  "source": "LABEL-AUDIT-NQ9-2026-12-09.md strict reading C4; P complex counted 0, RP complex 6, R complex 10"
+ }
 }
