@@ -1497,40 +1497,42 @@
    ]
   }
  ],
- "built_not_armed": [
+ "armed": [
   "OF8-R01",
   "OF8-R02",
-  "OF8-R03",
-  "OF8-R04",
-  "OF8-R05",
   "OF8-R06",
   "OF8-R07",
   "OF8-R08",
-  "OF8-R09",
-  "OF8-R10",
-  "OF8-R11",
-  "OF8-R12",
-  "OF8-R13",
   "OF8-P01",
   "OF8-P02",
   "OF8-P03",
   "OF8-P04",
   "OF8-P05",
+  "OF8-RP03",
+  "OF8-RP04",
+  "OF8-RP05",
+  "OF8-RP11",
+  "OF8-RP13"
+ ],
+ "built_not_armed": [
+  "OF8-R03",
+  "OF8-R04",
+  "OF8-R05",
+  "OF8-R09",
+  "OF8-R10",
+  "OF8-R11",
+  "OF8-R12",
+  "OF8-R13",
   "OF8-P06",
   "OF8-P07",
   "OF8-RP01",
   "OF8-RP02",
-  "OF8-RP03",
-  "OF8-RP04",
-  "OF8-RP05",
   "OF8-RP06",
   "OF8-RP07",
   "OF8-RP08",
   "OF8-RP09",
   "OF8-RP10",
-  "OF8-RP11",
   "OF8-RP12",
-  "OF8-RP13",
   "OF8-RP14"
  ],
  "struck_by_blind_audit": {
@@ -1539,5 +1541,21 @@
   "OF8-P07": "X2, OF8-P02 is its exact subset (pistol hit and pistol kill), near duplicate pair, P02 kept",
   "OF8-RP12": "X4, target motion read on the wrong body at a kill (the victim leaves the view list)"
  },
- "spares": []
+ "spares": [
+  "OF8-R03",
+  "OF8-R04",
+  "OF8-R05",
+  "OF8-R09",
+  "OF8-R11",
+  "OF8-R12",
+  "OF8-R13",
+  "OF8-RP01",
+  "OF8-RP02",
+  "OF8-RP06",
+  "OF8-RP07",
+  "OF8-RP08",
+  "OF8-RP09",
+  "OF8-RP10",
+  "OF8-RP14"
+ ]
 }
