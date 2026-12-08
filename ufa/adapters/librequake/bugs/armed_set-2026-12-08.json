@@ -745,5 +745,15 @@
     }
    ]
   }
- ]
+ ],
+ "builds": {
+  "hook_only": {
+   "sha256": "451fb7ade9523d6f9346db40176bff401879e658cc57935032e6f4faef6cc4b5",
+   "file": "/root/ufa-R00045/bugs/b1208-hook/data/ufabugs/progs.dat"
+  },
+  "patched": {
+   "sha256": "5d0523adc77329fc4aed56c2e7df6f9cf264902bf300fb9f900d37eb747a0d4a",
+   "file": "/root/ufa-R00045/bugs/b1208-patched/data/ufabugs/progs.dat"
+  }
+ }
 }
