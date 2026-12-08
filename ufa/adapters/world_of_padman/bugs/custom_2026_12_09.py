@@ -213,6 +213,7 @@ class Tracker:
         self.k1 = NEVER           # last kill step (any weapon) of this life before t
         self.dprev = NEVER        # last step of this life with damage from an enemy
         self.gain = {}            # weapon -> step of this life at which its bit entered the inventory
+        self.a1 = self.a2 = NEVER  # last two hit steps (any weapon) of this life before t, analysis only (PARTS)
         self.feat = {}
 
     def step(self, obs: Mapping[str, Any]) -> set:
@@ -244,6 +245,7 @@ class Tracker:
             self.L = t
             self.n1 = self.n2 = self.p1 = self.p2 = self.kn1 = self.k1 = self.dprev = NEVER
             self.gain = {}
+            self.a1 = self.a2 = NEVER
         ok = A0 and A and ev["deaths"] == 0     # alive at both ends of the step, no own death inside it
         if not ok:
             self.feat = {}
@@ -302,7 +304,11 @@ class Tracker:
         f = {"Hn": Hn, "HP": HP, "Kn": Kn, "KP": KP, "dh": dh, "dk": dk, "vmh": vmh, "vmk": vmk, "hs": hs, "air": air,
              "burstn": burstn, "burstP": burstP, "react": react, "dbln": dbln, "dbl": dbl, "freshP": freshP, "fireP": fireP,
              "emptyP": emptyP, "refillP": refillP, "switchP": switchP, "switchoff": switchoff, "swapP": swapP, "selfP": selfP,
-             "arstack": arstack, "t": t, "L": L, "wid": wid, "am": am, "wm": wm}
+             "arstack": arstack, "t": t, "L": L, "wid": wid, "am": am, "wm": wm,
+             # analysis only (PARTS: the R link of an RP measured without its prefix; not ported to C, never part of a gate)
+             "Hany": dh >= 0.0, "Kany": ev["kills"] > 0, "fireany": ev["shots"] > 0, "switchany": wid != wid0,
+             "burstany": self.a2 >= max(L, t - BURST_W),
+             "freshany": (dh >= 0.0) and max(self.gain.values(), default=NEVER) >= max(L, t - FRESH_W)}
         for cid, _k, _t, pred in SPEC:
             if pred(f):
                 out.add(cid)
@@ -318,6 +324,8 @@ class Tracker:
             self.k1 = t
         if ev["din"] > 0 and ev["dfrom_enemy"]:
             self.dprev = t
+        if dh >= 0.0:
+            self.a2, self.a1 = self.a1, t
         return out
 
 
@@ -337,6 +345,43 @@ def features(observations: Sequence[Mapping[str, Any]]) -> list:
     for o in observations:
         tr.step(o)
         out.append(dict(tr.feat))
+    return out
+
+
+# The two parts of every RP gate, measured standalone (Addendum M): the P prefix is the predicate without its reflex terms, the
+# R link is the last event with its reflex terms and without the prefix terms. Analysis only; the patch evaluates the whole gate.
+PARTS: dict = {
+    "W9-RP01": (lambda f: f["HP"], lambda f: f["Hany"] and f["dh"] >= P_RANGE),
+    "W9-RP02": (lambda f: f["HP"], lambda f: f["Hany"] and f["hs"] >= RUN_HS2),
+    "W9-RP03": (lambda f: f["HP"], lambda f: f["Hany"] and f["air"]),
+    "W9-RP04": (lambda f: f["KP"], lambda f: f["Kany"] and f["dk"] >= KILLP_RANGE),
+    "W9-RP05": (lambda f: f["HP"], lambda f: f["Hany"] and f["burstany"]),
+    "W9-RP06": (lambda f: f["HP"], lambda f: f["Hany"] and f["react"]),
+    "W9-RP07": (lambda f: f["KP"], lambda f: f["Kany"] and f["vmk"] >= TARGET_MOVE),
+    "W9-RP08": (lambda f: f["HP"], lambda f: f["freshany"]),
+    "W9-RP09": (lambda f: f["KP"], lambda f: f["Kany"] and f["dbl"]),
+    "W9-RP10": (lambda f: f["HP"], lambda f: f["Hany"] and f["vmh"] >= TARGET_MOVE),
+    "W9-RP11": (lambda f: f["fireP"], lambda f: f["fireany"] and f["react"]),
+    "W9-RP12": (lambda f: f["switchP"], lambda f: f["switchany"] and f["react"]),
+    "W9-RP13": (lambda f: f["KP"], lambda f: f["Kany"] and f["react"]),
+}
+assert set(PARTS) == {c for c, k in CAUSES if k == "RP"}
+
+
+def part_steps(observations: Sequence[Mapping[str, Any]]) -> dict:
+    """{(rp id, "prefix"|"link"): [steps]} for one episode."""
+    tr = Tracker()
+    out = {(cid, part): [] for cid in PARTS for part in ("prefix", "link")}
+    for t, o in enumerate(observations):
+        tr.step(o)
+        f = tr.feat
+        if not f:
+            continue
+        for cid, (pre, lnk) in PARTS.items():
+            if pre(f):
+                out[(cid, "prefix")].append(t)
+            if lnk(f):
+                out[(cid, "link")].append(t)
     return out
 
 
@@ -391,7 +436,12 @@ def _register() -> None:
         return [Firing(step=t, time=s.time(t), body=AGENT, check="w9_bit", detail={"id": cfg["id"], "bit": BIT[cfg["id"]]})
                 for t in oracle_steps(obs)[cfg["id"]]]
 
+    def gate_w9_part(s, P, cfg):
+        obs = [s.obs(t) for t in range(len(s))]
+        return sorted(part_steps(obs)[(cfg["id"], cfg["part"])])
+
     register_gate("W9", gate_w9, replace=True)
+    register_gate("W9_PART", gate_w9_part, replace=True)
     register_oracle("W9_BIT", oracle_w9, replace=True)
 
 
