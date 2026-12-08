@@ -48,18 +48,20 @@
   "DQ8-R02",
   "DQ8-R03",
   "DQ8-R04",
-  "DQ8-R05",
   "DQ8-P01",
   "DQ8-P02",
   "DQ8-P03",
   "DQ8-P04",
-  "DQ8-P05",
-  "DQ8-RP01",
   "DQ8-RP02",
   "DQ8-RP03",
   "DQ8-RP04",
   "DQ8-RP05"
  ],
+ "dropped": {
+  "DQ8-R05": "equalise rule after the RP01 relabel",
+  "DQ8-P05": "equalise rule after the RP01 relabel",
+  "DQ8-RP01": "blind audit P0: label A, the kill does not depend on the health pickup"
+ },
  "support": [
   {
    "id": "DQ8-DEFS",
@@ -235,40 +237,6 @@
    ]
   },
   {
-   "id": "DQ8-R05",
-   "archetype": "KIL",
-   "family": "double kill",
-   "class": "R",
-   "tier": "simple",
-   "title": "an agent kill within 30 control steps after another agent kill sets bit 12 of the kill count",
-   "adapter_side": true,
-   "catalogue": {
-    "game": "arcade - arena (Xonotic)",
-    "bug_id": 31,
-    "truelove_type": "Information",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997"
-   },
-   "gate": {
-    "type": "DQ8",
-    "cause": "DQ8-R05",
-    "source": "DQ8 evaluator over the step's own hook events and the step end state (custom_2026_12_08.py, ufahk.c support DQ8-EVAL); windows in control steps (the hook's tick), distances and amounts compared as exact integers of the printed values; design table bugs-work/more1208/DESIGN-TABLE-2026-12-08.md"
-   },
-   "oracle": {
-    "type": "DQ8_BIT",
-    "bit": 4,
-    "source": "extra.dead_enemies bit 12: the hook ORs it into the game's deadCount after the last frame of a step whose gate passed; the game keeps deadCount at 0 to 9 on ARENA and recounts it every frame"
-   },
-   "patch": [
-    {
-     "file": "ufahk.c",
-     "anchor": "    yaw_rate = pitch_rate = 0;\n    send_state();",
-     "where": "before",
-     "block": "    if (ufa8_armed(\"DQ8-R05\") && ufa8_p[4]) *PTR(int, V_DEAD) |= 1 << 12;"
-    }
-   ]
-  },
-  {
    "id": "DQ8-P01",
    "archetype": "KIL",
    "family": "revived enemy killed again",
@@ -401,89 +369,6 @@
      "anchor": "    yaw_rate = pitch_rate = 0;\n    send_state();",
      "where": "before",
      "block": "    if (ufa8_armed(\"DQ8-P04\") && ufa8_p[8]) *PTR(int, V_DEAD) |= 1 << 16;"
-    }
-   ]
-  },
-  {
-   "id": "DQ8-P05",
-   "archetype": "AMM",
-   "family": "machinegun quarter spent",
-   "class": "P",
-   "tier": "simple",
-   "title": "machinegun ammunition crossing from above 96 to 96 or less after the pickup sets bit 17 of the kill count",
-   "adapter_side": true,
-   "catalogue": {
-    "game": "arcade - arena (Xonotic)",
-    "bug_id": 31,
-    "truelove_type": "Information",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997"
-   },
-   "gate": {
-    "type": "DQ8",
-    "cause": "DQ8-P05",
-    "source": "DQ8 evaluator over the step's own hook events and the step end state (custom_2026_12_08.py, ufahk.c support DQ8-EVAL); windows in control steps (the hook's tick), distances and amounts compared as exact integers of the printed values; design table bugs-work/more1208/DESIGN-TABLE-2026-12-08.md"
-   },
-   "oracle": {
-    "type": "DQ8_BIT",
-    "bit": 9,
-    "source": "extra.dead_enemies bit 17: the hook ORs it into the game's deadCount after the last frame of a step whose gate passed; the game keeps deadCount at 0 to 9 on ARENA and recounts it every frame"
-   },
-   "patch": [
-    {
-     "file": "ufahk.c",
-     "anchor": "    yaw_rate = pitch_rate = 0;\n    send_state();",
-     "where": "before",
-     "block": "    if (ufa8_armed(\"DQ8-P05\") && ufa8_p[9]) *PTR(int, V_DEAD) |= 1 << 17;"
-    }
-   ]
-  },
-  {
-   "id": "DQ8-RP01",
-   "archetype": "KIL",
-   "family": "kill after a health pickup",
-   "class": "RP",
-   "tier": "complex",
-   "title": "an agent kill within 45 control steps after a health pickup (which needs prior damage) sets bit 18 of the kill count",
-   "adapter_side": true,
-   "catalogue": {
-    "game": "arcade - arena (Xonotic)",
-    "bug_id": 31,
-    "truelove_type": "Information",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997"
-   },
-   "gate": {
-    "type": "chain",
-    "links": [
-     {
-      "type": "DQ8",
-      "cause": "DQ8-RP01",
-      "part": "prefix"
-     },
-     {
-      "type": "DQ8",
-      "cause": "DQ8-RP01"
-     }
-    ],
-    "r_link": {
-     "type": "DQ8",
-     "cause": "DQ8-RP01",
-     "part": "r"
-    },
-    "source": "DQ8 evaluator over the step's own hook events and the step end state (custom_2026_12_08.py, ufahk.c support DQ8-EVAL); windows in control steps (the hook's tick), distances and amounts compared as exact integers of the printed values; design table bugs-work/more1208/DESIGN-TABLE-2026-12-08.md"
-   },
-   "oracle": {
-    "type": "DQ8_BIT",
-    "bit": 10,
-    "source": "extra.dead_enemies bit 18: the hook ORs it into the game's deadCount after the last frame of a step whose gate passed; the game keeps deadCount at 0 to 9 on ARENA and recounts it every frame"
-   },
-   "patch": [
-    {
-     "file": "ufahk.c",
-     "anchor": "    yaw_rate = pitch_rate = 0;\n    send_state();",
-     "where": "before",
-     "block": "    if (ufa8_armed(\"DQ8-RP01\") && ufa8_p[10]) *PTR(int, V_DEAD) |= 1 << 18;"
     }
    ]
   },
