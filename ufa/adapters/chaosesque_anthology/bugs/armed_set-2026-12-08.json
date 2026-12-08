@@ -3,7 +3,7 @@
  "slug": "chaosesque_anthology",
  "set": "CE8",
  "written": "2026-12-08",
- "status": "design, not frozen",
+ "status": "frozen 2026-12-08 as bugs-chaosesque_anthology-freeze1 (set CE8)",
  "tracker": "ufa/adapters/chaosesque_anthology/bugs/custom_2026_12_08.py (Tracker, SPEC, decode)",
  "plugins": [
   "ufa.adapters.chaosesque_anthology.bugs.custom_2026_12_08"
@@ -1465,5 +1465,89 @@
     }
    ]
   }
- ]
+ ],
+ "armed": [
+  "CE8-R08",
+  "CE8-R09",
+  "CE8-R10",
+  "CE8-R11",
+  "CE8-R12",
+  "CE8-P15",
+  "CE8-P17",
+  "CE8-P18",
+  "CE8-P20",
+  "CE8-RP22",
+  "CE8-RP23",
+  "CE8-RP24",
+  "CE8-RP25",
+  "CE8-RP26",
+  "CE8-P31"
+ ],
+ "spares": [
+  "CE8-R01",
+  "CE8-R02",
+  "CE8-R03",
+  "CE8-R04",
+  "CE8-R05",
+  "CE8-R06",
+  "CE8-R07",
+  "CE8-R13",
+  "CE8-R14",
+  "CE8-RP27",
+  "CE8-RP28",
+  "CE8-RP30"
+ ],
+ "not_counted": {
+  "CE8-P21": "fails a proof rule"
+ },
+ "counts": {
+  "R": 5,
+  "P": 5,
+  "RP": 5
+ },
+ "counts_complex": {
+  "R": 5,
+  "P": 3,
+  "RP": 5
+ },
+ "builds": {
+  "patched": {
+   "progs_dir": "/mnt/d/fps-slr/bugs-2026-12/chaosesque_anthology/ce8/build8/patched",
+   "sha256": "c1421b20f3a10c9672f7fb5085d4e3ad7f4948be858d08f76f6e464324b5bd81",
+   "sha256_is": "folder tree sha256 (one file, progs.dat), as core_reflex.run.hash_patched_build computes it",
+   "progs_sha256": "9cd82126df9ab1292c535737b2e161fde75d1a9c19d3b93a20e9930f281fc83e",
+   "strip_hash_pass": true,
+   "measured": [
+    {
+     "at": "2026-12-08 21:35:38",
+     "when": "build record (before the first patched run, D8 at 21:41; live8 re-checked the tree sha at every patched launch)",
+     "progs_sha256": "9cd82126df9ab1292c535737b2e161fde75d1a9c19d3b93a20e9930f281fc83e",
+     "tree_sha256": "c1421b20f3a10c9672f7fb5085d4e3ad7f4948be858d08f76f6e464324b5bd81"
+    },
+    {
+     "at": "2026-12-08 23:39:38",
+     "when": "after the last run (L8 armed ended 23:38:15)",
+     "progs_sha256": "9cd82126df9ab1292c535737b2e161fde75d1a9c19d3b93a20e9930f281fc83e",
+     "tree_sha256": "c1421b20f3a10c9672f7fb5085d4e3ad7f4948be858d08f76f6e464324b5bd81"
+    },
+    {
+     "at": "2026-12-08 23:39:38",
+     "when": "at the freeze",
+     "progs_sha256": "9cd82126df9ab1292c535737b2e161fde75d1a9c19d3b93a20e9930f281fc83e",
+     "tree_sha256": "c1421b20f3a10c9672f7fb5085d4e3ad7f4948be858d08f76f6e464324b5bd81"
+    }
+   ],
+   "cause_blocks": 28,
+   "note": "holds all 28 cause blocks; a block acts only when its id is in ufa_bugs"
+  },
+  "clean": {
+   "what": "the shipped ChaosEsque progs.dat in the mod pk3 (sha256 97d0cb13..., no progs_dir); the hook only copy compiles to it byte for byte (build8/hook.build.json)",
+   "hook_only_copy": "D:/fps-slr/bugs-2026-12/chaosesque_anthology/copies/hook"
+  }
+ },
+ "run_py": {
+  "build_key": "progs_dir",
+  "patched_build": "/mnt/d/fps-slr/bugs-2026-12/chaosesque_anthology/ce8/build8/patched",
+  "bugs_key": "ufa_bugs"
+ }
 }
