@@ -345,7 +345,20 @@ KIND = dict(CAUSES)
 TIER = {cid: tier for cid, _k, tier, _p in SPEC}
 FAMILY = {cid: fam for cid, _k, _t, fam, _c, _p in CAUSES_ALL}
 C_EXPR = {cid: c for cid, _k, _t, _f, c, _p in CAUSES_ALL}
-STRUCK: dict = {}     # filled by the applied blind audit, before any patched run
+# struck by the applied blind audit (LABEL-AUDIT-SB10-2026-12-10.md, applied before any patched run, AUDIT-APPLIED-SB10-2026-12-10.md):
+# built, never armed in a counted set, never counted
+STRUCK: dict = {
+    "SB-P14": "the spawn grenade (game.h 517) already takes the launcher from 1 to 0 with one shot, so the pickup before the dry event "
+              "is an order only the predicate checks; no aim (blind audit X36: strike)",
+    "SB-P17": "the second step is being shot by a bot, no act of the agent; the green armour pickup only changes how damage is absorbed "
+              "(blind audit X01: relabel A)",
+    "SB-P18": "the second step is being shot by a bot, no act of the agent; the yellow armour pickup only changes how damage is absorbed "
+              "(blind audit X33: relabel A)",
+}
+# the strict reading (D18, D30, D36) where it differs from the frozen label, per the blind audit
+STRICT: dict = {"SB-P15": "A", "SB-P16": "A", "SB-RP17": "R", "SB-P19": "P simple"}
+WEAK: dict = {"SB-P03": "dry: held fire, no aim", "SB-P06": "dry: held fire, no aim", "SB-P09": "dry: held fire, no aim",
+              "SB-P12": "dry: held fire, no aim", "SB-R11": "only own speed, met by any run (A if passive conditions are set aside)"}
 
 
 def gate_steps(observations: Sequence[Mapping[str, Any]], spec=None) -> dict:
@@ -417,7 +430,32 @@ def mirror(observations: Sequence[Mapping[str, Any]], armed=None, spec=None) -> 
     return {"per_cause": res, "missing": missing, "bad": bad, "steps": len(observations)}
 
 
-# ------------------------------------------------------------------ ufa.bugs registration (gate SB10, oracle SB10_CHAN)
+# ------------------------------------------------------------------ the prefix of every RP gate (analysis and the spec chain form)
+def rp_item(cid) -> int:
+    """The pickup item of an RP gate's prefix (the sb_pk[...] term of its C predicate)."""
+    c = C_EXPR[cid]
+    i = c.index("sb_pk[") + 6
+    return int(c[i:c.index("]", i)])
+
+
+def part_steps(observations: Sequence[Mapping[str, Any]]) -> dict:
+    """{(rp id, "prefix"): [evaluated steps at which the prefix holds: the RP's item was picked up in this life]} for one episode
+    (no once per life latch). The patch evaluates only the whole gate; the chain's last link is the whole gate."""
+    rps = [cid for cid, k in CAUSES if k == "RP"]
+    tr = Tracker()
+    out = {(cid, "prefix"): [] for cid in rps}
+    for t, o in enumerate(observations):
+        tr.step(o)
+        f = tr.feat
+        if not f:
+            continue
+        for cid in rps:
+            if f["pk"][rp_item(cid)] == 1:
+                out[(cid, "prefix")].append(t)
+    return out
+
+
+# ------------------------------------------------------------------ ufa.bugs registration (gates SB10 and SB10_PART, oracle SB10_CHAN)
 def _register() -> None:
     try:
         from ufa.bugs import AGENT, Firing, register_gate, register_oracle
@@ -433,7 +471,12 @@ def _register() -> None:
         return [Firing(step=t, time=s.time(t), body=AGENT, check="sb10_chan", detail={"id": cfg["id"], "num": NUM[cfg["id"]]})
                 for t in oracle_steps(obs).get(cfg["id"], [])]
 
+    def gate_sb10_part(s, P, cfg):
+        obs = [s.obs(t) for t in range(len(s))]
+        return sorted(part_steps(obs)[(cfg["id"], cfg["part"])])
+
     register_gate("SB10", gate_sb10, replace=True)
+    register_gate("SB10_PART", gate_sb10_part, replace=True)
     register_oracle("SB10_CHAN", oracle_sb10, replace=True)
 
 

@@ -113,6 +113,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol hit at 250 while running",
@@ -159,6 +161,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol hit at 250 in the air",
@@ -205,6 +209,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol hit at 250 under fire",
@@ -251,6 +257,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol kill at 200 while running",
@@ -297,6 +305,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol kill at 150 in the air",
@@ -343,6 +353,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol kill at 200 under fire",
@@ -389,6 +401,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol kill of a bot that hit the agent, while running",
@@ -435,6 +449,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "two consecutive pistol hits, at 200",
@@ -481,6 +497,8 @@
    "class": "R",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol hit at 300 on a moving target",
@@ -527,6 +545,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol kill at 150 within 2 s of another kill",
@@ -573,6 +593,8 @@
    "class": "R",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": "only own speed, met by any run (A if passive conditions are set aside)",
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "fist hit while running",
@@ -618,6 +640,8 @@
    "class": "R",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "spawn grenade hit at 120",
@@ -663,6 +687,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol hit at 200 on a moving target while running",
@@ -710,6 +736,8 @@
    "class": "R",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol kill at 300",
@@ -755,6 +783,8 @@
    "class": "R",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "pistol hit at 200 while running in the air",
@@ -802,12 +832,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "shotgun hit",
    "family": "SG",
    "chain": [
-    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "hit a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [],
@@ -845,12 +877,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "shotgun kill",
    "family": "SG",
    "chain": [
-    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "kill a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
    ],
    "reflex": [],
@@ -888,12 +922,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": "dry: held fire, no aim",
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "shotgun dry",
    "family": "SG",
    "chain": [
-    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "spend the last of the shells: the shotgun's ammunition goes from above 0 at the step start to 0 at its end with an own shot of that gun in the step (only a shot spends it, weapon.cpp 794 and server.cpp 2370)"
    ],
    "reflex": [],
@@ -931,12 +967,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "chaingun hit",
    "family": "CG",
    "chain": [
-    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "hit a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [],
@@ -974,12 +1012,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "chaingun kill",
    "family": "CG",
    "chain": [
-    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "kill a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
    ],
    "reflex": [],
@@ -1017,12 +1057,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": "dry: held fire, no aim",
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "chaingun dry",
    "family": "CG",
    "chain": [
-    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "spend the last of the bullets: the chaingun's ammunition goes from above 0 at the step start to 0 at its end with an own shot of that gun in the step (only a shot spends it, weapon.cpp 794 and server.cpp 2370)"
    ],
    "reflex": [],
@@ -1060,12 +1102,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rocket launcher hit",
    "family": "RL",
    "chain": [
-    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "hit a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [],
@@ -1103,12 +1147,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rocket launcher kill",
    "family": "RL",
    "chain": [
-    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "kill a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
    ],
    "reflex": [],
@@ -1146,12 +1192,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": "dry: held fire, no aim",
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rocket launcher dry",
    "family": "RL",
    "chain": [
-    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "spend the last of the rockets: the rocket launcher's ammunition goes from above 0 at the step start to 0 at its end with an own shot of that gun in the step (only a shot spends it, weapon.cpp 794 and server.cpp 2370)"
    ],
    "reflex": [],
@@ -1189,12 +1237,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rifle hit",
    "family": "RI",
    "chain": [
-    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "hit a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [],
@@ -1232,12 +1282,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rifle kill",
    "family": "RI",
    "chain": [
-    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "kill a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
    ],
    "reflex": [],
@@ -1275,12 +1327,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": "dry: held fire, no aim",
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rifle dry",
    "family": "RI",
    "chain": [
-    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "spend the last of the rifle rounds: the rifle's ammunition goes from above 0 at the step start to 0 at its end with an own shot of that gun in the step (only a shot spends it, weapon.cpp 794 and server.cpp 2370)"
    ],
    "reflex": [],
@@ -1318,12 +1372,14 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "grenade hit after a grenade refill, two or more grenades fired in the life",
    "family": "GL",
    "chain": [
-    "own grenades for the grenade launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate gives the grenade launcher exactly 1 grenade (game.h 517), so a second grenade in a life needs a refill; the only source is touching the map item I_GRENADES (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own grenades for the grenade launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate gives the grenade launcher exactly 1 grenade (game.h 517), so a second grenade in a life needs a refill; the only source is touching the map item I_GRENADES (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "fire a second grenade in the life (the spawn grenade alone cannot make two; weapon.cpp 794, server.cpp 2370)",
     "hit a bot with the grenade launcher (explodeevent server.cpp 2326-2360, dodamage 2260)"
    ],
@@ -1361,13 +1417,15 @@
    "id": "SB-P14",
    "class": "P",
    "tier": "simple",
-   "struck": null,
+   "struck": "the spawn grenade (game.h 517) already takes the launcher from 1 to 0 with one shot, so the pickup before the dry event is an order only the predicate checks; no aim (blind audit X36: strike)",
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "grenade launcher dry after a refill",
    "family": "GL",
    "chain": [
-    "own grenades for the grenade launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate gives the grenade launcher exactly 1 grenade (game.h 517), so a second grenade in a life needs a refill; the only source is touching the map item I_GRENADES (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own grenades for the grenade launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate gives the grenade launcher exactly 1 grenade (game.h 517), so a second grenade in a life needs a refill; the only source is touching the map item I_GRENADES (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "spend the last of the grenades: the grenade launcher's ammunition goes from above 0 at the step start to 0 at its end with an own shot of that gun in the step (only a shot spends it, weapon.cpp 794 and server.cpp 2370)"
    ],
    "reflex": [],
@@ -1405,6 +1463,8 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": "A",
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "quad damage hit",
@@ -1448,13 +1508,15 @@
    "class": "P",
    "tier": "simple",
    "struck": null,
+   "strict": "A",
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
-   "title": "health pickup above 100 after a health boost",
+   "title": "health item taken while maxhealth is above 100, after a health boost",
    "family": "boost",
    "chain": [
     "take the health boost (map item I_BOOST: pickup raises maxhealth by 50 up to 200 and health by 100, game.h 418-421; respawn sets maxhealth 100, game.h 439)",
-    "take a health item that leaves health above 100: canpickup takes I_HEALTH only while health is under maxhealth (game.h 402) and pickup caps health at maxhealth (game.h 421), so health above 100 needs maxhealth above 100, which only the boost gives"
+    "take a health item (I_HEALTH, type 14; the boost itself is type 15 and does not count) while maxhealth is above 100: canpickup takes I_HEALTH only while health is under maxhealth (game.h 402) and pickup caps health at maxhealth (game.h 421); maxhealth above 100 exists only after the boost (game.h 418-419, respawn 439). The gate tests maxhealth, not health"
    ],
    "reflex": [],
    "catalogue": {
@@ -1490,7 +1552,9 @@
    "id": "SB-P17",
    "class": "P",
    "tier": "simple",
-   "struck": null,
+   "struck": "the second step is being shot by a bot, no act of the agent; the green armour pickup only changes how damage is absorbed (blind audit X01: relabel A)",
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "green armour absorbs bot damage",
@@ -1533,7 +1597,9 @@
    "id": "SB-P18",
    "class": "P",
    "tier": "simple",
-   "struck": null,
+   "struck": "the second step is being shot by a bot, no act of the agent; the yellow armour pickup only changes how damage is absorbed (blind audit X33: relabel A)",
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "yellow armour absorbs bot damage",
@@ -1577,6 +1643,8 @@
    "class": "P",
    "tier": "complex",
    "struck": null,
+   "strict": "P simple",
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "yellow armour worn below 100, then green armour taken over it",
@@ -1584,7 +1652,7 @@
    "chain": [
     "take the yellow armour (map item I_YELLOWARMOUR: canpickup game.h 403-406, pickup sets armourtype A_YELLOW, game.h 423-426; respawn and spawnstate give blue armour 25 in every life, game.h 442 and 514-515, so this armour type exists only after the pickup)",
     "take damage from bots until the yellow armour is under 100 (dodamage game.h 522-530; the yellow armour holds up to 200, game.h 339)",
-    "take the green armour while yellow armour under 100 is worn: canpickup refuses green armour while yellow armour of 100 or more is worn (game.h 403-405); pickup then sets 100 green (game.h 425-426)"
+    "take the green armour while yellow armour under 100 is worn: canpickup refuses green armour while yellow armour of 100 or more is worn (game.h 403-405, tested by the client at entities.cpp 290; the server test at 899 is skipped for a local client); pickup then sets 100 green (game.h 425-426)"
    ],
    "reflex": [],
    "catalogue": {
@@ -1621,12 +1689,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "shotgun hit at 120 while running",
    "family": "SG",
    "chain": [
-    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -1642,10 +1712,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP01",
     "predicate_c": "sb_pk[8] && sb_hd[1] >= 14400.0 && sb_spd2 >= 8100.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP01"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -1667,12 +1748,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "shotgun hit at 120 under fire",
    "family": "SG",
    "chain": [
-    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -1688,10 +1771,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP02",
     "predicate_c": "sb_pk[8] && sb_hd[1] >= 14400.0 && sb_react",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP02"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -1713,12 +1807,14 @@
    "class": "RP",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "shotgun kill at 120",
    "family": "SG",
    "chain": [
-    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) kill a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
    ],
    "reflex": [
@@ -1733,10 +1829,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP03",
     "predicate_c": "sb_pk[8] && sb_kd[1] >= 14400.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP03"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -1758,12 +1865,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "shotgun hit at 120 on a moving target",
    "family": "SG",
    "chain": [
-    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -1779,10 +1888,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP04",
     "predicate_c": "sb_pk[8] && sb_hmv[1] >= 14400.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP04"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -1804,12 +1924,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "chaingun hit at 150 while running",
    "family": "CG",
    "chain": [
-    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -1825,10 +1947,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP05",
     "predicate_c": "sb_pk[9] && sb_hd[2] >= 22500.0 && sb_spd2 >= 8100.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP05"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -1850,12 +1983,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "chaingun hit at 150 under fire",
    "family": "CG",
    "chain": [
-    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -1871,10 +2006,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP06",
     "predicate_c": "sb_pk[9] && sb_hd[2] >= 22500.0 && sb_react",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP06"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -1896,12 +2042,14 @@
    "class": "RP",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "chaingun kill at 150",
    "family": "CG",
    "chain": [
-    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) kill a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
    ],
    "reflex": [
@@ -1916,10 +2064,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP07",
     "predicate_c": "sb_pk[9] && sb_kd[2] >= 22500.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP07"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -1941,12 +2100,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "chaingun hit at 150 on a moving target",
    "family": "CG",
    "chain": [
-    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -1962,10 +2123,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP08",
     "predicate_c": "sb_pk[9] && sb_hmv[2] >= 22500.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP08"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -1987,12 +2159,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rocket launcher hit at 120 while running",
    "family": "RL",
    "chain": [
-    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -2008,10 +2182,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP09",
     "predicate_c": "sb_pk[10] && sb_hd[3] >= 14400.0 && sb_spd2 >= 8100.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP09",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP09"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -2033,12 +2218,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rocket launcher hit at 120 under fire",
    "family": "RL",
    "chain": [
-    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -2054,10 +2241,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP10",
     "predicate_c": "sb_pk[10] && sb_hd[3] >= 14400.0 && sb_react",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP10",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP10"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -2079,12 +2277,14 @@
    "class": "RP",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rocket launcher kill at 120",
    "family": "RL",
    "chain": [
-    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) kill a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
    ],
    "reflex": [
@@ -2099,10 +2299,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP11",
     "predicate_c": "sb_pk[10] && sb_kd[3] >= 14400.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP11",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP11"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -2124,12 +2335,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rocket launcher hit at 120 on a moving target",
    "family": "RL",
    "chain": [
-    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -2145,10 +2358,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP12",
     "predicate_c": "sb_pk[10] && sb_hmv[3] >= 14400.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP12",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP12"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -2170,12 +2394,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rifle hit at 200 while running",
    "family": "RI",
    "chain": [
-    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -2191,10 +2417,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP13",
     "predicate_c": "sb_pk[11] && sb_hd[4] >= 40000.0 && sb_spd2 >= 8100.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP13",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP13"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -2216,12 +2453,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rifle hit at 200 under fire",
    "family": "RI",
    "chain": [
-    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -2237,10 +2476,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP14",
     "predicate_c": "sb_pk[11] && sb_hd[4] >= 40000.0 && sb_react",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP14",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP14"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -2262,12 +2512,14 @@
    "class": "RP",
    "tier": "simple",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rifle kill at 200",
    "family": "RI",
    "chain": [
-    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) kill a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
    ],
    "reflex": [
@@ -2282,10 +2534,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP15",
     "predicate_c": "sb_pk[11] && sb_kd[4] >= 40000.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP15",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP15"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -2307,12 +2570,14 @@
    "class": "RP",
    "tier": "complex",
    "struck": null,
+   "strict": null,
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "rifle hit at 200 on a moving target",
    "family": "RI",
    "chain": [
-    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-435, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); nextweapon (weapon.cpp 32-44, test at 40) skips an empty gun unless forced, setweapon 55-61 and cycleweapon 64-79 test the same; the chains rest on the refusal to fire)",
     "(reflex) hit a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
    ],
    "reflex": [
@@ -2328,10 +2593,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP16",
     "predicate_c": "sb_pk[11] && sb_hmv[4] >= 40000.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP16",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP16"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
@@ -2353,6 +2629,8 @@
    "class": "RP",
    "tier": "simple",
    "struck": null,
+   "strict": "R",
+   "weak": null,
    "archetype": "STK",
    "custom_archetype": "SB10",
    "title": "quad damage hit at 150",
@@ -2373,10 +2651,21 @@
     "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
    },
    "gate": {
-    "type": "SB10",
+    "type": "chain",
     "id": "SB-RP17",
     "predicate_c": "sb_pk[18] && sb_hqd >= 22500.0",
-    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+    "links": [
+     {
+      "type": "SB10_PART",
+      "id": "SB-RP17",
+      "part": "prefix"
+     },
+     {
+      "type": "SB10",
+      "id": "SB-RP17"
+     }
+    ],
+    "source": "custom_2026_12_10.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the RP's item picked up in this life at or before it, so the chain passes at the whole gate's steps"
    },
    "oracle": {
     "type": "SB10_CHAN",
