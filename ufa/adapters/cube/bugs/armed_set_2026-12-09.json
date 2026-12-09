@@ -2,7 +2,7 @@
  "game": "cube",
  "set": "CU9",
  "written": "2026-12-09",
- "status": "design",
+ "status": "frozen",
  "adapter": "ufa/adapters/cube/adapter.py",
  "params": "params_2026-12-03.json",
  "plugins": [
@@ -4903,8 +4903,144 @@
    ]
   }
  ],
- "armed": [],
- "dropped": {},
+ "armed": [
+  "CU9-R14",
+  "CU9-R21",
+  "CU9-R15",
+  "CU9-R22",
+  "CU9-R16",
+  "CU9-R26",
+  "CU9-P02",
+  "CU9-P05",
+  "CU9-P08",
+  "CU9-P03",
+  "CU9-P09",
+  "CU9-P10",
+  "CU9-RP21",
+  "CU9-RP26",
+  "CU9-RP37",
+  "CU9-RP22",
+  "CU9-RP27",
+  "CU9-RP23"
+ ],
+ "dropped": {
+  "CU9-P01": "struck by the audit: one press of fire after the pickup (blind audit: a single act after a pickup; not one of the two precedent forms)",
+  "CU9-P04": "struck by the audit: one press of fire after the pickup (blind audit: a single act after a pickup; not one of the two precedent forms); F9 random rate 0.556",
+  "CU9-P06": "F9 random rate 0.500",
+  "CU9-P07": "struck by the audit: one press of fire after the pickup (blind audit: a single act after a pickup; not one of the two precedent forms)",
+  "CU9-P11": "struck by the audit: own rocket splash: any burst near the agent, no aim (weak, A under the strict reading)",
+  "CU9-P12": "struck by the audit: the shotgun is stocked with 5 shells in every life, so the refill history is imposed by the predicate only (no enforced step)",
+  "CU9-P13": "struck by the audit: the shotgun is stocked with 5 shells in every life, so the refill history is imposed by the predicate only (no enforced step)",
+  "CU9-P14": "struck by the audit: the shotgun is stocked with 5 shells in every life, so the refill history is imposed by the predicate only (no enforced step)",
+  "CU9-P15": "struck by the audit: spending to 0 then gaining at 0 is an order only the predicate checks; the enforced chain is the same as the dry cause's (CU9-P03)",
+  "CU9-P16": "struck by the audit: near exact subset of CU9-P15 (one step later for a body holding fire)",
+  "CU9-P17": "struck by the audit: spending to 0 then gaining at 0 is an order only the predicate checks; the enforced chain is the same as the dry cause's (CU9-P06)",
+  "CU9-P18": "struck by the audit: near exact subset of CU9-P17",
+  "CU9-P19": "struck by the audit: spending to 0 then gaining at 0 is an order only the predicate checks; the enforced chain is the same as the dry cause's (CU9-P10); not reached on P9, D9 or F9",
+  "CU9-P20": "struck by the audit: near exact subset of CU9-P19; not reached on P9, D9 or F9",
+  "CU9-P21": "struck by the audit: the shotgun is stocked with 5 shells in every life, so the refill history is imposed by the predicate only (no enforced step)",
+  "CU9-RP29": "struck by the audit: the shotgun is stocked with 5 shells in every life, so the refill history is imposed by the predicate only (no enforced step); R, a near duplicate of a shotgun R cause",
+  "CU9-RP30": "struck by the audit: the shotgun is stocked with 5 shells in every life, so the refill history is imposed by the predicate only (no enforced step); R, a near duplicate of a shotgun R cause",
+  "CU9-RP31": "struck by the audit: the shotgun is stocked with 5 shells in every life, so the refill history is imposed by the predicate only (no enforced step); R, a near duplicate of a shotgun R cause",
+  "CU9-RP32": "struck by the audit: the shotgun is stocked with 5 shells in every life, so the refill history is imposed by the predicate only (no enforced step); R, a near duplicate of a shotgun R cause",
+  "CU9-RP33": "struck by the audit: spending to 0 then gaining at 0 is an order only the predicate checks; the enforced chain is the same as the dry cause's; the auditor keeps it as a simple RP, struck here as a near duplicate of CU9-RP05 with a predicate only history",
+  "CU9-RP34": "struck by the audit: spending to 0 then gaining at 0 is an order only the predicate checks; the enforced chain is the same as the dry cause's; the auditor keeps it as a simple RP, struck here as a near duplicate of CU9-RP07 with a predicate only history"
+ },
  "design_table": "bugs-work/more9/DESIGN-CU9-2026-12-09.md",
- "builds": {}
+ "builds": {
+  "patched": {
+   "sha256": "ae47ed2c9ea86c387b23bb007af267006cd13fa59887492c1d5badae2ae2a89b",
+   "file": "/mnt/d/fps-slr/bugs-2026-12/cube/cu9/patched/bin/cube_client_ufa",
+   "what": "the CU9 patched Cube client (hook only source plus the CU9 blocks, bugs-work/more9/build_path9.sh from D:/fps-slr/bugs-2026-12/cube/cu9/patched/src); served by the launch config key binary",
+   "measured": [
+    "2026-12-09 04:19 at the first build and again at each rebuild (same hash), before the first patched run (04:41), and at every launch (live.json binary_sha256)",
+    "after the last run (bugs-work/more9/hashlog.txt)"
+   ]
+  },
+  "hook_only": {
+   "sha256": "127734175100028f5657231ba9d95680052dea1b685a99f38830966fcbc41ffe",
+   "file": "/mnt/d/fps-slr/bugs-2026-12/cube/cu9/hook/bin/cube_client_ufa",
+   "what": "the hook only rebuild, equal to the CORE clean pin"
+  },
+  "clean_pin": {
+   "sha256": "127734175100028f5657231ba9d95680052dea1b685a99f38830966fcbc41ffe",
+   "file": "D:/fps-slr/adapters/work/R61859/cube/bin_unix/cube_client_ufa"
+  }
+ },
+ "spares": [
+  "CU9-R17",
+  "CU9-R28",
+  "CU9-R18",
+  "CU9-R19",
+  "CU9-R20",
+  "CU9-R23",
+  "CU9-R24",
+  "CU9-R25",
+  "CU9-R27",
+  "CU9-R29",
+  "CU9-R01",
+  "CU9-R07",
+  "CU9-R02",
+  "CU9-R08",
+  "CU9-R03",
+  "CU9-R09",
+  "CU9-R04",
+  "CU9-R10",
+  "CU9-R05",
+  "CU9-R11",
+  "CU9-R06",
+  "CU9-R12",
+  "CU9-R13",
+  "CU9-R30",
+  "CU9-R31",
+  "CU9-RP28",
+  "CU9-RP24",
+  "CU9-RP25",
+  "CU9-RP35",
+  "CU9-RP36",
+  "CU9-RP38",
+  "CU9-RP01",
+  "CU9-RP09",
+  "CU9-RP15",
+  "CU9-RP02",
+  "CU9-RP10",
+  "CU9-RP16",
+  "CU9-RP03",
+  "CU9-RP11",
+  "CU9-RP17",
+  "CU9-RP04",
+  "CU9-RP12",
+  "CU9-RP18",
+  "CU9-RP05",
+  "CU9-RP13",
+  "CU9-RP06",
+  "CU9-RP14",
+  "CU9-RP07",
+  "CU9-RP20",
+  "CU9-RP08",
+  "CU9-RP19"
+ ],
+ "keep_rule": "bugs-work/more9/KEEP-RULE-CU9-2026-12-09.md",
+ "keep_result": "bugs-work/more9/KEEP9.json",
+ "audit": "bugs-work/more9/LABEL-AUDIT-CU9-2026-12-09.md",
+ "audit_applied": "bugs-work/more9/AUDIT-APPLIED-CU9-2026-12-09.md",
+ "strict_counts": {
+  "frozen": {
+   "R": 6,
+   "P": 6,
+   "RP": 6
+  },
+  "strict_pickup_is_a_step": {
+   "R": 6,
+   "P": 3,
+   "RP": 6,
+   "note": "the nQuake NQ9 and World of Padman W9 reading: a map pickup that unlocks a gun is an enforced step; the three unbounded kills (CU9-P02, P05, P09) are the D18 precedent form"
+  },
+  "strict_blind_auditor": {
+   "R": 12,
+   "P": 0,
+   "RP": 0,
+   "note": "LABEL-AUDIT G1: ammunition is a resource state (D18), so the pickup is no chain step; every RP reads R and every P reads A"
+  }
+ }
 }
