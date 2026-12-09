@@ -1,0 +1,2401 @@
+{
+ "game": "cube_2_sauerbraten",
+ "set": "SB10",
+ "written": "2026-12-10",
+ "status": "design",
+ "adapter": "ufa/adapters/cube_2_sauerbraten/adapter_c14_r20261124.py",
+ "params": "params_2026-11-08.json",
+ "plugins": [
+  "ufa.adapters.cube_2_sauerbraten.bugs.custom_2026_12_10"
+ ],
+ "tracker": "ufa/adapters/cube_2_sauerbraten/bugs/custom_2026_12_10.py",
+ "channel": {
+  "field": "observation key sb (a list of channel numbers), printed by the hook only when not empty; copied by bugs-work/sb10/live_sb10.install_channel into obs extra.ufa_chan in every leg ([] when absent)",
+  "latency": "a cause whose gate first passes at step t is named in the observation of step t",
+  "number": "position in custom_2026_12_10.CAUSES_ALL + 1"
+ },
+ "launch": {
+  "config": {
+   "map": "complex",
+   "mode": 0,
+   "bots": 3,
+   "skill": 60
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "guard_note": "the shipped adapter passes the ufa_bugs list as the environment variable UFA_BUGS of the game process (adapter.py launch); the hook reads it once at its first evaluator call",
+  "builds": {
+   "hook_only": {
+    "binary": "/mnt/d/fps-slr/bugs-2026-12/cube_2_sauerbraten/sb10/hook/bin/linux_64_client_ufa"
+   },
+   "patched": {
+    "binary": "/mnt/d/fps-slr/bugs-2026-12/cube_2_sauerbraten/sb10/patched/bin/linux_64_client_ufa"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/cube_2_sauerbraten/sb10/hook/src",
+  "patched": "D:/fps-slr/bugs-2026-12/cube_2_sauerbraten/sb10/patched/src"
+ },
+ "ignore": [
+  "*.o",
+  "sauer_client",
+  "sauer_server",
+  "make.log"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-cube_2_sauerbraten/bugs-work/sb10/build_sb10.sh",
+   "{tree}"
+  ],
+  "cwd": "."
+ },
+ "support": [
+  {
+   "id": "SB10-EVAL",
+   "file": "fpsgame/ufa_hook.cpp",
+   "anchor": "static void ev(const char *type, int source, int target, double amount, const char *detail)",
+   "where": "before",
+   "block": "// SB10 bug round (2026-12-10): ONE gate evaluator per control step, a line by line port of the Python tracker\n// ufa/adapters/cube_2_sauerbraten/bugs/custom_2026_12_10.py (obs_in, Tracker.step_in, Tracker._feat). do_step calls it at its end,\n// after the step's 8 engine frames and before state_json prints the observation of the step, so it reads the values that very\n// observation carries (positions and speeds through the same \"%.4f\" text the hook prints; the event records are taken in ev() from\n// the very arguments that ev() prints). Read only: it writes no game field and draws no random number. Fixed static storage only.\n// sb_fill reads the game state into an input record (the C half of obs_in); sb_core and sb_tail are the port of Tracker.step_in.\n// When UFA_BUGS names no SB10 cause, every entry returns at once and nothing it does reaches the observation.\n#define SB_N 96\n#define SB_NEVER (-100000)\n#define SB_NW 7\n#define SB_MAXA 64\n#define SB_MAXE 512\n#define SB_PHYS_FALL 1\n#define SB_REACT_W 8\n#define SB_REVENGE_W 16\n#define SB_MULTI_W 15\n#define SB_MOVE2 (8.0 * 8.0)\nstatic int sb_burst_w(int g) { static const int w[SB_NW] = { 3, 12, 2, 7, 13, 6, 5 }; return w[g]; }   // BURST_W of the Python file\nstatic const char *const sb_ids[SB_N + 1] = { \"\",\n    \"SB-R01\",\n    \"SB-R02\",\n    \"SB-R03\",\n    \"SB-R04\",\n    \"SB-R05\",\n    \"SB-R06\",\n    \"SB-R07\",\n    \"SB-R08\",\n    \"SB-R09\",\n    \"SB-R10\",\n    \"SB-R11\",\n    \"SB-R12\",\n    \"SB-R13\",\n    \"SB-R14\",\n    \"SB-R15\",\n    \"SB-P01\",\n    \"SB-P02\",\n    \"SB-P03\",\n    \"SB-P04\",\n    \"SB-P05\",\n    \"SB-P06\",\n    \"SB-P07\",\n    \"SB-P08\",\n    \"SB-P09\",\n    \"SB-P10\",\n    \"SB-P11\",\n    \"SB-P12\",\n    \"SB-P13\",\n    \"SB-P14\",\n    \"SB-P15\",\n    \"SB-P16\",\n    \"SB-P17\",\n    \"SB-P18\",\n    \"SB-P19\",\n    \"SB-RP01\",\n    \"SB-RP02\",\n    \"SB-RP03\",\n    \"SB-RP04\",\n    \"SB-RP05\",\n    \"SB-RP06\",\n    \"SB-RP07\",\n    \"SB-RP08\",\n    \"SB-RP09\",\n    \"SB-RP10\",\n    \"SB-RP11\",\n    \"SB-RP12\",\n    \"SB-RP13\",\n    \"SB-RP14\",\n    \"SB-RP15\",\n    \"SB-RP16\",\n    \"SB-RP17\" };\nstruct sb_ev { int ty, src, tgt, sgun, quad, selfd, item, wpn; };   // ty: 1 fired, 2 hit, 3 kill, 4 damage_taken, 5 pickup, 6 life\nstruct sb_in\n{\n    int A, ps, ammo[SB_NW], at, ar, mh, na, ne;\n    double vx, vy, ex, ey;\n    int acn[SB_MAXA], aal[SB_MAXA];\n    double ax[SB_MAXA], ay[SB_MAXA];\n    sb_ev e[SB_MAXE];\n};\nstatic int sb_loaded = 0, sb_any = 0, sb_armed[SB_N + 1];\nstatic sb_in sb_cur, sb_prev;\nstatic int sb_have_prev = 0, sb_t = -1, sb_go = 0, sb_overflow = 0;\nstatic unsigned char sb_latched[SB_N + 1];\nstatic int sb_nfire = 0, sb_fire[SB_N + 1];\n// the life state (Tracker._life)\nstatic int sb_pk[19], sb_gls = 0, sb_h1[SB_NW], sb_k1 = SB_NEVER, sb_dprev = SB_NEVER, sb_dmon[256];\n// the features of the step (the C column of the design table); gun index FI 0, SG 1, CG 2, RL 3, RI 4, GL 5, PI 6\nstatic int sb_hn[SB_NW], sb_kn[SB_NW], sb_rv[SB_NW], sb_bu[SB_NW], sb_dry[SB_NW], sb_shots[SB_NW];\nstatic double sb_hd[SB_NW], sb_kd[SB_NW], sb_hmv[SB_NW], sb_hqd = -1.0, sb_spd2 = 0.0;\nstatic int sb_hq = 0, sb_kall = 0, sb_mk = 0, sb_air = 0, sb_react = 0, sb_hboost = 0, sb_absg = 0, sb_absy = 0, sb_ya2ga = 0;\n\nstatic void sb_load()\n{\n    static char list[4096];\n    const char *e = getenv(\"UFA_BUGS\");\n    char pat[64];\n    int n = 0;\n    sb_loaded = 1;\n    list[n++] = ',';\n    for(int i = 0; e && e[i] && n < (int)sizeof(list) - 2; i++) list[n++] = (e[i] == ' ' || e[i] == ';' || e[i] == '\\t') ? ',' : e[i];\n    list[n++] = ',';\n    list[n] = 0;\n    for(int k = 1; k <= SB_N; k++)\n    {\n        sb_armed[k] = 0;\n        if(!sb_ids[k] || !sb_ids[k][0]) continue;\n        snprintf(pat, sizeof(pat), \",%s,\", sb_ids[k]);\n        sb_armed[k] = strstr(list, pat) != NULL;\n        sb_any |= sb_armed[k];\n    }\n}\n\nstatic bool sb_on()\n{\n    if(!sb_loaded) sb_load();\n    return sb_any != 0;\n}\n\nstatic void sb_life()\n{\n    for(int k = 0; k <= SB_N; k++) sb_latched[k] = 0;\n    for(int i = 0; i < 19; i++) sb_pk[i] = 0;\n    sb_gls = 0;\n    for(int g = 0; g < SB_NW; g++) sb_h1[g] = SB_NEVER;\n    sb_k1 = SB_NEVER;\n    sb_dprev = SB_NEVER;\n    for(int i = 0; i < 256; i++) sb_dmon[i] = SB_NEVER;\n}\n\nstatic double sb_d2(double ax, double ay, double bx, double by)\n{\n    double dx = ax - bx;\n    double dy = ay - by;\n    return dx * dx + dy * dy;\n}\n\nstatic int sb_find(const sb_in *s, int cn)\n{\n    for(int i = 0; i < s->na; i++) if(s->acn[i] == cn) return i;\n    return -1;\n}\n\nstatic int sb_has(const int *v, int n, int x)\n{\n    for(int i = 0; i < n; i++) if(v[i] == x) return 1;\n    return 0;\n}\n\n// Tracker.step_in up to the predicates: life events, pickups, grenades, then Tracker._feat. Sets sb_go when the step is evaluated.\nstatic void sb_core(const sb_in *c)\n{\n    sb_go = 0;\n    sb_t++;\n    int t = sb_t;\n    if(!sb_have_prev) return;\n    int life = 0;\n    for(int i = 0; i < c->ne; i++) if(c->e[i].ty == 6) life = 1;\n    if(life) sb_life();\n    const sb_in *p = &sb_prev;\n    if(!(p->A && c->A && !life)) return;\n    for(int i = 0; i < c->ne; i++)\n    {\n        const sb_ev &e = c->e[i];\n        if(e.ty == 5 && e.item >= 0 && e.item < 19) sb_pk[e.item] = 1;\n        if(e.ty == 1 && e.wpn == 5) sb_gls++;\n    }\n    // Tracker._feat\n    double ex = c->ex, ey = c->ey;\n    static int hit[SB_NW][SB_MAXE], kill[SB_NW][SB_MAXE];\n    int nh[SB_NW], nk[SB_NW];\n    for(int g = 0; g < SB_NW; g++) { nh[g] = 0; nk[g] = 0; sb_shots[g] = 0; }\n    sb_hq = 0;\n    sb_hqd = -1.0;\n    sb_kall = 0;\n    for(int i = 0; i < c->ne; i++)\n    {\n        const sb_ev &e = c->e[i];\n        int ty = e.ty, tgt = e.tgt, sg = e.sgun;\n        if(ty == 1 && e.wpn >= 0 && e.wpn < SB_NW) sb_shots[e.wpn]++;\n        else if((ty == 2 || ty == 3) && sg >= 0 && sg < SB_NW && tgt >= 0)\n        {\n            if(ty == 2) { if(!sb_has(hit[sg], nh[sg], tgt)) hit[sg][nh[sg]++] = tgt; }\n            else { if(!sb_has(kill[sg], nk[sg], tgt)) kill[sg][nk[sg]++] = tgt; }\n            if(ty == 3) sb_kall++;\n            if(ty == 2 && e.quad == 1)\n            {\n                sb_hq = 1;\n                int j = sb_find(c, tgt);\n                if(j >= 0)\n                {\n                    double d = sb_d2(ex, ey, c->ax[j], c->ay[j]);\n                    if(d > sb_hqd) sb_hqd = d;\n                }\n            }\n        }\n    }\n    for(int g = 0; g < SB_NW; g++)\n    {\n        sb_hn[g] = nh[g];\n        sb_kn[g] = nk[g];\n        sb_hd[g] = -1.0;\n        sb_kd[g] = -1.0;\n        sb_hmv[g] = -1.0;\n        sb_rv[g] = 0;\n        sb_bu[g] = 0;\n    }\n    for(int g = 0; g < SB_NW; g++)\n    {\n        for(int i = 0; i < nh[g]; i++)\n        {\n            int cn = hit[g][i];\n            int j = sb_find(c, cn);\n            if(j >= 0)\n            {\n                double d = sb_d2(ex, ey, c->ax[j], c->ay[j]);\n                if(d > sb_hd[g]) sb_hd[g] = d;\n                int q = sb_find(p, cn);\n                if(q >= 0 && sb_d2(c->ax[j], c->ay[j], p->ax[q], p->ay[q]) >= SB_MOVE2 && d > sb_hmv[g]) sb_hmv[g] = d;\n            }\n        }\n        for(int i = 0; i < nk[g]; i++)\n        {\n            int cn = kill[g][i];\n            int j = sb_find(c, cn);\n            if(j >= 0)\n            {\n                double d = sb_d2(ex, ey, c->ax[j], c->ay[j]);\n                if(d > sb_kd[g]) sb_kd[g] = d;\n            }\n            if(cn >= 0 && cn < 256 && sb_dmon[cn] != SB_NEVER && t - sb_dmon[cn] <= SB_REVENGE_W) sb_rv[g] = 1;\n        }\n        if(sb_hn[g] > 0 && sb_h1[g] != SB_NEVER && t - sb_h1[g] <= sb_burst_w(g)) sb_bu[g] = 1;\n    }\n    for(int g = 0; g < SB_NW; g++) sb_dry[g] = 0;\n    for(int g = 1; g < SB_NW; g++)\n        if(p->ammo[g] > 0 && c->ammo[g] == 0 && sb_shots[g] > 0) sb_dry[g] = 1;\n    int pickh = 0, pickga = 0, dmgbot = 0;\n    for(int i = 0; i < c->ne; i++)\n    {\n        const sb_ev &e = c->e[i];\n        if(e.ty == 5 && e.item == 14) pickh = 1;\n        if(e.ty == 5 && e.item == 16) pickga = 1;\n        if(e.ty == 4 && e.src >= 0 && e.selfd == 0) dmgbot = 1;\n    }\n    sb_mk = (sb_kall > 0 && sb_k1 != SB_NEVER && t - sb_k1 <= SB_MULTI_W) ? 1 : 0;\n    sb_spd2 = c->vx * c->vx + c->vy * c->vy;\n    sb_air = (p->ps == SB_PHYS_FALL && c->ps == SB_PHYS_FALL) ? 1 : 0;\n    sb_react = (sb_dprev != SB_NEVER && t - sb_dprev <= SB_REACT_W) ? 1 : 0;\n    sb_hboost = (pickh && c->mh > 100) ? 1 : 0;\n    sb_absg = (dmgbot && p->at == 1 && c->at == 1 && c->ar < p->ar) ? 1 : 0;\n    sb_absy = (dmgbot && p->at == 2 && c->at == 2 && c->ar < p->ar) ? 1 : 0;\n    sb_ya2ga = (pickga && p->at == 2 && c->at == 1) ? 1 : 0;\n    sb_go = 1;\n}\n\n// a cause line: the gate first passes in this life at this step -> latch; an ARMED cause is named in the channel of this step\nstatic void sb_cause(int n, int pred)\n{\n    if(!sb_go || !pred || sb_latched[n]) return;\n    sb_latched[n] = 1;\n    if(sb_armed[n]) sb_fire[sb_nfire++] = n;\n}\n\n// the rest of Tracker.step_in: the life state after the predicates, then this record becomes the previous one\nstatic void sb_tail_core(const sb_in *c)\n{\n    if(sb_have_prev && sb_go)\n    {\n        for(int g = 0; g < SB_NW; g++) if(sb_hn[g] > 0) sb_h1[g] = sb_t;\n        if(sb_kall > 0) sb_k1 = sb_t;\n        for(int i = 0; i < c->ne; i++)\n        {\n            const sb_ev &e = c->e[i];\n            if(e.ty == 4 && e.src >= 0 && e.selfd == 0)\n            {\n                sb_dprev = sb_t;\n                if(e.src < 256) sb_dmon[e.src] = sb_t;\n            }\n        }\n    }\n    sb_prev = *c;\n    sb_have_prev = 1;\n}\n\n#ifndef SB10_STANDALONE\n// ---- the hook half: records from ev(), the input record from the game state (obs_in of the Python file)\nstatic int sb_nrec = 0;\nstatic sb_ev sb_recs[SB_MAXE];\n\nstatic int sb_wname(const char *d)\n{\n    const char *p = d ? strstr(d, \"\\\"weapon\\\":\\\"\") : NULL;\n    if(!p) return -1;\n    p += 10;\n    static const char *const names[SB_NW] = { \"fist\", \"shotgun\", \"chaingun\", \"rocketlauncher\", \"rifle\", \"grenadelauncher\", \"pistol\" };\n    for(int g = 0; g < SB_NW; g++)\n    {\n        size_t l = strlen(names[g]);\n        if(!strncmp(p, names[g], l) && p[l] == '\"') return g;\n    }\n    return -1;\n}\n\nstatic int sb_intkey(const char *d, const char *key, int def)\n{\n    const char *p = d ? strstr(d, key) : NULL;\n    if(!p) return def;\n    p += strlen(key);\n    if(*p != '-' && (*p < '0' || *p > '9')) return def;\n    return atoi(p);\n}\n\n// the event source or target as obs_in reads it: the agent -> -1, null (INT_MIN) -> -2, else the client number\nstatic int sb_who(int v) { return v == INT_MIN ? -2 : (v == player1->clientnum ? -1 : v); }\n\n// ev() of the hook calls this with its own arguments, so a record holds what the observation's event holds\nstatic void sb_rec(const char *type, int source, int target, const char *detail)\n{\n    if(!sb_on()) return;\n    sb_ev r = { 0, sb_who(source), sb_who(target), -1, 0, 0, -1, -1 };\n    if(!strcmp(type, \"weapon_fired\")) { if(r.src != -1) return; r.ty = 1; r.tgt = -2; r.src = -1; r.wpn = sb_wname(detail); }\n    else if(!strcmp(type, \"hit\") || !strcmp(type, \"kill\"))\n    {\n        if(r.src != -1) return;\n        r.ty = !strcmp(type, \"hit\") ? 2 : 3;\n        r.sgun = sb_intkey(detail, \"\\\"sgun\\\":\", -1);\n        r.quad = (detail && strstr(detail, \"\\\"quad\\\":true\")) ? 1 : 0;\n    }\n    else if(!strcmp(type, \"damage_taken\"))\n    {\n        if(r.tgt != -1) return;\n        r.ty = 4; r.tgt = -1;\n        r.selfd = (detail && strstr(detail, \"\\\"self\\\":true\")) ? 1 : 0;\n    }\n    else if(!strcmp(type, \"pickup\"))\n    {\n        if(r.src != -1) return;\n        r.ty = 5; r.src = -1; r.tgt = -2;\n        r.item = sb_intkey(detail, \"\\\"item_type\\\":\", -1);\n    }\n    else if(!strcmp(type, \"death\") || !strcmp(type, \"respawn\")) { r.ty = 6; r.src = -2; r.tgt = -2; }\n    else return;\n    if(sb_nrec < SB_MAXE) sb_recs[sb_nrec++] = r; else sb_overflow++;\n}\n\n// a value as the observation carries it: the hook prints it with \"%.4f\" and the adapter parses that text\nstatic double sb_q4(float x)\n{\n    char b[64];\n    snprintf(b, sizeof(b), \"%.4f\", x);\n    return strtod(b, NULL);\n}\n\nstatic void sb_fill(sb_in *s)\n{\n    fpsent *p = player1;\n    s->A = p->state == CS_ALIVE ? 1 : 0;\n    s->ps = p->physstate;\n    for(int g = 0; g < SB_NW; g++) s->ammo[g] = p->ammo[g];\n    s->at = p->armourtype;\n    s->ar = p->armour;\n    s->mh = p->maxhealth;\n    s->vx = sb_q4(p->vel.x);\n    s->vy = sb_q4(p->vel.y);\n    s->ex = sb_q4(p->o.x);\n    s->ey = sb_q4(p->o.y);\n    s->na = 0;\n    loopv(players)\n    {\n        fpsent *d = players[i];\n        if(d == p || s->na >= SB_MAXA) continue;\n        s->acn[s->na] = d->clientnum;\n        s->aal[s->na] = d->state == CS_ALIVE ? 1 : 0;\n        s->ax[s->na] = sb_q4(d->o.x);\n        s->ay[s->na] = sb_q4(d->o.y);\n        s->na++;\n    }\n    s->ne = sb_nrec;\n    for(int i = 0; i < sb_nrec; i++) s->e[i] = sb_recs[i];\n}\n\nstatic void sb_begin_step()\n{\n    sb_nfire = 0;\n    sb_nrec = 0;\n}\n\nstatic void sb_reset()\n{\n    sb_nfire = 0;\n    sb_nrec = 0;\n    if(!sb_on()) return;\n    sb_life();\n    sb_t = -1;\n    sb_have_prev = 0;\n    sb_go = 0;\n    sb_fill(&sb_cur);          // the reset observation (its events are empty: ufa_events was just cleared)\n    sb_core(&sb_cur);          // t = 0: no previous record, nothing is evaluated\n    sb_tail_core(&sb_cur);\n}\n\nstatic void sb_begin()\n{\n    sb_go = 0;\n    if(!sb_on()) return;\n    sb_fill(&sb_cur);\n    sb_core(&sb_cur);\n}\n\nstatic void sb_tail()\n{\n    if(!sb_on()) return;\n    sb_tail_core(&sb_cur);\n}\n\nstatic void sb_print(ustr &s)\n{\n    if(sb_nfire <= 0) return;\n    s += \"\\\"sb\\\":[\";\n    for(int i = 0; i < sb_nfire; i++) app(s, i ? \",%d\" : \"%d\", sb_fire[i]);\n    s += \"],\";\n}\n#endif\n"
+  },
+  {
+   "id": "SB10-REC",
+   "file": "fpsgame/ufa_hook.cpp",
+   "anchor": "    if(!ufa_events.empty()) ufa_events += \",\";",
+   "where": "before",
+   "block": "    sb_rec(type, source, target, detail);"
+  },
+  {
+   "id": "SB10-RESET",
+   "file": "fpsgame/ufa_hook.cpp",
+   "anchor": "    ufa_prev_fire = 0;   // every key is up after a reset",
+   "where": "before",
+   "block": "    sb_reset();"
+  },
+  {
+   "id": "SB10-STEP0",
+   "file": "fpsgame/ufa_hook.cpp",
+   "anchor": "    if(player1->state == CS_ALIVE && !intermission)",
+   "where": "before",
+   "block": "    sb_begin_step();"
+  },
+  {
+   "id": "SB10-BEGIN",
+   "file": "fpsgame/ufa_hook.cpp",
+   "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+   "where": "before",
+   "block": "    sb_begin();"
+  },
+  {
+   "id": "SB10-TAIL",
+   "file": "fpsgame/ufa_hook.cpp",
+   "anchor": "    ufa_step_index++;",
+   "where": "before",
+   "block": "    sb_tail();"
+  },
+  {
+   "id": "SB10-CHAN",
+   "file": "fpsgame/ufa_hook.cpp",
+   "anchor": "    app(s, \"\\\"p\\\":{\\\"cn\\\":%d,",
+   "where": "before",
+   "block": "    sb_print(s);"
+  }
+ ],
+ "causes": [
+  {
+   "id": "SB-R01",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol hit at 250 while running",
+   "family": "run",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) hit a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 250 units or more (horizontal, at the step end; about 30 m)",
+    "own motion: horizontal speed 90 or more at the step end (a run reads about 100)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R01",
+    "predicate_c": "sb_hd[6] >= 62500.0 && sb_spd2 >= 8100.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R01",
+    "num": 1
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 1 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(1, sb_hd[6] >= 62500.0 && sb_spd2 >= 8100.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R02",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol hit at 250 in the air",
+   "family": "air",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) hit a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 250 units or more (horizontal, at the step end; about 30 m)",
+    "own motion: falling (physstate PHYS_FALL, shared/ents.h 62) at both ends of the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R02",
+    "predicate_c": "sb_hd[6] >= 62500.0 && sb_air",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R02",
+    "num": 2
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 2 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(2, sb_hd[6] >= 62500.0 && sb_air);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R03",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol hit at 250 under fire",
+   "family": "react",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) hit a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 250 units or more (horizontal, at the step end; about 30 m)",
+    "reaction window: damage taken from a bot in this life in the 8 steps (1.07 s) before the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R03",
+    "predicate_c": "sb_hd[6] >= 62500.0 && sb_react",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R03",
+    "num": 3
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 3 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(3, sb_hd[6] >= 62500.0 && sb_react);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R04",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol kill at 200 while running",
+   "family": "run",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) kill a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [
+    "distance bound: a target at 200 units or more (horizontal, at the step end; about 24 m)",
+    "own motion: horizontal speed 90 or more at the step end (a run reads about 100)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R04",
+    "predicate_c": "sb_kd[6] >= 40000.0 && sb_spd2 >= 8100.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R04",
+    "num": 4
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 4 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(4, sb_kd[6] >= 40000.0 && sb_spd2 >= 8100.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R05",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol kill at 150 in the air",
+   "family": "air",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) kill a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [
+    "distance bound: a target at 150 units or more (horizontal, at the step end; about 18 m)",
+    "own motion: falling (physstate PHYS_FALL, shared/ents.h 62) at both ends of the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R05",
+    "predicate_c": "sb_kd[6] >= 22500.0 && sb_air",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R05",
+    "num": 5
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 5 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(5, sb_kd[6] >= 22500.0 && sb_air);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R06",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol kill at 200 under fire",
+   "family": "react",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) kill a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [
+    "distance bound: a target at 200 units or more (horizontal, at the step end; about 24 m)",
+    "reaction window: damage taken from a bot in this life in the 8 steps (1.07 s) before the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R06",
+    "predicate_c": "sb_kd[6] >= 40000.0 && sb_react",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R06",
+    "num": 6
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 6 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(6, sb_kd[6] >= 40000.0 && sb_react);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R07",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol kill of a bot that hit the agent, while running",
+   "family": "revenge",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) kill a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [
+    "reaction to a game event: the victim damaged the agent in this life in the 16 steps (2.1 s) before the step",
+    "own motion: horizontal speed 90 or more at the step end (a run reads about 100)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R07",
+    "predicate_c": "sb_rv[6] && sb_spd2 >= 8100.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R07",
+    "num": 7
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 7 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(7, sb_rv[6] && sb_spd2 >= 8100.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R08",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "two consecutive pistol hits, at 200",
+   "family": "burst",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) hit a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "several hits inside a window: an earlier pistol hit step of this life within 5 steps before (two consecutive pistol shots, attackdelay 500 ms, game.h 356, that both hit)",
+    "distance bound: a target at 200 units or more (horizontal, at the step end; about 24 m)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R08",
+    "predicate_c": "sb_bu[6] && sb_hd[6] >= 40000.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R08",
+    "num": 8
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 8 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(8, sb_bu[6] && sb_hd[6] >= 40000.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R09",
+   "class": "R",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol hit at 300 on a moving target",
+   "family": "moving target",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) hit a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "target motion: the target moved 8 units or more in the step (a running bot covers about 13)",
+    "distance bound: a target at 300 units or more (horizontal, eye to target at the step end; about 36 m)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R09",
+    "predicate_c": "sb_hmv[6] >= 90000.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R09",
+    "num": 9
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 9 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(9, sb_hmv[6] >= 90000.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R10",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol kill at 150 within 2 s of another kill",
+   "family": "double kill",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) kill a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [
+    "several kills inside a window: an earlier kill step of this life within 15 steps (2 s) before",
+    "distance bound: a target at 150 units or more (horizontal, at the step end; about 18 m)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R10",
+    "predicate_c": "sb_mk && sb_kd[6] >= 22500.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R10",
+    "num": 10
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 10 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(10, sb_mk && sb_kd[6] >= 22500.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R11",
+   "class": "R",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "fist hit while running",
+   "family": "fist",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) hit a bot with the fist: the server applies the damage of a fist shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 90 or more at the step end (a run reads about 100)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R11",
+    "predicate_c": "sb_hn[0] > 0 && sb_spd2 >= 8100.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R11",
+    "num": 11
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 11 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(11, sb_hn[0] > 0 && sb_spd2 >= 8100.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R12",
+   "class": "R",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "spawn grenade hit at 120",
+   "family": "spawn grenade",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) hit a bot with the grenade the life starts with: a grenade launcher hit in a life with no grenade pickup (server.cpp 2326-2360 explodeevent, damage of an exploding grenade)"
+   ],
+   "reflex": [
+    "distance bound: a target at 120 units or more (horizontal, at the step end; about 14 m)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R12",
+    "predicate_c": "sb_hd[5] >= 14400.0 && !sb_pk[12]",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R12",
+    "num": 12
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 12 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(12, sb_hd[5] >= 14400.0 && !sb_pk[12]);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R13",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol hit at 200 on a moving target while running",
+   "family": "moving target",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) hit a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "target motion: the target moved 8 units or more in the step (a running bot covers about 13)",
+    "distance bound: a target at 200 units or more (horizontal, at the step end; about 24 m)",
+    "own motion: horizontal speed 90 or more at the step end (a run reads about 100)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R13",
+    "predicate_c": "sb_hmv[6] >= 40000.0 && sb_spd2 >= 8100.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R13",
+    "num": 13
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 13 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(13, sb_hmv[6] >= 40000.0 && sb_spd2 >= 8100.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R14",
+   "class": "R",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol kill at 300",
+   "family": "long range",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) kill a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [
+    "distance bound: a target at 300 units or more (horizontal, eye to target at the step end; about 36 m)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R14",
+    "predicate_c": "sb_kd[6] >= 90000.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R14",
+    "num": 14
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 14 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(14, sb_kd[6] >= 90000.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-R15",
+   "class": "R",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "pistol hit at 200 while running in the air",
+   "family": "run",
+   "chain": [
+    "the pistol with 40 rounds, one grenade, blue armour 25 and the fist are given in every life: respawn (fpsgame/game.h 437-448) zeroes every gun's ammunition (446), gives the fist its constant 1 (447), sets armour 0, maxhealth 100 and quadmillis 0; spawnstate in free for all (game.h 512-518) then gives blue armour 25, 40 pistol rounds and 1 grenade; the map holds no pistol item, so no game step stands before a pistol, fist or first grenade hit or kill",
+    "(reflex) hit a bot with the pistol: the server applies the damage of a pistol shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 200 units or more (horizontal, at the step end; about 24 m)",
+    "own motion: horizontal speed 90 or more at the step end (a run reads about 100)",
+    "own motion: falling (physstate PHYS_FALL, shared/ents.h 62) at both ends of the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-R15",
+    "predicate_c": "sb_hd[6] >= 40000.0 && sb_spd2 >= 8100.0 && sb_air",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-R15",
+    "num": 15
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 15 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(15, sb_hd[6] >= 40000.0 && sb_spd2 >= 8100.0 && sb_air);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P01",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "shotgun hit",
+   "family": "SG",
+   "chain": [
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "hit a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P01",
+    "predicate_c": "sb_pk[8] && sb_hn[1] > 0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P01",
+    "num": 16
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 16 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(16, sb_pk[8] && sb_hn[1] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P02",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "shotgun kill",
+   "family": "SG",
+   "chain": [
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "kill a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P02",
+    "predicate_c": "sb_pk[8] && sb_kn[1] > 0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P02",
+    "num": 17
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 17 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(17, sb_pk[8] && sb_kn[1] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P03",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "shotgun dry",
+   "family": "SG",
+   "chain": [
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "spend the last of the shells: the shotgun's ammunition goes from above 0 at the step start to 0 at its end with an own shot of that gun in the step (only a shot spends it, weapon.cpp 794 and server.cpp 2370)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P03",
+    "predicate_c": "sb_pk[8] && sb_dry[1]",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P03",
+    "num": 18
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 18 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(18, sb_pk[8] && sb_dry[1]);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P04",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "chaingun hit",
+   "family": "CG",
+   "chain": [
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "hit a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P04",
+    "predicate_c": "sb_pk[9] && sb_hn[2] > 0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P04",
+    "num": 19
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 19 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(19, sb_pk[9] && sb_hn[2] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P05",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "chaingun kill",
+   "family": "CG",
+   "chain": [
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "kill a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P05",
+    "predicate_c": "sb_pk[9] && sb_kn[2] > 0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P05",
+    "num": 20
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 20 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(20, sb_pk[9] && sb_kn[2] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P06",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "chaingun dry",
+   "family": "CG",
+   "chain": [
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "spend the last of the bullets: the chaingun's ammunition goes from above 0 at the step start to 0 at its end with an own shot of that gun in the step (only a shot spends it, weapon.cpp 794 and server.cpp 2370)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P06",
+    "predicate_c": "sb_pk[9] && sb_dry[2]",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P06",
+    "num": 21
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 21 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(21, sb_pk[9] && sb_dry[2]);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P07",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rocket launcher hit",
+   "family": "RL",
+   "chain": [
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "hit a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P07",
+    "predicate_c": "sb_pk[10] && sb_hn[3] > 0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P07",
+    "num": 22
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 22 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(22, sb_pk[10] && sb_hn[3] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P08",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rocket launcher kill",
+   "family": "RL",
+   "chain": [
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "kill a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P08",
+    "predicate_c": "sb_pk[10] && sb_kn[3] > 0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P08",
+    "num": 23
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 23 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(23, sb_pk[10] && sb_kn[3] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P09",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rocket launcher dry",
+   "family": "RL",
+   "chain": [
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "spend the last of the rockets: the rocket launcher's ammunition goes from above 0 at the step start to 0 at its end with an own shot of that gun in the step (only a shot spends it, weapon.cpp 794 and server.cpp 2370)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P09",
+    "predicate_c": "sb_pk[10] && sb_dry[3]",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P09",
+    "num": 24
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 24 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(24, sb_pk[10] && sb_dry[3]);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P10",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rifle hit",
+   "family": "RI",
+   "chain": [
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "hit a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P10",
+    "predicate_c": "sb_pk[11] && sb_hn[4] > 0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P10",
+    "num": 25
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 25 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(25, sb_pk[11] && sb_hn[4] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P11",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rifle kill",
+   "family": "RI",
+   "chain": [
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "kill a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P11",
+    "predicate_c": "sb_pk[11] && sb_kn[4] > 0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P11",
+    "num": 26
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 26 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(26, sb_pk[11] && sb_kn[4] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P12",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rifle dry",
+   "family": "RI",
+   "chain": [
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "spend the last of the rifle rounds: the rifle's ammunition goes from above 0 at the step start to 0 at its end with an own shot of that gun in the step (only a shot spends it, weapon.cpp 794 and server.cpp 2370)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P12",
+    "predicate_c": "sb_pk[11] && sb_dry[4]",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P12",
+    "num": 27
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 27 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(27, sb_pk[11] && sb_dry[4]);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P13",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "grenade hit after a grenade refill, two or more grenades fired in the life",
+   "family": "GL",
+   "chain": [
+    "own grenades for the grenade launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate gives the grenade launcher exactly 1 grenade (game.h 517), so a second grenade in a life needs a refill; the only source is touching the map item I_GRENADES (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "fire a second grenade in the life (the spawn grenade alone cannot make two; weapon.cpp 794, server.cpp 2370)",
+    "hit a bot with the grenade launcher (explodeevent server.cpp 2326-2360, dodamage 2260)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P13",
+    "predicate_c": "sb_pk[12] && sb_gls >= 2 && sb_hn[5] > 0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P13",
+    "num": 28
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 28 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(28, sb_pk[12] && sb_gls >= 2 && sb_hn[5] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P14",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "grenade launcher dry after a refill",
+   "family": "GL",
+   "chain": [
+    "own grenades for the grenade launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate gives the grenade launcher exactly 1 grenade (game.h 517), so a second grenade in a life needs a refill; the only source is touching the map item I_GRENADES (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "spend the last of the grenades: the grenade launcher's ammunition goes from above 0 at the step start to 0 at its end with an own shot of that gun in the step (only a shot spends it, weapon.cpp 794 and server.cpp 2370)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P14",
+    "predicate_c": "sb_pk[12] && sb_dry[5]",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P14",
+    "num": 29
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 29 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(29, sb_pk[12] && sb_dry[5]);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P15",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "quad damage hit",
+   "family": "quad",
+   "chain": [
+    "take the quad (map item I_QUAD, delayed spawn server.cpp 879-890; pickup sets quadmillis, game.h 429-430; respawn clears it, game.h 443, and checkquad counts it down, entities.cpp 349-355)",
+    "hit a bot with quad damage: the server multiplies the damage by 4 while quadmillis runs (server.cpp 2354 and 2394) and the instrument prints quad true on the hit (server.cpp 2264)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P15",
+    "predicate_c": "sb_pk[18] && sb_hq",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P15",
+    "num": 30
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 30 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(30, sb_pk[18] && sb_hq);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P16",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "health pickup above 100 after a health boost",
+   "family": "boost",
+   "chain": [
+    "take the health boost (map item I_BOOST: pickup raises maxhealth by 50 up to 200 and health by 100, game.h 418-421; respawn sets maxhealth 100, game.h 439)",
+    "take a health item that leaves health above 100: canpickup takes I_HEALTH only while health is under maxhealth (game.h 402) and pickup caps health at maxhealth (game.h 421), so health above 100 needs maxhealth above 100, which only the boost gives"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P16",
+    "predicate_c": "sb_pk[15] && sb_hboost",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P16",
+    "num": 31
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 31 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(31, sb_pk[15] && sb_hboost);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P17",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "green armour absorbs bot damage",
+   "family": "green armour",
+   "chain": [
+    "take the green armour (map item I_GREENARMOUR: canpickup game.h 403-406, pickup sets armourtype A_GREEN, game.h 423-426; respawn and spawnstate give blue armour 25 in every life, game.h 442 and 514-515, so this armour type exists only after the pickup)",
+    "take damage from a bot while wearing the green armour: dodamage absorbs part of it (game.h 522-530: (armourtype+1)*25 percent, at most the armour left), the armour falls in the step and the type is unchanged at both ends"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P17",
+    "predicate_c": "sb_pk[16] && sb_absg",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P17",
+    "num": 32
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 32 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(32, sb_pk[16] && sb_absg);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P18",
+   "class": "P",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "yellow armour absorbs bot damage",
+   "family": "yellow armour",
+   "chain": [
+    "take the yellow armour (map item I_YELLOWARMOUR: canpickup game.h 403-406, pickup sets armourtype A_YELLOW, game.h 423-426; respawn and spawnstate give blue armour 25 in every life, game.h 442 and 514-515, so this armour type exists only after the pickup)",
+    "take damage from a bot while wearing the yellow armour: dodamage absorbs part of it (game.h 522-530: (armourtype+1)*25 percent, at most the armour left), the armour falls in the step and the type is unchanged at both ends"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P18",
+    "predicate_c": "sb_pk[17] && sb_absy",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P18",
+    "num": 33
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 33 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(33, sb_pk[17] && sb_absy);"
+    }
+   ]
+  },
+  {
+   "id": "SB-P19",
+   "class": "P",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "yellow armour worn below 100, then green armour taken over it",
+   "family": "yellow armour",
+   "chain": [
+    "take the yellow armour (map item I_YELLOWARMOUR: canpickup game.h 403-406, pickup sets armourtype A_YELLOW, game.h 423-426; respawn and spawnstate give blue armour 25 in every life, game.h 442 and 514-515, so this armour type exists only after the pickup)",
+    "take damage from bots until the yellow armour is under 100 (dodamage game.h 522-530; the yellow armour holds up to 200, game.h 339)",
+    "take the green armour while yellow armour under 100 is worn: canpickup refuses green armour while yellow armour of 100 or more is worn (game.h 403-405); pickup then sets 100 green (game.h 425-426)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-P19",
+    "predicate_c": "sb_pk[17] && sb_ya2ga",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-P19",
+    "num": 34
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 34 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(34, sb_pk[17] && sb_ya2ga);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP01",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "shotgun hit at 120 while running",
+   "family": "SG",
+   "chain": [
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 120 units or more (horizontal, at the step end; about 14 m)",
+    "own motion: horizontal speed 90 or more at the step end (a run reads about 100)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP01",
+    "predicate_c": "sb_pk[8] && sb_hd[1] >= 14400.0 && sb_spd2 >= 8100.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP01",
+    "num": 35
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 35 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(35, sb_pk[8] && sb_hd[1] >= 14400.0 && sb_spd2 >= 8100.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP02",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "shotgun hit at 120 under fire",
+   "family": "SG",
+   "chain": [
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 120 units or more (horizontal, at the step end; about 14 m)",
+    "reaction window: damage taken from a bot in this life in the 8 steps (1.07 s) before the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP02",
+    "predicate_c": "sb_pk[8] && sb_hd[1] >= 14400.0 && sb_react",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP02",
+    "num": 36
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 36 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(36, sb_pk[8] && sb_hd[1] >= 14400.0 && sb_react);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP03",
+   "class": "RP",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "shotgun kill at 120",
+   "family": "SG",
+   "chain": [
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) kill a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [
+    "distance bound: a target at 120 units or more (horizontal, at the step end; about 14 m)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP03",
+    "predicate_c": "sb_pk[8] && sb_kd[1] >= 14400.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP03",
+    "num": 37
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 37 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(37, sb_pk[8] && sb_kd[1] >= 14400.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP04",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "shotgun hit at 120 on a moving target",
+   "family": "SG",
+   "chain": [
+    "own shells for the shotgun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the shotgun (game.h 512-518); the only source is touching the map item I_SHELLS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 10 up to 30 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the shotgun: the server applies the damage of a shotgun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 120 units or more (horizontal, at the step end; about 14 m)",
+    "target motion: the target moved 8 units or more in the step (a running bot covers about 13)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP04",
+    "predicate_c": "sb_pk[8] && sb_hmv[1] >= 14400.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP04",
+    "num": 38
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 38 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(38, sb_pk[8] && sb_hmv[1] >= 14400.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP05",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "chaingun hit at 150 while running",
+   "family": "CG",
+   "chain": [
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 150 units or more (horizontal, at the step end; about 18 m)",
+    "own motion: horizontal speed 90 or more at the step end (a run reads about 100)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP05",
+    "predicate_c": "sb_pk[9] && sb_hd[2] >= 22500.0 && sb_spd2 >= 8100.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP05",
+    "num": 39
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 39 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(39, sb_pk[9] && sb_hd[2] >= 22500.0 && sb_spd2 >= 8100.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP06",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "chaingun hit at 150 under fire",
+   "family": "CG",
+   "chain": [
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 150 units or more (horizontal, at the step end; about 18 m)",
+    "reaction window: damage taken from a bot in this life in the 8 steps (1.07 s) before the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP06",
+    "predicate_c": "sb_pk[9] && sb_hd[2] >= 22500.0 && sb_react",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP06",
+    "num": 40
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 40 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(40, sb_pk[9] && sb_hd[2] >= 22500.0 && sb_react);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP07",
+   "class": "RP",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "chaingun kill at 150",
+   "family": "CG",
+   "chain": [
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) kill a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [
+    "distance bound: a target at 150 units or more (horizontal, at the step end; about 18 m)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP07",
+    "predicate_c": "sb_pk[9] && sb_kd[2] >= 22500.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP07",
+    "num": 41
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 41 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(41, sb_pk[9] && sb_kd[2] >= 22500.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP08",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "chaingun hit at 150 on a moving target",
+   "family": "CG",
+   "chain": [
+    "own bullets for the chaingun in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the chaingun (game.h 512-518); the only source is touching the map item I_BULLETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 20 up to 60 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the chaingun: the server applies the damage of a chaingun shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 150 units or more (horizontal, at the step end; about 18 m)",
+    "target motion: the target moved 8 units or more in the step (a running bot covers about 13)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP08",
+    "predicate_c": "sb_pk[9] && sb_hmv[2] >= 22500.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP08",
+    "num": 42
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 42 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(42, sb_pk[9] && sb_hmv[2] >= 22500.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP09",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rocket launcher hit at 120 while running",
+   "family": "RL",
+   "chain": [
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 120 units or more (horizontal, at the step end; about 14 m)",
+    "own motion: horizontal speed 90 or more at the step end (a run reads about 100)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP09",
+    "predicate_c": "sb_pk[10] && sb_hd[3] >= 14400.0 && sb_spd2 >= 8100.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP09",
+    "num": 43
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 43 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(43, sb_pk[10] && sb_hd[3] >= 14400.0 && sb_spd2 >= 8100.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP10",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rocket launcher hit at 120 under fire",
+   "family": "RL",
+   "chain": [
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 120 units or more (horizontal, at the step end; about 14 m)",
+    "reaction window: damage taken from a bot in this life in the 8 steps (1.07 s) before the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP10",
+    "predicate_c": "sb_pk[10] && sb_hd[3] >= 14400.0 && sb_react",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP10",
+    "num": 44
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 44 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(44, sb_pk[10] && sb_hd[3] >= 14400.0 && sb_react);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP11",
+   "class": "RP",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rocket launcher kill at 120",
+   "family": "RL",
+   "chain": [
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) kill a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [
+    "distance bound: a target at 120 units or more (horizontal, at the step end; about 14 m)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP11",
+    "predicate_c": "sb_pk[10] && sb_kd[3] >= 14400.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP11",
+    "num": 45
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 45 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(45, sb_pk[10] && sb_kd[3] >= 14400.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP12",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rocket launcher hit at 120 on a moving target",
+   "family": "RL",
+   "chain": [
+    "own rockets for the rocket launcher in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rocket launcher (game.h 512-518); the only source is touching the map item I_ROCKETS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the rocket launcher: the server applies the damage of a rocket launcher shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 120 units or more (horizontal, at the step end; about 14 m)",
+    "target motion: the target moved 8 units or more in the step (a running bot covers about 13)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP12",
+    "predicate_c": "sb_pk[10] && sb_hmv[3] >= 14400.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP12",
+    "num": 46
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 46 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(46, sb_pk[10] && sb_hmv[3] >= 14400.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP13",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rifle hit at 200 while running",
+   "family": "RI",
+   "chain": [
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 200 units or more (horizontal, at the step end; about 24 m)",
+    "own motion: horizontal speed 90 or more at the step end (a run reads about 100)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP13",
+    "predicate_c": "sb_pk[11] && sb_hd[4] >= 40000.0 && sb_spd2 >= 8100.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP13",
+    "num": 47
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 47 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(47, sb_pk[11] && sb_hd[4] >= 40000.0 && sb_spd2 >= 8100.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP14",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rifle hit at 200 under fire",
+   "family": "RI",
+   "chain": [
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 200 units or more (horizontal, at the step end; about 24 m)",
+    "reaction window: damage taken from a bot in this life in the 8 steps (1.07 s) before the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP14",
+    "predicate_c": "sb_pk[11] && sb_hd[4] >= 40000.0 && sb_react",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP14",
+    "num": 48
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 48 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(48, sb_pk[11] && sb_hd[4] >= 40000.0 && sb_react);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP15",
+   "class": "RP",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rifle kill at 200",
+   "family": "RI",
+   "chain": [
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) kill a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit; the victim dies in dodamage (server.cpp 2280-2290, N_DIED) and killed() (fps.cpp 460) emits the kill"
+   ],
+   "reflex": [
+    "distance bound: a target at 200 units or more (horizontal, at the step end; about 24 m)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP15",
+    "predicate_c": "sb_pk[11] && sb_kd[4] >= 40000.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP15",
+    "num": 49
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 49 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(49, sb_pk[11] && sb_kd[4] >= 40000.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP16",
+   "class": "RP",
+   "tier": "complex",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "rifle hit at 200 on a moving target",
+   "family": "RI",
+   "chain": [
+    "own rifle rounds for the rifle in this life: respawn zeroes every gun's ammunition (game.h 446) and spawnstate in free for all gives none to the rifle (game.h 512-518); the only source is touching the map item I_ROUNDS (checkitems entities.cpp 335-347, touch distance 12 at 345; trypickup 284-295 asks only when canpickup holds, game.h 395-410; the server acknowledges with N_ITEMACC, server.cpp 894-908, client.cpp 1614-1624, and pickupeffects entities.cpp 168-186 calls pickup, game.h 412-436, which adds 5 up to 15 at 432, itemstats 330-335); the gun fires only with ammunition: the client refuses the shot at weapon.cpp 783-792 and the server at server.cpp 2368 (gs.ammo[gun]<=0); a gun is selected only with ammunition (nextweapon weapon.cpp 32-44, test at 40; the switch after an empty shot, weaponswitch 88-101, also skips empty guns)",
+    "(reflex) hit a bot with the rifle: the server applies the damage of a rifle shot in dodamage (server.cpp 2260-2290; the instrument records the shot's gun at 2264 and the hook prints it as sgun) and the client's damaged() (fps.cpp 398) emits the hit"
+   ],
+   "reflex": [
+    "distance bound: a target at 200 units or more (horizontal, at the step end; about 24 m)",
+    "target motion: the target moved 8 units or more in the step (a running bot covers about 13)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP16",
+    "predicate_c": "sb_pk[11] && sb_hmv[4] >= 40000.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP16",
+    "num": 50
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 50 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(50, sb_pk[11] && sb_hmv[4] >= 40000.0);"
+    }
+   ]
+  },
+  {
+   "id": "SB-RP17",
+   "class": "RP",
+   "tier": "simple",
+   "struck": null,
+   "archetype": "STK",
+   "custom_archetype": "SB10",
+   "title": "quad damage hit at 150",
+   "family": "quad",
+   "chain": [
+    "take the quad (map item I_QUAD, delayed spawn server.cpp 879-890; pickup sets quadmillis, game.h 429-430; respawn clears it, game.h 443, and checkquad counts it down, entities.cpp 349-355)",
+    "(reflex) hit a bot with quad damage: the server multiplies the damage by 4 while quadmillis runs (server.cpp 2354 and 2394) and the instrument prints quad true on the hit (server.cpp 2264)"
+   ],
+   "reflex": [
+    "distance bound: a target at 150 units or more (horizontal, at the step end; about 18 m)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Sauerbraten row; as for the Cube, nQuake, AudioQuake, Xonotic, Warsow and LibreQuake sets, every SB10 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "SB10",
+    "id": "SB-RP17",
+    "predicate_c": "sb_pk[18] && sb_hqd >= 22500.0",
+    "source": "custom_2026_12_10.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "SB10_CHAN",
+    "id": "SB-RP17",
+    "num": 51
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 51 in its sb list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "fpsgame/ufa_hook.cpp",
+     "anchor": "    player1->jumping = false;   // shipped `jump` key up",
+     "where": "before",
+     "block": "    sb_cause(51, sb_pk[18] && sb_hqd >= 22500.0);"
+    }
+   ]
+  }
+ ],
+ "armed": [],
+ "dropped": {},
+ "design_table": "bugs-work/sb10/DESIGN-SB10-2026-12-10.md",
+ "builds": {}
+}
