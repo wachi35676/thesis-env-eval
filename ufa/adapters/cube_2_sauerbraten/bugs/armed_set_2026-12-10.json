@@ -2,7 +2,7 @@
  "game": "cube_2_sauerbraten",
  "set": "SB10",
  "written": "2026-12-10",
- "status": "design",
+ "status": "frozen",
  "adapter": "ufa/adapters/cube_2_sauerbraten/adapter_c14_r20261124.py",
  "params": "params_2026-11-08.json",
  "plugins": [
@@ -2683,8 +2683,155 @@
    ]
   }
  ],
- "armed": [],
- "dropped": {},
+ "armed": [
+  "SB-R05",
+  "SB-R08",
+  "SB-R10",
+  "SB-R13",
+  "SB-R03",
+  "SB-R07",
+  "SB-R01",
+  "SB-R06",
+  "SB-R04",
+  "SB-R15",
+  "SB-R14",
+  "SB-R09",
+  "SB-P04",
+  "SB-P13",
+  "SB-P10",
+  "SB-P07",
+  "SB-P01",
+  "SB-P05",
+  "SB-P11",
+  "SB-P08",
+  "SB-P02",
+  "SB-P06",
+  "SB-P12",
+  "SB-P03",
+  "SB-RP05",
+  "SB-RP13",
+  "SB-RP10",
+  "SB-RP01",
+  "SB-RP06",
+  "SB-RP14",
+  "SB-RP12",
+  "SB-RP02",
+  "SB-RP08",
+  "SB-RP16",
+  "SB-RP04",
+  "SB-RP07"
+ ],
+ "dropped": {
+  "SB-R02": "F10 random share 0.556 not under 0.50",
+  "SB-R11": "not reached by normal play on C0, D10 or F10",
+  "SB-P09": "F10 random share 0.778 not under 0.50",
+  "SB-P14": "struck: the spawn grenade (game.h 517) already takes the launcher from 1 to 0 with one shot, so the pickup before the dry event is an order only the predicate checks; no aim (blind audit X36: strike)",
+  "SB-P15": "not reached by normal play on C0, D10 or F10",
+  "SB-P16": "not reached by normal play on C0, D10 or F10",
+  "SB-P17": "struck: the second step is being shot by a bot, no act of the agent; the green armour pickup only changes how damage is absorbed (blind audit X01: relabel A)",
+  "SB-P18": "struck: the second step is being shot by a bot, no act of the agent; the yellow armour pickup only changes how damage is absorbed (blind audit X33: relabel A)",
+  "SB-P19": "not reached by normal play on C0, D10 or F10",
+  "SB-RP09": "not reached by normal play on C0, D10 or F10",
+  "SB-RP17": "not reached by normal play on C0, D10 or F10"
+ },
  "design_table": "bugs-work/sb10/DESIGN-SB10-2026-12-10.md",
- "builds": {}
+ "builds": {
+  "patched": {
+   "sha256": "fdb9737e99408ab6200ee6a36e44ddf47586f2f14cf4c086e5f1dd743eef6605",
+   "file": "/mnt/d/fps-slr/bugs-2026-12/cube_2_sauerbraten/sb10/patched/bin/linux_64_client_ufa",
+   "what": "the SB10 patched Sauerbraten client (hook only source plus the SB10 blocks, bugs-work/sb10/build_sb10.sh from D:/fps-slr/bugs-2026-12/cube_2_sauerbraten/sb10/patched/src); served by the launch config key binary",
+   "measured": [
+    "2026-12-10 03:06 at the first build and 03:13 at the rebuild after the audit (same hash), at every launch (live.json exe_sha256 read from /proc/<pid>/exe)",
+    "after the last run (bugs-work/sb10/hashlog.txt)"
+   ]
+  },
+  "hook_only": {
+   "sha256": "d5427d12a5a5a8c6a9c73d2a6dbf0fa5cb5d77bb802b6ef22ded3b237592900c",
+   "file": "/mnt/d/fps-slr/bugs-2026-12/cube_2_sauerbraten/sb10/hook/bin/linux_64_client_ufa",
+   "what": "the hook only rebuild, byte equal to the CORE clean pin (D29)"
+  },
+  "clean_pin": {
+   "sha256": "d5427d12a5a5a8c6a9c73d2a6dbf0fa5cb5d77bb802b6ef22ded3b237592900c",
+   "file": "/mnt/d/fps-slr/adapters/work/N0306-S/bugs/rollout-2026-11-08/hook/bin/linux_64_client_ufa"
+  }
+ },
+ "armed_by_kind": {
+  "R": [
+   "SB-R05",
+   "SB-R08",
+   "SB-R10",
+   "SB-R13",
+   "SB-R03",
+   "SB-R07",
+   "SB-R01",
+   "SB-R06",
+   "SB-R04",
+   "SB-R15",
+   "SB-R14",
+   "SB-R09"
+  ],
+  "P": [
+   "SB-P04",
+   "SB-P13",
+   "SB-P10",
+   "SB-P07",
+   "SB-P01",
+   "SB-P05",
+   "SB-P11",
+   "SB-P08",
+   "SB-P02",
+   "SB-P06",
+   "SB-P12",
+   "SB-P03"
+  ],
+  "RP": [
+   "SB-RP05",
+   "SB-RP13",
+   "SB-RP10",
+   "SB-RP01",
+   "SB-RP06",
+   "SB-RP14",
+   "SB-RP12",
+   "SB-RP02",
+   "SB-RP08",
+   "SB-RP16",
+   "SB-RP04",
+   "SB-RP07"
+  ]
+ },
+ "spares": [
+  "SB-R12",
+  "SB-RP15",
+  "SB-RP11",
+  "SB-RP03"
+ ],
+ "keep_rule": "bugs-work/sb10/KEEP-RULE-SB10-2026-12-10.md",
+ "keep_result": "bugs-work/sb10/KEEP10.json",
+ "audit": "bugs-work/sb10/LABEL-AUDIT-SB10-2026-12-10.md",
+ "audit_applied": "bugs-work/sb10/AUDIT-APPLIED-SB10-2026-12-10.md",
+ "strict_counts": {
+  "frozen": {
+   "R": 12,
+   "P": 12,
+   "RP": 12
+  },
+  "strict_D36": {
+   "R": 12,
+   "P": 12,
+   "RP": 12,
+   "note": "D36: an ammunition pickup is a strict step (the game refuses to fire the gun without it); the quad, health boost and armour state items are the precedent form (none is counted)"
+  },
+  "strict_without_unbounded_kills": {
+   "R": 12,
+   "P": 8,
+   "RP": 12,
+   "note": "as strict_D36, and the unbounded kills after a pickup SB-P05, SB-P11, SB-P08, SB-P02 read as the D18 precedent form (the Cube CU9 convention)"
+  },
+  "auditor": "LABEL-AUDIT-SB10 strict column: every counted P and RP keeps its label (ammunition pickup chains)"
+ },
+ "complex_counts": {
+  "R": 10,
+  "P": 0,
+  "RP": 11
+ }
 }
