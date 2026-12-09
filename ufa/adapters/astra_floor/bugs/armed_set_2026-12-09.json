@@ -121,7 +121,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R01')) AF9_CAUSES.push(['AF9-R01', 0, function (F) { return af9KillAny(F, function (k) { return k.d2 >= 625.0; }); }]);"
     }
-   ]
+   ],
+   "family": "kill at distance",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R02",
@@ -151,7 +153,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R02')) AF9_CAUSES.push(['AF9-R02', 1, function (F) { return F.v2 >= AF9_V3 && af9KillAny(F, function (k) { return k.d2 >= 400.0; }); }]);"
     }
-   ]
+   ],
+   "family": "own motion",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R03",
@@ -181,7 +185,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R03')) AF9_CAUSES.push(['AF9-R03', 2, function (F) { return af9Recent(F.dmg_steps, F.t, 3) && af9KillAny(F, function (k) { return k.d2 >= 36.0; }); }]);"
     }
-   ]
+   ],
+   "family": "reaction to damage",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R04",
@@ -211,7 +217,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R04')) AF9_CAUSES.push(['AF9-R04', 3, function (F) { return af9Burst(F, 3, 5) && af9HitAny(F, function (h) { return h.d2 >= 400.0; }); }]);"
     }
-   ]
+   ],
+   "family": "hits in a window",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R06",
@@ -241,13 +249,15 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R06')) AF9_CAUSES.push(['AF9-R06', 4, function (F) { return F.kills.length > 0 && af9Recent(F.kill_steps, F.t, 4); }]);"
     }
-   ]
+   ],
+   "family": "kills in a window",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R07",
    "archetype": "KIL",
    "class": "R",
-   "tier": "complex",
+   "tier": "simple",
    "bit": 5,
    "title": "own hits on two different targets within 3 steps (switch): the agent's grenade count reads 2^5 too high for one control step",
    "catalogue": {
@@ -271,7 +281,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R07')) AF9_CAUSES.push(['AF9-R07', 5, function (F) { return af9Switch(F, 2); }]);"
     }
-   ]
+   ],
+   "family": "target switch",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R09",
@@ -301,7 +313,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R09')) AF9_CAUSES.push(['AF9-R09', 6, function (F) { return (F.air || F.pair) && af9KillAny(F, function (k) { return k.d2 >= 225.0; }); }]);"
     }
-   ]
+   ],
+   "family": "own motion",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R11",
@@ -331,7 +345,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R11')) AF9_CAUSES.push(['AF9-R11', 7, function (F) { return af9KillAny(F, function (k) { return k.kind === AF9_CRAWLER && k.d2 >= 225.0; }); }]);"
     }
-   ]
+   ],
+   "family": "kill at distance",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R12",
@@ -361,7 +377,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R12')) AF9_CAUSES.push(['AF9-R12', 8, function (F) { return af9KillAny(F, function (k) { return k.m2 >= AF9_M12 && k.d2 >= 225.0; }); }]);"
     }
-   ]
+   ],
+   "family": "target motion",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R13",
@@ -391,7 +409,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R13')) AF9_CAUSES.push(['AF9-R13', 9, function (F) { return af9Recent(F.dmg_steps, F.t, 4) && af9HitAny(F, function (h) { return h.d2 >= 625.0; }); }]);"
     }
-   ]
+   ],
+   "family": "reaction to damage",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R14",
@@ -421,7 +441,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R14')) AF9_CAUSES.push(['AF9-R14', 10, function (F) { return F.kills.length > 0 && af9KillsIn(F, 10) >= 2; }]);"
     }
-   ]
+   ],
+   "family": "kills in a window",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R17",
@@ -451,7 +473,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R17')) AF9_CAUSES.push(['AF9-R17', 11, function (F) { return af9Recent(F.kill_steps, F.t, 2) && af9HitAny(F, function (h) { return h.d2 >= 400.0; }); }]);"
     }
-   ]
+   ],
+   "family": "reaction to own kill",
+   "strict_class": "R"
   },
   {
    "id": "AF9-R18",
@@ -481,7 +505,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-R18')) AF9_CAUSES.push(['AF9-R18', 12, function (F) { return af9KillAny(F, function (k) { return af9FastKill(k, F, 5); }); }]);"
     }
-   ]
+   ],
+   "family": "tracking window",
+   "strict_class": "R"
   },
   {
    "id": "AF9-P01",
@@ -511,7 +537,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P01')) AF9_CAUSES.push(['AF9-P01', 13, function (F) { return F.empty_done; }]);"
     }
-   ]
+   ],
+   "family": "empty reload",
+   "strict_class": "P"
   },
   {
    "id": "AF9-P02",
@@ -541,7 +569,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P02')) AF9_CAUSES.push(['AF9-P02', 14, function (F) { return F.reserve_out; }]);"
     }
-   ]
+   ],
+   "family": "reserve out",
+   "strict_class": "P"
   },
   {
    "id": "AF9-P03",
@@ -571,12 +601,14 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P03')) AF9_CAUSES.push(['AF9-P03', 15, function (F) { return F.dry; }]);"
     }
-   ]
+   ],
+   "family": "last round",
+   "strict_class": "A"
   },
   {
    "id": "AF9-P04",
    "archetype": "OBJ",
-   "class": "P",
+   "class": "A",
    "tier": "simple",
    "bit": 16,
    "title": "a wave is cleared: the agent's grenade count reads 2^16 too high for one control step",
@@ -601,7 +633,10 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P04')) AF9_CAUSES.push(['AF9-P04', 16, function (F) { return F.rend; }]);"
     }
-   ]
+   ],
+   "family": "wave clear",
+   "strict_class": "A",
+   "struck": "blind audit: one game event behind a kill counter"
   },
   {
    "id": "AF9-P05",
@@ -631,7 +666,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P05')) AF9_CAUSES.push(['AF9-P05', 17, function (F) { return af9W2(F) && F.kills.length > 0; }]);"
     }
-   ]
+   ],
+   "family": "wave 2 hit or kill",
+   "strict_class": "P"
   },
   {
    "id": "AF9-P06",
@@ -661,7 +698,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P06')) AF9_CAUSES.push(['AF9-P06', 18, function (F) { return af9KillAny(F, function (k) { return k.kind === AF9_BLOAT; }); }]);"
     }
-   ]
+   ],
+   "family": "Bloat",
+   "strict_class": "P"
   },
   {
    "id": "AF9-P07",
@@ -691,7 +730,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P07')) AF9_CAUSES.push(['AF9-P07', 19, function (F) { return af9W2(F) && F.empty_done; }]);"
     }
-   ]
+   ],
+   "family": "empty reload",
+   "strict_class": "P"
   },
   {
    "id": "AF9-P08",
@@ -721,12 +762,14 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P08')) AF9_CAUSES.push(['AF9-P08', 20, function (F) { return af9HitAny(F, function (h) { return h.kind === AF9_BLOAT; }); }]);"
     }
-   ]
+   ],
+   "family": "Bloat",
+   "strict_class": "P"
   },
   {
    "id": "AF9-P09",
    "archetype": "OBJ",
-   "class": "P",
+   "class": "A",
    "tier": "simple",
    "bit": 21,
    "title": "a wave is cleared while the agent's health was below 100: the agent's grenade count reads 2^21 too high for one control step",
@@ -751,7 +794,10 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P09')) AF9_CAUSES.push(['AF9-P09', 21, function (F) { return F.rend && F.hp_prev < 100; }]);"
     }
-   ]
+   ],
+   "family": "wave clear",
+   "strict_class": "A",
+   "struck": "blind audit: one game event behind a kill counter"
   },
   {
    "id": "AF9-P10",
@@ -781,7 +827,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P10')) AF9_CAUSES.push(['AF9-P10', 22, function (F) { return af9W2(F) && F.hits.length > 0; }]);"
     }
-   ]
+   ],
+   "family": "wave 2 hit or kill",
+   "strict_class": "P"
   },
   {
    "id": "AF9-P12",
@@ -811,7 +859,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P12')) AF9_CAUSES.push(['AF9-P12', 23, function (F) { return af9W2(F) && F.reserve_out; }]);"
     }
-   ]
+   ],
+   "family": "reserve out",
+   "strict_class": "P"
   },
   {
    "id": "AF9-P14",
@@ -841,13 +891,15 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P14')) AF9_CAUSES.push(['AF9-P14', 24, function (F) { return af9W2(F) && F.dry; }]);"
     }
-   ]
+   ],
+   "family": "last round",
+   "strict_class": "P"
   },
   {
    "id": "AF9-P15",
    "archetype": "AMM",
    "class": "P",
-   "tier": "complex",
+   "tier": "simple",
    "bit": 25,
    "title": "a wave is cleared while a reload is in progress (the clear cancels the reload): the agent's grenade count reads 2^25 too high for one control step",
    "catalogue": {
@@ -871,7 +923,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-P15')) AF9_CAUSES.push(['AF9-P15', 25, function (F) { return F.rend && F.rl_prev; }]);"
     }
-   ]
+   ],
+   "family": "reload cancelled by the clear",
+   "strict_class": "P"
   },
   {
    "id": "AF9-RP01",
@@ -912,7 +966,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP01')) AF9_CAUSES.push(['AF9-RP01', 26, function (F) { return af9W2(F) && af9KillAny(F, function (k) { return k.d2 >= 400.0; }); }]);"
     }
-   ]
+   ],
+   "family": "kill at distance",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP02",
@@ -953,7 +1009,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP02')) AF9_CAUSES.push(['AF9-RP02', 27, function (F) { return af9HitAny(F, function (h) { return h.kind === AF9_BLOAT && h.d2 >= 225.0; }); }]);"
     }
-   ]
+   ],
+   "family": "Bloat at distance",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP03",
@@ -994,7 +1052,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP03')) AF9_CAUSES.push(['AF9-RP03', 28, function (F) { return af9W2(F) && af9Recent(F.dmg_steps, F.t, 4) && F.kills.length > 0; }]);"
     }
-   ]
+   ],
+   "family": "reaction to damage",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP04",
@@ -1035,7 +1095,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP04')) AF9_CAUSES.push(['AF9-RP04', 29, function (F) { return af9W2(F) && af9Burst(F, 3, 5) && af9HitAny(F, function (h) { return h.d2 >= 225.0; }); }]);"
     }
-   ]
+   ],
+   "family": "hits in a window",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP05",
@@ -1076,7 +1138,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP05')) AF9_CAUSES.push(['AF9-RP05', 30, function (F) { return af9W2(F) && (F.air || F.pair) && F.hits.length > 0; }]);"
     }
-   ]
+   ],
+   "family": "own motion",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP06",
@@ -1117,13 +1181,15 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP06')) AF9_CAUSES.push(['AF9-RP06', 31, function (F) { return af9W2(F) && af9HitAny(F, function (h) { return h.m2 >= AF9_M12 && h.d2 >= 225.0; }); }]);"
     }
-   ]
+   ],
+   "family": "target motion",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP07",
    "archetype": "OBJ",
    "class": "RP",
-   "tier": "complex",
+   "tier": "simple",
    "bit": 32,
    "title": "own hits on two different targets within 3 steps in wave 2 or later: the agent's grenade count reads 2^32 too high for one control step",
    "catalogue": {
@@ -1158,7 +1224,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP07')) AF9_CAUSES.push(['AF9-RP07', 32, function (F) { return af9W2(F) && af9Switch(F, 2); }]);"
     }
-   ]
+   ],
+   "family": "target switch",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP08",
@@ -1199,7 +1267,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP08')) AF9_CAUSES.push(['AF9-RP08', 33, function (F) { return af9W2(F) && af9HitAny(F, function (h) { return af9Away(h, F); }); }]);"
     }
-   ]
+   ],
+   "family": "own motion",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP09",
@@ -1240,7 +1310,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP09')) AF9_CAUSES.push(['AF9-RP09', 34, function (F) { return af9W2(F) && F.v2 >= AF9_V3 && af9HitAny(F, function (h) { return h.d2 >= 225.0; }); }]);"
     }
-   ]
+   ],
+   "family": "own motion",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP10",
@@ -1281,7 +1353,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP10')) AF9_CAUSES.push(['AF9-RP10', 35, function (F) { return af9Recent(F.dmg_steps, F.t, 4) && af9HitAny(F, function (h) { return h.kind === AF9_BLOAT; }); }]);"
     }
-   ]
+   ],
+   "family": "reaction to damage",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP11",
@@ -1322,7 +1396,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP11')) AF9_CAUSES.push(['AF9-RP11', 36, function (F) { return af9W2(F) && F.kills.length > 0 && af9Recent(F.kill_steps, F.t, 4); }]);"
     }
-   ]
+   ],
+   "family": "kills in a window",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP12",
@@ -1363,7 +1439,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP12')) AF9_CAUSES.push(['AF9-RP12', 37, function (F) { return af9W2(F) && af9HitAny(F, function (h) { return h.d2 >= 625.0; }); }]);"
     }
-   ]
+   ],
+   "family": "hit at distance",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP13",
@@ -1404,7 +1482,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP13')) AF9_CAUSES.push(['AF9-RP13', 38, function (F) { return af9KillAny(F, function (k) { return k.kind === AF9_BLOAT && k.d2 >= 100.0; }); }]);"
     }
-   ]
+   ],
+   "family": "Bloat at distance",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP14",
@@ -1445,7 +1525,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP14')) AF9_CAUSES.push(['AF9-RP14', 39, function (F) { return F.v2 >= AF9_V3 && af9HitAny(F, function (h) { return h.kind === AF9_BLOAT; }); }]);"
     }
-   ]
+   ],
+   "family": "own motion",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP15",
@@ -1486,7 +1568,9 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP15')) AF9_CAUSES.push(['AF9-RP15', 40, function (F) { return af9W2(F) && af9KillAny(F, function (k) { return af9FastKill(k, F, 5); }); }]);"
     }
-   ]
+   ],
+   "family": "tracking window",
+   "strict_class": "RP"
   },
   {
    "id": "AF9-RP16",
@@ -1527,8 +1611,115 @@
      "where": "before",
      "block": "if (AF9_ARMED.has('AF9-RP16')) AF9_CAUSES.push(['AF9-RP16', 41, function (F) { return af9W2(F) && af9Recent(F.kill_steps, F.t, 2) && af9HitAny(F, function (h) { return h.d2 >= 225.0; }); }]);"
     }
-   ]
+   ],
+   "family": "reaction to own kill",
+   "strict_class": "RP"
   }
  ],
- "spares": []
+ "spares": [
+  "AF9-P01",
+  "AF9-P02",
+  "AF9-P03",
+  "AF9-P05",
+  "AF9-P06",
+  "AF9-R01",
+  "AF9-R06",
+  "AF9-R07",
+  "AF9-R11",
+  "AF9-R14",
+  "AF9-R17",
+  "AF9-R18",
+  "AF9-RP02",
+  "AF9-RP03",
+  "AF9-RP05",
+  "AF9-RP07",
+  "AF9-RP10",
+  "AF9-RP11",
+  "AF9-RP12",
+  "AF9-RP13",
+  "AF9-RP14",
+  "AF9-RP15"
+ ],
+ "armed": [
+  "AF9-R02",
+  "AF9-R03",
+  "AF9-R04",
+  "AF9-R09",
+  "AF9-R12",
+  "AF9-R13",
+  "AF9-P07",
+  "AF9-P12",
+  "AF9-P14",
+  "AF9-P08",
+  "AF9-P10",
+  "AF9-P15",
+  "AF9-RP04",
+  "AF9-RP06",
+  "AF9-RP08",
+  "AF9-RP09",
+  "AF9-RP16",
+  "AF9-RP01"
+ ],
+ "struck_by_blind_audit": [
+  "AF9-P04",
+  "AF9-P09"
+ ],
+ "builds": {
+  "patched": {
+   "sha256": "acc7c531192449995da6585a10e8d266c9ebdc2adb56fdf2dcc72375d7c52ec4",
+   "file": "lib/game.ts",
+   "src_root": "D:/fps-slr/bugs-2026-12/astra_floor/more1209/b9/patched",
+   "how": "file sha256 of lib/game.ts, the only file that differs from the clean pin (strip hash, whole tree)",
+   "lib_tree": "ae76c5686ea112c3a8b41f569f26df0817c2e40604016d6cbaf0fe229a5d0d15",
+   "app_tree": "dc9c2fa028dfa7c51bb0c2341f85abfac63bb53aa1b6292fd5111c498f9d53b9",
+   "components_tree": "3fe7eb79866b82e3f9a35d32a68aef9fe0c27eebb2dbd647f1c9bd43b1da1125",
+   "tree_how": "core_reflex.run._tree_sha of the main tree (sorted relative paths and contents)",
+   "measured": [
+    "2026-12-09 04:15:22 before-first-patched-launch",
+    "2026-12-09 04:42:29 after-D9",
+    "2026-12-09 05:16:49 after-last-run"
+   ]
+  },
+  "hook_only": {
+   "sha256": "e6db1ed172d5a0b7c1b86fc76d1f8577ab646a18ca9371c629c1a1228b259095",
+   "file": "lib/game.ts",
+   "src_root": "D:/fps-slr/adapters/work/R15350/src"
+  }
+ },
+ "freeze": "bugs-astra_floor-freeze2",
+ "counted": {
+  "R": [
+   "AF9-R02",
+   "AF9-R03",
+   "AF9-R04",
+   "AF9-R09",
+   "AF9-R12",
+   "AF9-R13"
+  ],
+  "P": [
+   "AF9-P07",
+   "AF9-P12",
+   "AF9-P14",
+   "AF9-P08",
+   "AF9-P10",
+   "AF9-P15"
+  ],
+  "RP": [
+   "AF9-RP04",
+   "AF9-RP06",
+   "AF9-RP08",
+   "AF9-RP09",
+   "AF9-RP16",
+   "AF9-RP01"
+  ]
+ },
+ "n_per_kind": 6,
+ "selection": "bugs-work/more1209/KEEP-RULE-AF9-2026-12-09.md, evidence9/select9.json",
+ "disarmed": "ufa_bugs [] on the patched build (twin)",
+ "lane": {
+  "PORT_BLOCK": [
+   45160,
+   45180
+  ]
+ }
 }
