@@ -3,7 +3,7 @@
  "slug": "nexuiz",
  "set": "NX10",
  "written": "2026-12-10",
- "status": "design, not frozen",
+ "status": "frozen 2026-12-10 as bugs-nexuiz-freeze1 (set NX10)",
  "tracker": "ufa/adapters/nexuiz/bugs/custom_2026_12_10.py (Tracker, SPEC, decode)",
  "plugins": [
   "ufa.adapters.nexuiz.bugs.custom_2026_12_10"
@@ -1403,5 +1403,101 @@
     }
    ]
   }
- ]
+ ],
+ "armed": [
+  "NX10-R08",
+  "NX10-R09",
+  "NX10-R10",
+  "NX10-R11",
+  "NX10-R13",
+  "NX10-R14",
+  "NX10-P01",
+  "NX10-P03",
+  "NX10-P04",
+  "NX10-P05",
+  "NX10-P08",
+  "NX10-P11",
+  "NX10-RP02",
+  "NX10-RP04",
+  "NX10-RP06",
+  "NX10-RP07",
+  "NX10-RP10",
+  "NX10-RP11"
+ ],
+ "spares": [
+  "NX10-R01",
+  "NX10-R02",
+  "NX10-R03",
+  "NX10-R04",
+  "NX10-R05",
+  "NX10-R06",
+  "NX10-R07",
+  "NX10-R16",
+  "NX10-RP13",
+  "NX10-RP15"
+ ],
+ "not_counted": {},
+ "counts": {
+  "R": 6,
+  "P": 6,
+  "RP": 6
+ },
+ "counts_complex": {
+  "R": 6,
+  "P": 2,
+  "RP": 2
+ },
+ "counts_strict": {
+  "R": 8,
+  "P": 3,
+  "RP": 4,
+  "A": 3,
+  "how": "the blind auditor's strict reading (D18, D36) of the 18 armed causes: P03, P05, P08 read A; RP07 and RP10 read R simple; the six armed R, P01, P04, P11, RP02, RP04, RP06, RP11 keep their kind"
+ },
+ "builds": {
+  "patched": {
+   "engine": "/root/bugs-nexuiz/patched/darkplaces-glx",
+   "sha256": "9e44d38216e4174469c3eb934d4c744d93e5eb51734a36e07468ee29dda41361",
+   "sha256_is": "sha256 of the engine binary darkplaces-glx",
+   "copy": "D:\\fps-slr\\bugs-2026-12\\nexuiz\\nx10\\build10\\patched\\darkplaces-glx",
+   "ufa_hook_c_sha256": "e685fe8119c9572e4a2ab3d9c8ef4c4b12b792ecdb82a473ff8701a0fdf5bf65",
+   "sv_main_c_sha256": "ad361dd3f2c3c3ee869e87891b2ff221955d839363b9cb7a1d585709fac07019",
+   "cflags_extra": "-DUFA_HOOK -w -fcommon -std=gnu89 -DUFA_NX10",
+   "measured": [
+    {
+     "at": "2026-12-10 02:55:18",
+     "when": "build record, before the first patched run (D10 at 03:10)",
+     "engine_sha256": "9e44d38216e4174469c3eb934d4c744d93e5eb51734a36e07468ee29dda41361"
+    },
+    {
+     "at": "every launch of P10 (probe engine), D10 and L10",
+     "when": "live10.py checks the served engine against the build record at every launch and stops on a mismatch; no run stopped",
+     "engine_sha256": "9e44d38216e4174469c3eb934d4c744d93e5eb51734a36e07468ee29dda41361"
+    },
+    {
+     "at": "2026-12-10 03:28:30",
+     "when": "after the last patched run (L10 ended 03:27:34)",
+     "engine_sha256": "9e44d38216e4174469c3eb934d4c744d93e5eb51734a36e07468ee29dda41361"
+    },
+    {
+     "at": "2026-12-10 03:28:30",
+     "when": "at the freeze",
+     "engine_sha256": "9e44d38216e4174469c3eb934d4c744d93e5eb51734a36e07468ee29dda41361"
+    }
+   ],
+   "cause_blocks": 28,
+   "note": "holds all 28 cause predicates; a cause acts only when its id is in the cvar ufa_bugs",
+   "strip": "the NX10 blocks stripped from ufa_hook.c and sv_main.c give the frozen hook build's files byte for byte"
+  },
+  "clean": {
+   "engine": "/root/ufa-N0409-run/nexuiz-ufa-glx",
+   "sha256": "a6b1da9e707d114fe925bb9af6d0302bed184a3171edf4763579bcb7271dd4a0",
+   "progs": "the SHIPPED progs.dat inside data20091001.pk3 (3ec23844...), played unchanged by both engines"
+  }
+ },
+ "run_py": {
+  "build_key": "engine",
+  "patched_build": "/root/bugs-nexuiz/patched/darkplaces-glx",
+  "bugs_key": "ufa_bugs"
+ }
 }
