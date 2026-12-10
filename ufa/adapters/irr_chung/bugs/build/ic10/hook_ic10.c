@@ -285,6 +285,26 @@ static float *scan_nearest(const float *v,int n,const BYTE *ref,int *count){
     }
     return best;
 }
+/* IC10-BEGIN */
+/* IC10 b2: the monster height array by the save's own values (monsters 1..3 of the canonical ini), the match nearest ref */
+static float *ic_find_myy(const BYTE *ref,int *count){
+    static const float vy[3]={1701.981f,161.3339f,1804.679f};
+    BYTE *a=(BYTE*)0x10000; MEMORY_BASIC_INFORMATION m; float *best=NULL; uintptr_t bd=~(uintptr_t)0;
+    *count=0;
+    while((uintptr_t)a<0x70000000&&VirtualQuery(a,&m,sizeof m)){
+        if(m.State==MEM_COMMIT&&m.Type==MEM_PRIVATE&&(m.Protect&(PAGE_READWRITE|PAGE_WRITECOPY))&&!(m.Protect&PAGE_GUARD)){
+            float *p=(float*)m.BaseAddress; size_t c=m.RegionSize/4,k; int j;
+            for(k=0;k+3<c;k++){
+                for(j=0;j<3;j++){ float d=p[k+j]-vy[j]; if(!(d<0.01f&&d>-0.01f)) break; }
+                if(j==3){ uintptr_t q=(uintptr_t)(p+k),d=q>(uintptr_t)ref?q-(uintptr_t)ref:(uintptr_t)ref-q;
+                    (*count)++; if(d<bd){ bd=d; best=p+k; } }
+            }
+        }
+        a=(BYTE*)m.BaseAddress+m.RegionSize;
+    }
+    return best;
+}
+/* IC10-END */
 static void find_arrays(void){
     static const float vx[3]={29658.03f,28202.03f,30690.03f}, vz[3]={78176.48f,70204.48f,79843.48f};
     float *x=scan_floats(vx,3),*z=scan_floats(vz,3);
@@ -292,6 +312,12 @@ static void find_arrays(void){
     if(!x||!z){ logf_("monster arrays not found x=%p z=%p\n",(void*)x,(void*)z); return; }
     g_arr[0]=x-1; g_arr[2]=z-1;
     g_arr[1]=(float*)((BYTE*)g_arr[2]-0x60);
+/* IC10-BEGIN */
+    { int cy=0; float *y=ic_find_myy((BYTE*)g_arr[2],&cy);
+      logf_("IC10 myy candidates=%d found=%p (mzz%+ld) fixed_offset=%p same=%d\n",cy,(void*)(y?y-1:NULL),
+            y?(long)((BYTE*)(y-1)-(BYTE*)g_arr[2]):0L,(void*)g_arr[1],y?(y-1==g_arr[1]):-1);
+      if(y) g_arr[1]=y-1; }
+/* IC10-END */
     /* monstervie: found by the save's own values (canonical ini, monsters 1..20), the
      * match nearest mzz. Pass 1 assumed mzz+0x180, which holds only for one heap layout:
      * the 2026-11-04 rebuild moved the arrays and that offset read zeros. */
