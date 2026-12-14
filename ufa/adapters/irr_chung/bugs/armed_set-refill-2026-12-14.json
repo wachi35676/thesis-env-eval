@@ -72,6 +72,9 @@
   "builds": {
    "patched": {
     "game_dir": "D:\\fps-slr\\bugs-2026-12\\irr_chung\\ic10\\patched\\A\\game"
+   },
+   "refill": {
+    "game_dir": "D:\\fps-slr\\bugs-2026-12\\irr_chung\\refill-2026-12-14\\patched\\A\\game"
    }
   },
   "guard_note": "the shipped adapter passes the ufa_bugs list as the environment variable UFA_BUGS of the game process when game_dir is set; the proxy DLL reads it once in DllMain (ic_live_parse_armed)"
@@ -2974,6 +2977,36 @@
    "game_dir": "D:\\fps-slr\\adapters\\work\\R61954\\game",
    "my_irr_wrapper.dll": "ef28a2bf9c80cac5dc030fd17f1677e40f200175f5361487f819237f8d707e68",
    "irr_chung.exe": "7c07d657dbd50a374f70324bd8501c60aa12da7d96e4df90c811136bd90757ce"
+  },
+  "refill": {
+   "game_dir": "D:\\fps-slr\\bugs-2026-12\\irr_chung\\refill-2026-12-14\\patched\\A\\game",
+   "kind": "tree",
+   "files": 208,
+   "sha256": "ba87b5123eab3945bcae89cb0366e1db4bc3190808f0c823f451c90ef720a8a9",
+   "my_irr_wrapper.dll": "122b6584f386713517e0a10c108ed27198805beeda58bcb88599939bef9a3e36",
+   "frozen_tree_sha256": "8da3199e4df3fc6ace25abfd71c1a615a3277f3d12e2e1b7cc88204d5f0ba58a",
+   "differs_from_frozen_tree_only_in": [
+    "my_irr_wrapper.dll"
+   ],
+   "built_from": {
+    "dir": "build/rf1",
+    "ic10_eval.o": "c6a33656e9c2b1daf19706bfb0a6a152602943b206072c22aee0c58132d609e8",
+    "proxy.def": "e5f7ffe279c7e2afd6153da220db3f85910638824202a831a9b5fc02148a0029",
+    "ic10_eval.c": "e6df5d72d734f4976a1ffca7d3a7604cc0c6270923e0806080bee7d7921012de",
+    "ic10_eval.h": "4b9411714cf49c4f99fc7789d90c248222623cb344da8450afac32b7d2d608a3",
+    "hook_ic10.c": "01f5750da98a0f17cbd1585fba1f208b6bd220a896bf019945cbf7ad86f7abf2",
+    "build_icrf.sh": "cb575817ec30539120e459aeded81f89e2fbac1368c3727c5e574050ce58a75d",
+    "orig_dll": "de01188f932b63a0c801a06ce142e73acc7665e1e8beab6d018202374d3173ff"
+   },
+   "port_proof_object_equal": true,
+   "rebuild_rf1_again_dll": "20d224913b67b1881a60fd02587ea39c42ed4ea17870fd698db214f11d00b5ec",
+   "frozen_b2_rebuild": {
+    "repro-b2 (frozen script, default image base)": "406d43de34539e0614a87ea83f82f5b6f716f4a5020f9eed164ee620a8ab2ce8",
+    "repro-b2-base (image base 0x67100000)": "4c0009ec437b8a3c5a7d0d974aff8f2cf3116b4927f4fc62cca84dbb3674e2ae",
+    "b2": "66183b19a0a374594a970a836342c0fd61ec2275a8a12e40e706ae83547cbbad",
+    "repro-b2-base differs from b2 in bytes": 9,
+    "note": "PE header time stamp (offsets 137..139), checksum (217..219) and the export directory time stamp (62981..62983); ic10_eval.o of the rebuild equals b2's (b609c56a)"
+   }
   }
  },
  "strict_counts": {
