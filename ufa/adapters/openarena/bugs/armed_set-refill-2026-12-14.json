@@ -3,7 +3,7 @@
  "slug": "openarena",
  "set": "OA8 + OA8-RF (refill 2026-12-14)",
  "written": "2026-12-14",
- "status": "refill design",
+ "status": "refill built",
  "tracker": "ufa/adapters/openarena/bugs/custom_2026_12_08.py (Tracker, SPEC, decode); refill causes: ufa/adapters/openarena/bugs/custom_2026_12_14_refill.py (RFTracker, SPEC_RF)",
  "plugins": [
   "ufa.adapters.openarena.bugs.custom_2026_12_08",
@@ -2715,7 +2715,17 @@
    "what": "oa_ded.x86_64, shared by both runtimes"
   },
   "measured": "2026-12-08 22:02:09",
-  "refill": null
+  "refill": {
+   "sha256": "70a4022124b954f4cbdf68c099e2369080c9328380bb19b7ab82d03507536463",
+   "what": "baseoa/qagamex86_64.so of the OA8-RF refill runtime (engine and paks are symlinks into the CORE clean runtime /root/ufa-N0026/rt), built from refill-2026-12-14/tree by bugs-work/oa8rf/build_rf.sh",
+   "runtime": "/mnt/d/fps-slr/bugs-2026-12/openarena/refill-2026-12-14/rt",
+   "home": "/mnt/d/fps-slr/bugs-2026-12/openarena/refill-2026-12-14/home",
+   "tree_thesis_ctl_sha256": "ed21354524044bb98097d3d720aea10037fd2b3132da30d51310ff39160d74c8",
+   "frozen_patched_thesis_ctl_sha256": "b88011ae114ab31fc25d06dd01db4ac58dc8c39a4838702b810475dc4a56ff30",
+   "engine_sha256": "a2c573fb51e8ed88046a75d63b43ff25d6854474955c62d1722e0018251510b7",
+   "make_log_warnings_in_thesis_ctl": 0,
+   "built": "2026-12-14 17:25"
+  }
  },
  "design_table_refill": "bugs-work/oa8rf/DESIGN-RF-2026-12-14.md",
  "refill": {
