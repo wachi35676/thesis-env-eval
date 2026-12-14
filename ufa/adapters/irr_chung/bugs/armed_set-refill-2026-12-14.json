@@ -1,0 +1,3043 @@
+{
+ "game": "irr_chung",
+ "set": "IC10+ICRF",
+ "written": "2026-12-15",
+ "status": "refill design (BRIEF-NEWCAUSES-2026-12-14); frozen 27 causes unchanged",
+ "adapter": "ufa/adapters/irr_chung/adapter.py",
+ "plugins": [
+  "ufa.adapters.irr_chung.bugs.custom_2026_12_10",
+  "ufa.adapters.irr_chung.bugs.custom_refill_2026_12_14"
+ ],
+ "tracker": "ufa/adapters/irr_chung/bugs/custom_2026_12_10.py",
+ "channel": {
+  "field": "reply key bc (a list of cause numbers, IDS order, 1 based), printed by the patched hook only when not empty; copied by bugs-work/ic10/live_ic10.install_channel into obs extra.ufa_chan in every leg ([] when absent); the reply key ba carries the armed list while armed",
+  "numbers": {
+   "IC-R01": 1,
+   "IC-R02": 2,
+   "IC-R03": 3,
+   "IC-R04": 4,
+   "IC-R05": 5,
+   "IC-R06": 6,
+   "IC-R07": 7,
+   "IC-R08": 8,
+   "IC-P01": 9,
+   "IC-P02": 10,
+   "IC-P03": 11,
+   "IC-P04": 12,
+   "IC-P05": 13,
+   "IC-P06": 14,
+   "IC-P07": 15,
+   "IC-P08": 16,
+   "IC-P09": 17,
+   "IC-P10": 18,
+   "IC-RP01": 19,
+   "IC-RP02": 20,
+   "IC-RP03": 21,
+   "IC-RP04": 22,
+   "IC-RP05": 23,
+   "IC-RP06": 24,
+   "IC-RP07": 25,
+   "IC-RP08": 26,
+   "IC-RP09": 27,
+   "IC-RF-R01": 28,
+   "IC-RF-R02": 29,
+   "IC-RF-R03": 30,
+   "IC-RF-R04": 31,
+   "IC-RF-R05": 32,
+   "IC-RF-P01": 33,
+   "IC-RF-P02": 34,
+   "IC-RF-P03": 35,
+   "IC-RF-P04": 36,
+   "IC-RF-P05": 37,
+   "IC-RF-RP01": 38,
+   "IC-RF-RP02": 39,
+   "IC-RF-RP03": 40,
+   "IC-RF-RP04": 41,
+   "IC-RF-RP05": 42,
+   "IC-RF-RP06": 43,
+   "IC-RF-RP07": 44
+  },
+  "latency": "a cause whose gate passes at step t is named in the reply of step t",
+  "refill_note": "the refill causes IC-RF-* take numbers 28..44 in the same bc and ba lists"
+ },
+ "launch": {
+  "config": {
+   "adapter_fixes": [
+    "contract_1_4"
+   ],
+   "max_steps": 0
+  },
+  "bugs_key": "ufa_bugs",
+  "steps": 1000,
+  "builds": {
+   "patched": {
+    "game_dir": "D:\\fps-slr\\bugs-2026-12\\irr_chung\\ic10\\patched\\A\\game"
+   }
+  },
+  "guard_note": "the shipped adapter passes the ufa_bugs list as the environment variable UFA_BUGS of the game process when game_dir is set; the proxy DLL reads it once in DllMain (ic_live_parse_armed)"
+ },
+ "causes": [
+  {
+   "id": "IC-R01",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": "R",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t of a monster 9000 or more away",
+   "family": "g-far",
+   "audit_groups": [
+    "G-J"
+   ],
+   "chain": "none",
+   "reflex": "distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-R01",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a gun kill at t of a monster 9000 or more away"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-R01",
+    "num": 1
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 1 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                if (gun) {",
+     "where": "after",
+     "block": "                    if (d >= FAR) out |= BIT(R01);",
+     "note": "the cause's line in the evaluator core (channel number 1); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "R",
+    "strict": "R",
+    "group": "G-J",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 7,
+     "Da": 31,
+     "La2": 9
+    },
+    "defect_free_episodes": 53,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-R02",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": "R",
+   "tier": "complex",
+   "tier_design": "complex",
+   "tier_audit_cell": "complex",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t, 5000 or more away, own horizontal speed 300 units/s or more at t",
+   "family": "g-move",
+   "audit_groups": [],
+   "chain": "none",
+   "reflex": "own motion, distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-R02",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a gun kill at t, 5000 or more away, own horizontal speed 300 units/s or more at t"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-R02",
+    "num": 2
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 2 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (d >= FAR) out |= BIT(R01);",
+     "where": "after",
+     "block": "                    if (d >= MID && spd >= SPEED) out |= BIT(R02);",
+     "note": "the cause's line in the evaluator core (channel number 2); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "R",
+    "strict": "R",
+    "group": "R02",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 58,
+     "Da": 264,
+     "La2": 62
+    },
+    "defect_free_episodes": 135,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": true
+   }
+  },
+  {
+   "id": "IC-R03",
+   "class": "RP",
+   "class_design": "R",
+   "class_strict": "R",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t of a monster that dealt damage to the agent at t or the 4 steps before",
+   "family": "g-react",
+   "audit_groups": [
+    "G-H"
+   ],
+   "chain": "none",
+   "reflex": "reaction after a game event",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-R03",
+    "links": [
+     {
+      "type": "IC10_PART",
+      "id": "IC-R03",
+      "part": "prefix"
+     },
+     {
+      "type": "IC10",
+      "id": "IC-R03",
+      "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+      "text": "a gun kill at t of a monster that dealt damage to the agent at t or the 4 steps before"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_2026_12_10.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-R03",
+    "num": 3
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 3 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (d >= MID && spd >= SPEED) out |= BIT(R02);",
+     "where": "after",
+     "block": "                    if (react) out |= BIT(R03);",
+     "note": "the cause's line in the evaluator core (channel number 3); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "RP",
+    "strict": "R",
+    "group": "A+H",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 19,
+     "Da": 48,
+     "La2": 0
+    },
+    "defect_free_episodes": 75,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-R04",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": "R",
+   "tier": "complex",
+   "tier_design": "complex",
+   "tier_audit_cell": "complex",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t, 3000 or more away, and another gun kill of a different monster 3000 or more away in the 8 steps before",
+   "family": "g-multi",
+   "audit_groups": [],
+   "chain": "none",
+   "reflex": "kills in a window, distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-R04",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a gun kill at t, 3000 or more away, and another gun kill of a different monster 3000 or more away in the 8 steps before"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-R04",
+    "num": 4
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 4 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                            long idx = (s->gk_n - 1 - k) % IC_GKRING;",
+     "where": "after",
+     "block": "                            if (s->gk_t[idx] >= t - 8 && s->gk_t[idx] < t && s->gk_v[idx] != tid && s->gk_d[idx] >= NEAR) { out |= BIT(R04); break; }",
+     "note": "the cause's line in the evaluator core (channel number 4); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "R",
+    "strict": "R",
+    "group": "R04",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 6,
+     "Da": 21,
+     "La2": 8
+    },
+    "defect_free_episodes": 44,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": true
+   }
+  },
+  {
+   "id": "IC-R05",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": "R",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t of a monster of full health 700 or more with 8 or more own hits on it at t or the 30 steps before",
+   "family": "g-sustain",
+   "audit_groups": [
+    "G-I"
+   ],
+   "chain": "none",
+   "reflex": "sustained hits in a window",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-R05",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a gun kill at t of a monster of full health 700 or more with 8 or more own hits on it at t or the 30 steps before"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-R05",
+    "num": 5
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 5 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    }",
+     "where": "after",
+     "block": "                    if (s->hp_full[tid] >= 700.0 && hits_in(s, tid, t - 30, t) >= 8) out |= BIT(R05);",
+     "note": "the cause's line in the evaluator core (channel number 5); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "R",
+    "strict": "R",
+    "group": "G-I",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 23,
+     "Da": 86,
+     "La2": 22
+    },
+    "defect_free_episodes": 110,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-R06",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": "R",
+   "tier": "complex",
+   "tier_design": "complex",
+   "tier_audit_cell": "complex",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t, 7000 or more away, of a monster that moved 30 units or more between t-2 and t-1",
+   "family": "g-tmove",
+   "audit_groups": [
+    "G-J"
+   ],
+   "chain": "none",
+   "reflex": "target motion, distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-R06",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a gun kill at t, 7000 or more away, of a monster that moved 30 units or more between t-2 and t-1"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-R06",
+    "num": 6
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 6 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                        const IcRow *q2 = &s->prev2;",
+     "where": "after",
+     "block": "                        if (tid >= 1 && tid <= q2->nact && has_a1 && dist3(q2->apos[tid], p->apos[tid]) >= TMOVE) out |= BIT(R06);",
+     "note": "the cause's line in the evaluator core (channel number 6); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "R",
+    "strict": "R",
+    "group": "G-J",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 41,
+     "Da": 137,
+     "La2": 0
+    },
+    "defect_free_episodes": 172,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": true
+   }
+  },
+  {
+   "id": "IC-R07",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": "R",
+   "tier": "complex",
+   "tier_design": "complex",
+   "tier_audit_cell": "complex",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t, 3000 or more away, with an own yaw change of 8 degrees or more in step t",
+   "family": "g-flick",
+   "audit_groups": [],
+   "chain": "none",
+   "reflex": "own motion (turn), distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-R07",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a gun kill at t, 3000 or more away, with an own yaw change of 8 degrees or more in step t"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-R07",
+    "num": 7
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 7 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    }",
+     "where": "after",
+     "block": "                    if (d >= NEAR && dyaw >= FLICK) out |= BIT(R07);",
+     "note": "the cause's line in the evaluator core (channel number 7); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "R",
+    "strict": "R",
+    "group": "R07",
+    "struck": false,
+    "reached_spent": false,
+    "reached_live": false,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 0,
+     "Da": 0,
+     "La2": 0
+    },
+    "defect_free_episodes": 0,
+    "item1": false,
+    "item2": false,
+    "acted": false,
+    "complex": true
+   }
+  },
+  {
+   "id": "IC-R08",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": "R",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t of a monster of full health 400 or more within 40 steps of the first own hit on it (since its last death",
+   "family": "g-burst",
+   "audit_groups": [
+    "G-I"
+   ],
+   "chain": "none",
+   "reflex": "time window",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-R08",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a gun kill at t of a monster of full health 400 or more within 40 steps of the first own hit on it (since its last death or revival)"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-R08",
+    "num": 8
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 8 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (d >= NEAR && dyaw >= FLICK) out |= BIT(R07);",
+     "where": "after",
+     "block": "                    if (s->hp_full[tid] >= 400.0 && s->first_hit[tid] >= 0 && t - s->first_hit[tid] <= 40) out |= BIT(R08);",
+     "note": "the cause's line in the evaluator core (channel number 8); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "R",
+    "strict": "R",
+    "group": "G-I",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 8,
+     "Da": 41,
+     "La2": 0
+    },
+    "defect_free_episodes": 69,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-P01",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": "A",
+   "tier": "complex",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "an own kill at t (any weapon) of a monster the agent had killed exactly once before in the episode",
+   "family": "g-life",
+   "audit_groups": [
+    "G-A"
+   ],
+   "chain": "own kill of the monster, its revival (agent travel or agent death), own kill again (2395, 2757 to 2760, 2821 to 2822)",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-P01",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "an own kill at t (any weapon) of a monster the agent had killed exactly once before in the episode"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-P01",
+    "num": 9
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 9 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                }",
+     "where": "after",
+     "block": "                if (prior == 1) out |= BIT(P01);",
+     "note": "the cause's line in the evaluator core (channel number 9); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "P",
+    "strict": "A",
+    "group": "A+H",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.167,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 53,
+     "Da": 263,
+     "La2": 0
+    },
+    "defect_free_episodes": 163,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": true
+   }
+  },
+  {
+   "id": "IC-P02",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": "A",
+   "tier": "complex",
+   "tier_design": "complex",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "an own kill at t of a monster the agent had killed exactly twice before",
+   "family": "g-life",
+   "audit_groups": [
+    "G-A"
+   ],
+   "chain": "three own kills of the same monster, each after a revival",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-P02",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "an own kill at t of a monster the agent had killed exactly twice before"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-P02",
+    "num": 10
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 10 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                if (prior == 1) out |= BIT(P01);",
+     "where": "after",
+     "block": "                if (prior == 2) out |= BIT(P02);",
+     "note": "the cause's line in the evaluator core (channel number 10); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "P",
+    "strict": "A",
+    "group": "A+H",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 1,
+     "Da": 4,
+     "La2": 1
+    },
+    "defect_free_episodes": 6,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": true
+   }
+  },
+  {
+   "id": "IC-P03",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": "A",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a monster the agent killed earlier is back alive at full health at t, with no agent death since that kill",
+   "family": "g-life",
+   "audit_groups": [
+    "G-A"
+   ],
+   "chain": "own kill, own travel out of the monster's range (2821 to 2822)",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-P03",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a monster the agent killed earlier is back alive at full health at t, with no agent death since that kill"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-P03",
+    "num": 11
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 11 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                if (!p->aalive[i] && r->aalive[i] && s->killed[i] >= 1 && !s->death_since[i] && r->ahp[i] >= s->hp_full[i] - 1e-6)",
+     "where": "after",
+     "block": "                    out |= BIT(P03);",
+     "note": "the cause's line in the evaluator core (channel number 11); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "P",
+    "strict": "A",
+    "group": "A+H",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 174,
+     "Da": 753,
+     "La2": 0
+    },
+    "defect_free_episodes": 206,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-P04",
+   "class": "A",
+   "class_design": "P",
+   "class_strict": "A",
+   "tier": "simple",
+   "tier_design": "complex",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "the gun's last round fired at t (a gun shot at t and the pool 0 at t, 1 or more at t-1)",
+   "family": "g-ammo",
+   "audit_groups": [
+    "G-C"
+   ],
+   "chain": "230 own shots, each refused until the previous recoil ended and refused at an empty pool (3654 to 3668, 2256)",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-P04",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "the gun's last round fired at t (a gun shot at t and the pool 0 at t, 1 or more at t-1)"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-P04",
+    "num": 12
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 12 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "            if (r->shots >= 1 && s->shots > POOL0) out |= BIT(P09);",
+     "where": "after",
+     "block": "            if (gun && r->shots >= 1 && r->has_ammo && r->ammo == 0.0 && (p->has_ammo ? p->ammo : 0.0) >= 1.0) out |= BIT(P04);",
+     "note": "the cause's line in the evaluator core (channel number 12); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "A",
+    "strict": "A",
+    "group": null,
+    "struck": true,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 12,
+     "Da": 50,
+     "La2": 0
+    },
+    "defect_free_episodes": 96,
+    "item1": false,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-P05",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": "P",
+   "tier": "simple",
+   "tier_design": "complex",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a melee kill at t with epee3, epee4 or axe3 (ladder position 7 or more)",
+   "family": "g-ladder",
+   "audit_groups": [
+    "G-E",
+    "G-G"
+   ],
+   "chain": "7 to 9 presses in the game's order (3627 to 3636, 1474 to 1492), the kill",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-P05",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a melee kill at t with epee3, epee4 or axe3 (ladder position 7 or more)"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-P05",
+    "num": 13
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 13 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    int air = dmg_now[tid] >= AIR_DMG;",
+     "where": "after",
+     "block": "                    if (pos_k >= 7) out |= BIT(P05);",
+     "note": "the cause's line in the evaluator core (channel number 13); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "P",
+    "strict": "P",
+    "group": "E+F+G",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.5,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 9,
+     "Da": 28,
+     "La2": 0
+    },
+    "defect_free_episodes": 33,
+    "item1": false,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-P06",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": "P",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a melee kill at t with the axe (ladder position 1)",
+   "family": "g-ladder",
+   "audit_groups": [
+    "G-G"
+   ],
+   "chain": "one press, the kill",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-P06",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a melee kill at t with the axe (ladder position 1)"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-P06",
+    "num": 14
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 14 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (pos_k >= 7) out |= BIT(P05);",
+     "where": "after",
+     "block": "                    if (pos_k == 1) out |= BIT(P06);",
+     "note": "the cause's line in the evaluator core (channel number 14); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "P",
+    "strict": "P",
+    "group": "E+F+G",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.167,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 2,
+     "Da": 8,
+     "La2": 2
+    },
+    "defect_free_episodes": 12,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-P07",
+   "class": "A",
+   "class_design": "P",
+   "class_strict": "A",
+   "tier": "simple",
+   "tier_design": "complex",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t made after axe3 was held earlier in the episode (the gun re-selected after the whole ladder)",
+   "family": "g-cycle",
+   "audit_groups": [
+    "G-E"
+   ],
+   "chain": "ten presses in order, the kill",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-P07",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a gun kill at t made after axe3 was held earlier in the episode (the gun re-selected after the whole ladder)"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-P07",
+    "num": 15
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 15 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (r->has_ammo && r->ammo > (double)POOL0) out |= BIT(P10);",
+     "where": "after",
+     "block": "                    if (s->held_axe3) out |= BIT(P07);",
+     "note": "the cause's line in the evaluator core (channel number 15); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "A",
+    "strict": "A",
+    "group": null,
+    "struck": true,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.278,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 30,
+     "Da": 30,
+     "La2": 0
+    },
+    "defect_free_episodes": 28,
+    "item1": false,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-P08",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": "A",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "an own kill at t (any weapon) while the agent's health is above 100 at t",
+   "family": "g-potion",
+   "audit_groups": [
+    "G-D"
+   ],
+   "chain": "a potion pickup (2701 to 2703), the kill (lenient; strict D36: filter)",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-P08",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "an own kill at t (any weapon) while the agent's health is above 100 at t"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-P08",
+    "num": 16
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 16 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                if (prior == 2) out |= BIT(P02);",
+     "where": "after",
+     "block": "                if (r->hp > HP_BASE) out |= BIT(P08);",
+     "note": "the cause's line in the evaluator core (channel number 16); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "P",
+    "strict": "A",
+    "group": "D",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 0,
+     "Da": 22,
+     "La2": 4
+    },
+    "defect_free_episodes": 6,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-P09",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": "P",
+   "tier": "simple",
+   "tier_design": "complex",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "the agent's 231st or later gun shot of the episode fired at t",
+   "family": "g-box",
+   "audit_groups": [
+    "G-B",
+    "G-C"
+   ],
+   "chain": "230 own shots, an ammunition box pickup (2732 to 2737), the shot, refused at an empty pool (3660 to 3668)",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-P09",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "the agent's 231st or later gun shot of the episode fired at t"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-P09",
+    "num": 17
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 17 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "            }",
+     "where": "after",
+     "block": "            if (r->shots >= 1 && s->shots > POOL0) out |= BIT(P09);",
+     "note": "the cause's line in the evaluator core (channel number 17); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "P",
+    "strict": "P",
+    "group": "B+C",
+    "struck": false,
+    "reached_spent": false,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 4,
+     "Da": 9,
+     "La2": 0
+    },
+    "defect_free_episodes": 2,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-P10",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": "A",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t while the pool is above 230 rounds at t",
+   "family": "g-box",
+   "audit_groups": [
+    "G-B"
+   ],
+   "chain": "an ammunition box pickup, the kill (lenient; strict D39 A1: filter)",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-P10",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a gun kill at t while the pool is above 230 rounds at t"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-P10",
+    "num": 18
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 18 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (d >= NEAR && r->shots >= 1 && s->shots > POOL0) out |= BIT(RP09);",
+     "where": "after",
+     "block": "                    if (r->has_ammo && r->ammo > (double)POOL0) out |= BIT(P10);",
+     "note": "the cause's line in the evaluator core (channel number 18); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "P",
+    "strict": "A",
+    "group": "B+C",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 10,
+     "Da": 14,
+     "La2": 0
+    },
+    "defect_free_episodes": 10,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-RP01",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": "R",
+   "tier": "complex",
+   "tier_design": "complex",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t, 5000 or more away, of a monster revived by travel",
+   "family": "g-life x far",
+   "audit_groups": [
+    "G-A"
+   ],
+   "chain": "own kill, own travel out of range, the far kill",
+   "reflex": "distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RP01",
+    "links": [
+     {
+      "type": "IC10_PART",
+      "id": "IC-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "IC10",
+      "id": "IC-RP01",
+      "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+      "text": "a gun kill at t, 5000 or more away, of a monster revived by travel"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_2026_12_10.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-RP01",
+    "num": 19
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 19 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (s->hp_full[tid] >= 400.0 && s->first_hit[tid] >= 0 && t - s->first_hit[tid] <= 40) out |= BIT(R08);",
+     "where": "after",
+     "block": "                    if (travel && d >= MID) out |= BIT(RP01);",
+     "note": "the cause's line in the evaluator core (channel number 19); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "RP",
+    "strict": "R",
+    "group": "A+H",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 29,
+     "Da": 115,
+     "La2": 27
+    },
+    "defect_free_episodes": 119,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": true
+   }
+  },
+  {
+   "id": "IC-RP02",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": "R",
+   "tier": "complex",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t of a monster with a prior own kill that dealt damage to the agent at t or the 4 steps before",
+   "family": "g-life x react",
+   "audit_groups": [
+    "G-A",
+    "G-H"
+   ],
+   "chain": "own kill, revival, the kill",
+   "reflex": "reaction after a game event",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RP02",
+    "links": [
+     {
+      "type": "IC10_PART",
+      "id": "IC-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "IC10",
+      "id": "IC-RP02",
+      "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+      "text": "a gun kill at t of a monster with a prior own kill that dealt damage to the agent at t or the 4 steps before"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_2026_12_10.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-RP02",
+    "num": 20
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 20 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (travel && d >= MID) out |= BIT(RP01);",
+     "where": "after",
+     "block": "                    if (prior >= 1 && react) out |= BIT(RP02);",
+     "note": "the cause's line in the evaluator core (channel number 20); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "RP",
+    "strict": "R",
+    "group": "A+H",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 0,
+     "Da": 1,
+     "La2": 0
+    },
+    "defect_free_episodes": 3,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": true
+   }
+  },
+  {
+   "id": "IC-RP03",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": "R",
+   "tier": "simple",
+   "tier_design": "complex",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t, 3000 or more away, with the pool at 10 rounds or less at t (one of the last 10 rounds)",
+   "family": "g-ammo x far",
+   "audit_groups": [
+    "G-C"
+   ],
+   "chain": "220 or more own shots in order (lenient; strict D39: filter)",
+   "reflex": "distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RP03",
+    "links": [
+     {
+      "type": "IC10_PART",
+      "id": "IC-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "IC10",
+      "id": "IC-RP03",
+      "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+      "text": "a gun kill at t, 3000 or more away, with the pool at 10 rounds or less at t (one of the last 10 rounds)"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_2026_12_10.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-RP03",
+    "num": 21
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 21 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (prior >= 1 && react) out |= BIT(RP02);",
+     "where": "after",
+     "block": "                    if (d >= NEAR && r->has_ammo && r->ammo <= LAST) out |= BIT(RP03);",
+     "note": "the cause's line in the evaluator core (channel number 21); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "RP",
+    "strict": "R",
+    "group": "B+C",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 3,
+     "Da": 22,
+     "La2": 0
+    },
+    "defect_free_episodes": 35,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-RP04",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": "RP",
+   "tier": "simple",
+   "tier_design": "complex",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "an airborne melee kill at t with a weapon at ladder position 5 or more (masse to axe3)",
+   "family": "g-ladder x air",
+   "audit_groups": [
+    "G-F",
+    "G-G"
+   ],
+   "chain": "5 to 9 presses in order, the airborne blow",
+   "reflex": "own motion (airborne) at the blow",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RP04",
+    "links": [
+     {
+      "type": "IC10_PART",
+      "id": "IC-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "IC10",
+      "id": "IC-RP04",
+      "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+      "text": "an airborne melee kill at t with a weapon at ladder position 5 or more (masse to axe3)"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_2026_12_10.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-RP04",
+    "num": 22
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 22 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (pos_k == 1) out |= BIT(P06);",
+     "where": "after",
+     "block": "                    if (air && pos_k >= 5) out |= BIT(RP04);",
+     "note": "the cause's line in the evaluator core (channel number 22); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "RP",
+    "strict": "RP",
+    "group": "E+F+G",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.556,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 14,
+     "Da": 39,
+     "La2": 0
+    },
+    "defect_free_episodes": 47,
+    "item1": false,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-RP05",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": "RP",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "an airborne melee kill at t with the axe or axe2 (ladder position 1 or 2)",
+   "family": "g-ladder x air",
+   "audit_groups": [
+    "G-F",
+    "G-G"
+   ],
+   "chain": "one or two presses, the airborne blow",
+   "reflex": "own motion (airborne) at the blow",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RP05",
+    "links": [
+     {
+      "type": "IC10_PART",
+      "id": "IC-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "IC10",
+      "id": "IC-RP05",
+      "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+      "text": "an airborne melee kill at t with the axe or axe2 (ladder position 1 or 2)"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_2026_12_10.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-RP05",
+    "num": 23
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 23 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (air && pos_k >= 5) out |= BIT(RP04);",
+     "where": "after",
+     "block": "                    if (air && (pos_k == 1 || pos_k == 2)) out |= BIT(RP05);",
+     "note": "the cause's line in the evaluator core (channel number 23); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "RP",
+    "strict": "RP",
+    "group": "E+F+G",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.167,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 5,
+     "Da": 18,
+     "La2": 2
+    },
+    "defect_free_episodes": 22,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-RP06",
+   "class": "R",
+   "class_design": "RP",
+   "class_strict": "R",
+   "tier": "simple",
+   "tier_design": "complex",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t, 3000 or more away, made after axe3 was held earlier in the episode",
+   "family": "g-cycle x far",
+   "audit_groups": [
+    "G-E"
+   ],
+   "chain": "ten presses in order, the far kill",
+   "reflex": "distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "IC10",
+    "id": "IC-RP06",
+    "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+    "text": "a gun kill at t, 3000 or more away, made after axe3 was held earlier in the episode"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-RP06",
+    "num": 24
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 24 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (d >= NEAR && r->has_ammo && r->ammo <= LAST) out |= BIT(RP03);",
+     "where": "after",
+     "block": "                    if (d >= NEAR && s->held_axe3) out |= BIT(RP06);",
+     "note": "the cause's line in the evaluator core (channel number 24); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "R",
+    "strict": "R",
+    "group": "E+F+G",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.056,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 14,
+     "Da": 11,
+     "La2": 0
+    },
+    "defect_free_episodes": 7,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-RP07",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": "R",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t, 3000 or more away, while the agent's health is above 100 at t",
+   "family": "g-potion x far",
+   "audit_groups": [
+    "G-D"
+   ],
+   "chain": "a potion pickup, the far kill (lenient; strict D36: filter)",
+   "reflex": "distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RP07",
+    "links": [
+     {
+      "type": "IC10_PART",
+      "id": "IC-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "IC10",
+      "id": "IC-RP07",
+      "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+      "text": "a gun kill at t, 3000 or more away, while the agent's health is above 100 at t"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_2026_12_10.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-RP07",
+    "num": 25
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 25 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (d >= NEAR && s->held_axe3) out |= BIT(RP06);",
+     "where": "after",
+     "block": "                    if (d >= NEAR && r->hp > HP_BASE) out |= BIT(RP07);",
+     "note": "the cause's line in the evaluator core (channel number 25); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "RP",
+    "strict": "R",
+    "group": "D",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 0,
+     "Da": 10,
+     "La2": 2
+    },
+    "defect_free_episodes": 5,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-RP08",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": "R",
+   "tier": "simple",
+   "tier_design": "simple",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t, 3000 or more away, while the pool is above 230 rounds at t",
+   "family": "g-box x far",
+   "audit_groups": [
+    "G-B"
+   ],
+   "chain": "an ammunition box pickup, the far kill (lenient; strict filter)",
+   "reflex": "distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RP08",
+    "links": [
+     {
+      "type": "IC10_PART",
+      "id": "IC-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "IC10",
+      "id": "IC-RP08",
+      "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+      "text": "a gun kill at t, 3000 or more away, while the pool is above 230 rounds at t"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_2026_12_10.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-RP08",
+    "num": 26
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 26 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (d >= NEAR && r->hp > HP_BASE) out |= BIT(RP07);",
+     "where": "after",
+     "block": "                    if (d >= NEAR && r->has_ammo && r->ammo > (double)POOL0) out |= BIT(RP08);",
+     "note": "the cause's line in the evaluator core (channel number 26); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "RP",
+    "strict": "R",
+    "group": "B+C",
+    "struck": false,
+    "reached_spent": true,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 7,
+     "Da": 11,
+     "La2": 0
+    },
+    "defect_free_episodes": 9,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-RP09",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": "RP",
+   "tier": "simple",
+   "tier_design": "complex",
+   "tier_audit_cell": "simple",
+   "archetype": "STK",
+   "custom_archetype": "IC10",
+   "title": "a gun kill at t, 3000 or more away, by a gun shot fired at t that is the agent's 231st or later of the episode",
+   "family": "g-box x far",
+   "audit_groups": [
+    "G-B",
+    "G-C"
+   ],
+   "chain": "230 own shots, the box, the killing shot",
+   "reflex": "distance",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RP09",
+    "links": [
+     {
+      "type": "IC10_PART",
+      "id": "IC-RP09",
+      "part": "prefix"
+     },
+     {
+      "type": "IC10",
+      "id": "IC-RP09",
+      "source": "ic10_gate_2026_12_10.gates (byte copy of bugs-work/ic10/ic10_gate.py, the source of truth); the hook's evaluator bugs-work/ic10/ic10_eval.c is its line by line port",
+      "text": "a gun kill at t, 3000 or more away, by a gun shot fired at t that is the agent's 231st or later of the episode"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_2026_12_10.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "IC10_CHAN",
+    "id": "IC-RP09",
+    "num": 27
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 27 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/ic10/ic10_eval.c (linked into the proxy DLL built from bugs-work/ic10/hook_ic10.c)",
+     "anchor": "                    if (d >= NEAR && r->has_ammo && r->ammo > (double)POOL0) out |= BIT(RP08);",
+     "where": "after",
+     "block": "                    if (d >= NEAR && r->shots >= 1 && s->shots > POOL0) out |= BIT(RP09);",
+     "note": "the cause's line in the evaluator core (channel number 27); hook_ic10.c carries the arming from UFA_BUGS, the step end call and the channel write (insertion only blocks, strip equal to hook.c)"
+    }
+   ],
+   "sabotage": null,
+   "keep": {
+    "kind": "RP",
+    "strict": "RP",
+    "group": "B+C",
+    "struck": false,
+    "reached_spent": false,
+    "reached_live": true,
+    "f10_random_share": 0.0,
+    "decode_ok": true,
+    "acts": {
+     "Pa": 0,
+     "Da": 1,
+     "La2": 0
+    },
+    "defect_free_episodes": 1,
+    "item1": true,
+    "item2": true,
+    "acted": true,
+    "complex": false
+   }
+  },
+  {
+   "id": "IC-RF-R01",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "a gun kill at t, 3000 or more away, with own vertical speed 300 or more (shot while jumping or falling)",
+   "family": "rf-air",
+   "chain": "none",
+   "reflex": "aim while airborne",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "ICRF",
+    "id": "IC-RF-R01",
+    "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+    "text": "a gun kill at t, 3000 or more away, with own vertical speed 300 or more (shot while jumping or falling)"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-R01",
+    "num": 28
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 28 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (avy >= RF_VZ_HI && d2 >= RF_NEAR2) out |= BIT(RF_R01);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-R02",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "a gun kill at t, 5000 or more away, with own vertical speed 150 or more",
+   "family": "rf-air",
+   "chain": "none",
+   "reflex": "aim while airborne",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "ICRF",
+    "id": "IC-RF-R02",
+    "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+    "text": "a gun kill at t, 5000 or more away, with own vertical speed 150 or more"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-R02",
+    "num": 29
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 29 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (avy >= RF_VZ_LO && d2 >= RF_MID2) out |= BIT(RF_R02);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-R03",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "a gun kill at t, 3000 or more away, while rising at 150 or more (the up phase of a jump)",
+   "family": "rf-rise",
+   "chain": "none",
+   "reflex": "aim while rising",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "ICRF",
+    "id": "IC-RF-R03",
+    "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+    "text": "a gun kill at t, 3000 or more away, while rising at 150 or more (the up phase of a jump)"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-R03",
+    "num": 30
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 30 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (vy >= RF_VZ_LO && d2 >= RF_NEAR2) out |= BIT(RF_R03);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-R04",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "an own gun hit at t on a monster 5000 or more away with own vertical speed 300 or more",
+   "family": "rf-airhit",
+   "chain": "none",
+   "reflex": "aim while airborne",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "ICRF",
+    "id": "IC-RF-R04",
+    "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+    "text": "an own gun hit at t on a monster 5000 or more away with own vertical speed 300 or more"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-R04",
+    "num": 31
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 31 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (avy >= RF_VZ_HI && d2 >= RF_MID2) out |= BIT(RF_R04);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-R05",
+   "class": "R",
+   "class_design": "R",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "a gun kill at t, 5000 or more away, while moving across the line of fire at 250 or more (strafe shot)",
+   "family": "rf-strafe",
+   "chain": "none",
+   "reflex": "aim while strafing",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "ICRF",
+    "id": "IC-RF-R05",
+    "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+    "text": "a gun kill at t, 5000 or more away, while moving across the line of fire at 250 or more (strafe shot)"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-R05",
+    "num": 32
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 32 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (lat && d2 >= RF_MID2) out |= BIT(RF_R05);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-P01",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "a gun kill at t with the pool at 50 or less (180 or more of the 230 rounds spent)",
+   "family": "rf-pool",
+   "chain": "none",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "ICRF",
+    "id": "IC-RF-P01",
+    "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+    "text": "a gun kill at t with the pool at 50 or less (180 or more of the 230 rounds spent)"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-P01",
+    "num": 33
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 33 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "out |= BIT(RF_P01);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-P02",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "a second gun kill made with the pool at 50 or less",
+   "family": "rf-pool",
+   "chain": "none",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "ICRF",
+    "id": "IC-RF-P02",
+    "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+    "text": "a second gun kill made with the pool at 50 or less"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-P02",
+    "num": 34
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 34 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (s->rf_ka >= 2) out |= BIT(RF_P02);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-P03",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "a third gun kill made with the pool at 80 or less",
+   "family": "rf-pool",
+   "chain": "none",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "ICRF",
+    "id": "IC-RF-P03",
+    "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+    "text": "a third gun kill made with the pool at 80 or less"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-P03",
+    "num": 35
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 35 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (s->rf_kb >= 3) out |= BIT(RF_P03);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-P04",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "a gun kill at t of a monster revived by travel (killed before by the agent, no agent death since)",
+   "family": "rf-revive",
+   "chain": "none",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "ICRF",
+    "id": "IC-RF-P04",
+    "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+    "text": "a gun kill at t of a monster revived by travel (killed before by the agent, no agent death since)"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-P04",
+    "num": 36
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 36 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (travel) out |= BIT(RF_P04);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-P05",
+   "class": "P",
+   "class_design": "P",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "a gun kill at t with the pool at 30 or less (200 or more rounds spent)",
+   "family": "rf-pool",
+   "chain": "none",
+   "reflex": "none",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "ICRF",
+    "id": "IC-RF-P05",
+    "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+    "text": "a gun kill at t with the pool at 30 or less (200 or more rounds spent)"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-P05",
+    "num": 37
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 37 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (r->has_ammo && r->ammo <= RF_POOL_C) out |= BIT(RF_P05);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-RP01",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "after 180 or more own gun shots, a gun kill at t, 3000 or more away, with own vertical speed 300 or more",
+   "family": "rf-pool x air",
+   "chain": "180 or more own gun shots so far",
+   "reflex": "aim while airborne",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RF-RP01",
+    "links": [
+     {
+      "type": "ICRF_PART",
+      "id": "IC-RF-RP01",
+      "part": "prefix",
+      "text": "180 or more own gun shots so far"
+     },
+     {
+      "type": "ICRF",
+      "id": "IC-RF-RP01",
+      "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+      "text": "after 180 or more own gun shots, a gun kill at t, 3000 or more away, with own vertical speed 300 or more"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_refill_2026_12_14.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-RP01",
+    "num": 38
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 38 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (sh >= 180 && avy >= RF_VZ_HI && d2 >= RF_NEAR2) out |= BIT(RF_RP01);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-RP02",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "after 180 or more own gun shots, a gun kill at t, 5000 or more away, while moving across the line of fire at 250 or more",
+   "family": "rf-pool x strafe",
+   "chain": "180 or more own gun shots so far",
+   "reflex": "aim while strafing",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RF-RP02",
+    "links": [
+     {
+      "type": "ICRF_PART",
+      "id": "IC-RF-RP02",
+      "part": "prefix",
+      "text": "180 or more own gun shots so far"
+     },
+     {
+      "type": "ICRF",
+      "id": "IC-RF-RP02",
+      "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+      "text": "after 180 or more own gun shots, a gun kill at t, 5000 or more away, while moving across the line of fire at 250 or more"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_refill_2026_12_14.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-RP02",
+    "num": 39
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 39 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (sh >= 180 && lat && d2 >= RF_MID2) out |= BIT(RF_RP02);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-RP03",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "after 150 or more own gun shots, a gun kill at t, 3000 or more away, with own vertical speed 150 or more",
+   "family": "rf-pool x air",
+   "chain": "150 or more own gun shots so far",
+   "reflex": "aim while airborne",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RF-RP03",
+    "links": [
+     {
+      "type": "ICRF_PART",
+      "id": "IC-RF-RP03",
+      "part": "prefix",
+      "text": "150 or more own gun shots so far"
+     },
+     {
+      "type": "ICRF",
+      "id": "IC-RF-RP03",
+      "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+      "text": "after 150 or more own gun shots, a gun kill at t, 3000 or more away, with own vertical speed 150 or more"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_refill_2026_12_14.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-RP03",
+    "num": 40
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 40 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (sh >= 150 && avy >= RF_VZ_LO && d2 >= RF_NEAR2) out |= BIT(RF_RP03);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-RP04",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "after 200 or more own gun shots, a gun kill at t, 7000 or more away, at own horizontal speed 300 or more",
+   "family": "rf-pool x run",
+   "chain": "200 or more own gun shots so far",
+   "reflex": "aim while running",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RF-RP04",
+    "links": [
+     {
+      "type": "ICRF_PART",
+      "id": "IC-RF-RP04",
+      "part": "prefix",
+      "text": "200 or more own gun shots so far"
+     },
+     {
+      "type": "ICRF",
+      "id": "IC-RF-RP04",
+      "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+      "text": "after 200 or more own gun shots, a gun kill at t, 7000 or more away, at own horizontal speed 300 or more"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_refill_2026_12_14.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-RP04",
+    "num": 41
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 41 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (sh >= 200 && r->vel[0] * r->vel[0] + r->vel[1] * r->vel[1] >= RF_SPD * RF_SPD && d2 >= RF_LONG2) out |= BIT(RF_RP04);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-RP05",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "after an own kill of a monster revived by travel, a gun kill at t, 5000 or more away, with own vertical speed 300 or more",
+   "family": "rf-revive x air",
+   "chain": "an own kill of a monster revived by travel at an earlier step",
+   "reflex": "aim while airborne",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RF-RP05",
+    "links": [
+     {
+      "type": "ICRF_PART",
+      "id": "IC-RF-RP05",
+      "part": "prefix",
+      "text": "an own kill of a monster revived by travel at an earlier step"
+     },
+     {
+      "type": "ICRF",
+      "id": "IC-RF-RP05",
+      "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+      "text": "after an own kill of a monster revived by travel, a gun kill at t, 5000 or more away, with own vertical speed 300 or more"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_refill_2026_12_14.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-RP05",
+    "num": 42
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 42 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (s->rf_rev && avy >= RF_VZ_HI && d2 >= RF_MID2) out |= BIT(RF_RP05);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-RP06",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "after an own kill of a monster revived by travel, a gun kill at t, 7000 or more away, while moving across the line of fire at 250 or more",
+   "family": "rf-revive x strafe",
+   "chain": "an own kill of a monster revived by travel at an earlier step",
+   "reflex": "aim while strafing",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RF-RP06",
+    "links": [
+     {
+      "type": "ICRF_PART",
+      "id": "IC-RF-RP06",
+      "part": "prefix",
+      "text": "an own kill of a monster revived by travel at an earlier step"
+     },
+     {
+      "type": "ICRF",
+      "id": "IC-RF-RP06",
+      "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+      "text": "after an own kill of a monster revived by travel, a gun kill at t, 7000 or more away, while moving across the line of fire at 250 or more"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_refill_2026_12_14.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-RP06",
+    "num": 43
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 43 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (s->rf_rev && lat && d2 >= RF_LONG2) out |= BIT(RF_RP06);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  },
+  {
+   "id": "IC-RF-RP07",
+   "class": "RP",
+   "class_design": "RP",
+   "class_strict": null,
+   "tier": "refill",
+   "archetype": "STK",
+   "custom_archetype": "ICRF",
+   "title": "after 150 or more own gun shots, a gun kill at t, 5000 or more away, while moving across the line of fire at 250 or more",
+   "family": "rf-pool x strafe",
+   "chain": "150 or more own gun shots so far",
+   "reflex": "aim while strafing",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no irr chung row; as for Dust Corridor, Astra Floor, Zombie Survival FPS and Black Shades, every IC10 and ICRF cause maps to this Value row (a state value written wrong at a game event; here the symptom is a channel value)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "IC-RF-RP07",
+    "links": [
+     {
+      "type": "ICRF_PART",
+      "id": "IC-RF-RP07",
+      "part": "prefix",
+      "text": "150 or more own gun shots so far"
+     },
+     {
+      "type": "ICRF",
+      "id": "IC-RF-RP07",
+      "source": "icrf_gate_2026_12_14.gates (byte copy of bugs-work/icrf/icrf_gate.py, the source of truth); the ICRF blocks of the refill evaluator bugs-work/icrf/ic10_eval.c are its line by line port",
+      "text": "after 150 or more own gun shots, a gun kill at t, 5000 or more away, while moving across the line of fire at 250 or more"
+     }
+    ],
+    "source": "the chain's last link is the whole gate, its prefix the RP's P state at the step (custom_refill_2026_12_14.prefix_steps); every whole gate step lies inside its prefix"
+   },
+   "oracle": {
+    "type": "ICRF_CHAN",
+    "id": "IC-RF-RP07",
+    "num": 44
+   },
+   "symptom": "the state reply of every step at which the gate passes carries the number 44 in its bc list (obs extra.ufa_chan through the bug driver); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "bugs-work/icrf/ic10_eval.c (linked into the refill proxy DLL built from bugs-work/icrf/hook_ic10.c, a byte copy of bugs-work/ic10/hook_ic10.c)",
+     "anchor": "        /* bookkeeping after the gates of t */",
+     "where": "before",
+     "block": "if (sh >= 150 && lat && d2 >= RF_MID2) out |= BIT(RF_RP07);",
+     "note": "insertion only blocks into the frozen evaluator (make_icrf.py strip proof); armed only through UFA_BUGS (ic_live_parse_armed), the channel write is the frozen hook's"
+    }
+   ],
+   "sabotage": null
+  }
+ ],
+ "armed": [
+  "IC-R02",
+  "IC-R04",
+  "IC-R01",
+  "IC-R05",
+  "IC-P02",
+  "IC-P06",
+  "IC-P08",
+  "IC-P09",
+  "IC-RP01",
+  "IC-RP05",
+  "IC-RP07",
+  "IC-RP09",
+  "IC-RF-R01",
+  "IC-RF-R02",
+  "IC-RF-R03",
+  "IC-RF-R04",
+  "IC-RF-R05",
+  "IC-RF-P01",
+  "IC-RF-P02",
+  "IC-RF-P03",
+  "IC-RF-P04",
+  "IC-RF-P05",
+  "IC-RF-RP01",
+  "IC-RF-RP02",
+  "IC-RF-RP03",
+  "IC-RF-RP04",
+  "IC-RF-RP05",
+  "IC-RF-RP06",
+  "IC-RF-RP07"
+ ],
+ "armed_by_kind": {
+  "R": [
+   "IC-R02",
+   "IC-R04",
+   "IC-R01",
+   "IC-R05",
+   "IC-RF-R01",
+   "IC-RF-R02",
+   "IC-RF-R03",
+   "IC-RF-R04",
+   "IC-RF-R05"
+  ],
+  "P": [
+   "IC-P02",
+   "IC-P06",
+   "IC-P08",
+   "IC-P09",
+   "IC-RF-P01",
+   "IC-RF-P02",
+   "IC-RF-P03",
+   "IC-RF-P04",
+   "IC-RF-P05"
+  ],
+  "RP": [
+   "IC-RP01",
+   "IC-RP05",
+   "IC-RP07",
+   "IC-RP09",
+   "IC-RF-RP01",
+   "IC-RF-RP02",
+   "IC-RF-RP03",
+   "IC-RF-RP04",
+   "IC-RF-RP05",
+   "IC-RF-RP06",
+   "IC-RF-RP07"
+  ]
+ },
+ "spares": {
+  "R": [
+   "IC-RP06"
+  ],
+  "P": [],
+  "RP": []
+ },
+ "dropped": {
+  "IC-R03": [],
+  "IC-R06": [],
+  "IC-R07": [
+   "item1",
+   "item2",
+   "acted"
+  ],
+  "IC-R08": [],
+  "IC-P01": [],
+  "IC-P03": [],
+  "IC-P04": [
+   "struck",
+   "item1"
+  ],
+  "IC-P05": [
+   "item1"
+  ],
+  "IC-P07": [
+   "struck",
+   "item1"
+  ],
+  "IC-P10": [],
+  "IC-RP02": [],
+  "IC-RP03": [],
+  "IC-RP04": [
+   "item1"
+  ],
+  "IC-RP08": []
+ },
+ "builds": {
+  "patched": {
+   "sha256": "8da3199e4df3fc6ace25abfd71c1a615a3277f3d12e2e1b7cc88204d5f0ba58a",
+   "kind": "tree",
+   "files": 208,
+   "game_dir": "D:\\fps-slr\\bugs-2026-12\\irr_chung\\ic10\\patched\\A\\game",
+   "lane_b_copy": {
+    "game_dir": "D:\\fps-slr\\bugs-2026-12\\irr_chung\\ic10\\patched\\B\\game",
+    "tree_sha256": "8da3199e4df3fc6ace25abfd71c1a615a3277f3d12e2e1b7cc88204d5f0ba58a"
+   },
+   "my_irr_wrapper.dll": "66183b19a0a374594a970a836342c0fd61ec2275a8a12e40e706ae83547cbbad",
+   "irr_chung.exe": "7c07d657dbd50a374f70324bd8501c60aa12da7d96e4df90c811136bd90757ce",
+   "my_irr_wrapper_orig.dll": "de01188f932b63a0c801a06ce142e73acc7665e1e8beab6d018202374d3173ff",
+   "Irrlicht.dll": "1b575a6408e6357695116ede8b45478a021f01bc22cac82a6c5ecdeb74455b10",
+   "what": "the CORE hook working copy with the IC10 proxy DLL, build b2 (hook.c plus 8 insertion only IC10 blocks: 6 for the evaluator and channel, 2 that find the monster height array by the save's own values, active armed or not, PLAN-LIVE-IC10 addendum 16:45; ic10_eval.c, i686 mingw gcc 13); exe, original DLL and Irrlicht.dll byte equal to the clean pin",
+   "measured": [
+    "2026-12-10 14:11:08 build b1 before the first patched launch: 2ef40098fe5840959ecbeba39f2e541d897759a3aec9c88aaae6364a7f1a3c46",
+    "2026-12-10 16:32:19 build b2 (b1 + the myy block, hook_ic10.c 01f5750d, ic10_eval.o unchanged b609c56a) installed in patched A and B before its first launch: 66183b19a0a374594a970a836342c0fd61ec2275a8a12e40e706ae83547cbbad",
+    "2026-12-10 16:52:51 build b2 after the last run (DX6), patched A and B: 66183b19a0a374594a970a836342c0fd61ec2275a8a12e40e706ae83547cbbad"
+   ]
+  },
+  "clean_pin": {
+   "game_dir": "D:\\fps-slr\\adapters\\work\\R61954\\game",
+   "my_irr_wrapper.dll": "ef28a2bf9c80cac5dc030fd17f1677e40f200175f5361487f819237f8d707e68",
+   "irr_chung.exe": "7c07d657dbd50a374f70324bd8501c60aa12da7d96e4df90c811136bd90757ce"
+  }
+ },
+ "strict_counts": {
+  "frozen": {
+   "R": 4,
+   "P": 4,
+   "RP": 4
+  },
+  "strict_blind_auditor": {
+   "R": 6,
+   "P": 2,
+   "RP": 2,
+   "A": 2
+  }
+ },
+ "complex_counts": {
+  "R": 2,
+  "P": 1,
+  "RP": 1
+ },
+ "keep_rule": "bugs-work/ic10/KEEP-RULE-IC10-2026-12-10.md",
+ "plan": "bugs-work/ic10/PLAN-LIVE-IC10-2026-12-10.md",
+ "keep_result": "bugs-work/ic10/evidence/KEEP10-live-final.json",
+ "audit": "bugs-work/ic10/blind10/AUDIT-IC10.md",
+ "audit_applied": "bugs-work/ic10/blind10/AUDIT-APPLIED-IC10-2026-12-10.md",
+ "design_table": "bugs-work/ic10/DESIGN-IC10-2026-12-10.md",
+ "tracker_refill": "ufa/adapters/irr_chung/bugs/custom_refill_2026_12_14.py",
+ "frozen_armed": [
+  "IC-R02",
+  "IC-R04",
+  "IC-R01",
+  "IC-R05",
+  "IC-P02",
+  "IC-P06",
+  "IC-P08",
+  "IC-P09",
+  "IC-RP01",
+  "IC-RP05",
+  "IC-RP07",
+  "IC-RP09"
+ ],
+ "refill_ids": [
+  "IC-RF-R01",
+  "IC-RF-R02",
+  "IC-RF-R03",
+  "IC-RF-R04",
+  "IC-RF-R05",
+  "IC-RF-P01",
+  "IC-RF-P02",
+  "IC-RF-P03",
+  "IC-RF-P04",
+  "IC-RF-P05",
+  "IC-RF-RP01",
+  "IC-RF-RP02",
+  "IC-RF-RP03",
+  "IC-RF-RP04",
+  "IC-RF-RP05",
+  "IC-RF-RP06",
+  "IC-RF-RP07"
+ ],
+ "refill": {
+  "brief": "D:\\wt\\core-reflex\\analysis\\bugfix-2026-12-13\\refill\\BRIEF-NEWCAUSES-2026-12-14.md",
+  "design": "bugs-work/icrf/DESIGN.md",
+  "frozen_tag": "bugs-irr_chung-freeze1",
+  "frozen_spec": "ufa/adapters/irr_chung/bugs/armed_set_2026-12-10.json"
+ }
+}
