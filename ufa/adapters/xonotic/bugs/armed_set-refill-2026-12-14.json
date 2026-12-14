@@ -2088,5 +2088,28 @@
   "frozen_tag": "bugs-xonotic-freeze1",
   "frozen_spec": "ufa/adapters/xonotic/bugs/armed_set-2026-12-08.json",
   "build_key": "builds_refill (added after the build)"
+ },
+ "builds_refill": {
+  "patched": {
+   "progs_dir": "/mnt/d/fps-slr/bugs-2026-12/xonotic/refill-2026-12-14/patched",
+   "sha256": "097e674b52a10e546e387cd93892c34174b7a7fb2739e313cabd80d1c3db7ccd",
+   "sha256_is": "folder tree sha256 (one file, progs.dat), as core_reflex.run.hash_patched_build computes it",
+   "progs_sha256": "b0609c85f385b01d84c238f918e3c8188b99936a9fc284e38ad151cff67ddecb",
+   "world_qc_sha256": "9d9289f2e4d15a73b8830cd073638c2fe3d662edb85db25b09ef0d511311c698",
+   "refill_strip_check_pass": true,
+   "other_files_equal_frozen_copy": true,
+   "patchctl_strip_hash_pass": true,
+   "cause_blocks": 36,
+   "copy": "D:/fps-slr/bugs-2026-12/xonotic/refill-2026-12-14/copies/xn8rf-patched",
+   "wsl_build": "/root/ufa-bugs-xonotic/xn8rf-patched/out/progs.dat",
+   "build_json": "D:/fps-slr/bugs-2026-12/xonotic/refill-2026-12-14/patched.build.json",
+   "build_json_sha256": "7cabe2a99bbb33cab66dab461b24259529fbd1cbb59b7aa2db45618d12cfd00b",
+   "recipe_check": {
+    "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+    "reproduces_frozen": true,
+    "copy": "D:/fps-slr/bugs-2026-12/xonotic/refill-2026-12-14/copies/xn8rf-frozencheck"
+   },
+   "note": "holds all 36 cause blocks (22 frozen + 14 XN8-RF); a block acts only when its id is in ufa_bugs; the frozen builds key is unchanged"
+  }
  }
 }
