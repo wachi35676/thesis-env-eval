@@ -1,0 +1,2092 @@
+{
+ "game": "xonotic",
+ "slug": "xonotic",
+ "set": "XN8 + XN8-RF",
+ "written": "2026-12-15",
+ "status": "refill spec (BRIEF-NEWCAUSES-2026-12-14): the frozen set XN8 of bugs-xonotic-freeze1 unchanged plus 14 XN8-RF causes; not a freeze of the frozen set",
+ "tracker": "ufa/adapters/xonotic/bugs/custom_2026_12_08.py (Tracker, SPEC, decode)",
+ "plugins": [
+  "ufa.adapters.xonotic.bugs.custom_2026_12_08",
+  "ufa.adapters.xonotic.bugs.custom_refill_2026_12_14"
+ ],
+ "channel": "every bot's netname '<own name>#<12 hex digits>' (bits 0..23 in the last 6 digits, 24..35 in the first 6) on a step with an armed bit; the engine copies netname into client->name (sv_main.c SV_UpdateToReliableMessages), which the hook prints as actors[].name",
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/xonotic/copies/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/xonotic/refill-2026-12-14/copies/xn8rf-patched"
+ },
+ "launch": {
+  "bugs_key": "ufa_bugs",
+  "build_key": "progs_dir"
+ },
+ "support": [
+  {
+   "id": "XN8-DECL",
+   "file": "qcsrc/server/world.qc",
+   "anchor": "void EndFrame()",
+   "where": "before",
+   "comment": "//",
+   "block": "// XN8 evaluator (bug worker xonotic 2026-12-08), a port of the Python gate tracker custom_2026_12_08.Tracker. ufa8_pre() runs\n// once per control step, in EndFrame of the last of the step's 8 server frames; each cause block between the two calls sets its\n// own bit of ufa8_code; ufa8_post() writes the step's code into every bot's netname as \"<name>#<6 hex digits>\" (the bot's own\n// name on a step with no bit). With the cvar ufa_bugs empty nothing is read or written.\nstring autocvar_ufa_bugs;\nfloat ufa8_on(string id)\n{\n\tif (autocvar_ufa_bugs == \"\")\n\t\treturn 0;\n\treturn strstrofs(strcat(\",\", autocvar_ufa_bugs, \",\"), strcat(\",\", id, \",\"), 0) >= 0;\n}\nfloat ufa8_step, ufa8_live, ufa8_ev, ufa8_ready, ufa8_lastk, ufa8_k, ufa8_code, ufa8_code2, ufa8_feat;\nentity ufa8_me;\nfloat ufa8_L, ufa8_resp, ufa8_lifekills, ufa8_picked, ufa8_heldpicked, ufa8_k1, ufa8_h1, ufa8_h2, ufa8_dprev;\nfloat ufa8_A0, ufa8_hp0, ufa8_ar0, ufa8_wid0, ufa8_resv0, ufa8_res0, ufa8_mw0, ufa8_fr0, ufa8_hit0;\nfloat ufa8_A, ufa8_hpc, ufa8_arc, ufa8_wid, ufa8_resv, ufa8_res, ufa8_mw, ufa8_fr, ufa8_hit;\nfloat ufa8_K, ufa8_H, ufa8_D, ufa8_respawn, ufa8_prevheld, ufa8_vdist, ufa8_vmove, ufa8_hdmin, ufa8_hs, ufa8_vz;\nfloat ufa8_fire, ufa8_inP, ufa8_burst, ufa8_react, ufa8_dbl, ufa8_npicked, ufa8_inPak;\nfloat ufa8_pak, ufa8_armgain, ufa8_hpgain;\n.float ufa8_s1, ufa8_s2, ufa8_a1, ufa8_c1;\n.vector ufa8_p1, ufa8_p2;\n.string ufa8_base, ufa8_buf;\nstring ufa8_hex6(float v)\n{\n\tstring s = \"\";\n\tfor (float i = 0; i < 6; ++i)\n\t{\n\t\ts = strcat(substring(\"0123456789abcdef\", v & 15, 1), s);\n\t\tv = floor(v / 16);\n\t}\n\treturn s;\n}\nfloat ufa8_bitw(float w)\n{\n\treturn pow(2, w - 1);\n}\nfloat ufa8_alive(entity e)\n{\n\treturn (IS_PLAYER(e) && e.deadflag == 0 && rint(GetResource(e, RES_HEALTH) * 100) > 0);\n}\nfloat ufa8_cents(entity e)\n{\n\treturn rint(GetResource(e, RES_HEALTH) * 100) + rint(GetResource(e, RES_ARMOR) * 100);\n}\nvoid ufa8_pre()\n{\n\tufa8_step = 0; ufa8_live = 0; ufa8_ev = 0; ufa8_code = 0; ufa8_code2 = 0; ufa8_feat = 0;\n\tif (autocvar_ufa_bugs == \"\")\n\t\treturn;\n\tfloat m = rint((time - 3.650105) * 60);\n\tfloat k = (m + 1) / 8;\n\tif (k != floor(k) || k < 0)\n\t\treturn;\n\tentity me = NULL;\n\tFOREACH_CLIENT(IS_REAL_CLIENT(it), {\n\t\tif (!me)\n\t\t\tme = it;\n\t});\n\tif (!me)\n\t\treturn;\n\tufa8_step = 1; ufa8_k = k; ufa8_me = me;\n\tufa8_A = ufa8_alive(me);\n\tufa8_hpc = rint(GetResource(me, RES_HEALTH) * 100);\n\tufa8_arc = rint(GetResource(me, RES_ARMOR) * 100);\n\tentity went = me.(weaponentities[0]);\n\tentity wep = NULL;\n\tif (went)\n\t\twep = went.m_weapon;\n\tufa8_wid = 0;\n\tif (wep)\n\t\tufa8_wid = wep.m_id;\n\tufa8_resv = 0; ufa8_res = 0;\n\tif (wep)\n\t{\n\t\tResource rt = wep.ammo_type;\n\t\tif (rt == RES_SHELLS || rt == RES_BULLETS || rt == RES_ROCKETS || rt == RES_CELLS || rt == RES_FUEL)\n\t\t{\n\t\t\tufa8_resv = 1;\n\t\t\tufa8_res = rint(GetResource(me, rt));\n\t\t}\n\t}\n\tufa8_mw = STAT(WEAPONS, me).x;\n\tufa8_fr = rint(me.totalfrags);\n\tufa8_hit = rint(STAT(HITSOUND_DAMAGE_DEALT_TOTAL, me));\n\tif (k == 0)\n\t{\n\t\tufa8_ready = 1;\n\t\tufa8_L = 0; ufa8_resp = 0; ufa8_lifekills = 0; ufa8_picked = 0; ufa8_heldpicked = 0;\n\t\tufa8_pak = 0; ufa8_armgain = 0; ufa8_hpgain = 0;\n\t\tufa8_k1 = -100000; ufa8_h1 = -100000; ufa8_h2 = -100000; ufa8_dprev = -100000;\n\t\tFOREACH_CLIENT(true, {\n\t\t\tit.ufa8_s1 = -999;\n\t\t\tit.ufa8_s2 = -999;\n\t\t\tstrfree(it.ufa8_base);\n\t\t});\n\t\tufa8_live = 1;\n\t\treturn;\n\t}\n\tif (!(ufa8_ready && k == ufa8_lastk + 1))\n\t{\n\t\tufa8_ready = 0;\n\t\treturn;\n\t}\n\tufa8_live = 1;\n\tfloat A = ufa8_A;\n\tufa8_respawn = (!ufa8_A0 && A);\n\tufa8_prevheld = 0;\n\tif (ufa8_A0 && !A)\n\t\tufa8_heldpicked = (ufa8_wid0 >= 3 && ufa8_wid0 <= 24 && (ufa8_picked & ufa8_bitw(ufa8_wid0)));\n\tif (ufa8_respawn)\n\t{\n\t\tufa8_prevheld = ufa8_heldpicked;\n\t\tufa8_L = k; ufa8_resp = 1; ufa8_lifekills = 0; ufa8_picked = 0;\n\t\tufa8_pak = 0; ufa8_armgain = 0; ufa8_hpgain = 0;\n\t}\n\tif (!A)\n\t\treturn;\n\tufa8_ev = 1;\n\tfloat both = ufa8_A0;\n\tif (both)\n\t{\n\t\tfor (float w = 3; w <= 24; ++w)\n\t\t\tif ((ufa8_mw & ufa8_bitw(w)) && !(ufa8_mw0 & ufa8_bitw(w)))\n\t\t\t{\n\t\t\t\tufa8_picked = ufa8_picked | ufa8_bitw(w);\n\t\t\t\tif (ufa8_lifekills >= 1)\n\t\t\t\t\tufa8_pak = ufa8_pak | ufa8_bitw(w);\n\t\t\t}\n\t\tif (ufa8_arc >= ufa8_ar0 + 500)\n\t\t\tufa8_armgain = 1;\n\t\tif (ufa8_hpc >= ufa8_hp0 + 500 && ufa8_hpc > 10000)\n\t\t\tufa8_hpgain = 1;\n\t}\n\tufa8_K = ufa8_fr > ufa8_fr0;\n\tufa8_H = ufa8_hit > ufa8_hit0;\n\tufa8_D = (both && (ufa8_hpc + ufa8_arc) < (ufa8_hp0 + ufa8_ar0) - 300);\n\tif (ufa8_K)\n\t\tufa8_lifekills += 1;\n\tfloat vdist = -1, vmove = -1, hdmin = -1;\n\tFOREACH_CLIENT(IS_PLAYER(it) && it != me && it.ufa8_s1 == k - 1, {\n\t\tif (it.ufa8_a1 && !ufa8_alive(it))\n\t\t{\n\t\t\tvdist = max(vdist, vlen(me.origin - it.origin));\n\t\t\tif (it.ufa8_s2 == k - 2)\n\t\t\t\tvmove = max(vmove, vlen(vec2(it.ufa8_p1 - it.ufa8_p2)));\n\t\t}\n\t\tif (it.ufa8_a1 && ufa8_cents(it) < it.ufa8_c1)\n\t\t{\n\t\t\tfloat dd = vlen(me.origin - it.origin);\n\t\t\tif (hdmin < 0 || dd < hdmin)\n\t\t\t\thdmin = dd;\n\t\t}\n\t});\n\tufa8_vdist = vdist; ufa8_vmove = vmove; ufa8_hdmin = hdmin;\n\tufa8_hs = vlen(vec2(me.velocity));\n\tufa8_vz = fabs(me.velocity.z);\n\tufa8_fire = (both && ufa8_wid == ufa8_wid0 && ufa8_resv && ufa8_resv0 && ufa8_res < ufa8_res0);\n\tufa8_inP = (ufa8_wid >= 3 && ufa8_wid <= 24 && (ufa8_picked & ufa8_bitw(ufa8_wid)));\n\tufa8_burst = (ufa8_h2 >= max(ufa8_L, k - 11));\n\tufa8_react = (ufa8_dprev >= max(ufa8_L, k - 7));\n\tufa8_dbl = (ufa8_k1 >= max(ufa8_L, k - 22));\n\tufa8_inPak = (ufa8_wid >= 3 && ufa8_wid <= 24 && (ufa8_pak & ufa8_bitw(ufa8_wid)));\n\tufa8_npicked = 0;\n\tfor (float w2 = 3; w2 <= 24; ++w2)\n\t\tif (ufa8_picked & ufa8_bitw(w2))\n\t\t\tufa8_npicked += 1;\n}\nvoid ufa8_write(entity me, string suf)\n{\n\tFOREACH_CLIENT(IS_PLAYER(it) && it != me, {\n\t\tif (it.ufa8_base == \"\")\n\t\t{\n\t\t\tfloat hpos = strstrofs(it.netname, \"#\", 0);\n\t\t\tstrcpy(it.ufa8_base, (hpos >= 0) ? substring(it.netname, 0, hpos) : it.netname);\n\t\t}\n\t\tstring want = strcat(it.ufa8_base, suf);\n\t\tif (it.netname != want)\n\t\t{\n\t\t\tstrcpy(it.ufa8_buf, want);\n\t\t\tit.netname = it.ufa8_buf;\n\t\t}\n\t});\n}\nvoid ufa8_post()\n{\n\tif (!ufa8_step)\n\t\treturn;\n\tif (ufa8_ev)\n\t{\n\t\tif (ufa8_K)\n\t\t\tufa8_k1 = ufa8_k;\n\t\tif (ufa8_H)\n\t\t{\n\t\t\tufa8_h2 = ufa8_h1;\n\t\t\tufa8_h1 = ufa8_k;\n\t\t}\n\t\tif (ufa8_D)\n\t\t\tufa8_dprev = ufa8_k;\n\t}\n\tentity me = ufa8_me;\n\tif (ufa8_live)\n\t{\n\t\tufa8_lastk = ufa8_k;\n\t\tufa8_A0 = ufa8_A; ufa8_hp0 = ufa8_hpc; ufa8_ar0 = ufa8_arc; ufa8_wid0 = ufa8_wid; ufa8_resv0 = ufa8_resv;\n\t\tufa8_res0 = ufa8_res; ufa8_mw0 = ufa8_mw; ufa8_fr0 = ufa8_fr; ufa8_hit0 = ufa8_hit;\n\t\tFOREACH_CLIENT(IS_PLAYER(it) && it != me, {\n\t\t\tit.ufa8_p2 = it.ufa8_p1;\n\t\t\tit.ufa8_s2 = it.ufa8_s1;\n\t\t\tit.ufa8_p1 = it.origin;\n\t\t\tit.ufa8_s1 = ufa8_k;\n\t\t\tit.ufa8_a1 = ufa8_alive(it);\n\t\t\tit.ufa8_c1 = ufa8_cents(it);\n\t\t});\n\t}\n\tstring suf = \"\";\n\tif (ufa8_on(\"XN8-PROBE\"))\n\t\tsuf = strcat(\"#\", ufa8_hex6(ufa8_feat), ufa8_hex6(ufa8_k));\n\telse if (ufa8_code || ufa8_code2)\n\t\tsuf = strcat(\"#\", ufa8_hex6(ufa8_code2), ufa8_hex6(ufa8_code));\n\tufa8_write(me, suf);\n}"
+  },
+  {
+   "id": "XN8-PRE",
+   "file": "qcsrc/server/world.qc",
+   "anchor": "\tIL_ENDFRAME();",
+   "where": "before",
+   "comment": "//",
+   "block": "\tufa8_pre();"
+  },
+  {
+   "id": "XN8-POST",
+   "file": "qcsrc/server/world.qc",
+   "anchor": "}\n\n\n/*\n * RedirectionThink:",
+   "where": "before",
+   "comment": "//",
+   "block": "\tufa8_post();",
+   "indent": "\t"
+  },
+  {
+   "id": "XN8RF-DECL",
+   "file": "qcsrc/server/world.qc",
+   "anchor": "void EndFrame()",
+   "where": "before",
+   "comment": "//",
+   "block": "// XN8-RF refill evaluator (refill engineer xonotic 2026-12-15), a port of custom_refill_2026_12_14 (lateral speed, hlat and klat).\n// Called only from the XN8-RF cause blocks, which run only when the cause's id is in the cvar ufa_bugs and the frozen evaluator\n// evaluated the step (ufa8_ev). Reads the frozen per bot snapshot of the last step (ufa8_s1, ufa8_a1, ufa8_c1, written by ufa8_post)\n// and positions, health, armour and the agent's velocity; writes nothing.\nfloat ufa8rf_lat(float kill)\n{\n\tentity me = ufa8_me;\n\tfloat best = -1, lat = -1;\n\tFOREACH_CLIENT(IS_PLAYER(it) && it != me && it.ufa8_s1 == ufa8_k - 1, {\n\t\tfloat q = 0;\n\t\tif (kill)\n\t\t\tq = (it.ufa8_a1 && !ufa8_alive(it));\n\t\telse\n\t\t\tq = (it.ufa8_a1 && ufa8_cents(it) < it.ufa8_c1);\n\t\tif (q)\n\t\t{\n\t\t\tvector u = vec2(it.origin - me.origin);\n\t\t\tfloat n = vlen(u);\n\t\t\tif (n > 0.000001)\n\t\t\t{\n\t\t\t\tfloat dd = vlen(me.origin - it.origin);\n\t\t\t\tif (best < 0 || dd < best)\n\t\t\t\t{\n\t\t\t\t\tbest = dd;\n\t\t\t\t\tlat = fabs(me.velocity.x * (u.y / n) - me.velocity.y * (u.x / n));\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t});\n\treturn lat;\n}"
+  }
+ ],
+ "causes": [
+  {
+   "id": "XN8-R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "long range kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "distance bound: victim at 640 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R01",
+    "predicate_qc": "ufa8_K && ufa8_vdist >= 640"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R01",
+    "bit": 0
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R01\") && ufa8_K && ufa8_vdist >= 640)\n\t\tufa8_code = ufa8_code | 1;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R02",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "airborne kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R02",
+    "predicate_qc": "ufa8_K && ufa8_vz >= 30"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R02",
+    "bit": 1
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R02\") && ufa8_K && ufa8_vz >= 30)\n\t\tufa8_code = ufa8_code | 2;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R03",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "fast running kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 300 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R03",
+    "predicate_qc": "ufa8_K && ufa8_hs >= 300"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R03",
+    "bit": 2
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R03\") && ufa8_K && ufa8_hs >= 300)\n\t\tufa8_code = ufa8_code | 4;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R04",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "double kill in 2.9 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "several kills in a window: a kill of this life at most 22 steps (2.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R04",
+    "predicate_qc": "ufa8_K && ufa8_dbl"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R04",
+    "bit": 3
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R04\") && ufa8_K && ufa8_dbl)\n\t\tufa8_code = ufa8_code | 8;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R05",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "third hit step in 1.5 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R05",
+    "predicate_qc": "ufa8_H && ufa8_burst"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R05",
+    "bit": 4
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R05\") && ufa8_H && ufa8_burst)\n\t\tufa8_code = ufa8_code | 16;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R06",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "kill within 0.9 s of taking damage",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R06",
+    "predicate_qc": "ufa8_K && ufa8_react"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R06",
+    "bit": 5
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R06\") && ufa8_K && ufa8_react)\n\t\tufa8_code = ufa8_code | 32;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R07",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "kill of a moving victim",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "target motion: the victim moved 30 units or more horizontally in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R07",
+    "predicate_qc": "ufa8_K && ufa8_vmove >= 30"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R07",
+    "bit": 6
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R07\") && ufa8_K && ufa8_vmove >= 30)\n\t\tufa8_code = ufa8_code | 64;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R08",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "airborne hit on a bot at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)",
+    "distance bound: nearest damaged bot at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R08",
+    "predicate_qc": "ufa8_H && ufa8_vz >= 30 && ufa8_hdmin >= 400"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R08",
+    "bit": 7
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R08\") && ufa8_H && ufa8_vz >= 30 && ufa8_hdmin >= 400)\n\t\tufa8_code = ufa8_code | 128;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R09",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "running kill within 0.9 s of taking damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R09",
+    "predicate_qc": "ufa8_K && ufa8_hs >= 250 && ufa8_react"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R09",
+    "bit": 8
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R09\") && ufa8_K && ufa8_hs >= 250 && ufa8_react)\n\t\tufa8_code = ufa8_code | 256;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R10",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "running kill of a moving victim",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "target motion: the victim moved 30 units or more horizontally in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R10",
+    "predicate_qc": "ufa8_K && ufa8_hs >= 250 && ufa8_vmove >= 30"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R10",
+    "bit": 9
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R10\") && ufa8_K && ufa8_hs >= 250 && ufa8_vmove >= 30)\n\t\tufa8_code = ufa8_code | 512;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R11",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "hit burst while running",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R11",
+    "predicate_qc": "ufa8_H && ufa8_burst && ufa8_hs >= 250"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R11",
+    "bit": 10
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R11\") && ufa8_H && ufa8_burst && ufa8_hs >= 250)\n\t\tufa8_code = ufa8_code | 1024;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-R13",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "running hit on a bot at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "distance bound: nearest damaged bot at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-R13",
+    "predicate_qc": "ufa8_H && ufa8_hs >= 250 && ufa8_hdmin >= 400"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-R13",
+    "bit": 11
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-R13\") && ufa8_H && ufa8_hs >= 250 && ufa8_hdmin >= 400)\n\t\tufa8_code = ufa8_code | 2048;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-P01",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "kill credit while holding a weapon picked up in this life",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: Item_GiveTo adds the weapons the player does not hold (qcsrc/server/items/items.qc:552-556); weapons reset to the start weapons at every respawn (qcsrc/server/client.qc:608), so a picked weapon is of this life",
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-P01",
+    "predicate_qc": "ufa8_K && ufa8_inP"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-P01",
+    "bit": 12
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P01\") && ufa8_K && ufa8_inP)\n\t\tufa8_code = ufa8_code | 4096;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-P03",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "third kill of one life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "kills of one life are counted by the game (CS(attacker).killcount + 1 at qcsrc/server/damage.qc:332, reset on death at damage.qc:480)",
+    "kills of one life are counted by the game (CS(attacker).killcount + 1 at qcsrc/server/damage.qc:332, reset on death at damage.qc:480)",
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-P03",
+    "predicate_qc": "ufa8_K && ufa8_lifekills >= 3"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-P03",
+    "bit": 13
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P03\") && ufa8_K && ufa8_lifekills >= 3)\n\t\tufa8_code = ufa8_code | 8192;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-P04",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "weapon picked up in this life fired until its reserve is empty",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: Item_GiveTo adds the weapons the player does not hold (qcsrc/server/items/items.qc:552-556); weapons reset to the start weapons at every respawn (qcsrc/server/client.qc:608), so a picked weapon is of this life",
+    "a shot spends the weapon's reserve (W_DecreaseAmmo, qcsrc/server/weapons/weaponsystem.qc:690)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-P04",
+    "predicate_qc": "ufa8_fire && ufa8_inP && ufa8_res0 > 0 && ufa8_res <= 0"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-P04",
+    "bit": 14
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P04\") && ufa8_fire && ufa8_inP && ufa8_res0 > 0 && ufa8_res <= 0)\n\t\tufa8_code = ufa8_code | 16384;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-P05",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "respawn after dying while holding a picked weapon",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: Item_GiveTo adds the weapons the player does not hold (qcsrc/server/items/items.qc:552-556); weapons reset to the start weapons at every respawn (qcsrc/server/client.qc:608), so a picked weapon is of this life",
+    "a death of the agent (deadflag set, qcsrc/server/damage.qc; the life's kill count is reset at damage.qc:480)",
+    "a respawn: only from the dead state (qcsrc/server/client.qc:2170-2198, respawn at 2198), ended by a button press or by a forced respawn (client.qc:1421-1422)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-P05",
+    "predicate_qc": "ufa8_respawn && ufa8_prevheld"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-P05",
+    "bit": 15
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P05\") && ufa8_respawn && ufa8_prevheld)\n\t\tufa8_code = ufa8_code | 32768;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-P11",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "hit while holding a weapon picked up in this life",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: Item_GiveTo adds the weapons the player does not hold (qcsrc/server/items/items.qc:552-556); weapons reset to the start weapons at every respawn (qcsrc/server/client.qc:608), so a picked weapon is of this life",
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "XN8",
+    "id": "XN8-P11",
+    "predicate_qc": "ufa8_H && ufa8_inP"
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-P11",
+    "bit": 16
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-P11\") && ufa8_H && ufa8_inP)\n\t\tufa8_code = ufa8_code | 65536;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-RP02",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "kill credit at 500 units or more while holding a picked weapon",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: Item_GiveTo adds the weapons the player does not hold (qcsrc/server/items/items.qc:552-556); weapons reset to the start weapons at every respawn (qcsrc/server/client.qc:608), so a picked weapon is of this life",
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "distance bound: victim at 500 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RP02",
+    "predicate_qc": "ufa8_K && ufa8_inP && ufa8_vdist >= 500",
+    "links": [
+     {
+      "type": "XN8_PART",
+      "id": "XN8-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8",
+      "id": "XN8-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8_PART",
+      "id": "XN8-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8_PART",
+      "id": "XN8-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-RP02",
+    "bit": 17
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP02\") && ufa8_K && ufa8_inP && ufa8_vdist >= 500)\n\t\tufa8_code = ufa8_code | 131072;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-RP04",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "airborne hit while holding a picked weapon",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: Item_GiveTo adds the weapons the player does not hold (qcsrc/server/items/items.qc:552-556); weapons reset to the start weapons at every respawn (qcsrc/server/client.qc:608), so a picked weapon is of this life",
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RP04",
+    "predicate_qc": "ufa8_H && ufa8_inP && ufa8_vz >= 30",
+    "links": [
+     {
+      "type": "XN8_PART",
+      "id": "XN8-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8",
+      "id": "XN8-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8_PART",
+      "id": "XN8-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8_PART",
+      "id": "XN8-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-RP04",
+    "bit": 18
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP04\") && ufa8_H && ufa8_inP && ufa8_vz >= 30)\n\t\tufa8_code = ufa8_code | 262144;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-RP06",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "running kill credit while holding a picked weapon",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: Item_GiveTo adds the weapons the player does not hold (qcsrc/server/items/items.qc:552-556); weapons reset to the start weapons at every respawn (qcsrc/server/client.qc:608), so a picked weapon is of this life",
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RP06",
+    "predicate_qc": "ufa8_K && ufa8_inP && ufa8_hs >= 250",
+    "links": [
+     {
+      "type": "XN8_PART",
+      "id": "XN8-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8",
+      "id": "XN8-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8_PART",
+      "id": "XN8-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8_PART",
+      "id": "XN8-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-RP06",
+    "bit": 19
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP06\") && ufa8_K && ufa8_inP && ufa8_hs >= 250)\n\t\tufa8_code = ufa8_code | 524288;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-RP07",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "third kill of one life at 500 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "kills of one life are counted by the game (CS(attacker).killcount + 1 at qcsrc/server/damage.qc:332, reset on death at damage.qc:480)",
+    "kills of one life are counted by the game (CS(attacker).killcount + 1 at qcsrc/server/damage.qc:332, reset on death at damage.qc:480)",
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "distance bound: victim at 500 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RP07",
+    "predicate_qc": "ufa8_K && ufa8_lifekills >= 3 && ufa8_vdist >= 500",
+    "links": [
+     {
+      "type": "XN8_PART",
+      "id": "XN8-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8",
+      "id": "XN8-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8_PART",
+      "id": "XN8-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8_PART",
+      "id": "XN8-RP07",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-RP07",
+    "bit": 20
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP07\") && ufa8_K && ufa8_lifekills >= 3 && ufa8_vdist >= 500)\n\t\tufa8_code = ufa8_code | 1048576;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-RP10",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8",
+   "title": "third kill of one life while running",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "kills of one life are counted by the game (CS(attacker).killcount + 1 at qcsrc/server/damage.qc:332, reset on death at damage.qc:480)",
+    "kills of one life are counted by the game (CS(attacker).killcount + 1 at qcsrc/server/damage.qc:332, reset on death at damage.qc:480)",
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all XN8 causes map to this one row (a frag or score bookkeeping value bug); the catalogue file D:/wt/thesis-bug-study/catalog/bugs-with-sources.csv is missing on this machine, so the row was taken from the 2026-12-03 xonotic armed set, which was validated against it, and the spec loader is run with check_catalogue False"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RP10",
+    "predicate_qc": "ufa8_K && ufa8_lifekills >= 3 && ufa8_hs >= 250",
+    "links": [
+     {
+      "type": "XN8_PART",
+      "id": "XN8-RP10",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8",
+      "id": "XN8-RP10"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8_PART",
+      "id": "XN8-RP10",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8_PART",
+      "id": "XN8-RP10",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8_BIT",
+    "id": "XN8-RP10",
+    "bit": 21
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RP10\") && ufa8_K && ufa8_lifekills >= 3 && ufa8_hs >= 250)\n\t\tufa8_code = ufa8_code | 2097152;"
+    }
+   ]
+  },
+  {
+   "id": "XN8-RF-R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "kill while strafing across the victim's bearing",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the victim (a strafe)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "XN8RF",
+    "id": "XN8-RF-R01",
+    "predicate_qc": "ufa8_K && ufa8rf_lat(1) >= 250"
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-R01",
+    "bit": 22
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-R01\"))\n\t\tif (ufa8_K && ufa8rf_lat(1) >= 250)\n\t\t\tufa8_code = ufa8_code | 4194304;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-R02",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "kill of a moving victim while strafing across its bearing",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the victim (a strafe)",
+    "target motion: victim moved 30 units or more in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "XN8RF",
+    "id": "XN8-RF-R02",
+    "predicate_qc": "ufa8_K && ufa8rf_lat(1) >= 250 && ufa8_vmove >= 30"
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-R02",
+    "bit": 23
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-R02\"))\n\t\tif (ufa8_K && ufa8rf_lat(1) >= 250 && ufa8_vmove >= 30)\n\t\t\tufa8_code = ufa8_code | 8388608;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-R03",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "hit while strafing across the target's bearing within 0.93 s of being hit",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest damaged bot (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "XN8RF",
+    "id": "XN8-RF-R03",
+    "predicate_qc": "ufa8_H && ufa8rf_lat(0) >= 250 && ufa8_react"
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-R03",
+    "bit": 24
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-R03\"))\n\t\tif (ufa8_H && ufa8rf_lat(0) >= 250 && ufa8_react)\n\t\t\tufa8_code2 = ufa8_code2 | 1;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-R04",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "airborne far hit while strafing across the target's bearing",
+   "label_rule": "one event with 3 reflex condition(s)",
+   "chain": [
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest damaged bot (a strafe)",
+    "airborne: |vertical speed| 30 or more",
+    "distance bound: nearest damaged bot at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "XN8RF",
+    "id": "XN8-RF-R04",
+    "predicate_qc": "ufa8_H && ufa8rf_lat(0) >= 250 && ufa8_vz >= 30 && ufa8_hdmin >= 400"
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-R04",
+    "bit": 25
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-R04\"))\n\t\tif (ufa8_H && ufa8rf_lat(0) >= 250 && ufa8_vz >= 30 && ufa8_hdmin >= 400)\n\t\t\tufa8_code2 = ufa8_code2 | 2;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-P01",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "hit after two health bars of damage dealt in the match",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "damage dealt in the match: the same STAT(HITSOUND_DAMAGE_DEALT_TOTAL), cumulative over the match and never reset at death, at 200 or more (two full health bars of g_balance_health_start 100)",
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "XN8RF",
+    "id": "XN8-RF-P01",
+    "predicate_qc": "ufa8_H && ufa8_hit >= 200"
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-P01",
+    "bit": 26
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-P01\"))\n\t\tif (ufa8_H && ufa8_hit >= 200)\n\t\t\tufa8_code2 = ufa8_code2 | 4;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-P02",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "hit at or after the first kill of this life",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "kills of one life are counted by the game (CS(attacker).killcount + 1 at qcsrc/server/damage.qc:332, reset on death at damage.qc:480)",
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "XN8RF",
+    "id": "XN8-RF-P02",
+    "predicate_qc": "ufa8_H && ufa8_lifekills >= 1"
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-P02",
+    "bit": 27
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-P02\"))\n\t\tif (ufa8_H && ufa8_lifekills >= 1)\n\t\t\tufa8_code2 = ufa8_code2 | 8;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-P03",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "kill in a life in which a health pickup raised health above 100",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a health pickup above 100: Item_GiveTo raises health past g_balance_health_start only through a health item (qcsrc/server/items/items.qc), in this life (both steps alive, health up by 5 or more to above 100)",
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "XN8RF",
+    "id": "XN8-RF-P03",
+    "predicate_qc": "ufa8_K && ufa8_hpgain"
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-P03",
+    "bit": 28
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-P03\"))\n\t\tif (ufa8_K && ufa8_hpgain)\n\t\t\tufa8_code2 = ufa8_code2 | 16;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-P04",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "hit in a life in which an armour pickup was taken",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "an armour pickup: Item_GiveTo raises armour (qcsrc/server/items/items.qc), in this life (both steps alive, armour up by 5 or more)",
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "XN8RF",
+    "id": "XN8-RF-P04",
+    "predicate_qc": "ufa8_H && ufa8_armgain"
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-P04",
+    "bit": 29
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-P04\"))\n\t\tif (ufa8_H && ufa8_armgain)\n\t\t\tufa8_code2 = ufa8_code2 | 32;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-RP01",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "airborne strafing hit after two health bars of damage dealt",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "damage dealt in the match: the same STAT(HITSOUND_DAMAGE_DEALT_TOTAL), cumulative over the match and never reset at death, at 200 or more (two full health bars of g_balance_health_start 100)",
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest damaged bot (a strafe)",
+    "airborne: |vertical speed| 30 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RF-RP01",
+    "predicate_qc": "ufa8_H && ufa8_hit >= 200 && ufa8rf_lat(0) >= 250 && ufa8_vz >= 30",
+    "links": [
+     {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8RF",
+      "id": "XN8-RF-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP01",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-RP01",
+    "bit": 30
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-RP01\"))\n\t\tif (ufa8_H && ufa8_hit >= 200 && ufa8rf_lat(0) >= 250 && ufa8_vz >= 30)\n\t\t\tufa8_code2 = ufa8_code2 | 64;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-RP02",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "strafing hit under fire after two health bars of damage dealt",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "damage dealt in the match: the same STAT(HITSOUND_DAMAGE_DEALT_TOTAL), cumulative over the match and never reset at death, at 200 or more (two full health bars of g_balance_health_start 100)",
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest damaged bot (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RF-RP02",
+    "predicate_qc": "ufa8_H && ufa8_hit >= 200 && ufa8rf_lat(0) >= 250 && ufa8_react",
+    "links": [
+     {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8RF",
+      "id": "XN8-RF-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-RP02",
+    "bit": 31
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-RP02\"))\n\t\tif (ufa8_H && ufa8_hit >= 200 && ufa8rf_lat(0) >= 250 && ufa8_react)\n\t\t\tufa8_code2 = ufa8_code2 | 128;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-RP03",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "airborne running far hit after two health bars of damage dealt",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "damage dealt in the match: the same STAT(HITSOUND_DAMAGE_DEALT_TOTAL), cumulative over the match and never reset at death, at 200 or more (two full health bars of g_balance_health_start 100)",
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "airborne: |vertical speed| 30 or more",
+    "distance bound: nearest damaged bot at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RF-RP03",
+    "predicate_qc": "ufa8_H && ufa8_hit >= 200 && ufa8_hs >= 250 && ufa8_vz >= 30 && ufa8_hdmin >= 400",
+    "links": [
+     {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8RF",
+      "id": "XN8-RF-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP03",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP03",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-RP03",
+    "bit": 32
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-RP03\"))\n\t\tif (ufa8_H && ufa8_hit >= 200 && ufa8_hs >= 250 && ufa8_vz >= 30 && ufa8_hdmin >= 400)\n\t\t\tufa8_code2 = ufa8_code2 | 256;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-RP04",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "strafing hit under fire after the first kill of this life",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "kills of one life are counted by the game (CS(attacker).killcount + 1 at qcsrc/server/damage.qc:332, reset on death at damage.qc:480)",
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest damaged bot (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RF-RP04",
+    "predicate_qc": "ufa8_H && ufa8_lifekills >= 1 && ufa8rf_lat(0) >= 250 && ufa8_react",
+    "links": [
+     {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8RF",
+      "id": "XN8-RF-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-RP04",
+    "bit": 33
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-RP04\"))\n\t\tif (ufa8_H && ufa8_lifekills >= 1 && ufa8rf_lat(0) >= 250 && ufa8_react)\n\t\t\tufa8_code2 = ufa8_code2 | 512;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-RP05",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "airborne strafing hit in a life with an armour pickup",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "an armour pickup: Item_GiveTo raises armour (qcsrc/server/items/items.qc), in this life (both steps alive, armour up by 5 or more)",
+    "a hit: EndFrame adds the step's dealt damage to STAT(HITSOUND_DAMAGE_DEALT_TOTAL) (qcsrc/server/world.qc:2458)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest damaged bot (a strafe)",
+    "airborne: |vertical speed| 30 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RF-RP05",
+    "predicate_qc": "ufa8_H && ufa8_armgain && ufa8rf_lat(0) >= 250 && ufa8_vz >= 30",
+    "links": [
+     {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8RF",
+      "id": "XN8-RF-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP05",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP05",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-RP05",
+    "bit": 34
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-RP05\"))\n\t\tif (ufa8_H && ufa8_armgain && ufa8rf_lat(0) >= 250 && ufa8_vz >= 30)\n\t\t\tufa8_code2 = ufa8_code2 | 1024;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "XN8-RF-RP06",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "XN8RF",
+   "title": "strafing kill under fire in a life with a health pickup above 100",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "a health pickup above 100: Item_GiveTo raises health past g_balance_health_start only through a health item (qcsrc/server/items/items.qc), in this life (both steps alive, health up by 5 or more to above 100)",
+    "a kill credit: GiveFrags adds to totalfrags (qcsrc/server/damage.qc:81, called at damage.qc:329)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the victim (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every XN8-RF cause maps to the same row as every XN8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "XN8-RF-RP06",
+    "predicate_qc": "ufa8_K && ufa8_hpgain && ufa8rf_lat(1) >= 250 && ufa8_react",
+    "links": [
+     {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "XN8RF",
+      "id": "XN8-RF-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "XN8RF_PART",
+      "id": "XN8-RF-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "XN8RF_BIT",
+    "id": "XN8-RF-RP06",
+    "bit": 35
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\tIL_ENDFRAME();",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (ufa8_ev && ufa8_on(\"XN8-RF-RP06\"))\n\t\tif (ufa8_K && ufa8_hpgain && ufa8rf_lat(1) >= 250 && ufa8_react)\n\t\t\tufa8_code2 = ufa8_code2 | 2048;"
+    }
+   ],
+   "refill": {
+    "set": "XN8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-XN8-RF-2026-12-14.md"
+   }
+  }
+ ],
+ "armed": [
+  "XN8-R08",
+  "XN8-R09",
+  "XN8-R10",
+  "XN8-R11",
+  "XN8-R13",
+  "XN8-P01",
+  "XN8-P03",
+  "XN8-P04",
+  "XN8-P05",
+  "XN8-P11",
+  "XN8-RP02",
+  "XN8-RP04",
+  "XN8-RP06",
+  "XN8-RP07",
+  "XN8-RP10",
+  "XN8-RF-R01",
+  "XN8-RF-R02",
+  "XN8-RF-R03",
+  "XN8-RF-R04",
+  "XN8-RF-P01",
+  "XN8-RF-P02",
+  "XN8-RF-P03",
+  "XN8-RF-P04",
+  "XN8-RF-RP01",
+  "XN8-RF-RP02",
+  "XN8-RF-RP03",
+  "XN8-RF-RP04",
+  "XN8-RF-RP05",
+  "XN8-RF-RP06"
+ ],
+ "spares": [
+  "XN8-R01",
+  "XN8-R02",
+  "XN8-R03",
+  "XN8-R04",
+  "XN8-R05",
+  "XN8-R06",
+  "XN8-R07"
+ ],
+ "not_counted": {},
+ "counts": {
+  "R": 5,
+  "P": 5,
+  "RP": 5
+ },
+ "counts_complex": {
+  "R": 5,
+  "P": 2,
+  "RP": 2
+ },
+ "builds": {
+  "patched": {
+   "progs_dir": "/mnt/d/fps-slr/bugs-2026-12/xonotic/build8/patched",
+   "sha256": "2b05cfbf6d4a2f7c3409ef928093498ebb5b9e8c5dba79003da3fe7d1b08bf3e",
+   "sha256_is": "folder tree sha256 (one file, progs.dat), as core_reflex.run.hash_patched_build computes it",
+   "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+   "strip_hash_pass": true,
+   "measured": [
+    {
+     "at": "2026-12-08 09:44:24",
+     "when": "build record (make8), before the first run of the patched build",
+     "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+     "tree_sha256": "2b05cfbf6d4a2f7c3409ef928093498ebb5b9e8c5dba79003da3fe7d1b08bf3e"
+    },
+    {
+     "at": "2026-12-08 12:16",
+     "when": "after D8, F8 and the L8 twin, before L8 armed",
+     "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+     "tree_sha256": "2b05cfbf6d4a2f7c3409ef928093498ebb5b9e8c5dba79003da3fe7d1b08bf3e"
+    },
+    {
+     "at": "2026-12-08 12:34:31",
+     "when": "after the last L8 armed run",
+     "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+     "tree_sha256": "2b05cfbf6d4a2f7c3409ef928093498ebb5b9e8c5dba79003da3fe7d1b08bf3e"
+    },
+    {
+     "at": "2026-12-08 12:34:41",
+     "when": "at the freeze",
+     "progs_sha256": "7a636bb1e80cb9b2b6b28f8cbada278ba036ddebc903ce62c8494e2ac9227519",
+     "tree_sha256": "2b05cfbf6d4a2f7c3409ef928093498ebb5b9e8c5dba79003da3fe7d1b08bf3e"
+    }
+   ],
+   "cause_blocks": 22,
+   "note": "holds all 22 cause blocks; a block acts only when its id is in ufa_bugs"
+  },
+  "clean": {
+   "what": "the shipped Xonotic 0.8.6 progs (no progs_dir); core_reflex games.py pins the clean hooked binary",
+   "hook_only_copy": "D:/fps-slr/bugs-2026-12/xonotic/copies/hook"
+  }
+ },
+ "run_py": {
+  "build_key": "progs_dir",
+  "patched_build": "/mnt/d/fps-slr/bugs-2026-12/xonotic/build8/patched",
+  "bugs_key": "ufa_bugs"
+ },
+ "tracker_refill": "ufa/adapters/xonotic/bugs/custom_refill_2026_12_14.py (RFTracker, SPEC, PARTS)",
+ "counts_refill": {
+  "R": 4,
+  "P": 4,
+  "RP": 6
+ },
+ "refill": {
+  "ids": [
+   "XN8-RF-R01",
+   "XN8-RF-R02",
+   "XN8-RF-R03",
+   "XN8-RF-R04",
+   "XN8-RF-P01",
+   "XN8-RF-P02",
+   "XN8-RF-P03",
+   "XN8-RF-P04",
+   "XN8-RF-RP01",
+   "XN8-RF-RP02",
+   "XN8-RF-RP03",
+   "XN8-RF-RP04",
+   "XN8-RF-RP05",
+   "XN8-RF-RP06"
+  ],
+  "bits": {
+   "XN8-RF-R01": 22,
+   "XN8-RF-R02": 23,
+   "XN8-RF-R03": 24,
+   "XN8-RF-R04": 25,
+   "XN8-RF-P01": 26,
+   "XN8-RF-P02": 27,
+   "XN8-RF-P03": 28,
+   "XN8-RF-P04": 29,
+   "XN8-RF-RP01": 30,
+   "XN8-RF-RP02": 31,
+   "XN8-RF-RP03": 32,
+   "XN8-RF-RP04": 33,
+   "XN8-RF-RP05": 34,
+   "XN8-RF-RP06": 35
+  },
+  "first_bit": 22,
+  "frozen_tag": "bugs-xonotic-freeze1",
+  "frozen_spec": "ufa/adapters/xonotic/bugs/armed_set-2026-12-08.json",
+  "build_key": "builds_refill (added after the build)"
+ }
+}
