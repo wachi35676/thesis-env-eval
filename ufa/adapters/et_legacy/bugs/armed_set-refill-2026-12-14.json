@@ -84,7 +84,7 @@
  ],
  "builds": {
   "patched": {
-   "sha256": "pending",
+   "sha256": "d83027f4752e96989ee4ae91b5cbc7f40c030ade469faddbfa9feb1df1229149",
    "kind": "file",
    "file": "/root/bg-et-rf14/rt/legacy/qagame.mp.x86_64.so",
    "rt": "/root/bg-et-rf14/rt",
