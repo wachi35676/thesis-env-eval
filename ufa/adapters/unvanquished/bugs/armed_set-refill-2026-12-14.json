@@ -1,0 +1,2402 @@
+{
+ "game": "unvanquished",
+ "set": "UN8 + UN8-RF",
+ "written": "2026-12-14",
+ "status": "refill design (not frozen): the frozen set frozen_set-2026-12-08.json at tag bugs-unvanquished-freeze1 unchanged, plus six refill causes (brief BRIEF-NEWCAUSES-2026-12-14.md)",
+ "adapter": "ufa/adapters/unvanquished/adapter.py",
+ "params": "params-2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.unvanquished.bugs.custom_2026_12_08",
+  "ufa.adapters.unvanquished.bugs.custom_2026_12_14_refill"
+ ],
+ "tracker": "bugs-work/more8/un8.py (Tracker) and bugs-work/more8/gates8.py (CAUSES); refill: bugs-work/un8rf/gates_rf.py (RFTracker, RF_CAUSES)",
+ "channel": "extra.score = true score + code * 2^20, code bit = the cause's bit; decode (score + 2^19) >> 20",
+ "launch": {
+  "config": {},
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "rt": "/root/bugs-unv/hook/rt",
+    "home": "/root/bugs-unv/hook/home"
+   },
+   "patched": {
+    "rt": "/root/bugs-unv/un8/rt",
+    "home": "/root/bugs-unv/un8/home"
+   },
+   "refill": {
+    "rt": "/mnt/d/fps-slr/bugs-2026-12/unvanquished/refill-2026-12-14/rt"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/unvanquished/work/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/unvanquished/refill-2026-12-14/un8rf"
+ },
+ "ignore": [
+  "*.o",
+  "build/*"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-unvanquished/bugs-work/unv_build.sh",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "sgame/sg_public.h",
+   "anchor": "int  ThesisCtl_IsControlled( int clientNum );",
+   "block": "int  ufa_bug_armed( const char *id );   /* injected-bug guard, UFA_BUGS read once at start */\nvoid ufa_bugs_load();\nint  ufa_bugs_any();"
+  },
+  {
+   "id": "GUARD-DEF",
+   "file": "sgame/sg_main.cpp",
+   "where": "before",
+   "anchor": "void G_InitGame( int levelTime, int randomSeed, bool inClient )\n",
+   "block": "#include <cstdio>\n#include <cstring>\nstatic char ufa_bugs_list[1024];\n/* The engine starts the sgame VM with an empty environment (daemon VirtualMachine.cpp), so the\n * guard list comes in the cvar ufa_bugs, set by the adapter on the command line. */\nstatic Cvar::Cvar<std::string> ufa_bugs_cvar( \"ufa_bugs\", \"injected-bug guard list, empty = none\", Cvar::NONE, \"\" );\n/* Read the guard list once, at G_InitGame. Separators: comma, space, semicolon. */\nvoid ufa_bugs_load() {\n\tstd::string ufa_s = ufa_bugs_cvar.Get();\n\tconst char *e = ufa_s.c_str();\n\tint i, n = 0;\n\tufa_bugs_list[n++] = ',';\n\tif ( e ) {\n\t\tfor ( i = 0; e[i] && n < (int)sizeof( ufa_bugs_list ) - 2; i++ ) {\n\t\t\tchar c = e[i];\n\t\t\tufa_bugs_list[n++] = ( c == ' ' || c == ';' || c == '\\t' ) ? ',' : c;\n\t\t}\n\t}\n\tufa_bugs_list[n++] = ',';\n\tufa_bugs_list[n] = '\\0';\n\tif ( n > 2 ) {\n\t\tLog::Notice( \"ufa_bugs: armed %s\", ufa_bugs_list );\n\t}\n}\n/* 1 when the cause id is in the list. Pure: no random number, clock or allocation. */\nint ufa_bug_armed( const char *id ) {\n\tchar key[64];\n\tif ( ufa_bugs_list[1] == '\\0' || ufa_bugs_list[1] == ',' ) {\n\t\treturn 0;\n\t}\n\tsnprintf( key, sizeof( key ), \",%s,\", id );\n\treturn strstr( ufa_bugs_list, key ) != nullptr;\n}\n/* 1 when at least one cause is armed. Pure. */\nint ufa_bugs_any() {\n\treturn !( ufa_bugs_list[1] == '\\0' || ufa_bugs_list[1] == ',' );\n}"
+  },
+  {
+   "id": "GUARD-LOAD",
+   "file": "sgame/sg_main.cpp",
+   "where": "after",
+   "anchor": "\tThesisCtl_Init();   // THESIS-UFA: no-op unless thesis_port > 0\n",
+   "block": "\tufa_bugs_load();"
+  },
+  {
+   "id": "UN8-STATE",
+   "file": "sgame/thesis_ctl.cpp",
+   "where": "before",
+   "anchor": "static int TB_SendLine(const char *s)\n",
+   "block": "#include <stdlib.h>\n#include <math.h>\n/* UN8 (2026-12-08): state of the one evaluator. Features are those of bugs-work/more8/un8.py, same names. */\n#define UFA8_NEVER (-1000000LL)\nstatic struct {\n\tint on;   /* 1 on a step whose features are live: agent alive and not the first alive step of a life */\n\tint H, K, HB, KB, RDONE, DRY, REFILL, REFILLC, EMPTY, far, mid, run, jog, air, burst, react, tmove, evo, fresh, low, rl, rl2;\n\tint init;\n\tlong long n;\n\tint p_alive, p_rifle, p_ammo, p_clips;\n\tlong long hit_steps[8];\n\tint hit_n;\n\tlong long dmg_step, rdone_step;\n\tint pp_ok[MAX_CLIENTS];\n\tlong long pp[MAX_CLIENTS][3];\n\tint t_nh, t_nb, t_kr, t_kb, t_taken, t_ntg;   /* events of the running step, collected where the hook reports them */\n\tint t_tg[64];\n} ufa8;\nstatic long long ufa8_code = 0;   /* the step's code word, one bit per armed cause whose gate holds */\n\n/* the printed value, read back, in 1/100 unit (the Python side reads the same text) */\nstatic long long ufa8_q(double v, int dec)\n{\n\tchar b[64];\n\tsnprintf(b, sizeof(b), dec == 2 ? \"%.2f\" : \"%.1f\", v);\n\treturn llround(strtod(b, nullptr) * 100.0);\n}\n\n/* symptom channel: the score reported in this step's state line is wrong by code * 2^20. The game's score is not touched. */\nstatic void ufa8_channel(void)\n{\n\tchar *q, *e, num[32];\n\tint   ln, old;\n\tlong long v;\n\n\tq = strstr(tb_tx, \",\\\"score\\\":\");\n\tif (!q) {\n\t\treturn;\n\t}\n\tq += 9;\n\te = q;\n\tif (*e == '-') {\n\t\te++;\n\t}\n\twhile (*e >= '0' && *e <= '9') {\n\t\te++;\n\t}\n\tv   = strtoll(q, nullptr, 10) + ufa8_code * 1048576LL;\n\tln  = snprintf(num, sizeof(num), \"%lld\", v);\n\told = (int)(e - q);\n\tif ((int)strlen(tb_tx) + ln - old >= TB_TXBUF - 8) {\n\t\treturn;\n\t}\n\tmemmove(q + ln, e, strlen(e) + 1);\n\tmemcpy(q, num, (size_t)ln);\n}"
+  },
+  {
+   "id": "UN8-SEND",
+   "file": "sgame/thesis_ctl.cpp",
+   "where": "after",
+   "anchor": "static int TB_SendLine(const char *s)\n{\n",
+   "block": "\tif (ufa8_code && s == tb_tx) {\n\t\tufa8_channel();\n\t}"
+  },
+  {
+   "id": "UN8-EVALDEF",
+   "file": "sgame/thesis_ctl.cpp",
+   "where": "before",
+   "anchor": "void ThesisCtl_NoteShot(gentity_t *self)\n",
+   "block": "/* UN8 taps: collect only. The same events the hook reports, under the same buffer rule as TB_Ev. */\nstatic void ufa8_tap_damage(gentity_t *target, gentity_t *source, int mod)\n{\n\tgentity_t *ag = &g_entities[tb_agent];\n\tint i;\n\n\tif (tb_evlen >= TB_EVBUF - 256) {\n\t\treturn;\n\t}\n\tif (source == ag && target != ag) {\n\t\tif (target->client && !strcmp(TB_Rel(ag, target), \"enemy\") && (mod == MOD_MACHINEGUN || mod == MOD_BLASTER)) {\n\t\t\tif (mod == MOD_MACHINEGUN) {\n\t\t\t\tufa8.t_nh++;\n\t\t\t} else {\n\t\t\t\tufa8.t_nb++;\n\t\t\t}\n\t\t\tfor (i = 0; i < ufa8.t_ntg; i++) {\n\t\t\t\tif (ufa8.t_tg[i] == target->num()) {\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (ufa8.t_ntg < 64) {\n\t\t\t\tufa8.t_tg[ufa8.t_ntg++] = target->num();\n\t\t\t}\n\t\t}\n\t} else if (target == ag && source != ag) {\n\t\tif (!strcmp(TB_Rel(ag, source), \"enemy\")) {\n\t\t\tufa8.t_taken = 1;\n\t\t}\n\t}\n}\n\nstatic void ufa8_tap_death(gentity_t *target, gentity_t *source, int mod)\n{\n\tgentity_t *ag = &g_entities[tb_agent];\n\n\tif (tb_evlen >= TB_EVBUF - 256) {\n\t\treturn;\n\t}\n\tif (target != ag && source == ag && target->client && !strcmp(TB_Rel(ag, target), \"enemy\")) {\n\t\tif (mod == MOD_MACHINEGUN) {\n\t\t\tufa8.t_kr = 1;\n\t\t} else if (mod == MOD_BLASTER) {\n\t\t\tufa8.t_kb = 1;\n\t\t}\n\t}\n}\n\nstatic void ufa8_tap_reset(void)\n{\n\tufa8.t_nh = ufa8.t_nb = ufa8.t_kr = ufa8.t_kb = ufa8.t_taken = ufa8.t_ntg = 0;\n}\n\nstatic int ufa8_listed_bot(int i)\n{\n\tgentity_t *e = &g_entities[i];\n\tgclient_t *c = &level.clients[i];\n\n\treturn i != tb_agent && e->inuse && c->pers.connected == CON_CONNECTED && c->pers.team != TEAM_NONE && c->pers.isBot;\n}\n\n/* UN8 evaluator: once per control step, after the state line is built. Port of un8.Tracker.step. */\nstatic void ufa8_eval(void)\n{\n\tgentity_t *ent = (tb_agent >= 0) ? &g_entities[tb_agent] : nullptr;\n\tint        alive = 0, rifle = 0, ammo = 0, clips = ufa8.p_clips, ground = 1, i, k;\n\tlong long  mx[3] = { 0, 0, 0 }, hs2 = 0;\n\n\tif (!ufa8.init) {\n\t\tufa8.init = 1;\n\t\tufa8.n    = -1;\n\t\tfor (i = 0; i < 8; i++) {\n\t\t\tufa8.hit_steps[i] = UFA8_NEVER;\n\t\t}\n\t\tufa8.dmg_step = ufa8.rdone_step = UFA8_NEVER;\n\t}\n\tufa8.n++;\n\tufa8_code = 0;\n\tufa8.on = 0;\n\tufa8.H = ufa8.K = ufa8.HB = ufa8.KB = ufa8.RDONE = ufa8.DRY = ufa8.REFILL = ufa8.REFILLC = ufa8.EMPTY = 0;\n\tufa8.far = ufa8.mid = ufa8.run = ufa8.jog = ufa8.air = ufa8.burst = ufa8.react = ufa8.tmove = ufa8.evo = 0;\n\tufa8.fresh = ufa8.low = ufa8.rl = ufa8.rl2 = 0;\n\n\tif (ent && ent->inuse && ent->client) {\n\t\tgclient_t     *cl = ent->client;\n\t\tplayerState_t *ps = &cl->ps;\n\t\tint            w  = ps->weapon;\n\t\tlong long      vx, vy;\n\n\t\talive = (cl->sess.spectatorState == SPECTATOR_NOT && Entities::IsAlive(ent)) ? 1 : 0;\n\t\trifle = (alive && w > WP_NONE && !strcmp(BG_Weapon(w)->name, \"rifle\")) ? 1 : 0;\n\t\tammo  = (rifle && !BG_Weapon(w)->infiniteAmmo) ? ps->ammo : 0;\n\t\tclips = ps->clips;\n\t\tground = ps->groundEntityNum != ENTITYNUM_NONE ? 1 : 0;\n\t\tfor (k = 0; k < 3; k++) {\n\t\t\tmx[k] = ufa8_q(ps->origin[k], 2);\n\t\t}\n\t\tvx  = ufa8_q(ps->velocity[0], 2);\n\t\tvy  = ufa8_q(ps->velocity[1], 2);\n\t\ths2 = vx * vx + vy * vy;\n\t}\n\tif (alive && !ufa8.p_alive) {\n\t\t/* the first alive step of a life: every count of the life starts again, the events of this step are not read */\n\t\tfor (i = 0; i < 8; i++) {\n\t\t\tufa8.hit_steps[i] = UFA8_NEVER;\n\t\t}\n\t\tufa8.hit_n    = 0;\n\t\tufa8.dmg_step = ufa8.rdone_step = UFA8_NEVER;\n\t} else if (alive) {\n\t\tufa8.on = 1;\n\t\tif (rifle && ufa8.p_rifle) {\n\t\t\tif (clips == ufa8.p_clips - 1) {\n\t\t\t\tufa8.RDONE      = 1;\n\t\t\t\tufa8.rdone_step = ufa8.n;\n\t\t\t} else if (clips > ufa8.p_clips || (clips == ufa8.p_clips && ammo > ufa8.p_ammo)) {\n\t\t\t\tufa8.REFILL  = 1;\n\t\t\t\tufa8.REFILLC = clips > ufa8.p_clips;\n\t\t\t}\n\t\t\tif (ammo == 0 && ufa8.p_ammo > 0) {\n\t\t\t\tufa8.DRY = 1;\n\t\t\t}\n\t\t\tif (ammo == 0 && clips == 0 && (ufa8.p_ammo > 0 || ufa8.p_clips > 0)) {\n\t\t\t\tufa8.EMPTY = 1;\n\t\t\t}\n\t\t}\n\t\tufa8.rl  = rifle && clips <= 5;\n\t\tufa8.rl2 = rifle && clips <= 4;\n\t\tif (ufa8.t_nh || ufa8.t_nb) {\n\t\t\tlong long d2min = -1, mv2max = 0;\n\t\t\tint       evo = 0, c = 0;\n\n\t\t\tufa8.H  = ufa8.t_nh > 0;\n\t\t\tufa8.HB = ufa8.t_nb > 0 && ufa8.t_nh == 0;\n\t\t\tufa8.K  = ufa8.t_kr && ufa8.t_nh > 0;\n\t\t\tufa8.KB = ufa8.t_kb && ufa8.t_nb > 0 && ufa8.t_nh == 0;\n\t\t\tfor (i = 0; i < ufa8.t_ntg; i++) {\n\t\t\t\tint        t = ufa8.t_tg[i];\n\t\t\t\tlong long  ax[3], d2, mv2;\n\t\t\t\tgclient_t *tc;\n\t\t\t\tint        cs;\n\t\t\t\tconst char *cn;\n\n\t\t\t\tif (t < 0 || t >= level.maxclients || t >= MAX_CLIENTS || !ufa8_listed_bot(t)) {\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\t\t\t\ttc = &level.clients[t];\n\t\t\t\tfor (k = 0; k < 3; k++) {\n\t\t\t\t\tax[k] = ufa8_q(tc->ps.origin[k], 1);\n\t\t\t\t}\n\t\t\t\td2 = (mx[0] - ax[0]) * (mx[0] - ax[0]) + (mx[1] - ax[1]) * (mx[1] - ax[1]) + (mx[2] - ax[2]) * (mx[2] - ax[2]);\n\t\t\t\tif (d2min < 0 || d2 < d2min) {\n\t\t\t\t\td2min = d2;\n\t\t\t\t}\n\t\t\t\tif (ufa8.pp_ok[t]) {\n\t\t\t\t\tmv2 = (ufa8.pp[t][0] - ax[0]) * (ufa8.pp[t][0] - ax[0]) + (ufa8.pp[t][1] - ax[1]) * (ufa8.pp[t][1] - ax[1])\n\t\t\t\t\t      + (ufa8.pp[t][2] - ax[2]) * (ufa8.pp[t][2] - ax[2]);\n\t\t\t\t\tif (mv2 > mv2max) {\n\t\t\t\t\t\tmv2max = mv2;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tcs = tc->ps.stats[STAT_CLASS];\n\t\t\t\tcn = cs > PCL_NONE ? BG_Class(cs)->name : \"none\";\n\t\t\t\tif (!strcmp(cn, \"level1\") || !strcmp(cn, \"level2\") || !strcmp(cn, \"level2upg\") || !strcmp(cn, \"level3\")\n\t\t\t\t    || !strcmp(cn, \"level3upg\") || !strcmp(cn, \"level4\")) {\n\t\t\t\t\tevo = 1;\n\t\t\t\t}\n\t\t\t}\n\t\t\tufa8.far = d2min >= 40000LL * 40000LL;\n\t\t\tufa8.mid = d2min >= 25000LL * 25000LL;\n\t\t\tufa8.run = hs2 >= 25000LL * 25000LL;\n\t\t\tufa8.jog = hs2 >= 15000LL * 15000LL;\n\t\t\tufa8.air = !ground;\n\t\t\tfor (i = 0; i < 8; i++) {\n\t\t\t\tif (ufa8.n - ufa8.hit_steps[i] <= 11) {\n\t\t\t\t\tc++;\n\t\t\t\t}\n\t\t\t}\n\t\t\tufa8.burst = c >= 2;\n\t\t\tufa8.react = ufa8.n - ufa8.dmg_step <= 7;\n\t\t\tufa8.tmove = mv2max >= 2000LL * 2000LL;\n\t\t\tufa8.evo   = evo;\n\t\t\tufa8.fresh = ufa8.n - ufa8.rdone_step <= 11;\n\t\t\tufa8.low   = rifle && ufa8.p_rifle && ammo <= 10;\n\t\t}\n\t\tif (ufa8.t_nh) {\n\t\t\tufa8.hit_steps[ufa8.hit_n % 8] = ufa8.n;\n\t\t\tufa8.hit_n++;\n\t\t}\n\t\tif (ufa8.t_taken) {\n\t\t\tufa8.dmg_step = ufa8.n;\n\t\t}\n\t}\n\t/* history for the next step */\n\tfor (i = 0; i < MAX_CLIENTS; i++) {\n\t\tufa8.pp_ok[i] = 0;\n\t\tif (i < level.maxclients && ufa8_listed_bot(i)) {\n\t\t\tufa8.pp_ok[i] = 1;\n\t\t\tfor (k = 0; k < 3; k++) {\n\t\t\t\tufa8.pp[i][k] = ufa8_q(level.clients[i].ps.origin[k], 1);\n\t\t\t}\n\t\t}\n\t}\n\tufa8.p_alive = alive;\n\tufa8.p_rifle = rifle;\n\tufa8.p_ammo  = ammo;\n\tufa8.p_clips = clips;\n}"
+  },
+  {
+   "id": "UN8-TAP-DAMAGE",
+   "file": "sgame/thesis_ctl.cpp",
+   "where": "before",
+   "anchor": "\tif (source == ag) {\n",
+   "block": "\tif (ufa_bugs_any()) {\n\t\tufa8_tap_damage(target, source, mod);\n\t}"
+  },
+  {
+   "id": "UN8-TAP-DEATH",
+   "file": "sgame/thesis_ctl.cpp",
+   "where": "before",
+   "anchor": "\tif (target == ag) {\n\t\ttb_t_deaths++;\n",
+   "block": "\tif (ufa_bugs_any()) {\n\t\tufa8_tap_death(target, source, mod);\n\t}"
+  },
+  {
+   "id": "UN8-TAP-RESET",
+   "file": "sgame/thesis_ctl.cpp",
+   "where": "after",
+   "anchor": "\t\ttb_evlen = 0;\n",
+   "block": "\t\tif (ufa_bugs_any()) {\n\t\t\tufa8_tap_reset();\n\t\t}"
+  },
+  {
+   "id": "UN8-EVAL",
+   "file": "sgame/thesis_ctl.cpp",
+   "where": "after",
+   "anchor": "\tTB_BuildState();\n",
+   "block": "\tif (ufa_bugs_any()) {\n\t\tufa8_eval();\n\t}"
+  },
+  {
+   "id": "UN8RF-STATE",
+   "file": "sgame/thesis_ctl.cpp",
+   "where": "before",
+   "anchor": "void ThesisCtl_NoteShot(gentity_t *self)\n",
+   "block": "/* UN8-RF (2026-12-14): four refill features, a port of bugs-work/un8rf/gates_rf.py rf_features. Read only: the agent's own\n * state and the hit bodies of this step (ufa8.t_tg, the frozen taps). Runs after ufa8_eval, writes nothing the game reads. */\nstatic struct {\n\tint dband, near, lat, close;\n} ufa8rf;\n\nstatic void ufa8rf_eval(void)\n{\n\tgentity_t *ent = (tb_agent >= 0) ? &g_entities[tb_agent] : nullptr;\n\tlong long  mx[3], vx, vy, d2min = -1, nx[3] = { 0, 0, 0 }, dx, dy, h2;\n\tint        i, k;\n\n\tufa8rf.dband = ufa8rf.near = ufa8rf.lat = ufa8rf.close = 0;\n\tif (!ufa8.on || !(ufa8.t_nh || ufa8.t_nb) || !ent || !ent->inuse || !ent->client) {\n\t\treturn;\n\t}\n\tfor (k = 0; k < 3; k++) {\n\t\tmx[k] = ufa8_q(ent->client->ps.origin[k], 2);\n\t}\n\tvx = ufa8_q(ent->client->ps.velocity[0], 2);\n\tvy = ufa8_q(ent->client->ps.velocity[1], 2);\n\tfor (i = 0; i < ufa8.t_ntg; i++) {\n\t\tint       t = ufa8.t_tg[i];\n\t\tlong long ax[3], d2;\n\n\t\tif (t < 0 || t >= level.maxclients || t >= MAX_CLIENTS || !ufa8_listed_bot(t)) {\n\t\t\tcontinue;\n\t\t}\n\t\tfor (k = 0; k < 3; k++) {\n\t\t\tax[k] = ufa8_q(level.clients[t].ps.origin[k], 1);\n\t\t}\n\t\td2 = (mx[0] - ax[0]) * (mx[0] - ax[0]) + (mx[1] - ax[1]) * (mx[1] - ax[1]) + (mx[2] - ax[2]) * (mx[2] - ax[2]);\n\t\tif (d2min < 0 || d2 < d2min) {\n\t\t\td2min = d2;\n\t\t\tfor (k = 0; k < 3; k++) {\n\t\t\t\tnx[k] = ax[k];\n\t\t\t}\n\t\t}\n\t}\n\tif (d2min < 0) {\n\t\treturn;\n\t}\n\tufa8rf.dband = d2min >= 48000LL * 48000LL && d2min < 96000LL * 96000LL;\n\tufa8rf.near  = d2min < 96000LL * 96000LL;\n\tdx = nx[0] - mx[0];\n\tdy = nx[1] - mx[1];\n\th2 = dx * dx + dy * dy;\n\tif (h2 > 0) {\n\t\t__int128 cr  = (__int128)vx * dy - (__int128)vy * dx;\n\t\t__int128 dt  = (__int128)vx * dx + (__int128)vy * dy;\n\t\t__int128 lim = (__int128)(20000LL * 20000LL) * h2;\n\n\t\tufa8rf.lat   = cr * cr >= lim;\n\t\tufa8rf.close = dt > 0 && dt * dt >= lim;\n\t}\n}"
+  },
+  {
+   "id": "UN8RF-EVAL",
+   "file": "sgame/thesis_ctl.cpp",
+   "where": "before",
+   "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+   "block": "\tif (ufa_bugs_any()) {\n\t\tufa8rf_eval();\n\t}"
+  }
+ ],
+ "causes": [
+  {
+   "id": "UN8-R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit from 400 units or more",
+   "family": "distance",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "distance bound: the nearest body hit this step is at 400 units or more"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R01",
+    "predicate": "H && far"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R01",
+    "bit": 0
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R01\") && ufa8.on && (ufa8.H && ufa8.far)) {\n\t\tufa8_code |= 1LL << 0;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R02",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit while running",
+   "family": "own speed",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "own motion: own horizontal speed 250 units per second or more at the end of the step"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R02",
+    "predicate": "H && run"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R02",
+    "bit": 1
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R02\") && ufa8.on && (ufa8.H && ufa8.run)) {\n\t\tufa8_code |= 1LL << 1;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R03",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit while airborne",
+   "family": "airborne",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "own motion: the agent is off the ground at the end of the step"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R03",
+    "predicate": "H && air"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R03",
+    "bit": 2
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R03\") && ufa8.on && (ufa8.H && ufa8.air)) {\n\t\tufa8_code |= 1LL << 2;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R04",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle kill that ends a burst of hits",
+   "family": "kill, hit window",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a rifle kill of an enemy player: the damage of a rifle hit of this step kills (HealthComponent.cpp:191 and 221, reported by the hook at 188 and 223)"
+   ],
+   "reflex": [
+    "several hits in a window: two or more earlier rifle hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R04",
+    "predicate": "K && burst"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R04",
+    "bit": 3
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R04\") && ufa8.on && (ufa8.K && ufa8.burst)) {\n\t\tufa8_code |= 1LL << 3;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R05",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle kill within 0.9 s of taking damage",
+   "family": "kill, reaction window",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a rifle kill of an enemy player: the damage of a rifle hit of this step kills (HealthComponent.cpp:191 and 221, reported by the hook at 188 and 223)"
+   ],
+   "reflex": [
+    "reaction window: damage taken from an enemy in this life at most 7 steps (0.93 s) before, on an earlier step"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R05",
+    "predicate": "K && react"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R05",
+    "bit": 4
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R05\") && ufa8.on && (ufa8.K && ufa8.react)) {\n\t\tufa8_code |= 1LL << 4;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R06",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle kill of a moving opponent",
+   "family": "kill, target motion",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a rifle kill of an enemy player: the damage of a rifle hit of this step kills (HealthComponent.cpp:191 and 221, reported by the hook at 188 and 223)"
+   ],
+   "reflex": [
+    "target motion: a body hit this step moved 20 units or more during this step (150 units per second or more)"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R06",
+    "predicate": "K && tmove"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R06",
+    "bit": 5
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R06\") && ufa8.on && (ufa8.K && ufa8.tmove)) {\n\t\tufa8_code |= 1LL << 5;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R08",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit from 250 units or more while moving",
+   "family": "distance, own speed",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "distance bound: the nearest body hit this step is at 250 units or more",
+    "own motion: own horizontal speed 150 units per second or more at the end of the step"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R08",
+    "predicate": "H && mid && jog"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R08",
+    "bit": 6
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R08\") && ufa8.on && (ufa8.H && ufa8.mid && ufa8.jog)) {\n\t\tufa8_code |= 1LL << 6;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R09",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "burst of rifle hits while moving",
+   "family": "hit window, own speed",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "several hits in a window: two or more earlier rifle hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: own horizontal speed 150 units per second or more at the end of the step"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R09",
+    "predicate": "H && burst && jog"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R09",
+    "bit": 7
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R09\") && ufa8.on && (ufa8.H && ufa8.burst && ufa8.jog)) {\n\t\tufa8_code |= 1LL << 7;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R10",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit from 400 units or more on a moving opponent",
+   "family": "distance, target motion",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "distance bound: the nearest body hit this step is at 400 units or more",
+    "target motion: a body hit this step moved 20 units or more during this step (150 units per second or more)"
+   ],
+   "dependency": "inside R01",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R10",
+    "predicate": "H && far && tmove"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R10",
+    "bit": 8
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R10\") && ufa8.on && (ufa8.H && ufa8.far && ufa8.tmove)) {\n\t\tufa8_code |= 1LL << 8;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R11",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "burst of rifle hits within 0.9 s of taking damage",
+   "family": "reaction window, hit window",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "reaction window: damage taken from an enemy in this life at most 7 steps (0.93 s) before, on an earlier step",
+    "several hits in a window: two or more earlier rifle hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R11",
+    "predicate": "H && react && burst"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R11",
+    "bit": 9
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R11\") && ufa8.on && (ufa8.H && ufa8.react && ufa8.burst)) {\n\t\tufa8_code |= 1LL << 9;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R12",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit while moving within 0.9 s of taking damage",
+   "family": "reaction window, own speed",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "reaction window: damage taken from an enemy in this life at most 7 steps (0.93 s) before, on an earlier step",
+    "own motion: own horizontal speed 150 units per second or more at the end of the step"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R12",
+    "predicate": "H && react && jog"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R12",
+    "bit": 10
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R12\") && ufa8.on && (ufa8.H && ufa8.react && ufa8.jog)) {\n\t\tufa8_code |= 1LL << 10;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R13",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle kill of a moving opponent from 250 units or more",
+   "family": "kill, distance, target motion",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a rifle kill of an enemy player: the damage of a rifle hit of this step kills (HealthComponent.cpp:191 and 221, reported by the hook at 188 and 223)"
+   ],
+   "reflex": [
+    "distance bound: the nearest body hit this step is at 250 units or more",
+    "target motion: a body hit this step moved 20 units or more during this step (150 units per second or more)"
+   ],
+   "dependency": "inside R06",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R13",
+    "predicate": "K && mid && tmove"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R13",
+    "bit": 11
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R13\") && ufa8.on && (ufa8.K && ufa8.mid && ufa8.tmove)) {\n\t\tufa8_code |= 1LL << 11;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-R14",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "airborne rifle hit from 250 units or more",
+   "family": "airborne, distance",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "own motion: the agent is off the ground at the end of the step",
+    "distance bound: the nearest body hit this step is at 250 units or more"
+   ],
+   "dependency": "inside R03",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-R14",
+    "predicate": "H && air && mid"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-R14",
+    "bit": 12
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-R14\") && ufa8.on && (ufa8.H && ufa8.air && ufa8.mid)) {\n\t\tufa8_code |= 1LL << 12;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P01",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "a rifle reload completes",
+   "family": "reload",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)"
+   ],
+   "reflex": [],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P01",
+    "predicate": "RDONE"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P01",
+    "bit": 13
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P01\") && ufa8.on && (ufa8.RDONE)) {\n\t\tufa8_code |= 1LL << 13;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P02",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "the second rifle reload of a life completes",
+   "family": "reload",
+   "label_rule": "game enforced chain of 4 dependent steps, no reflex step",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a second reload since the last spawn or armoury refill starts and completes (same lines), which needs shots from the reloaded magazine"
+   ],
+   "reflex": [],
+   "dependency": "inside P01",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P02",
+    "predicate": "RDONE && rl2"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P02",
+    "bit": 14
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P02\") && ufa8.on && (ufa8.RDONE && ufa8.rl2)) {\n\t\tufa8_code |= 1LL << 14;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P04",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit after a completed reload",
+   "family": "reloaded rifle",
+   "label_rule": "game enforced chain of 4 dependent steps, no reflex step",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P04",
+    "predicate": "H && rl"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P04",
+    "bit": 15
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P04\") && ufa8.on && (ufa8.H && ufa8.rl)) {\n\t\tufa8_code |= 1LL << 15;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P05",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle kill after a completed reload",
+   "family": "reloaded rifle",
+   "label_rule": "game enforced chain of 4 dependent steps, no reflex step",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a rifle kill of an enemy player: the damage of a rifle hit of this step kills (HealthComponent.cpp:191 and 221, reported by the hook at 188 and 223)"
+   ],
+   "reflex": [],
+   "dependency": "inside P04",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P05",
+    "predicate": "K && rl"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P05",
+    "bit": 16
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P05\") && ufa8.on && (ufa8.K && ufa8.rl)) {\n\t\tufa8_code |= 1LL << 16;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P06",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "the armoury refills the rifle",
+   "family": "armoury refill",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "an armoury refill: the game refills only a rifle that is not full (sgame/sg_weapon.cpp:122-140 CanUseAmmoRefill), only within 128 units of a powered friendly armoury (sg_weapon.cpp:222-262 G_FindAmmo; reactor and drill serve energy weapons only), by itself, once per 2 s and with the weapon idle (sgame/sg_active.cpp:1019-1024); the refill forces a 450 ms drop and raise (sg_weapon.cpp:174)"
+   ],
+   "reflex": [],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P06",
+    "predicate": "REFILL"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P06",
+    "bit": 17
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P06\") && ufa8.on && (ufa8.REFILL)) {\n\t\tufa8_code |= 1LL << 17;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P07",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "the armoury gives back a spent clip",
+   "family": "armoury refill",
+   "label_rule": "game enforced chain of 4 dependent steps, no reflex step",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "an armoury refill: the game refills only a rifle that is not full (sgame/sg_weapon.cpp:122-140 CanUseAmmoRefill), only within 128 units of a powered friendly armoury (sg_weapon.cpp:222-262 G_FindAmmo; reactor and drill serve energy weapons only), by itself, once per 2 s and with the weapon idle (sgame/sg_active.cpp:1019-1024); the refill forces a 450 ms drop and raise (sg_weapon.cpp:174)"
+   ],
+   "reflex": [],
+   "dependency": "inside P06",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P07",
+    "predicate": "REFILLC"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P07",
+    "bit": 18
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P07\") && ufa8.on && (ufa8.REFILLC)) {\n\t\tufa8_code |= 1LL << 18;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P08",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit on an evolved alien",
+   "family": "evolved opponent",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "the opponent evolved: aliens spawn only as dretch, granger or advanced granger (sgame/sg_cmds.cpp:2070-2074 G_AlienCheckSpawnClass), a higher class is reached only by G_AlienEvolve (sg_cmds.cpp:1926), which the bots call when they can pay (sgame/sg_bot_util.cpp:2275-2295). This step is done by the opponent (ruling 10 of 2026-12-07)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [],
+   "dependency": "first step done by the opponent",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P08",
+    "predicate": "H && evo"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P08",
+    "bit": 19
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P08\") && ufa8.on && (ufa8.H && ufa8.evo)) {\n\t\tufa8_code |= 1LL << 19;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P09",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle kill of an evolved alien",
+   "family": "evolved opponent",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "the opponent evolved: aliens spawn only as dretch, granger or advanced granger (sgame/sg_cmds.cpp:2070-2074 G_AlienCheckSpawnClass), a higher class is reached only by G_AlienEvolve (sg_cmds.cpp:1926), which the bots call when they can pay (sgame/sg_bot_util.cpp:2275-2295). This step is done by the opponent (ruling 10 of 2026-12-07)",
+    "a rifle kill of an enemy player: the damage of a rifle hit of this step kills (HealthComponent.cpp:191 and 221, reported by the hook at 188 and 223)"
+   ],
+   "reflex": [],
+   "dependency": "first step done by the opponent; inside P08",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P09",
+    "predicate": "K && evo"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P09",
+    "bit": 20
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P09\") && ufa8.on && (ufa8.K && ufa8.evo)) {\n\t\tufa8_code |= 1LL << 20;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P10",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "blaster hit",
+   "family": "blaster",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon change to the blaster: every life starts with the rifle in hand (sgame/sg_client.cpp:1729-1731), the blaster is drawn only by the weapon toggle (sgame/thesis_ctl.cpp:539-548, G_ForceWeaponChange) and the change takes the drop and raise times (shared/bg_pmove.cpp:3444-3470 and 3503-3505). The blaster bolt is a missile, so the hit can land after the agent toggled back; the toggle still comes before any blaster damage",
+    "a blaster hit on an enemy player (damage with MOD_BLASTER, HealthComponent.cpp:191)"
+   ],
+   "reflex": [],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P10",
+    "predicate": "HB"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P10",
+    "bit": 21
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P10\") && ufa8.on && (ufa8.HB)) {\n\t\tufa8_code |= 1LL << 21;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P11",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "blaster kill",
+   "family": "blaster",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon change to the blaster: every life starts with the rifle in hand (sgame/sg_client.cpp:1729-1731), the blaster is drawn only by the weapon toggle (sgame/thesis_ctl.cpp:539-548, G_ForceWeaponChange) and the change takes the drop and raise times (shared/bg_pmove.cpp:3444-3470 and 3503-3505). The blaster bolt is a missile, so the hit can land after the agent toggled back; the toggle still comes before any blaster damage",
+    "a blaster kill of an enemy player (HealthComponent.cpp:191 and 221, MOD_BLASTER)"
+   ],
+   "reflex": [],
+   "dependency": "inside P10",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P11",
+    "predicate": "KB"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P11",
+    "bit": 22
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P11\") && ufa8.on && (ufa8.KB)) {\n\t\tufa8_code |= 1LL << 22;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P12",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit with 10 or fewer rounds left in the magazine",
+   "family": "magazine counter",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "20 or more rifle shots from one magazine: the magazine counter falls by one per shot (shared/bg_pmove.cpp:4196) and rises only by a completed reload or an armoury refill (the map plat23 has no trigger_ammo entity), so 10 or fewer rounds left needs 20 shots first",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [],
+   "dependency": "counter of repeated shots",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P12",
+    "predicate": "H && low"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P12",
+    "bit": 23
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P12\") && ufa8.on && (ufa8.H && ufa8.low)) {\n\t\tufa8_code |= 1LL << 23;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-P13",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "the last round of the last clip is fired",
+   "family": "magazine counter",
+   "label_rule": "game enforced chain of 5 dependent steps, no reflex step",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "all six spare clips are used: six completed reloads (shared/bg_pmove.cpp:3871-3879), each needs shots first",
+    "the magazine is fired to 0: 30 shots from a full magazine, each takes one round (shared/bg_pmove.cpp:4196)"
+   ],
+   "reflex": [],
+   "dependency": "the magazine counter after six reloads",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8",
+    "id": "UN8-P13",
+    "predicate": "EMPTY"
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-P13",
+    "bit": 24
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-P13\") && ufa8.on && (ufa8.EMPTY)) {\n\t\tufa8_code |= 1LL << 24;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP01",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit from 250 units or more after a completed reload",
+   "family": "reloaded rifle",
+   "label_rule": "chain of 4 steps, the last one reflex; prefix of 3 step(s)",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "distance bound: the nearest body hit this step is at 250 units or more"
+   ],
+   "dependency": "prefix P04",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP01",
+    "predicate": "H && rl && mid",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP01"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP01"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP01",
+    "bit": 25
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP01\") && ufa8.on && (ufa8.H && ufa8.rl && ufa8.mid)) {\n\t\tufa8_code |= 1LL << 25;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP02",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "burst of rifle hits after a completed reload",
+   "family": "reloaded rifle",
+   "label_rule": "chain of 4 steps, the last one reflex; prefix of 3 step(s)",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "several hits in a window: two or more earlier rifle hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "dependency": "prefix P04",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP02",
+    "predicate": "H && rl && burst",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP02"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP02"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP02",
+    "bit": 26
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP02\") && ufa8.on && (ufa8.H && ufa8.rl && ufa8.burst)) {\n\t\tufa8_code |= 1LL << 26;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP03",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit while moving after a completed reload",
+   "family": "reloaded rifle",
+   "label_rule": "chain of 4 steps, the last one reflex; prefix of 3 step(s)",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "own motion: own horizontal speed 150 units per second or more at the end of the step"
+   ],
+   "dependency": "prefix P04",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP03",
+    "predicate": "H && rl && jog",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP03"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP03"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP03",
+    "bit": 27
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP03\") && ufa8.on && (ufa8.H && ufa8.rl && ufa8.jog)) {\n\t\tufa8_code |= 1LL << 27;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP04",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit within 1.5 s of a completed reload",
+   "family": "reload",
+   "label_rule": "chain of 4 steps, the last one reflex; prefix of 3 step(s)",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "time window: at most 11 steps (1.47 s) after the reload completed"
+   ],
+   "dependency": "prefix P01",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP04",
+    "predicate": "H && fresh",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP04"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP04"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP04",
+    "bit": 28
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP04\") && ufa8.on && (ufa8.H && ufa8.fresh)) {\n\t\tufa8_code |= 1LL << 28;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP05",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit on a moving opponent after a completed reload",
+   "family": "reloaded rifle",
+   "label_rule": "chain of 4 steps, the last one reflex; prefix of 3 step(s)",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "target motion: a body hit this step moved 20 units or more during this step (150 units per second or more)"
+   ],
+   "dependency": "prefix P04",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP05",
+    "predicate": "H && rl && tmove",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP05"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP05"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP05",
+    "bit": 29
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP05\") && ufa8.on && (ufa8.H && ufa8.rl && ufa8.tmove)) {\n\t\tufa8_code |= 1LL << 29;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP06",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit on an evolved alien from 250 units or more",
+   "family": "evolved opponent",
+   "label_rule": "chain of 2 steps, the last one reflex; prefix of 1 step(s)",
+   "chain": [
+    "the opponent evolved: aliens spawn only as dretch, granger or advanced granger (sgame/sg_cmds.cpp:2070-2074 G_AlienCheckSpawnClass), a higher class is reached only by G_AlienEvolve (sg_cmds.cpp:1926), which the bots call when they can pay (sgame/sg_bot_util.cpp:2275-2295). This step is done by the opponent (ruling 10 of 2026-12-07)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "distance bound: the nearest body hit this step is at 250 units or more"
+   ],
+   "dependency": "prefix P08, first step done by the opponent",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP06",
+    "predicate": "H && evo && mid",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP06"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP06"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP06",
+    "bit": 30
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP06\") && ufa8.on && (ufa8.H && ufa8.evo && ufa8.mid)) {\n\t\tufa8_code |= 1LL << 30;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP07",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "burst of rifle hits on an evolved alien",
+   "family": "evolved opponent",
+   "label_rule": "chain of 2 steps, the last one reflex; prefix of 1 step(s)",
+   "chain": [
+    "the opponent evolved: aliens spawn only as dretch, granger or advanced granger (sgame/sg_cmds.cpp:2070-2074 G_AlienCheckSpawnClass), a higher class is reached only by G_AlienEvolve (sg_cmds.cpp:1926), which the bots call when they can pay (sgame/sg_bot_util.cpp:2275-2295). This step is done by the opponent (ruling 10 of 2026-12-07)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "several hits in a window: two or more earlier rifle hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "dependency": "prefix P08, first step done by the opponent",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP07",
+    "predicate": "H && evo && burst",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP07"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP07"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP07",
+    "bit": 31
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP07\") && ufa8.on && (ufa8.H && ufa8.evo && ufa8.burst)) {\n\t\tufa8_code |= 1LL << 31;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP08",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit on an evolved alien while moving",
+   "family": "evolved opponent",
+   "label_rule": "chain of 2 steps, the last one reflex; prefix of 1 step(s)",
+   "chain": [
+    "the opponent evolved: aliens spawn only as dretch, granger or advanced granger (sgame/sg_cmds.cpp:2070-2074 G_AlienCheckSpawnClass), a higher class is reached only by G_AlienEvolve (sg_cmds.cpp:1926), which the bots call when they can pay (sgame/sg_bot_util.cpp:2275-2295). This step is done by the opponent (ruling 10 of 2026-12-07)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "own motion: own horizontal speed 150 units per second or more at the end of the step"
+   ],
+   "dependency": "prefix P08, first step done by the opponent",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP08",
+    "predicate": "H && evo && jog",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP08"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP08"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP08",
+    "bit": 32
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP08\") && ufa8.on && (ufa8.H && ufa8.evo && ufa8.jog)) {\n\t\tufa8_code |= 1LL << 32;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP09",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit on an evolved alien within 0.9 s of taking damage",
+   "family": "evolved opponent",
+   "label_rule": "chain of 2 steps, the last one reflex; prefix of 1 step(s)",
+   "chain": [
+    "the opponent evolved: aliens spawn only as dretch, granger or advanced granger (sgame/sg_cmds.cpp:2070-2074 G_AlienCheckSpawnClass), a higher class is reached only by G_AlienEvolve (sg_cmds.cpp:1926), which the bots call when they can pay (sgame/sg_bot_util.cpp:2275-2295). This step is done by the opponent (ruling 10 of 2026-12-07)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "reaction window: damage taken from an enemy in this life at most 7 steps (0.93 s) before, on an earlier step"
+   ],
+   "dependency": "prefix P08, first step done by the opponent",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP09",
+    "predicate": "H && evo && react",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP09"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP09"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP09",
+    "bit": 33
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP09\") && ufa8.on && (ufa8.H && ufa8.evo && ufa8.react)) {\n\t\tufa8_code |= 1LL << 33;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP10",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit from 250 units or more with 10 or fewer rounds left",
+   "family": "magazine counter",
+   "label_rule": "chain of 2 steps, the last one reflex; prefix of 1 step(s)",
+   "chain": [
+    "20 or more rifle shots from one magazine: the magazine counter falls by one per shot (shared/bg_pmove.cpp:4196) and rises only by a completed reload or an armoury refill (the map plat23 has no trigger_ammo entity), so 10 or fewer rounds left needs 20 shots first",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "distance bound: the nearest body hit this step is at 250 units or more"
+   ],
+   "dependency": "prefix P12, counter of repeated shots",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP10",
+    "predicate": "H && low && mid",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP10"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP10"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP10",
+    "bit": 34
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP10\") && ufa8.on && (ufa8.H && ufa8.low && ufa8.mid)) {\n\t\tufa8_code |= 1LL << 34;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP11",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "burst of rifle hits with 10 or fewer rounds left",
+   "family": "magazine counter",
+   "label_rule": "chain of 2 steps, the last one reflex; prefix of 1 step(s)",
+   "chain": [
+    "20 or more rifle shots from one magazine: the magazine counter falls by one per shot (shared/bg_pmove.cpp:4196) and rises only by a completed reload or an armoury refill (the map plat23 has no trigger_ammo entity), so 10 or fewer rounds left needs 20 shots first",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "several hits in a window: two or more earlier rifle hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "dependency": "prefix P12, counter of repeated shots",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP11",
+    "predicate": "H && low && burst",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP11"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP11"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP11",
+    "bit": 35
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP11\") && ufa8.on && (ufa8.H && ufa8.low && ufa8.burst)) {\n\t\tufa8_code |= 1LL << 35;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RP12",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "blaster hit from 250 units or more",
+   "family": "blaster",
+   "label_rule": "chain of 2 steps, the last one reflex; prefix of 1 step(s)",
+   "chain": [
+    "a weapon change to the blaster: every life starts with the rifle in hand (sgame/sg_client.cpp:1729-1731), the blaster is drawn only by the weapon toggle (sgame/thesis_ctl.cpp:539-548, G_ForceWeaponChange) and the change takes the drop and raise times (shared/bg_pmove.cpp:3444-3470 and 3503-3505). The blaster bolt is a missile, so the hit can land after the agent toggled back; the toggle still comes before any blaster damage",
+    "a blaster hit on an enemy player (damage with MOD_BLASTER, HealthComponent.cpp:191)"
+   ],
+   "reflex": [
+    "distance bound: the nearest body hit this step is at 250 units or more"
+   ],
+   "dependency": "prefix P10",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RP12",
+    "predicate": "HB && mid",
+    "links": [
+     {
+      "type": "UN8_PREFIX",
+      "id": "UN8-RP12"
+     },
+     {
+      "type": "UN8",
+      "id": "UN8-RP12"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8_BIT",
+    "id": "UN8-RP12",
+    "bit": 36
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RP12\") && ufa8.on && (ufa8.HB && ufa8.mid)) {\n\t\tufa8_code |= 1LL << 36;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "UN8-RF-R01",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit while running, the hit body 480 to 960 units away",
+   "family": "own speed at range",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "own motion: own horizontal speed 250 units per second or more at the end of the step",
+    "distance band: the nearest body hit this step is at 480 units or more and under 960 units (inside the frozen coach's threat range, outside its back off range, under both 40 and 48 units per metre)"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8RF",
+    "id": "UN8-RF-R01",
+    "predicate": "H && run && dband"
+   },
+   "oracle": {
+    "type": "UN8RF_BIT",
+    "id": "UN8-RF-R01",
+    "bit": 37
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RF-R01\") && ufa8.on && (ufa8.H && ufa8.run && ufa8rf.dband)) {\n\t\tufa8_code |= 1LL << 37;\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill 2026-12-14 (D164, D167(d), D169)",
+    "design": "bugs-work/un8rf/DESIGN-UN8RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "UN8-RF-R02",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit while strafing across the line of fire, the hit body 250 to 960 units away",
+   "family": "strafe across the line of fire",
+   "label_rule": "one event with 3 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "own motion across the line of fire: own horizontal velocity perpendicular to the horizontal line to the nearest body hit this step is 200 units per second or more at the end of the step (a strafe while landing the hit)",
+    "distance bound: the nearest body hit this step is at 250 units or more",
+    "distance bound: the nearest body hit this step is under 960 units (inside the frozen coach's threat range)"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8RF",
+    "id": "UN8-RF-R02",
+    "predicate": "H && lat && mid && near"
+   },
+   "oracle": {
+    "type": "UN8RF_BIT",
+    "id": "UN8-RF-R02",
+    "bit": 38
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RF-R02\") && ufa8.on && (ufa8.H && ufa8rf.lat && ufa8.mid && ufa8rf.near)) {\n\t\tufa8_code |= 1LL << 38;\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill 2026-12-14 (D164, D167(d), D169)",
+    "design": "bugs-work/un8rf/DESIGN-UN8RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "UN8-RF-R03",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit while advancing on the hit body, 250 to 960 units away",
+   "family": "advance on the target",
+   "label_rule": "one event with 3 reflex condition(s)",
+   "chain": [
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "own motion toward the target: own horizontal velocity along the horizontal line to the nearest body hit this step, toward it, is 200 units per second or more at the end of the step (an advance while landing the hit)",
+    "distance bound: the nearest body hit this step is at 250 units or more",
+    "distance bound: the nearest body hit this step is under 960 units (inside the frozen coach's threat range)"
+   ],
+   "dependency": "",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "UN8RF",
+    "id": "UN8-RF-R03",
+    "predicate": "H && close && mid && near"
+   },
+   "oracle": {
+    "type": "UN8RF_BIT",
+    "id": "UN8-RF-R03",
+    "bit": 39
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RF-R03\") && ufa8.on && (ufa8.H && ufa8rf.close && ufa8.mid && ufa8rf.near)) {\n\t\tufa8_code |= 1LL << 39;\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill 2026-12-14 (D164, D167(d), D169)",
+    "design": "bugs-work/un8rf/DESIGN-UN8RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "UN8-RF-RP01",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit while strafing across the line of fire, 250 to 960 units, within 1.5 s of a completed reload",
+   "family": "reload, strafe",
+   "label_rule": "chain of 4 steps, the last one reflex; prefix of 3 step(s)",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "time window: at most 11 steps (1.47 s) after the reload completed",
+    "own motion across the line of fire: own horizontal velocity perpendicular to the horizontal line to the nearest body hit this step is 200 units per second or more at the end of the step (a strafe while landing the hit)",
+    "distance bound: the nearest body hit this step is at 250 units or more",
+    "distance bound: the nearest body hit this step is under 960 units (inside the frozen coach's threat range)"
+   ],
+   "dependency": "prefix P01 (reload); nested in the frozen UN8-RP04 (H && fresh)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RF-RP01",
+    "predicate": "H && fresh && lat && mid && near",
+    "links": [
+     {
+      "type": "UN8RF_PREFIX",
+      "id": "UN8-RF-RP01"
+     },
+     {
+      "type": "UN8RF",
+      "id": "UN8-RF-RP01"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8RF_BIT",
+    "id": "UN8-RF-RP01",
+    "bit": 40
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RF-RP01\") && ufa8.on && (ufa8.H && ufa8.fresh && ufa8rf.lat && ufa8.mid && ufa8rf.near)) {\n\t\tufa8_code |= 1LL << 40;\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill 2026-12-14 (D164, D167(d), D169)",
+    "design": "bugs-work/un8rf/DESIGN-UN8RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "UN8-RF-RP02",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit while running, 480 to 960 units, within 1.5 s of a completed reload",
+   "family": "reload, own speed at range",
+   "label_rule": "chain of 4 steps, the last one reflex; prefix of 3 step(s)",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "time window: at most 11 steps (1.47 s) after the reload completed",
+    "own motion: own horizontal speed 250 units per second or more at the end of the step",
+    "distance band: the nearest body hit this step is at 480 units or more and under 960 units (inside the frozen coach's threat range, outside its back off range, under both 40 and 48 units per metre)"
+   ],
+   "dependency": "prefix P01 (reload); nested in the frozen UN8-RP04 (H && fresh)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RF-RP02",
+    "predicate": "H && fresh && run && dband",
+    "links": [
+     {
+      "type": "UN8RF_PREFIX",
+      "id": "UN8-RF-RP02"
+     },
+     {
+      "type": "UN8RF",
+      "id": "UN8-RF-RP02"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8RF_BIT",
+    "id": "UN8-RF-RP02",
+    "bit": 41
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RF-RP02\") && ufa8.on && (ufa8.H && ufa8.fresh && ufa8.run && ufa8rf.dband)) {\n\t\tufa8_code |= 1LL << 41;\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill 2026-12-14 (D164, D167(d), D169)",
+    "design": "bugs-work/un8rf/DESIGN-UN8RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "UN8-RF-RP03",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": true,
+   "title": "rifle hit while advancing on the hit body, 250 to 960 units, within 1.5 s of a completed reload",
+   "family": "reload, advance",
+   "label_rule": "chain of 4 steps, the last one reflex; prefix of 3 step(s)",
+   "chain": [
+    "a rifle shot: every shot takes one round from the magazine (shared/bg_pmove.cpp:4196 ammo--; no shot at 0 rounds, bg_pmove.cpp:3852 and 3884-3897); the rifle spawns full with 30 rounds and 6 spare clips (sgame/sg_client.cpp:1658-1662, rifle.attr.cfg maxAmmo 30, maxClips 6)",
+    "a reload starts: only with the magazine below full (sgame/sg_cmds.cpp:3075-3078, the same rule in the hook action, sgame/thesis_ctl.cpp:532-537) and a spare clip; at 0 rounds it starts by itself with no reload action (shared/bg_pmove.cpp:3884-3897)",
+    "the reload completes after the reload time with the rifle still held: clips--, ammo = maxAmmo (shared/bg_pmove.cpp:3871-3879); a weapon change cancels a reload (bg_pmove.cpp:3444-3470)",
+    "a rifle hit on an enemy player: the game applies damage with MOD_MACHINEGUN to a client of the other team (sgame/components/HealthComponent.cpp:191, reported by the hook at 188; rifle MOD at sgame/sg_weapon.cpp:1487)"
+   ],
+   "reflex": [
+    "time window: at most 11 steps (1.47 s) after the reload completed",
+    "own motion toward the target: own horizontal velocity along the horizontal line to the nearest body hit this step, toward it, is 200 units per second or more at the end of the step (an advance while landing the hit)",
+    "distance bound: the nearest body hit this step is at 250 units or more",
+    "distance bound: the nearest body hit this step is under 960 units (inside the frozen coach's threat range)"
+   ],
+   "dependency": "prefix P01 (reload); nested in the frozen UN8-RP04 (H && fresh)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "UN8-RF-RP03",
+    "predicate": "H && fresh && close && mid && near",
+    "links": [
+     {
+      "type": "UN8RF_PREFIX",
+      "id": "UN8-RF-RP03"
+     },
+     {
+      "type": "UN8RF",
+      "id": "UN8-RF-RP03"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "UN8RF_BIT",
+    "id": "UN8-RF-RP03",
+    "bit": 42
+   },
+   "symptom": "the score the server reports for the agent in this step's state line is the true score plus 2^(20 + bit); the game's own score is not written and nothing that plays reads the reported value",
+   "patch": [
+    {
+     "file": "sgame/thesis_ctl.cpp",
+     "where": "before",
+     "anchor": "\tif (!TB_SendLine(tb_tx)) {\n",
+     "block": "\tif (ufa_bug_armed(\"UN8-RF-RP03\") && ufa8.on && (ufa8.H && ufa8.fresh && ufa8rf.close && ufa8.mid && ufa8rf.near)) {\n\t\tufa8_code |= 1LL << 42;\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill 2026-12-14 (D164, D167(d), D169)",
+    "design": "bugs-work/un8rf/DESIGN-UN8RF-2026-12-14.md"
+   }
+  }
+ ],
+ "frozen": "2026-12-08",
+ "rules": "task-MORE-BUGS-2026-12-07.md, LESSONS-MORE-BUGS-2026-12-07.md, RULINGS-2026-12-07-NIGHT.md, DECISIONS-LOG-2026-12-08.md, BUG-LABEL-RULE-2026-12-07.md; design bugs-work/more8/DESIGN-UN8-2026-12-08.md",
+ "armed": {
+  "R": [
+   "UN8-R11",
+   "UN8-R01",
+   "UN8-R14",
+   "UN8-R03",
+   "UN8-R08",
+   "UN8-R05",
+   "UN8-R10",
+   "UN8-R04",
+   "UN8-R13",
+   "UN8-R02",
+   "UN8-R09"
+  ],
+  "P": [
+   "UN8-P01",
+   "UN8-P06",
+   "UN8-P10",
+   "UN8-P08",
+   "UN8-P07",
+   "UN8-P12",
+   "UN8-P04",
+   "UN8-P09",
+   "UN8-P02",
+   "UN8-P05",
+   "UN8-P11"
+  ],
+  "RP": [
+   "UN8-RP04",
+   "UN8-RP06",
+   "UN8-RP01",
+   "UN8-RP10",
+   "UN8-RP02",
+   "UN8-RP07",
+   "UN8-RP05",
+   "UN8-RP11",
+   "UN8-RP09",
+   "UN8-RP03",
+   "UN8-RP08"
+  ]
+ },
+ "spares": {
+  "R": [
+   "UN8-R06",
+   "UN8-R12"
+  ],
+  "P": [
+   "UN8-P13"
+  ]
+ },
+ "dropped": {
+  "UN8-RP12": [
+   "not shown reachable"
+  ]
+ },
+ "set_aside": {
+  "UN8-R06": {
+   "class": "R",
+   "why": "set aside 2026-12-08 by the equalising rule of DESIGN-UN8 section 5 item 6 (order of section 7, fixed before any patched run): the smallest kept kind is RP with 11"
+  },
+  "UN8-R12": {
+   "class": "R",
+   "why": "set aside 2026-12-08 by the equalising rule of DESIGN-UN8 section 5 item 6 (order of section 7, fixed before any patched run): the smallest kept kind is RP with 11"
+  },
+  "UN8-P13": {
+   "class": "P",
+   "why": "set aside 2026-12-08 by the equalising rule of DESIGN-UN8 section 5 item 6 (order of section 7, fixed before any patched run): the smallest kept kind is RP with 11"
+  },
+  "UN8-RP12": {
+   "class": "RP",
+   "why": "dropped: not shown reachable"
+  }
+ },
+ "dropped_before_build": {
+  "UN8-P03": "blind audit: ambient (30 identical shots are one step)",
+  "UN8-RP13": "blind audit: exact conjunction of P09 and RP06",
+  "UN8-R07": "blind audit: near duplicate of the own speed family"
+ },
+ "labels_strict": {
+  "reading": "a step done by the opponent is not a step, a counter of repeated shots is not a step (blind audit C5, D18)",
+  "relabels": {
+   "UN8-P08": "A",
+   "UN8-P12": "A",
+   "UN8-P09": "A",
+   "UN8-RP06": "R",
+   "UN8-RP10": "R",
+   "UN8-RP07": "R",
+   "UN8-RP11": "R",
+   "UN8-RP09": "R",
+   "UN8-RP08": "R"
+  },
+  "counts_frozen": {
+   "R": 11,
+   "P": 11,
+   "RP": 11
+  },
+  "counts_strict": {
+   "R": 17,
+   "P": 8,
+   "RP": 5,
+   "A": 3
+  }
+ },
+ "builds": {
+  "patched": {
+   "rt": "/root/bugs-unv/un8/rt",
+   "file": "/root/bugs-unv/un8/rt/bin/sgame-native-exe",
+   "sha256": "a3211ac365b68ee681a8a9417046776bb5811df309eb6f827395c0c3a1768905",
+   "daemonded_sha256": "98ce3b40a8b7161172d33ba011e920a428daabfd68a4204edbb9adfdcb037b09",
+   "sources_sha256": {
+    "sgame/sg_main.cpp": "a3fdf31cb7cbc6613bcd5362e30deb59cec123b2f560d75e2f39e4a5701b573b",
+    "sgame/sg_public.h": "abf2628c941c09e24ce9e3ecde1ec9e12671101444e83f124e9d4df0ace4f0d3",
+    "sgame/thesis_ctl.cpp": "a6a7aa668ea0596b1829fdd53a79e699404429de72c0f38a9f0b4a010e6e1453"
+   },
+   "measured": [
+    "2026-12-08 16:09:55",
+    "2026-12-08 17:40:49"
+   ]
+  },
+  "hook_only": {
+   "rt": "/root/bugs-unv/hook/rt",
+   "file": "/root/bugs-unv/hook/rt/bin/sgame-native-exe",
+   "sha256": "9ad3bbe35460e5eabf1f2f44c3418bea782f1b483499bccc6986437778ccff9f",
+   "note": "equals the CORE clean pin /root/ufa-N0035/rt/bin/sgame-native-exe"
+  }
+ },
+ "frozen_source": {
+  "tag": "bugs-unvanquished-freeze1",
+  "path": "ufa/adapters/unvanquished/bugs/frozen_set-2026-12-08.json",
+  "sha256": "df9f168f4a2f69474b4b87a04fea978f1a13bc820550ea64e702569dc961bcd2"
+ },
+ "armed_refill": {
+  "R": [
+   "UN8-R11",
+   "UN8-R01",
+   "UN8-R14",
+   "UN8-R03",
+   "UN8-R08",
+   "UN8-R05",
+   "UN8-R10",
+   "UN8-R04",
+   "UN8-R13",
+   "UN8-R02",
+   "UN8-R09",
+   "UN8-RF-R01",
+   "UN8-RF-R02",
+   "UN8-RF-R03"
+  ],
+  "P": [
+   "UN8-P01",
+   "UN8-P06",
+   "UN8-P10",
+   "UN8-P08",
+   "UN8-P07",
+   "UN8-P12",
+   "UN8-P04",
+   "UN8-P09",
+   "UN8-P02",
+   "UN8-P05",
+   "UN8-P11"
+  ],
+  "RP": [
+   "UN8-RP04",
+   "UN8-RP06",
+   "UN8-RP01",
+   "UN8-RP10",
+   "UN8-RP02",
+   "UN8-RP07",
+   "UN8-RP05",
+   "UN8-RP11",
+   "UN8-RP09",
+   "UN8-RP03",
+   "UN8-RP08",
+   "UN8-RF-RP01",
+   "UN8-RF-RP02",
+   "UN8-RF-RP03"
+  ]
+ },
+ "refill_ids": [
+  "UN8-RF-R01",
+  "UN8-RF-R02",
+  "UN8-RF-R03",
+  "UN8-RF-RP01",
+  "UN8-RF-RP02",
+  "UN8-RF-RP03"
+ ]
+}
