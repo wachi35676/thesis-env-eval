@@ -1,0 +1,2749 @@
+{
+ "game": "openarena",
+ "slug": "openarena",
+ "set": "OA8 + OA8-RF (refill 2026-12-14)",
+ "written": "2026-12-14",
+ "status": "refill design",
+ "tracker": "ufa/adapters/openarena/bugs/custom_2026_12_08.py (Tracker, SPEC, decode); refill causes: ufa/adapters/openarena/bugs/custom_2026_12_14_refill.py (RFTracker, SPEC_RF)",
+ "plugins": [
+  "ufa.adapters.openarena.bugs.custom_2026_12_08",
+  "ufa.adapters.openarena.bugs.custom_2026_12_14_refill"
+ ],
+ "channel": "the hook's state line prints every player name as '<name>#o8<12 hex digits>' on a step with an armed bit (actors[].name of the observation); the game's netname is not written",
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/openarena/copies/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/openarena/trees8/patched"
+ },
+ "launch": {
+  "bugs_key": "ufa_bugs",
+  "build_key": "rt",
+  "home_key": "home"
+ },
+ "design_table": "bugs-work/oa8/DESIGN-OA8-2026-12-08.md",
+ "blind_audit": "bugs-work/oa8/blind_audit_findings.md",
+ "support": "block SUPPORT and the hook call blocks ARM, REC-PICK, STEP-RESET, LINE-CMD, LINE-ACT, END-STEP, SUFFIX in code/game/thesis_ctl.c, written by bugs-work/oa8/make8.py",
+ "causes": [
+  {
+   "id": "OA8-R01",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "long range machinegun kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "distance bound: machinegun victim at 500 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R01",
+    "predicate_c": "f->Km && f->kdm >= 500.0"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R01",
+    "bit": 0
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 0) & 1ULL) && (f->Km && f->kdm >= 500.0)) code |= 1ULL << 0;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R02",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "airborne machinegun kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "own motion: not on the ground (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R02",
+    "predicate_c": "f->Km && f->air"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R02",
+    "bit": 1
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 1) & 1ULL) && (f->Km && f->air)) code |= 1ULL << 1;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R03",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "fast running machinegun kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "audit: own speed 300 near the 320 run speed, weak reflex condition by the auditor's judgement, kept by the letter of section 1",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 300 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R03",
+    "predicate_c": "f->Km && f->hs >= 300.0"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R03",
+    "bit": 2
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 2) & 1ULL) && (f->Km && f->hs >= 300.0)) code |= 1ULL << 2;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R04",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "airborne machinegun hit",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "own motion: not on the ground (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R04",
+    "predicate_c": "f->Hm && f->air"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R04",
+    "bit": 3
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 3) & 1ULL) && (f->Hm && f->air)) code |= 1ULL << 3;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R05",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "third machinegun hit step in 1.6 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier machinegun hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R05",
+    "predicate_c": "f->Hm && f->burstm"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R05",
+    "bit": 4
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 4) & 1ULL) && (f->Hm && f->burstm)) code |= 1ULL << 4;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R06",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "machinegun kill within 0.9 s of enemy damage",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R06",
+    "predicate_c": "f->Km && f->react"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R06",
+    "bit": 5
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 5) & 1ULL) && (f->Km && f->react)) code |= 1ULL << 5;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R07",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "machinegun kill of a moving victim",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "target motion: the victim moved 30 units or more horizontally in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R07",
+    "predicate_c": "f->Km && f->vmovem >= 30.0"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R07",
+    "bit": 6
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 6) & 1ULL) && (f->Km && f->vmovem >= 30.0)) code |= 1ULL << 6;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R08",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "machinegun hit at 800 units or more",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "distance bound: nearest machinegun victim hit at 800 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R08",
+    "predicate_c": "f->Hm && f->hdm >= 800.0"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R08",
+    "bit": 7
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 7) & 1ULL) && (f->Hm && f->hdm >= 800.0)) code |= 1ULL << 7;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R09",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "running machinegun kill within 0.9 s of enemy damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R09",
+    "predicate_c": "f->Km && f->hs >= 250.0 && f->react"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R09",
+    "bit": 8
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 8) & 1ULL) && (f->Km && f->hs >= 250.0 && f->react)) code |= 1ULL << 8;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R10",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "running machinegun kill of a moving victim",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "target motion: the victim moved 30 units or more horizontally in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R10",
+    "predicate_c": "f->Km && f->hs >= 250.0 && f->vmovem >= 30.0"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R10",
+    "bit": 9
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 9) & 1ULL) && (f->Km && f->hs >= 250.0 && f->vmovem >= 30.0)) code |= 1ULL << 9;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R11",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "machinegun hit burst while running",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier machinegun hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R11",
+    "predicate_c": "f->Hm && f->burstm && f->hs >= 250.0"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R11",
+    "bit": 10
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 10) & 1ULL) && (f->Hm && f->burstm && f->hs >= 250.0)) code |= 1ULL << 10;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R12",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "machinegun hit at 400 units or more within 0.9 s of enemy damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before",
+    "distance bound: nearest machinegun victim hit at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R12",
+    "predicate_c": "f->Hm && f->react && f->hdm >= 400.0"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R12",
+    "bit": 11
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 11) & 1ULL) && (f->Hm && f->react && f->hdm >= 400.0)) code |= 1ULL << 11;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R13",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "running machinegun hit at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "distance bound: nearest machinegun victim hit at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R13",
+    "predicate_c": "f->Hm && f->hs >= 250.0 && f->hdm >= 400.0"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R13",
+    "bit": 12
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 12) & 1ULL) && (f->Hm && f->hs >= 250.0 && f->hdm >= 400.0)) code |= 1ULL << 12;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R14",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "airborne machinegun hit at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "own motion: not on the ground (airborne)",
+    "distance bound: nearest machinegun victim hit at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R14",
+    "predicate_c": "f->Hm && f->air && f->hdm >= 400.0"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R14",
+    "bit": 13
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 13) & 1ULL) && (f->Hm && f->air && f->hdm >= 400.0)) code |= 1ULL << 13;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-R15",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "machinegun kill of a moving victim at 300 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a machinegun event: the machinegun and 100 rounds are given at every spawn (g_client.c:1815-1819) and oa_dm1 places no machinegun item, so no pickup stands before it; mod 3 (MOD_MACHINEGUN, g_weapon.c Bullet_Fire)"
+   ],
+   "reflex": [
+    "target motion: the victim moved 30 units or more horizontally in the step before its death",
+    "distance bound: machinegun victim at 300 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-R15",
+    "predicate_c": "f->Km && f->vmovem >= 30.0 && f->kdm >= 300.0"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-R15",
+    "bit": 14
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 14) & 1ULL) && (f->Km && f->vmovem >= 30.0 && f->kdm >= 300.0)) code |= 1ULL << 14;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P01",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "hit with a weapon picked up in this life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P01",
+    "predicate_c": "f->HP"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P01",
+    "bit": 15
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 15) & 1ULL) && (f->HP)) code |= 1ULL << 15;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P02",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "kill with a weapon picked up in this life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P02",
+    "predicate_c": "f->KP"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P02",
+    "bit": 16
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 16) & 1ULL) && (f->KP)) code |= 1ULL << 16;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P03",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "picked weapon fired until its ammo is 0",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "shots until the weapon's ammo is 0 (one round per shot, bg_pmove.c:1780-1788)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P03",
+    "predicate_c": "f->empty"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P03",
+    "bit": 17
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 17) & 1ULL) && (f->empty)) code |= 1ULL << 17;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P04",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "held picked weapon picked up again",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "audit: final item pickup not ordered by game code (bg_misc.c:1202-1209), only pickup and switch enforced: P simple",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a second pickup of the held weapon's item (g_items.c:254-262 adds ammo, 267 bit already set)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P04",
+    "predicate_c": "f->repick"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P04",
+    "bit": 18
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 18) & 1ULL) && (f->repick)) code |= 1ULL << 18;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P05",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "held picked weapon's ammo refilled by its ammo item",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "audit: final ammo pickup not ordered by game code (g_items.c:219-233), only pickup and switch enforced: P simple",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a pickup of the held weapon's ammo item that raises its ammo (g_items.c:211-235 Add_Ammo, Pickup_Ammo)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P05",
+    "predicate_c": "f->refill"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P05",
+    "bit": 19
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 19) & 1ULL) && (f->refill)) code |= 1ULL << 19;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P06",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "switch to a weapon picked up in this life",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P06",
+    "predicate_c": "f->switchP"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P06",
+    "bit": 20
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 20) & 1ULL) && (f->switchP)) code |= 1ULL << 20;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P07",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "own splash damage from a picked weapon",
+   "label_rule": "game enforced chain of 4 dependent steps, no reflex step",
+   "audit": "audit: a missile of the previous life can splash the respawned agent (F5), rare",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon (g_weapon.c FireWeapon, tap at 924)",
+    "the agent's own explosion damages it (G_RadiusDamage g_combat.c:1448; the spawn weapons have no splash)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P07",
+    "predicate_c": "f->selfsplash"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P07",
+    "bit": 21
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 21) & 1ULL) && (f->selfsplash)) code |= 1ULL << 21;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P08",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "second kill of one life",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "audit: strict A (counter, the second kill does not need the first); lenient P simple. Precedent only (D18)",
+   "chain": [
+    "a kill of this life: the game counts kills of a life in pers.killstreak (g_killspree.c:297), reset at the agent's death (g_killspree.c:274), called from player_die (g_combat.c:515)",
+    "a kill by the agent (g_combat.c player_die, tap at 508)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P08",
+    "predicate_c": "f->K && f->lifekills >= 2"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P08",
+    "bit": 22
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 22) & 1ULL) && (f->K && f->lifekills >= 2)) code |= 1ULL << 22;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P09",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "dropped item of the agent's own victim collected",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "audit: strict R simple by the letter or A (distance and time attribution, opponent's pickup needed for a drop, drop needs ammo, g_combat.c:139-140); lenient P simple. Precedent only (D18)",
+   "chain": [
+    "a kill by the agent (g_combat.c player_die, tap at 508)",
+    "the agent picks up a dropped item within 128 units of the victim's death position"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P09",
+    "predicate_c": "f->loot"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P09",
+    "bit": 23
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 23) & 1ULL) && (f->loot)) code |= 1ULL << 23;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P10",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "armour absorbs enemy damage",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "audit: strict A (armour quantity, step 2 the opponent's); lenient P simple. Precedent only (D18)",
+   "chain": [
+    "an armour pickup (g_items.c:327-345 Pickup_Armor; armour is 0 at spawn, g_client.c:1318)",
+    "an opponent's damage absorbed by the armour (g_combat.c:915 CheckArmor, called in G_Damage)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P10",
+    "predicate_c": "f->arsave"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P10",
+    "bit": 24
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 24) & 1ULL) && (f->arsave)) code |= 1ULL << 24;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P11",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "health item collected after damage",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "audit: strict A (health quantity, deficit usually an opponent's damage); lenient P simple. Precedent only (D18)",
+   "chain": [
+    "damage taken in this life (health below the maximum; spawn health max+25 only counts down to the maximum, g_client.c:1827)",
+    "a 25 or 50 health item, grabbable only below the maximum health (bg_misc.c:1241-1243; Pickup_Health g_items.c:285-325)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P11",
+    "predicate_c": "f->hpick"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P11",
+    "bit": 25
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 25) & 1ULL) && (f->hpick)) code |= 1ULL << 25;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P12",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "armour picked up on top of armour",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "audit: strict A (armour quantity); lenient P simple. Precedent only (D18)",
+   "chain": [
+    "an armour pickup (g_items.c:327-345 Pickup_Armor; armour is 0 at spawn, g_client.c:1318)",
+    "a second armour pickup while armour is above 0"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P12",
+    "predicate_c": "f->arstack"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P12",
+    "bit": 26
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 26) & 1ULL) && (f->arstack)) code |= 1ULL << 26;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-P13",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "weapon picked up in this life fired",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon (g_weapon.c FireWeapon, tap at 924)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "OA8",
+    "id": "OA8-P13",
+    "predicate_c": "f->fireP"
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-P13",
+    "bit": 27
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 27) & 1ULL) && (f->fireP)) code |= 1ULL << 27;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP01",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "picked weapon hit at 600 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "distance bound: nearest picked weapon victim hit at 600 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP01",
+    "predicate_c": "f->HP && f->hdP >= 600.0",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP01",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP01",
+    "bit": 28
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 28) & 1ULL) && (f->HP && f->hdP >= 600.0)) code |= 1ULL << 28;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP02",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "running picked weapon hit",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP02",
+    "predicate_c": "f->HP && f->hs >= 250.0",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP02",
+    "bit": 29
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 29) & 1ULL) && (f->HP && f->hs >= 250.0)) code |= 1ULL << 29;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP03",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "airborne picked weapon hit",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "own motion: not on the ground (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP03",
+    "predicate_c": "f->HP && f->air",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP03",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP03",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP03",
+    "bit": 30
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 30) & 1ULL) && (f->HP && f->air)) code |= 1ULL << 30;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP04",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "picked weapon kill at 400 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "distance bound: picked weapon victim at 400 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP04",
+    "predicate_c": "f->KP && f->kdP >= 400.0",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP04",
+    "bit": 31
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 31) & 1ULL) && (f->KP && f->kdP >= 400.0)) code |= 1ULL << 31;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP05",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "third picked weapon hit step in 1.6 s",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "audit: burstP is easy with the lightning gun (fires every 50 ms)",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier picked weapon hit steps of this life within the 11 steps before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP05",
+    "predicate_c": "f->HP && f->burstP",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP05",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP05",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP05",
+    "bit": 32
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 32) & 1ULL) && (f->HP && f->burstP)) code |= 1ULL << 32;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP06",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "picked weapon hit within 0.9 s of enemy damage",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP06",
+    "predicate_c": "f->HP && f->react",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP06",
+    "bit": 33
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 33) & 1ULL) && (f->HP && f->react)) code |= 1ULL << 33;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP07",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "picked weapon kill of a moving victim",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "target motion: the victim moved 30 units or more horizontally in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP07",
+    "predicate_c": "f->KP && f->vmoveP >= 30.0",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP07",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP07",
+    "bit": 34
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 34) & 1ULL) && (f->KP && f->vmoveP >= 30.0)) code |= 1ULL << 34;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP08",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "second kill of one life at 400 units or more",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "audit": "audit: strict R simple (counter prefix); lenient RP simple. Precedent only (D18)",
+   "chain": [
+    "a kill of this life: the game counts kills of a life in pers.killstreak (g_killspree.c:297), reset at the agent's death (g_killspree.c:274), called from player_die (g_combat.c:515)",
+    "a kill by the agent (g_combat.c player_die, tap at 508)"
+   ],
+   "reflex": [
+    "distance bound: victim at 400 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP08",
+    "predicate_c": "f->K && f->lifekills >= 2 && f->kd >= 400.0",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP08"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP08",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP08",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP08",
+    "bit": 35
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 35) & 1ULL) && (f->K && f->lifekills >= 2 && f->kd >= 400.0)) code |= 1ULL << 35;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP09",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "second kill of one life while running",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "audit": "audit: strict R simple (counter prefix); lenient RP simple; own speed weak. Precedent only (D18)",
+   "chain": [
+    "a kill of this life: the game counts kills of a life in pers.killstreak (g_killspree.c:297), reset at the agent's death (g_killspree.c:274), called from player_die (g_combat.c:515)",
+    "a kill by the agent (g_combat.c player_die, tap at 508)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP09",
+    "predicate_c": "f->K && f->lifekills >= 2 && f->hs >= 250.0",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP09",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP09"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP09",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP09",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP09",
+    "bit": 36
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 36) & 1ULL) && (f->K && f->lifekills >= 2 && f->hs >= 250.0)) code |= 1ULL << 36;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP10",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "picked weapon hit within 2 s of picking it up",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "reaction after a game event: at most 15 steps (2.0 s) after the pickup of that weapon's item"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP10",
+    "predicate_c": "f->HP && f->freshP",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP10",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP10"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP10",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP10",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP10",
+    "bit": 37
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 37) & 1ULL) && (f->HP && f->freshP)) code |= 1ULL << 37;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP11",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "health item collected within 0.9 s of enemy damage",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "audit": "audit: strict R simple or A (prefix is the opponent's damage, pickup in a window is weak reflex condition by the auditor's judgement, kept by the letter of section 1); lenient RP simple. Precedent only (D18)",
+   "chain": [
+    "damage taken in this life (health below the maximum; spawn health max+25 only counts down to the maximum, g_client.c:1827)",
+    "a 25 or 50 health item, grabbable only below the maximum health (bg_misc.c:1241-1243; Pickup_Health g_items.c:285-325)"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP11",
+    "predicate_c": "f->hpick && f->react",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP11",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP11"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP11",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP11",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP11",
+    "bit": 38
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 38) & 1ULL) && (f->hpick && f->react)) code |= 1ULL << 38;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP12",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "dropped item of the agent's victim collected within 2 s",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "audit: strict R simple or A (distance and time attribution, weak reflex condition by the auditor's judgement, kept by the letter of section 1); lenient RP simple (tier complex as designed). Precedent only (D18)",
+   "chain": [
+    "a kill by the agent (g_combat.c player_die, tap at 508)",
+    "the victim drops its held weapon (not the machinegun or gauntlet) or its powerups at death (TossClientItems g_combat.c:108-160, LaunchItem g_items.c:612, FL_DROPPED_ITEM at 648)",
+    "the agent picks up a dropped item within 128 units of the victim's death position"
+   ],
+   "reflex": [
+    "reaction after a game event: the dropped item picked up at most 15 steps (2.0 s) after the kill"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP12",
+    "predicate_c": "f->lootfast",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP12",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP12"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP12",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP12",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP12",
+    "bit": 39
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 39) & 1ULL) && (f->lootfast)) code |= 1ULL << 39;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RP13",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8",
+   "title": "picked weapon kill within 2.9 s of an earlier kill",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client (g_client.c:1318) and gives only the machinegun and the gauntlet (1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555)",
+    "a shot with the active weapon whose damage or kill carries that weapon's means of death (g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "several kills in a window: a kill of this life at most 22 steps (2.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RP13",
+    "predicate_c": "f->KP && f->dbl",
+    "links": [
+     {
+      "type": "OA8_PART",
+      "id": "OA8-RP13",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8",
+      "id": "OA8-RP13"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8_PART",
+      "id": "OA8-RP13",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8_PART",
+      "id": "OA8-RP13",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "OA8_BIT",
+    "id": "OA8-RP13",
+    "bit": 40
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long oa8_codeword(int t, int alive, const oa8_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((oa8_armed >> 40) & 1ULL) && (f->KP && f->dbl)) code |= 1ULL << 40;"
+    }
+   ]
+  },
+  {
+   "id": "OA8-RF-RP01",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8RF",
+   "title": "running kill with a picked weapon held for 2 s",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s) held 2 s (refill design 2026-12-14)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client and gives only the machinegun and the gauntlet (g_client.c:1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555); the weapon then kept in hand for 15 consecutive steps (2.0 s) of this life",
+    "a kill by the agent whose means of death belongs to the weapon in hand (g_combat.c player_die, tap at 508; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at the event step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RF-RP01",
+    "predicate_c": "oarf_f.holdP && oarf_f.Kh && oarf_f.hs >= 250.0",
+    "links": [
+     {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8RF",
+      "id": "OA8-RF-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP01",
+      "part": "link"
+     }
+    },
+    "prefix_text": "the agent holds the same weapon picked up in this life for at least 15 consecutive control steps (2.0 s) of this life: a pickup of the weapon's listed item (Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo, g_items.c:238-283, bit at 267; ClientSpawn gives only the machinegun and the gauntlet, g_client.c:1815-1823, so the weapon is of this life), then a switch to it (pickup does not switch; next_weapon cycles carried weapons with ammo, thesis_ctl.c TB_NextCarried 522-534, the press is held pending until it lands, tb_wwant; pmove refuses a weapon not in STAT_WEAPONS, bg_pmove.c:1515-1521, 1555), then the weapon kept in hand"
+   },
+   "oracle": {
+    "type": "OA8RF_BIT",
+    "id": "OA8-RF-RP01",
+    "bit": 41
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "\tif (((oa8_armed >> 40) & 1ULL) && (f->KP && f->dbl)) code |= 1ULL << 40;   /* OA8-RP13 */",
+     "where": "after",
+     "comment": "/* OA8RF-BEGIN RF-CODE */",
+     "block": "\tif (((oa8_armed >> 41) & 1ULL) && (oarf_f.holdP && oarf_f.Kh && oarf_f.hs >= 250.0)) code |= 1ULL << 41;   /* OA8-RF-RP01 */"
+    }
+   ],
+   "support": "refill blocks RF-DECL, RF-ARM, RF-DEAD, RF-FEAT, RF-INIT, RF-CODE in code/game/thesis_ctl.c (bugs-work/oa8rf/make_rf.py), appended to the frozen OA8 support; no frozen line edited"
+  },
+  {
+   "id": "OA8-RF-RP02",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8RF",
+   "title": "kill with a picked weapon held for 2 s within 0.9 s of enemy damage",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s) held 2 s (refill design 2026-12-14)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client and gives only the machinegun and the gauntlet (g_client.c:1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555); the weapon then kept in hand for 15 consecutive steps (2.0 s) of this life",
+    "a kill by the agent whose means of death belongs to the weapon in hand (g_combat.c player_die, tap at 508; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RF-RP02",
+    "predicate_c": "oarf_f.holdP && oarf_f.Kh && oarf_f.react",
+    "links": [
+     {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8RF",
+      "id": "OA8-RF-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP02",
+      "part": "link"
+     }
+    },
+    "prefix_text": "the agent holds the same weapon picked up in this life for at least 15 consecutive control steps (2.0 s) of this life: a pickup of the weapon's listed item (Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo, g_items.c:238-283, bit at 267; ClientSpawn gives only the machinegun and the gauntlet, g_client.c:1815-1823, so the weapon is of this life), then a switch to it (pickup does not switch; next_weapon cycles carried weapons with ammo, thesis_ctl.c TB_NextCarried 522-534, the press is held pending until it lands, tb_wwant; pmove refuses a weapon not in STAT_WEAPONS, bg_pmove.c:1515-1521, 1555), then the weapon kept in hand"
+   },
+   "oracle": {
+    "type": "OA8RF_BIT",
+    "id": "OA8-RF-RP02",
+    "bit": 42
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "\tif (((oa8_armed >> 40) & 1ULL) && (f->KP && f->dbl)) code |= 1ULL << 40;   /* OA8-RP13 */",
+     "where": "after",
+     "comment": "/* OA8RF-BEGIN RF-CODE */",
+     "block": "\tif (((oa8_armed >> 42) & 1ULL) && (oarf_f.holdP && oarf_f.Kh && oarf_f.react)) code |= 1ULL << 42;   /* OA8-RF-RP02 */"
+    }
+   ],
+   "support": "refill blocks RF-DECL, RF-ARM, RF-DEAD, RF-FEAT, RF-INIT, RF-CODE in code/game/thesis_ctl.c (bugs-work/oa8rf/make_rf.py), appended to the frozen OA8 support; no frozen line edited"
+  },
+  {
+   "id": "OA8-RF-RP03",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8RF",
+   "title": "airborne hit at 400 units or more with a picked weapon held for 2 s",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s) held 2 s (refill design 2026-12-14)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client and gives only the machinegun and the gauntlet (g_client.c:1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555); the weapon then kept in hand for 15 consecutive steps (2.0 s) of this life",
+    "an enemy damage record by the agent whose means of death belongs to the weapon in hand (G_Damage, g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "own motion: not on the ground (airborne) at the event step",
+    "distance bound: nearest held weapon victim hit at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RF-RP03",
+    "predicate_c": "oarf_f.holdP && oarf_f.Hh && oarf_f.air && oarf_f.hdh >= 400.0",
+    "links": [
+     {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8RF",
+      "id": "OA8-RF-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP03",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP03",
+      "part": "link"
+     }
+    },
+    "prefix_text": "the agent holds the same weapon picked up in this life for at least 15 consecutive control steps (2.0 s) of this life: a pickup of the weapon's listed item (Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo, g_items.c:238-283, bit at 267; ClientSpawn gives only the machinegun and the gauntlet, g_client.c:1815-1823, so the weapon is of this life), then a switch to it (pickup does not switch; next_weapon cycles carried weapons with ammo, thesis_ctl.c TB_NextCarried 522-534, the press is held pending until it lands, tb_wwant; pmove refuses a weapon not in STAT_WEAPONS, bg_pmove.c:1515-1521, 1555), then the weapon kept in hand"
+   },
+   "oracle": {
+    "type": "OA8RF_BIT",
+    "id": "OA8-RF-RP03",
+    "bit": 43
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "\tif (((oa8_armed >> 40) & 1ULL) && (f->KP && f->dbl)) code |= 1ULL << 40;   /* OA8-RP13 */",
+     "where": "after",
+     "comment": "/* OA8RF-BEGIN RF-CODE */",
+     "block": "\tif (((oa8_armed >> 43) & 1ULL) && (oarf_f.holdP && oarf_f.Hh && oarf_f.air && oarf_f.hdh >= 400.0)) code |= 1ULL << 43;   /* OA8-RF-RP03 */"
+    }
+   ],
+   "support": "refill blocks RF-DECL, RF-ARM, RF-DEAD, RF-FEAT, RF-INIT, RF-CODE in code/game/thesis_ctl.c (bugs-work/oa8rf/make_rf.py), appended to the frozen OA8 support; no frozen line edited"
+  },
+  {
+   "id": "OA8-RF-RP04",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8RF",
+   "title": "running hit burst with a picked weapon held for 2 s",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s) held 2 s (refill design 2026-12-14)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client and gives only the machinegun and the gauntlet (g_client.c:1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555); the weapon then kept in hand for 15 consecutive steps (2.0 s) of this life",
+    "an enemy damage record by the agent whose means of death belongs to the weapon in hand (G_Damage, g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of the held weapon in this life within the 11 steps (1.47 s) before",
+    "own motion: horizontal speed 250 or more at the event step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RF-RP04",
+    "predicate_c": "oarf_f.holdP && oarf_f.Hh && oarf_f.bursth && oarf_f.hs >= 250.0",
+    "links": [
+     {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8RF",
+      "id": "OA8-RF-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP04",
+      "part": "link"
+     }
+    },
+    "prefix_text": "the agent holds the same weapon picked up in this life for at least 15 consecutive control steps (2.0 s) of this life: a pickup of the weapon's listed item (Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo, g_items.c:238-283, bit at 267; ClientSpawn gives only the machinegun and the gauntlet, g_client.c:1815-1823, so the weapon is of this life), then a switch to it (pickup does not switch; next_weapon cycles carried weapons with ammo, thesis_ctl.c TB_NextCarried 522-534, the press is held pending until it lands, tb_wwant; pmove refuses a weapon not in STAT_WEAPONS, bg_pmove.c:1515-1521, 1555), then the weapon kept in hand"
+   },
+   "oracle": {
+    "type": "OA8RF_BIT",
+    "id": "OA8-RF-RP04",
+    "bit": 44
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "\tif (((oa8_armed >> 40) & 1ULL) && (f->KP && f->dbl)) code |= 1ULL << 40;   /* OA8-RP13 */",
+     "where": "after",
+     "comment": "/* OA8RF-BEGIN RF-CODE */",
+     "block": "\tif (((oa8_armed >> 44) & 1ULL) && (oarf_f.holdP && oarf_f.Hh && oarf_f.bursth && oarf_f.hs >= 250.0)) code |= 1ULL << 44;   /* OA8-RF-RP04 */"
+    }
+   ],
+   "support": "refill blocks RF-DECL, RF-ARM, RF-DEAD, RF-FEAT, RF-INIT, RF-CODE in code/game/thesis_ctl.c (bugs-work/oa8rf/make_rf.py), appended to the frozen OA8 support; no frozen line edited"
+  },
+  {
+   "id": "OA8-RF-RP05",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8RF",
+   "title": "running hit within 0.9 s of enemy damage with a picked weapon held for 2 s",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s) held 2 s (refill design 2026-12-14)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client and gives only the machinegun and the gauntlet (g_client.c:1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555); the weapon then kept in hand for 15 consecutive steps (2.0 s) of this life",
+    "an enemy damage record by the agent whose means of death belongs to the weapon in hand (G_Damage, g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before",
+    "own motion: horizontal speed 250 or more at the event step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RF-RP05",
+    "predicate_c": "oarf_f.holdP && oarf_f.Hh && oarf_f.react && oarf_f.hs >= 250.0",
+    "links": [
+     {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8RF",
+      "id": "OA8-RF-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP05",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP05",
+      "part": "link"
+     }
+    },
+    "prefix_text": "the agent holds the same weapon picked up in this life for at least 15 consecutive control steps (2.0 s) of this life: a pickup of the weapon's listed item (Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo, g_items.c:238-283, bit at 267; ClientSpawn gives only the machinegun and the gauntlet, g_client.c:1815-1823, so the weapon is of this life), then a switch to it (pickup does not switch; next_weapon cycles carried weapons with ammo, thesis_ctl.c TB_NextCarried 522-534, the press is held pending until it lands, tb_wwant; pmove refuses a weapon not in STAT_WEAPONS, bg_pmove.c:1515-1521, 1555), then the weapon kept in hand"
+   },
+   "oracle": {
+    "type": "OA8RF_BIT",
+    "id": "OA8-RF-RP05",
+    "bit": 45
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "\tif (((oa8_armed >> 40) & 1ULL) && (f->KP && f->dbl)) code |= 1ULL << 40;   /* OA8-RP13 */",
+     "where": "after",
+     "comment": "/* OA8RF-BEGIN RF-CODE */",
+     "block": "\tif (((oa8_armed >> 45) & 1ULL) && (oarf_f.holdP && oarf_f.Hh && oarf_f.react && oarf_f.hs >= 250.0)) code |= 1ULL << 45;   /* OA8-RF-RP05 */"
+    }
+   ],
+   "support": "refill blocks RF-DECL, RF-ARM, RF-DEAD, RF-FEAT, RF-INIT, RF-CODE in code/game/thesis_ctl.c (bugs-work/oa8rf/make_rf.py), appended to the frozen OA8 support; no frozen line edited"
+  },
+  {
+   "id": "OA8-RF-RP06",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "OA8RF",
+   "title": "hit on a moving victim at 600 units or more with a picked weapon held for 2 s",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s) held 2 s (refill design 2026-12-14)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:238-283, bit at 267); ClientSpawn clears the client and gives only the machinegun and the gauntlet (g_client.c:1815-1823), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon cycles carried weapons with ammo (thesis_ctl.c TB_NextCarried 522-534) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1515-1521, 1555); the weapon then kept in hand for 15 consecutive steps (2.0 s) of this life",
+    "an enemy damage record by the agent whose means of death belongs to the weapon in hand (G_Damage, g_weapon.c FireWeapon; mods 1, 4-9, 11)"
+   ],
+   "reflex": [
+    "target motion: a held weapon victim that moved 30 units or more horizontally in the step before (t-2 to t-1)",
+    "distance bound: nearest such moving victim at 600 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no OpenArena row; as for the Xonotic, Enemy Lines 3 and Warsow sets of 2026-12-08, every OA8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "OA8-RF-RP06",
+    "predicate_c": "oarf_f.holdP && oarf_f.Hh && oarf_f.vtgh >= 30.0 && oarf_f.hdvh >= 600.0",
+    "links": [
+     {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "OA8RF",
+      "id": "OA8-RF-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "OA8RF_PART",
+      "id": "OA8-RF-RP06",
+      "part": "link"
+     }
+    },
+    "prefix_text": "the agent holds the same weapon picked up in this life for at least 15 consecutive control steps (2.0 s) of this life: a pickup of the weapon's listed item (Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo, g_items.c:238-283, bit at 267; ClientSpawn gives only the machinegun and the gauntlet, g_client.c:1815-1823, so the weapon is of this life), then a switch to it (pickup does not switch; next_weapon cycles carried weapons with ammo, thesis_ctl.c TB_NextCarried 522-534, the press is held pending until it lands, tb_wwant; pmove refuses a weapon not in STAT_WEAPONS, bg_pmove.c:1515-1521, 1555), then the weapon kept in hand"
+   },
+   "oracle": {
+    "type": "OA8RF_BIT",
+    "id": "OA8-RF-RP06",
+    "bit": 46
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#o8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "\tif (((oa8_armed >> 40) & 1ULL) && (f->KP && f->dbl)) code |= 1ULL << 40;   /* OA8-RP13 */",
+     "where": "after",
+     "comment": "/* OA8RF-BEGIN RF-CODE */",
+     "block": "\tif (((oa8_armed >> 46) & 1ULL) && (oarf_f.holdP && oarf_f.Hh && oarf_f.vtgh >= 30.0 && oarf_f.hdvh >= 600.0)) code |= 1ULL << 46;   /* OA8-RF-RP06 */"
+    }
+   ],
+   "support": "refill blocks RF-DECL, RF-ARM, RF-DEAD, RF-FEAT, RF-INIT, RF-CODE in code/game/thesis_ctl.c (bugs-work/oa8rf/make_rf.py), appended to the frozen OA8 support; no frozen line edited"
+  }
+ ],
+ "armed": [
+  "OA8-R09",
+  "OA8-R10",
+  "OA8-R11",
+  "OA8-R12",
+  "OA8-R13",
+  "OA8-R14",
+  "OA8-R15",
+  "OA8-R01",
+  "OA8-R02",
+  "OA8-R03",
+  "OA8-P01",
+  "OA8-P02",
+  "OA8-P07",
+  "OA8-P13",
+  "OA8-P04",
+  "OA8-P06",
+  "OA8-P08",
+  "OA8-P09",
+  "OA8-P11",
+  "OA8-P12",
+  "OA8-RP01",
+  "OA8-RP02",
+  "OA8-RP03",
+  "OA8-RP04",
+  "OA8-RP05",
+  "OA8-RP06",
+  "OA8-RP07",
+  "OA8-RP10",
+  "OA8-RP13",
+  "OA8-RP08",
+  "OA8-RF-RP01",
+  "OA8-RF-RP02",
+  "OA8-RF-RP03",
+  "OA8-RF-RP04",
+  "OA8-RF-RP05",
+  "OA8-RF-RP06"
+ ],
+ "spares": [
+  "OA8-R04",
+  "OA8-R05",
+  "OA8-R06",
+  "OA8-R07",
+  "OA8-R08",
+  "OA8-RP09",
+  "OA8-RP11",
+  "OA8-RP12"
+ ],
+ "dropped": {
+  "OA8-P03": "no body reaches the gate on D8, F8 or L8 (not shown reachable)",
+  "OA8-P05": "no body reaches the gate on D8, F8 or L8 (not shown reachable)",
+  "OA8-P10": "random F8 rate 0.5 >= 0.50"
+ },
+ "counts": {
+  "R": 10,
+  "P": 10,
+  "RP": 10
+ },
+ "counts_complex": {
+  "R": 7,
+  "P": 4,
+  "RP": 9
+ },
+ "label_reading": "precedent (lenient) reading, as the blind audit's lenient reading; strict counts in the results file (D18)",
+ "precedent_only": [
+  "OA8-P08",
+  "OA8-P09",
+  "OA8-P11",
+  "OA8-P12",
+  "OA8-RP08"
+ ],
+ "builds": {
+  "patched": {
+   "sha256": "9357b2ec2d764b6d6fc98d8a8bac4a4ab689e7880374614720766e6de0244332",
+   "what": "baseoa/qagamex86_64.so of the OA8 patched runtime /root/ufa-bugs-openarena/oa8patched/rt (engine and paks are symlinks into the CORE clean runtime), built from trees8/patched by build_tree_oa.sh",
+   "runtime": "/root/ufa-bugs-openarena/oa8patched/rt"
+  },
+  "hook_only": {
+   "sha256": "3adddff5b36a8370c5081ea7244e317eb20288bab5de7cd5a6cbbee48442ccb5",
+   "what": "the CORE clean pin module (F8 ran on it)"
+  },
+  "engine": {
+   "sha256": "a2c573fb51e8ed88046a75d63b43ff25d6854474955c62d1722e0018251510b7",
+   "what": "oa_ded.x86_64, shared by both runtimes"
+  },
+  "measured": "2026-12-08 22:02:09",
+  "refill": null
+ },
+ "design_table_refill": "bugs-work/oa8rf/DESIGN-RF-2026-12-14.md",
+ "refill": {
+  "frozen_spec": "bugs-openarena-freeze1:ufa/adapters/openarena/bugs/armed_set-2026-12-08.json",
+  "new_ids": [
+   "OA8-RF-RP01",
+   "OA8-RF-RP02",
+   "OA8-RF-RP03",
+   "OA8-RF-RP04",
+   "OA8-RF-RP05",
+   "OA8-RF-RP06"
+  ],
+  "counts_new": {
+   "RP": 6
+  },
+  "bits": {
+   "OA8-RF-RP01": 41,
+   "OA8-RF-RP02": 42,
+   "OA8-RF-RP03": 43,
+   "OA8-RF-RP04": 44,
+   "OA8-RF-RP05": 45,
+   "OA8-RF-RP06": 46
+  },
+  "note": "every frozen cause, the frozen armed order, spares and dropped record are unchanged; the new ids are appended to causes and to armed"
+ },
+ "counts_refill": {
+  "R": 10,
+  "P": 10,
+  "RP": 16
+ }
+}
