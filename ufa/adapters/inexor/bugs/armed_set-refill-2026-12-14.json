@@ -1,0 +1,1204 @@
+{
+ "game": "inexor",
+ "freeze": {
+  "tag": "bugs-inexor-refill-v1-2026-12-14",
+  "made_from": "ufa/adapters/inexor/bugs/armed_set-2026-12-10-freeze3.json at tag bugs-inexor-freeze3 (217428342e9dee75fd7963ff8550452d0e4ca260) by bugs-work/refill/make_armed_set_refill.py",
+  "decision": "refill by adding (D164, D167(d), D169), brief BRIEF-NEWCAUSES-2026-12-14.md",
+  "frozen_unchanged": "the 15 frozen causes byte for byte (gate, oracle, patch, class, catalogue), the frozen support blocks in their order, params, spares, dropped; frozen labels stay the frozen labels",
+  "added": "causes IXN-RF-R01, IXN-RF-R02, IXN-RF-R03 (class R as designed, to be confirmed under section 9 on RL2), support blocks IX8, IX8-EV, IX8-RESET, IX8-STEP, plugin custom_2026_12_14 (gate IXN8_PHITX)",
+  "supersedes": "nothing: the freeze3 spec and its tag stay as they are"
+ },
+ "builds": {
+  "patched": {
+   "status": "pending: not built yet",
+   "bin_dir": "/root/bugs-inexor/ns_patched_rf1/bin"
+  },
+  "patched_freeze3": {
+   "sha256": "8f2680b0c57085197961b6cc82f497d4ebcdeaae0eb6950e8a3fc653395e7f33",
+   "kind": "file",
+   "file": "/root/bugs-inexor/ns_patched9/bin/inexor-core-client",
+   "bin_dir": "/root/bugs-inexor/ns_patched9/bin",
+   "rel": "inexor-core-client",
+   "server_sha256": "76215d61957a2104632ffbfbf74882bc474ec4acbfea96585b150e3a87563306",
+   "note": "WSL root filesystem build folder; the folder cannot be tree hashed from Windows, so the build is pinned by its client file (the only file the R9 blocks touch is the hook, compiled into the client); the server equals the clean CORE server pin. Source tree D:/fps-slr/bugs-2026-12/inexor/work/patched9/src (inexor/hookc/ufa_hook.cpp 596d594d...). Hashed 2026-12-09 06:03 at build and 2026-12-10 after the reboot, before the first and after the last run (bugs-work/r9/hashlog.txt)."
+  },
+  "clean_pin": {
+   "sha256": "295c55398259fc7e4c3a2dde2010d14914efea043b4dbe40ae89d680800a28fe",
+   "kind": "file",
+   "file": "/root/ufa_build/R01045/run/inexor-core-client",
+   "server_sha256": "76215d61957a2104632ffbfbf74882bc474ec4acbfea96585b150e3a87563306",
+   "note": "the CORE clean pin; the hook only build /root/bugs-inexor/ns_hook_only/bin hashes the same (client and server)"
+  }
+ },
+ "date": "2026-12-14",
+ "rules": "D:/wt/core-reflex/gemini-night/RULINGS-2026-12-07-NIGHT.md (rulings 3, 4, 8), D:/wt/core-reflex/BUG-LABEL-RULE-2026-12-07.md, D:/wt/core-reflex/gemini-night/DECISIONS-LOG-2026-12-08.md (D31, D34), repair note bugs-work/r9/REPAIR-R9-2026-12-09.md",
+ "adapter": "ufa/adapters/inexor/adapter.py",
+ "params": "params_2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.inexor.bugs.custom_2026_12",
+  "ufa.adapters.inexor.bugs.custom_2026_12_06",
+  "ufa.adapters.inexor.bugs.custom_2026_12_14"
+ ],
+ "launch": {
+  "config": {},
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "bin_dir": "/root/bugs-inexor/ns_hook_only/bin"
+   },
+   "patched": {
+    "bin_dir": "/root/bugs-inexor/ns_patched_rf1/bin"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/inexor/work/hook_only/src",
+  "patched": "D:/fps-slr/bugs-2026-12/inexor/refill-2026-12-14/patched_rf1/src"
+ },
+ "ignore": [
+  "*.o"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-inexor/bugs-work/build_ns.sh",
+   "{tree}"
+  ],
+  "cwd": "."
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "inexor/hookc/ufa_hook.cpp",
+   "anchor": "static int ufa_conn = -1, ufa_ctrl = -1;",
+   "block": "// UFA_BUGS: comma separated cause ids, read once (first use). Disarmed: an empty list, every test false.\nstatic char ufa_bugs_buf[2048];\nstatic const char *ufa_bugs_ids[64];\nstatic int ufa_bugs_n = -1;\nbool ufa_bug(const char *id)\n{\n    if(ufa_bugs_n < 0)\n    {\n        ufa_bugs_n = 0;\n        const char *e = getenv(\"UFA_BUGS\");\n        if(e && *e)\n        {\n            strncpy(ufa_bugs_buf, e, sizeof(ufa_bugs_buf) - 1);\n            for(char *p = ufa_bugs_buf; *p && ufa_bugs_n < 64; )\n            {\n                while(*p == ',' || *p == ' ') *p++ = 0;\n                if(!*p) break;\n                ufa_bugs_ids[ufa_bugs_n++] = p;\n                while(*p && *p != ',' && *p != ' ') p++;\n            }\n        }\n    }\n    for(int i = 0; i < ufa_bugs_n; i++) if(!strcmp(ufa_bugs_ids[i], id)) return true;\n    return false;\n}"
+  },
+  {
+   "id": "IX7",
+   "file": "inexor/hookc/ufa_hook.cpp",
+   "anchor": "static int ufa_sync_misses = 0;",
+   "block": "#include <vector>\n#include <stdlib.h>\n// IX7, Inexor record repair of 2026-12-09 (decision D34 with D31): ONE evaluator at the end of each control step. It is a line by line\n// port of the frozen Python gates IXN6_PHIT and IXN6_PACT (ufa/adapters/inexor/bugs/custom_2026_12_06.py) and of the chain gate\n// (ufa/bugs/gates.py gate_chain, strict, same_life; lives as ufa/bugs/stream.py Stream.lives), and it reads only what the observation\n// of the step prints: the same printf formats read back with strtod (positions %.4f, eye height %.3f, the game time in ms over 1000.0),\n// the alive state, the held gun's name, the pistol rounds, the other players, and the events the hook's own ev() emits in the step.\n// It runs after the step's 8 engine frames and before state_json() prints the observation, so an act shows in the SAME step's\n// observation. Inert unless UFA_BUGS lists one of the 15 causes; it draws no random number and writes no game field. An armed cause's\n// own guarded line is its only write: it adds the cause's bit to the fist's ammunition count (ammo[GUN_FIST], ammo_all[0]), which\n// nothing in play reads beyond \"not zero\" (weapon.cpp:83, 102, 115, 157, fps.cpp:927 to 951) and respawn() resets to 1\n// (fpsstate.hpp:119 to 120).\nstatic const char *ix7_ids[15] = {\"IXN-DMG-R11\", \"IXN-RFA-R13\", \"IXN-ARU-R15\", \"IXN-MXU-R16\", \"IXN-SGA-R17\",\n                                  \"IXN-HPD-P21\", \"IXN-MXD-P22\", \"IXN-GLA-P24\", \"IXN-CGA-P25\", \"IXN-DTH-P26\",\n                                  \"IXN-FRG-RP41\", \"IXN-PSA-RP44\", \"IXN-DTD-RP45\", \"IXN-FRD-RP47\", \"IXN-FST-RP48\"};\nstruct ix7_actor_t { int cn; bool alive, posok; double pos[3]; };\nstruct ix7_obs_t { bool ok, alive, pistol, posok; int ammo6; double pos[3], time; std::vector<ix7_actor_t> actors;\n                   ix7_obs_t() : ok(false), alive(false), pistol(false), posok(false), ammo6(0), time(0) { pos[0] = pos[1] = pos[2] = 0; } };\nstruct ix7_ev_t { int source, target, gun, hafter; };          // one damage_dealt event of the step\nstruct ix7_phit_t { double v; int n; bool hasw; double w; std::vector<double> hits; };            // IXN6_PHIT state (hit times)\nstruct ix7_pact_t { int k; bool kill, hasd; double dmin; };                                          // IXN6_PACT (stateless)\nstruct ix7_chain_t { bool have; int life; };                     // the latest prefix pass strictly before the step, and its life\nstatic std::vector<ix7_ev_t> ix7_evs;\nstatic bool ix7_respawn = false;\nstatic ix7_obs_t ix7_prev;\nstatic int ix7_on = -1, ix7_life = -1, ix7_nlife = 0;\nstatic bool ix7_pass_[15];\nstatic ix7_phit_t ix7_phit[10] = {                               // 0..4 the R gates, 5..9 the R links of the RP chains\n    {50, 3, true, 3.0, {}}, {150, 1, false, 0, {}}, {50, 4, true, 5.0, {}}, {75, 3, true, 3.0, {}}, {75, 2, true, 2.0, {}},\n    {75, 2, true, 2.0, {}}, {75, 2, true, 2.0, {}}, {100, 2, true, 3.0, {}}, {75, 2, true, 2.0, {}}, {100, 2, true, 3.0, {}}};\nstatic const ix7_pact_t ix7_pact[10] = {                         // 0..4 the P gates, 5..9 the P prefixes of the RP chains\n    {20, true, false, 0}, {25, true, true, 150}, {15, false, true, 200}, {20, false, true, 250}, {25, false, true, 300},\n    {15, false, false, 0}, {15, false, true, 200}, {17, false, false, 0}, {17, false, false, 0}, {15, false, false, 0}};\nstatic ix7_chain_t ix7_chain[5];\nstatic bool ix7_active()\n{\n    if(ix7_on < 0) { ix7_on = 0; for(int i = 0; i < 15; i++) if(ufa_bug(ix7_ids[i])) ix7_on = 1; }\n    return ix7_on > 0;\n}\nstatic double ix7_txt(const char *fmt, double v) { char b[64]; snprintf(b, sizeof(b), fmt, v); return strtod(b, nullptr); }\nstatic void ix7_take(ix7_obs_t &o)                                // the values state_json() prints, as the adapter reads them\n{\n    fpsent *p = player1;\n    o.ok = true;\n    o.alive = p->state == CS_ALIVE;\n    const char *gn = (p->gunselect >= 0 && p->gunselect < NUMGUNS) ? guns[p->gunselect].name : \"?\";\n    o.pistol = !strcmp(gn, \"pistol\");\n    o.ammo6 = p->ammo[GUN_PISTOL];\n    double eh = ix7_txt(\"%.3f\", p->eyeheight);\n    o.pos[0] = ix7_txt(\"%.4f\", p->o.x); o.pos[1] = -ix7_txt(\"%.4f\", p->o.y); o.pos[2] = ix7_txt(\"%.4f\", p->o.z) - eh;\n    o.posok = std::isfinite(o.pos[0]) && std::isfinite(o.pos[1]) && std::isfinite(o.pos[2]);\n    o.time = (double)(lastmillis - ufa_reset_millis) / 1000.0;\n    o.actors.clear();\n    loopv(players)\n    {\n        fpsent *d = players[i];\n        if(d == p) continue;\n        ix7_actor_t a;\n        a.cn = d->clientnum; a.alive = d->state == CS_ALIVE;\n        double deh = ix7_txt(\"%.3f\", d->eyeheight);\n        a.pos[0] = ix7_txt(\"%.4f\", d->o.x); a.pos[1] = -ix7_txt(\"%.4f\", d->o.y); a.pos[2] = ix7_txt(\"%.4f\", d->o.z) - deh;\n        a.posok = std::isfinite(a.pos[0]) && std::isfinite(a.pos[1]) && std::isfinite(a.pos[2]);\n        o.actors.push_back(a);\n    }\n}\nstatic const ix7_actor_t *ix7_actor(const ix7_obs_t &o, int cn)  // Stream.actor\n{\n    for(size_t i = 0; i < o.actors.size(); i++) if(o.actors[i].cn == cn) return &o.actors[i];\n    return nullptr;\n}\nstatic double ix7_dist(const double *a, const double *b)         // stream.dist: sqrt of the sum of (x - y) ** 2, in this order\n{\n    double s = 0;\n    for(int i = 0; i < 3; i++) s += pow(a[i] - b[i], 2.0);\n    return sqrt(s);\n}\nstatic void ix7_rec(const char *type, int source, int target, const char *detail)   // from ev(): the event as the stream will hold it\n{\n    if(!strcmp(type, \"respawn\")) { ix7_respawn = true; return; }\n    if(strcmp(type, \"damage_dealt\") || !detail) return;\n    ix7_ev_t e; e.source = source; e.target = target; e.gun = -1; e.hafter = 1;\n    if(sscanf(detail, \"{\\\"health_after\\\":%d,\\\"armour_after\\\":%*d,\\\"gun\\\":%d\", &e.hafter, &e.gun) != 2) return;\n    ix7_evs.push_back(e);\n}\nstatic bool ix7_phit_step(ix7_phit_t &g, const ix7_obs_t &a, const ix7_obs_t &b, bool pstep, bool spok, double sp, int me)\n{                                                                 // gate_phit at step t (a = t-1, b = t)\n    if(!pstep) return false;\n    if(!spok || sp < g.v) return false;\n    size_t first = g.hits.size();\n    for(size_t j = 0; j < ix7_evs.size(); j++)\n    {\n        const ix7_ev_t &e = ix7_evs[j];\n        if(e.source != me || e.gun != 6) continue;\n        const ix7_actor_t *tg = ix7_actor(a, e.target);\n        if(!tg || !tg->alive) continue;\n        g.hits.push_back(b.time);\n    }\n    bool pass = false;\n    for(size_t i = first; i < g.hits.size(); i++)\n    {\n        long lo = (long)i - g.n + 1;\n        if(lo < 0) continue;\n        if(g.hasw && b.time - g.hits[lo] > g.w) continue;\n        pass = true;\n    }\n    return pass;\n}\nstatic bool ix7_pact_step(const ix7_pact_t &g, const ix7_obs_t &a, bool pstep, int me)\n{                                                                 // gate_pact at step t (a = t-1)\n    if(!pstep) return false;\n    if((double)a.ammo6 > (double)g.k) return false;\n    for(size_t j = 0; j < ix7_evs.size(); j++)\n    {\n        const ix7_ev_t &e = ix7_evs[j];\n        if(e.source != me || e.gun != 6) continue;\n        const ix7_actor_t *tg = ix7_actor(a, e.target);\n        if(!tg || !tg->alive) continue;\n        if(g.kill && !(e.hafter <= 0)) continue;\n        if(g.hasd)\n        {\n            if(!a.posok || !tg->posok) continue;\n            if(ix7_dist(a.pos, tg->pos) < g.dmin) continue;\n        }\n        return true;\n    }\n    return false;\n}\nstatic void ix7_reset()                                           // the reset observation is step 0 of a new episode\n{\n    ix7_take(ix7_prev);\n    ix7_evs.clear(); ix7_respawn = false;\n    ix7_life = ix7_prev.alive ? 0 : -1; ix7_nlife = ix7_prev.alive ? 1 : 0;\n    for(int i = 0; i < 10; i++) ix7_phit[i].hits.clear();\n    for(int i = 0; i < 5; i++) { ix7_chain[i].have = false; ix7_chain[i].life = -1; }\n    for(int i = 0; i < 15; i++) ix7_pass_[i] = false;\n}\nstatic void ix7_eval()                                            // end of step t: every gate on (t-1, t), then the step is closed\n{\n    for(int i = 0; i < 15; i++) ix7_pass_[i] = false;\n    ix7_obs_t cur; ix7_take(cur);\n    if(!ix7_prev.ok) { ix7_prev = cur; ix7_evs.clear(); ix7_respawn = false; return; }\n    const ix7_obs_t &a = ix7_prev;\n    if(cur.alive && !a.alive) ix7_life = ix7_nlife++;\n    int me = player1->clientnum;\n    bool pstep = a.alive && cur.alive && !ix7_respawn && a.pistol && cur.pistol;     // _pistol_step\n    bool spok = false; double sp = 0;\n    if(a.posok && cur.posok) { double dt = cur.time - a.time; if(dt > 0) { sp = ix7_dist(a.pos, cur.pos) / dt; spok = true; } }\n    for(int i = 0; i < 5; i++) ix7_pass_[i] = ix7_phit_step(ix7_phit[i], a, cur, pstep, spok, sp, me);\n    for(int i = 0; i < 5; i++) ix7_pass_[5 + i] = ix7_pact_step(ix7_pact[i], a, pstep, me);\n    for(int i = 0; i < 5; i++)\n    {\n        bool link = ix7_phit_step(ix7_phit[5 + i], a, cur, pstep, spok, sp, me);\n        bool pre = ix7_pact_step(ix7_pact[5 + i], a, pstep, me);\n        ix7_pass_[10 + i] = link && ix7_chain[i].have && ix7_chain[i].life == (cur.alive ? ix7_life : -2);\n        if(pre) { ix7_chain[i].have = true; ix7_chain[i].life = ix7_life; }\n    }\n    ix7_prev = cur;\n    ix7_evs.clear(); ix7_respawn = false;\n}\nstatic void ix7_fist(int bit) { player1->ammo[GUN_FIST] += bit; }   // the act: once per step per cause (one guarded line each)"
+  },
+  {
+   "id": "IX7-EV",
+   "file": "inexor/hookc/ufa_hook.cpp",
+   "anchor": "    if(!ufa_events.empty()) ufa_events += \",\";",
+   "where": "before",
+   "block": "    if(ix7_on > 0) ix7_rec(type, source, target, detail);   // IX7: the step's events, as the stream will hold them"
+  },
+  {
+   "id": "IX7-RESET",
+   "file": "inexor/hookc/ufa_hook.cpp",
+   "anchor": "            const char *err = do_reset(seed, mode, nb, sk, map, atoi(enetstr));",
+   "block": "            if(!err && ix7_active()) ix7_reset();   // IX7: the reset observation is step 0"
+  },
+  {
+   "id": "IX7-STEP",
+   "file": "inexor/hookc/ufa_hook.cpp",
+   "anchor": "            do_step(mv, st, dy, dp, fire, jump, weap, ar, re, ly, lp);",
+   "block": "            if(ix7_active()) ix7_eval();   // IX7: end of the step, before the observation is printed"
+  },
+  {
+   "id": "IX8",
+   "file": "inexor/hookc/ufa_hook.cpp",
+   "anchor": "// ------------------------------------------------------------------ io",
+   "where": "before",
+   "block": "// IX8, Inexor refill by adding of 2026-12-14 (D164, D167(d), D169): ONE more evaluator at the end of each control step, for the three NEW\n// causes IXN-RF-R01, IXN-RF-R02 and IXN-RF-R03 only. It is a line by line port of the Python gate IXN8_PHITX\n// (ufa/adapters/inexor/bugs/custom_2026_12_14.py). It uses the frozen IX7 readers ix7_take, ix7_actor and ix7_dist unchanged (they write\n// no game field and no IX7 state) and keeps its OWN previous observation, event list, respawn flag and activation flag, so it runs whether\n// or not an IX7 cause is armed and never reads or writes an IX7 state. Inert unless UFA_BUGS lists one of the three new causes; it draws\n// no random number and writes no game field. An armed new cause's own guarded line is its only write, the frozen ix7_fist act with the\n// cause's own bit (65536, 131072, 262144), which no IX7 cause uses.\nstatic const char *ix8_ids[3] = {\"IXN-RF-R01\", \"IXN-RF-R02\", \"IXN-RF-R03\"};\nstruct ix8_g_t { double v; bool haslat; double lat; bool hastv; double tv; int n; bool hasw; double w; std::vector<double> hits; };\nstatic ix8_g_t ix8_g[3] = {                                      // min_self_speed, min_lat_speed, min_target_speed, min_count, window_s\n    {0, true, 50, false, 0, 3, true, 3.0, {}}, {0, true, 75, false, 0, 2, true, 2.0, {}}, {50, false, 0, true, 50, 3, true, 4.0, {}}};\nstatic std::vector<ix7_ev_t> ix8_evs;\nstatic bool ix8_respawn = false;\nstatic ix7_obs_t ix8_prev;\nstatic int ix8_on = -1;\nstatic bool ix8_pass_[3];\nstatic bool ix8_active()\n{\n    if(ix8_on < 0) { ix8_on = 0; for(int i = 0; i < 3; i++) if(ufa_bug(ix8_ids[i])) ix8_on = 1; }\n    return ix8_on > 0;\n}\nstatic void ix8_rec(const char *type, int source, int target, const char *detail)   // from ev(): the event as the stream will hold it\n{\n    if(!strcmp(type, \"respawn\")) { ix8_respawn = true; return; }\n    if(strcmp(type, \"damage_dealt\") || !detail) return;\n    ix7_ev_t e; e.source = source; e.target = target; e.gun = -1; e.hafter = 1;\n    if(sscanf(detail, \"{\\\"health_after\\\":%d,\\\"armour_after\\\":%*d,\\\"gun\\\":%d\", &e.hafter, &e.gun) != 2) return;\n    ix8_evs.push_back(e);\n}\nstatic bool ix8_step(ix8_g_t &g, const ix7_obs_t &a, const ix7_obs_t &b, bool pstep, bool spok, double sp, int me)\n{                                                                 // gate_phitx at step t (a = t-1, b = t)\n    if(!pstep) return false;\n    if(!spok || sp < g.v) return false;\n    double dt = b.time - a.time;                                  // over 0 here (spok)\n    size_t first = g.hits.size();\n    for(size_t j = 0; j < ix8_evs.size(); j++)\n    {\n        const ix7_ev_t &e = ix8_evs[j];\n        if(e.source != me || e.gun != 6) continue;\n        const ix7_actor_t *tg = ix7_actor(a, e.target);\n        if(!tg || !tg->alive) continue;\n        if(g.haslat)\n        {\n            if(!tg->posok) continue;\n            double ux = tg->pos[0] - a.pos[0];\n            double uy = tg->pos[1] - a.pos[1];\n            double h = sqrt(ux * ux + uy * uy);\n            if(!(h > 0)) continue;\n            double dx = b.pos[0] - a.pos[0];\n            double dy = b.pos[1] - a.pos[1];\n            double ls = fabs(dx * uy - dy * ux) / h / dt;\n            if(ls < g.lat) continue;\n        }\n        if(g.hastv)\n        {\n            const ix7_actor_t *t1 = ix7_actor(b, e.target);\n            if(!tg->posok || !t1 || !t1->posok) continue;\n            double ts = ix7_dist(tg->pos, t1->pos) / dt;\n            if(ts < g.tv) continue;\n        }\n        g.hits.push_back(b.time);\n    }\n    bool pass = false;\n    for(size_t i = first; i < g.hits.size(); i++)\n    {\n        long lo = (long)i - g.n + 1;\n        if(lo < 0) continue;\n        if(g.hasw && b.time - g.hits[lo] > g.w) continue;\n        pass = true;\n    }\n    return pass;\n}\nstatic void ix8_reset()                                           // the reset observation is step 0 of a new episode\n{\n    ix7_take(ix8_prev);\n    ix8_evs.clear(); ix8_respawn = false;\n    for(int i = 0; i < 3; i++) ix8_g[i].hits.clear();\n    for(int i = 0; i < 3; i++) ix8_pass_[i] = false;\n}\nstatic void ix8_eval()                                            // end of step t: the three gates on (t-1, t), then the step is closed\n{\n    for(int i = 0; i < 3; i++) ix8_pass_[i] = false;\n    ix7_obs_t cur; ix7_take(cur);\n    if(!ix8_prev.ok) { ix8_prev = cur; ix8_evs.clear(); ix8_respawn = false; return; }\n    const ix7_obs_t &a = ix8_prev;\n    int me = player1->clientnum;\n    bool pstep = a.alive && cur.alive && !ix8_respawn && a.pistol && cur.pistol;     // _pistol_step\n    bool spok = false; double sp = 0;\n    if(a.posok && cur.posok) { double dt = cur.time - a.time; if(dt > 0) { sp = ix7_dist(a.pos, cur.pos) / dt; spok = true; } }\n    for(int i = 0; i < 3; i++) ix8_pass_[i] = ix8_step(ix8_g[i], a, cur, pstep, spok, sp, me);\n    ix8_prev = cur;\n    ix8_evs.clear(); ix8_respawn = false;\n}"
+  },
+  {
+   "id": "IX8-EV",
+   "file": "inexor/hookc/ufa_hook.cpp",
+   "anchor": "    if(!ufa_events.empty()) ufa_events += \",\";",
+   "where": "before",
+   "block": "    if(ix8_on > 0) ix8_rec(type, source, target, detail);   // IX8: the step's events, as the stream will hold them"
+  },
+  {
+   "id": "IX8-RESET",
+   "file": "inexor/hookc/ufa_hook.cpp",
+   "anchor": "            const char *err = do_reset(seed, mode, nb, sk, map, atoi(enetstr));",
+   "block": "            if(!err && ix8_active()) ix8_reset();   // IX8: the reset observation is step 0"
+  },
+  {
+   "id": "IX8-STEP",
+   "file": "inexor/hookc/ufa_hook.cpp",
+   "anchor": "            do_step(mv, st, dy, dp, fire, jump, weap, ar, re, ly, lp);",
+   "block": "            if(ix8_active()) ix8_eval();   // IX8: end of the step, before the observation is printed"
+  }
+ ],
+ "armed": [
+  "IXN-DMG-R11",
+  "IXN-RFA-R13",
+  "IXN-ARU-R15",
+  "IXN-MXU-R16",
+  "IXN-SGA-R17",
+  "IXN-HPD-P21",
+  "IXN-MXD-P22",
+  "IXN-GLA-P24",
+  "IXN-CGA-P25",
+  "IXN-DTH-P26",
+  "IXN-FRG-RP41",
+  "IXN-PSA-RP44",
+  "IXN-DTD-RP45",
+  "IXN-FRD-RP47",
+  "IXN-FST-RP48",
+  "IXN-RF-R01",
+  "IXN-RF-R02",
+  "IXN-RF-R03"
+ ],
+ "spares": {
+  "note": "freeze2 spares, NOT rebuilt in this build (no patch in it), never armed (D1)",
+  "ids": {
+   "IXN-HPU-R12": "R",
+   "IXN-RLA-P23": "P"
+  }
+ },
+ "dropped": {
+  "note": "freeze2 record, unchanged",
+  "ids": [
+   "IXN-TDM-RP36",
+   "IXN-FRG-RP31",
+   "IXN-FRD-RP32",
+   "IXN-FST-RP33",
+   "IXN-PSA-RP34",
+   "IXN-DTD-RP35",
+   "IXN-FRD-RP42",
+   "IXN-FST-RP43"
+  ]
+ },
+ "labels": {
+  "frozen": {
+   "R": [
+    "IXN-DMG-R11",
+    "IXN-RFA-R13",
+    "IXN-ARU-R15",
+    "IXN-MXU-R16",
+    "IXN-SGA-R17"
+   ],
+   "P": [
+    "IXN-HPD-P21",
+    "IXN-MXD-P22",
+    "IXN-GLA-P24",
+    "IXN-CGA-P25",
+    "IXN-DTH-P26"
+   ],
+   "RP": [
+    "IXN-FRG-RP41",
+    "IXN-PSA-RP44",
+    "IXN-DTD-RP45",
+    "IXN-FRD-RP47",
+    "IXN-FST-RP48"
+   ]
+  },
+  "strict_counts": {
+   "frozen": [
+    5,
+    5,
+    5
+   ],
+   "label_rule_magazine_chain": [
+    5,
+    0,
+    9
+   ],
+   "strictest_resource_state": [
+    14,
+    0,
+    0
+   ],
+   "note": "R, P, RP; see AUDIT-R9-2026-12-09.md section 4. Frozen labels stand (D5, D31)."
+  },
+  "refill_designed": {
+   "IXN-RF-R01": "R",
+   "IXN-RF-R02": "R",
+   "IXN-RF-R03": "R"
+  }
+ },
+ "causes": [
+  {
+   "id": "IXN-DMG-R11",
+   "archetype": "KIL",
+   "class": "R",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "own pistol hits at step speed 50 or more, 3 within 3 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 64 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "IXN6_PHIT",
+    "min_self_speed": 50,
+    "min_count": 3,
+    "window_s": 3.0,
+    "source": "own pistol hits at step speed 50 or more, 3 within 3 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 64,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 64 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-DMG-R11\") && ix7_pass_[0]) ix7_fist(64);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "after three own pistol hits within 3 s taken at step speed 50 or more, the agent's shot total (the accuracy statistic) falls by one",
+    "freeze2_oracle": {
+     "type": "IXN6_MONO",
+     "counter": "totalshots",
+     "source": "the agent's shot total (extra.totalshots, only ever raised by a shot, weapon.cpp:998) must not fall while the agent lives"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(!maptime) { maptime = lastmillis; maprealtime = totalmillis; return; }",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-DMG-R11\") && ufa6_boundary) { static ufa6_win_t w; static int ep = -1; if(ep != ufa6_epoch) { w = ufa6_win_t(); ep = ufa6_epoch; } bool ok = false; if(ufa6_fin_hits6 > 0 && ufa6_fin_speed >= 49.5f) { ufa6_push(w, ufa6_fin_ms, ufa6_fin_hits6); ok = ufa6_span(w, 3, 3000); } if(ok) { player1->totalshots -= 1; } }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-RFA-R13",
+   "archetype": "AMM",
+   "class": "R",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "own pistol hits at step speed 150 or more (one), alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 2 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "IXN6_PHIT",
+    "min_self_speed": 150,
+    "source": "own pistol hits at step speed 150 or more (one), alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 2,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 2 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-RFA-R13\") && ix7_pass_[1]) ix7_fist(2);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "an own pistol hit taken at step speed 150 or more raises the fist's ammunition count by 2 (bit 2)",
+    "freeze2_oracle": {
+     "type": "IXN6_FISTBIT",
+     "bit": 2,
+     "source": "the fist's ammunition count (ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:118), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). The oracle reads bit 2 of the per step rise, which only this cause sets (each fist cause adds its own bit at most once per step)"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(!maptime) { maptime = lastmillis; maprealtime = totalmillis; return; }",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-RFA-R13\") && ufa6_boundary) { static ufa6_win_t w; static int ep = -1; if(ep != ufa6_epoch) { w = ufa6_win_t(); ep = ufa6_epoch; } bool ok = false; if(ufa6_fin_hits6 > 0 && ufa6_fin_speed >= 149.5f) { ufa6_push(w, ufa6_fin_ms, ufa6_fin_hits6); ok = ufa6_span(w, 1, 0); } if(ok) { ufa6_fist(2); } }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-ARU-R15",
+   "archetype": "LAT",
+   "class": "R",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 47,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "own pistol hits at step speed 50 or more, 4 within 5 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 128 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "IXN6_PHIT",
+    "min_self_speed": 50,
+    "min_count": 4,
+    "window_s": 5.0,
+    "source": "own pistol hits at step speed 50 or more, 4 within 5 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 128,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 128 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-ARU-R15\") && ix7_pass_[2]) ix7_fist(128);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "four own pistol hits within 5 s taken at step speed 50 or more add 10 armour to the agent",
+    "freeze2_oracle": {
+     "type": "IXN_ARMOR",
+     "dir": "up",
+     "source": "the agent's armour must not rise without an armour pickup"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(!maptime) { maptime = lastmillis; maprealtime = totalmillis; return; }",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-ARU-R15\") && ufa6_boundary) { static ufa6_win_t w; static int ep = -1; if(ep != ufa6_epoch) { w = ufa6_win_t(); ep = ufa6_epoch; } bool ok = false; if(ufa6_fin_hits6 > 0 && ufa6_fin_speed >= 49.5f) { ufa6_push(w, ufa6_fin_ms, ufa6_fin_hits6); ok = ufa6_span(w, 4, 5000); } if(ok) { player1->armour += 10; } }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-MXU-R16",
+   "archetype": "HAZ",
+   "class": "R",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 47,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "own pistol hits at step speed 75 or more, 3 within 3 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 256 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "IXN6_PHIT",
+    "min_self_speed": 75,
+    "min_count": 3,
+    "window_s": 3.0,
+    "source": "own pistol hits at step speed 75 or more, 3 within 3 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 256,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 256 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-MXU-R16\") && ix7_pass_[3]) ix7_fist(256);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "three own pistol hits within 3 s taken at step speed 75 or more raise the agent's maximum health by 10",
+    "freeze2_oracle": {
+     "type": "IXN_COUNTER",
+     "counter": "maxhp",
+     "source": "the agent's maximum health must not rise without a boost pickup"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(!maptime) { maptime = lastmillis; maprealtime = totalmillis; return; }",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-MXU-R16\") && ufa6_boundary) { static ufa6_win_t w; static int ep = -1; if(ep != ufa6_epoch) { w = ufa6_win_t(); ep = ufa6_epoch; } bool ok = false; if(ufa6_fin_hits6 > 0 && ufa6_fin_speed >= 74.5f) { ufa6_push(w, ufa6_fin_ms, ufa6_fin_hits6); ok = ufa6_span(w, 3, 3000); } if(ok) { player1->maxhealth += 10; } }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-SGA-R17",
+   "archetype": "AMM",
+   "class": "R",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "own pistol hits at step speed 75 or more, 2 within 2 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 4 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "IXN6_PHIT",
+    "min_self_speed": 75,
+    "min_count": 2,
+    "window_s": 2.0,
+    "source": "own pistol hits at step speed 75 or more, 2 within 2 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 4,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 4 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-SGA-R17\") && ix7_pass_[4]) ix7_fist(4);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "two own pistol hits within 2 s taken at step speed 75 or more raise the fist's ammunition count by 4 (bit 4)",
+    "freeze2_oracle": {
+     "type": "IXN6_FISTBIT",
+     "bit": 4,
+     "source": "the fist's ammunition count (ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:118), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). The oracle reads bit 4 of the per step rise, which only this cause sets (each fist cause adds its own bit at most once per step)"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(!maptime) { maptime = lastmillis; maprealtime = totalmillis; return; }",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-SGA-R17\") && ufa6_boundary) { static ufa6_win_t w; static int ep = -1; if(ep != ufa6_epoch) { w = ufa6_win_t(); ep = ufa6_epoch; } bool ok = false; if(ufa6_fin_hits6 > 0 && ufa6_fin_speed >= 74.5f) { ufa6_push(w, ufa6_fin_ms, ufa6_fin_hits6); ok = ufa6_span(w, 2, 2000); } if(ok) { ufa6_fist(4); } }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-HPD-P21",
+   "archetype": "HAZ",
+   "class": "P",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 77,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "an own pistol killing hit with 20 or fewer pistol rounds left at the start of the step: the agent's fist ammunition count rises by 512 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "IXN6_PACT",
+    "ammo_le": 20,
+    "kill": true,
+    "source": "an own pistol killing hit with 20 or fewer pistol rounds left at the start of the step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 512,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 512 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-HPD-P21\") && ix7_pass_[5]) ix7_fist(512);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "an own pistol killing hit with 20 or fewer pistol rounds left takes 5 health from the agent",
+    "freeze2_oracle": {
+     "type": "IXN_HP",
+     "dir": "down",
+     "source": "the agent's health must not fall without a damage event"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(ufa_cb_damaged) ufa_cb_damaged(damage, d, actor);",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-HPD-P21\") && actor==player1 && d!=player1 && player1->gunselect==GUN_PISTOL && ufa6_prev.ok && ufa6_prev.ammo6 <= 20 && d->health <= 0) { player1->health = max(player1->health - 5, 1); }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-MXD-P22",
+   "archetype": "HAZ",
+   "class": "P",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 77,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "an own pistol killing hit with 25 or fewer pistol rounds left at the start of the step, target 150 or more units away at the start of the step: the agent's fist ammunition count rises by 1024 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "IXN6_PACT",
+    "ammo_le": 25,
+    "kill": true,
+    "min_dist": 150,
+    "source": "an own pistol killing hit with 25 or fewer pistol rounds left at the start of the step, target 150 or more units away at the start of the step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 1024,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 1024 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-MXD-P22\") && ix7_pass_[6]) ix7_fist(1024);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "an own pistol killing hit on a target 150 or more units away with 25 or fewer pistol rounds left lowers the agent's maximum health by 5",
+    "freeze2_oracle": {
+     "type": "IXN_COUNTER",
+     "counter": "maxhpdown",
+     "source": "the agent's maximum health must not fall"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(ufa_cb_damaged) ufa_cb_damaged(damage, d, actor);",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-MXD-P22\") && actor==player1 && d!=player1 && player1->gunselect==GUN_PISTOL && ufa6_prev.ok && ufa6_prev.ammo6 <= 25 && d->health <= 0 && ufa6_dist(d) >= 149.5f) { player1->maxhealth -= 5; }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-GLA-P24",
+   "archetype": "AMM",
+   "class": "P",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "an own pistol hit with 15 or fewer pistol rounds left at the start of the step, target 200 or more units away at the start of the step: the agent's fist ammunition count rises by 2048 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "IXN6_PACT",
+    "ammo_le": 15,
+    "min_dist": 200,
+    "source": "an own pistol hit with 15 or fewer pistol rounds left at the start of the step, target 200 or more units away at the start of the step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 2048,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 2048 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-GLA-P24\") && ix7_pass_[7]) ix7_fist(2048);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "an own pistol hit on a target 200 or more units away with 15 or fewer pistol rounds left gives the agent a grenade",
+    "freeze2_oracle": {
+     "type": "IXN6_GUNAMMO",
+     "gun": 5,
+     "dir": "up",
+     "names": [
+      "fist",
+      "shotgun",
+      "chaingun",
+      "rocketlauncher",
+      "rifle",
+      "grenadelauncher",
+      "pistol"
+     ],
+     "source": "the agent's grenades (ammo_all[5]) must not rise without a grenades pickup (item 12)"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(ufa_cb_damaged) ufa_cb_damaged(damage, d, actor);",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-GLA-P24\") && actor==player1 && d!=player1 && player1->gunselect==GUN_PISTOL && ufa6_prev.ok && ufa6_prev.ammo6 <= 15 && ufa6_dist(d) >= 199.5f) { player1->ammo[GUN_GL] += 1; }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-CGA-P25",
+   "archetype": "AMM",
+   "class": "P",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "an own pistol hit with 20 or fewer pistol rounds left at the start of the step, target 250 or more units away at the start of the step: the agent's fist ammunition count rises by 16 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "IXN6_PACT",
+    "ammo_le": 20,
+    "min_dist": 250,
+    "source": "an own pistol hit with 20 or fewer pistol rounds left at the start of the step, target 250 or more units away at the start of the step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 16,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 16 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-CGA-P25\") && ix7_pass_[8]) ix7_fist(16);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "an own pistol hit on a target 250 or more units away with 20 or fewer pistol rounds left raises the fist's ammunition count by 16 (bit 16)",
+    "freeze2_oracle": {
+     "type": "IXN6_FISTBIT",
+     "bit": 16,
+     "source": "the fist's ammunition count (ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:118), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). The oracle reads bit 16 of the per step rise, which only this cause sets (each fist cause adds its own bit at most once per step)"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(ufa_cb_damaged) ufa_cb_damaged(damage, d, actor);",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-CGA-P25\") && actor==player1 && d!=player1 && player1->gunselect==GUN_PISTOL && ufa6_prev.ok && ufa6_prev.ammo6 <= 20 && ufa6_dist(d) >= 249.5f) { ufa6_fist(16); }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-DTH-P26",
+   "archetype": "KIL",
+   "class": "P",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "an own pistol hit with 25 or fewer pistol rounds left at the start of the step, target 300 or more units away at the start of the step: the agent's fist ammunition count rises by 4096 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "IXN6_PACT",
+    "ammo_le": 25,
+    "min_dist": 300,
+    "source": "an own pistol hit with 25 or fewer pistol rounds left at the start of the step, target 300 or more units away at the start of the step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 4096,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 4096 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-DTH-P26\") && ix7_pass_[9]) ix7_fist(4096);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "an own pistol hit on a target 300 or more units away with 25 or fewer pistol rounds left adds a death to the agent's score",
+    "freeze2_oracle": {
+     "type": "IXN_COUNTER",
+     "counter": "deaths",
+     "source": "the death counter must not rise without a death event of the agent"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(ufa_cb_damaged) ufa_cb_damaged(damage, d, actor);",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-DTH-P26\") && actor==player1 && d!=player1 && player1->gunselect==GUN_PISTOL && ufa6_prev.ok && ufa6_prev.ammo6 <= 25 && ufa6_dist(d) >= 299.5f) { player1->deaths += 1; }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-FRG-RP41",
+   "archetype": "KIL",
+   "class": "RP",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "an own pistol hit with 15 or fewer pistol rounds left at the start of the step, then strictly later in the same life own pistol hits at step speed 75 or more, 2 within 2 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 8192 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "IXN6_PACT",
+      "ammo_le": 15
+     },
+     {
+      "type": "IXN6_PHIT",
+      "min_self_speed": 75,
+      "min_count": 2,
+      "window_s": 2.0
+     }
+    ],
+    "source": "an own pistol hit with 15 or fewer pistol rounds left at the start of the step, then strictly later in the same life own pistol hits at step speed 75 or more, 2 within 2 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 8192,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 8192 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-FRG-RP41\") && ix7_pass_[10]) ix7_fist(8192);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "after an own pistol hit with 15 or fewer pistol rounds left, two later own pistol hits within 2 s at step speed 75 or more in the same life add a frag with no kill",
+    "freeze2_oracle": {
+     "type": "IXN_COUNTER",
+     "counter": "frags",
+     "source": "the frag counter must not rise on a step with no kill of the agent"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(ufa_cb_damaged) ufa_cb_damaged(damage, d, actor);",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-FRG-RP41\") && actor==player1 && d!=player1 && player1->gunselect==GUN_PISTOL && ufa6_prev.ok && ufa6_prev.ammo6 <= 15) { if(ufa6_L[0].ep != ufa6_epoch) { ufa6_L[0] = ufa6_latch_t(); ufa6_L[0].ep = ufa6_epoch; } ufa6_L[0].pend = true; }"
+     },
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(!maptime) { maptime = lastmillis; maprealtime = totalmillis; return; }",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-FRG-RP41\") && ufa6_boundary) { ufa6_latch_t &L = ufa6_L[0]; if(L.ep != ufa6_epoch) { L = ufa6_latch_t(); L.ep = ufa6_epoch; } static ufa6_win_t w; static int ep = -1; if(ep != ufa6_epoch) { w = ufa6_win_t(); ep = ufa6_epoch; } bool ok = false; if(ufa6_fin_hits6 > 0 && ufa6_fin_speed >= 74.5f) { ufa6_push(w, ufa6_fin_ms, ufa6_fin_hits6); ok = ufa6_span(w, 2, 2000); } if(ok && ufa6_fin_alive && L.t >= 0 && L.t < ufa6_fin_t && L.life == ufa6_fin_life) { player1->frags += 1; } if(L.pend && ufa6_fin_alive) { L.t = ufa6_fin_t; L.life = ufa6_fin_life; } L.pend = false; }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-PSA-RP44",
+   "archetype": "AMM",
+   "class": "RP",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "an own pistol hit with 15 or fewer pistol rounds left at the start of the step, target 200 or more units away at the start of the step, then strictly later in the same life own pistol hits at step speed 75 or more, 2 within 2 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 16384 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "IXN6_PACT",
+      "ammo_le": 15,
+      "min_dist": 200
+     },
+     {
+      "type": "IXN6_PHIT",
+      "min_self_speed": 75,
+      "min_count": 2,
+      "window_s": 2.0
+     }
+    ],
+    "source": "an own pistol hit with 15 or fewer pistol rounds left at the start of the step, target 200 or more units away at the start of the step, then strictly later in the same life own pistol hits at step speed 75 or more, 2 within 2 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 16384,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 16384 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-PSA-RP44\") && ix7_pass_[11]) ix7_fist(16384);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "after an own pistol hit on a target 200 or more units away with 15 or fewer pistol rounds left, two later own pistol hits within 2 s at step speed 75 or more in the same life refund 2 pistol rounds",
+    "freeze2_oracle": {
+     "type": "IXN6_GUNAMMO",
+     "gun": 6,
+     "dir": "up",
+     "names": [
+      "fist",
+      "shotgun",
+      "chaingun",
+      "rocketlauncher",
+      "rifle",
+      "grenadelauncher",
+      "pistol"
+     ],
+     "source": "the agent's pistol rounds (ammo_all[6]) must not rise without a cartridges pickup (item 13)"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(ufa_cb_damaged) ufa_cb_damaged(damage, d, actor);",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-PSA-RP44\") && actor==player1 && d!=player1 && player1->gunselect==GUN_PISTOL && ufa6_prev.ok && ufa6_prev.ammo6 <= 15 && ufa6_dist(d) >= 199.5f) { if(ufa6_L[3].ep != ufa6_epoch) { ufa6_L[3] = ufa6_latch_t(); ufa6_L[3].ep = ufa6_epoch; } ufa6_L[3].pend = true; }"
+     },
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(!maptime) { maptime = lastmillis; maprealtime = totalmillis; return; }",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-PSA-RP44\") && ufa6_boundary) { ufa6_latch_t &L = ufa6_L[3]; if(L.ep != ufa6_epoch) { L = ufa6_latch_t(); L.ep = ufa6_epoch; } static ufa6_win_t w; static int ep = -1; if(ep != ufa6_epoch) { w = ufa6_win_t(); ep = ufa6_epoch; } bool ok = false; if(ufa6_fin_hits6 > 0 && ufa6_fin_speed >= 74.5f) { ufa6_push(w, ufa6_fin_ms, ufa6_fin_hits6); ok = ufa6_span(w, 2, 2000); } if(ok && ufa6_fin_alive && L.t >= 0 && L.t < ufa6_fin_t && L.life == ufa6_fin_life) { player1->ammo[GUN_PISTOL] += 2; } if(L.pend && ufa6_fin_alive) { L.t = ufa6_fin_t; L.life = ufa6_fin_life; } L.pend = false; }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-DTD-RP45",
+   "archetype": "KIL",
+   "class": "RP",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "an own pistol hit with 17 or fewer pistol rounds left at the start of the step, then strictly later in the same life own pistol hits at step speed 100 or more, 2 within 3 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 32768 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "IXN6_PACT",
+      "ammo_le": 17
+     },
+     {
+      "type": "IXN6_PHIT",
+      "min_self_speed": 100,
+      "min_count": 2,
+      "window_s": 3.0
+     }
+    ],
+    "source": "an own pistol hit with 17 or fewer pistol rounds left at the start of the step, then strictly later in the same life own pistol hits at step speed 100 or more, 2 within 3 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 32768,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 32768 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-DTD-RP45\") && ix7_pass_[12]) ix7_fist(32768);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "after an own pistol hit with 17 or fewer pistol rounds left, two later own pistol hits within 3 s at step speed 100 or more in the same life take a death off the agent's score",
+    "freeze2_oracle": {
+     "type": "IXN_COUNTER",
+     "counter": "deathsdown",
+     "source": "the death counter must never fall"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(ufa_cb_damaged) ufa_cb_damaged(damage, d, actor);",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-DTD-RP45\") && actor==player1 && d!=player1 && player1->gunselect==GUN_PISTOL && ufa6_prev.ok && ufa6_prev.ammo6 <= 17) { if(ufa6_L[4].ep != ufa6_epoch) { ufa6_L[4] = ufa6_latch_t(); ufa6_L[4].ep = ufa6_epoch; } ufa6_L[4].pend = true; }"
+     },
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(!maptime) { maptime = lastmillis; maprealtime = totalmillis; return; }",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-DTD-RP45\") && ufa6_boundary) { ufa6_latch_t &L = ufa6_L[4]; if(L.ep != ufa6_epoch) { L = ufa6_latch_t(); L.ep = ufa6_epoch; } static ufa6_win_t w; static int ep = -1; if(ep != ufa6_epoch) { w = ufa6_win_t(); ep = ufa6_epoch; } bool ok = false; if(ufa6_fin_hits6 > 0 && ufa6_fin_speed >= 99.5f) { ufa6_push(w, ufa6_fin_ms, ufa6_fin_hits6); ok = ufa6_span(w, 2, 3000); } if(ok && ufa6_fin_alive && L.t >= 0 && L.t < ufa6_fin_t && L.life == ufa6_fin_life) { player1->deaths -= 1; } if(L.pend && ufa6_fin_alive) { L.t = ufa6_fin_t; L.life = ufa6_fin_life; } L.pend = false; }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-FRD-RP47",
+   "archetype": "KIL",
+   "class": "RP",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "an own pistol hit with 17 or fewer pistol rounds left at the start of the step, then strictly later in the same life own pistol hits at step speed 75 or more, 2 within 2 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 32 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "IXN6_PACT",
+      "ammo_le": 17
+     },
+     {
+      "type": "IXN6_PHIT",
+      "min_self_speed": 75,
+      "min_count": 2,
+      "window_s": 2.0
+     }
+    ],
+    "source": "an own pistol hit with 17 or fewer pistol rounds left at the start of the step, then strictly later in the same life own pistol hits at step speed 75 or more, 2 within 2 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 32,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 32 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-FRD-RP47\") && ix7_pass_[13]) ix7_fist(32);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "after an own pistol hit with 17 or fewer pistol rounds left, two later own pistol hits within 2 s at step speed 75 or more in the same life raise the fist's ammunition count by 32 (bit 32)",
+    "freeze2_oracle": {
+     "type": "IXN6_FISTBIT",
+     "bit": 32,
+     "source": "the fist's ammunition count (ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:118), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). The oracle reads bit 32 of the per step rise, which only this cause sets (each fist cause adds its own bit at most once per step)"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(ufa_cb_damaged) ufa_cb_damaged(damage, d, actor);",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-FRD-RP47\") && actor==player1 && d!=player1 && player1->gunselect==GUN_PISTOL && ufa6_prev.ok && ufa6_prev.ammo6 <= 17) { if(ufa6_L[6].ep != ufa6_epoch) { ufa6_L[6] = ufa6_latch_t(); ufa6_L[6].ep = ufa6_epoch; } ufa6_L[6].pend = true; }"
+     },
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(!maptime) { maptime = lastmillis; maprealtime = totalmillis; return; }",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-FRD-RP47\") && ufa6_boundary) { ufa6_latch_t &L = ufa6_L[6]; if(L.ep != ufa6_epoch) { L = ufa6_latch_t(); L.ep = ufa6_epoch; } static ufa6_win_t w; static int ep = -1; if(ep != ufa6_epoch) { w = ufa6_win_t(); ep = ufa6_epoch; } bool ok = false; if(ufa6_fin_hits6 > 0 && ufa6_fin_speed >= 74.5f) { ufa6_push(w, ufa6_fin_ms, ufa6_fin_hits6); ok = ufa6_span(w, 2, 2000); } if(ok && ufa6_fin_alive && L.t >= 0 && L.t < ufa6_fin_t && L.life == ufa6_fin_life) { ufa6_fist(32); } if(L.pend && ufa6_fin_alive) { L.t = ufa6_fin_t; L.life = ufa6_fin_life; } L.pend = false; }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-FST-RP48",
+   "archetype": "AMM",
+   "class": "RP",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 31,
+    "truelove_type": "Information",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "an own pistol hit with 15 or fewer pistol rounds left at the start of the step, then strictly later in the same life own pistol hits at step speed 100 or more, 2 within 3 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 1 on that step (repaired 2026-12-09)",
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "IXN6_PACT",
+      "ammo_le": 15
+     },
+     {
+      "type": "IXN6_PHIT",
+      "min_self_speed": 100,
+      "min_count": 2,
+      "window_s": 3.0
+     }
+    ],
+    "source": "an own pistol hit with 15 or fewer pistol rounds left at the start of the step, then strictly later in the same life own pistol hits at step speed 100 or more, 2 within 3 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 1,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 cause adds its own power of two at most once per step; the oracle reads bit 1 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-FST-RP48\") && ix7_pass_[14]) ix7_fist(1);"
+    }
+   ],
+   "repair_2026_12_09": {
+    "decision": "D34 with D31",
+    "freeze2_title": "after an own pistol hit with 15 or fewer pistol rounds left, two later own pistol hits within 3 s at step speed 100 or more in the same life raise the fist's ammunition count by 1 (bit 1)",
+    "freeze2_oracle": {
+     "type": "IXN6_FISTBIT",
+     "bit": 1,
+     "source": "the fist's ammunition count (ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:118), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). The oracle reads bit 1 of the per step rise, which only this cause sets (each fist cause adds its own bit at most once per step)"
+    },
+    "freeze2_patch": [
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(ufa_cb_damaged) ufa_cb_damaged(damage, d, actor);",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-FST-RP48\") && actor==player1 && d!=player1 && player1->gunselect==GUN_PISTOL && ufa6_prev.ok && ufa6_prev.ammo6 <= 15) { if(ufa6_L[7].ep != ufa6_epoch) { ufa6_L[7] = ufa6_latch_t(); ufa6_L[7].ep = ufa6_epoch; } ufa6_L[7].pend = true; }"
+     },
+     {
+      "file": "inexor/fpsgame/fps.cpp",
+      "anchor": "if(!maptime) { maptime = lastmillis; maprealtime = totalmillis; return; }",
+      "where": "before",
+      "block": "        if(ufa_bug(\"IXN-FST-RP48\") && ufa6_boundary) { ufa6_latch_t &L = ufa6_L[7]; if(L.ep != ufa6_epoch) { L = ufa6_latch_t(); L.ep = ufa6_epoch; } static ufa6_win_t w; static int ep = -1; if(ep != ufa6_epoch) { w = ufa6_win_t(); ep = ufa6_epoch; } bool ok = false; if(ufa6_fin_hits6 > 0 && ufa6_fin_speed >= 99.5f) { ufa6_push(w, ufa6_fin_ms, ufa6_fin_hits6); ok = ufa6_span(w, 2, 3000); } if(ok && ufa6_fin_alive && L.t >= 0 && L.t < ufa6_fin_t && L.life == ufa6_fin_life) { ufa6_fist(1); } if(L.pend && ufa6_fin_alive) { L.t = ufa6_fin_t; L.life = ufa6_fin_life; } L.pend = false; }"
+     }
+    ],
+    "why": "audit bugs-work/r9/AUDIT-R9-2026-12-09.md: the freeze2 patch tested a wider condition than the gate (ruling 8) and, for most causes, wrote a field that changes play or is a score point (ruling 4). Same id, same gate, same label; new patch (the IX7 evaluator) and new symptom."
+   }
+  },
+  {
+   "id": "IXN-RF-R01",
+   "archetype": "DMG",
+   "class": "R",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 7,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "own pistol hits each taken while moving ACROSS the line to the hit target at 50 or more units per second (strafing while shooting), 3 within 3 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 65536 on that step (refill 2026-12-14)",
+   "gate": {
+    "type": "IXN8_PHITX",
+    "min_lat_speed": 50,
+    "min_count": 3,
+    "window_s": 3.0,
+    "source": "own pistol hits each taken while moving ACROSS the line to the hit target at 50 or more units per second (strafing while shooting), 3 within 3 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 65536,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 and IX8 cause adds its own power of two at most once per step; the oracle reads bit 65536 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-RF-R01\") && ix8_pass_[0]) ix7_fist(65536);"
+    }
+   ],
+   "refill_2026_12_14": {
+    "decision": "D164, D167(d), D169 (refill by adding, new cause, new id)",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-14.md",
+    "evaluator": "IX8 (bugs-work/refill/ix8_eval.cpp.txt), ix8_g[0]"
+   }
+  },
+  {
+   "id": "IXN-RF-R02",
+   "archetype": "FIR",
+   "class": "R",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 43,
+    "truelove_type": "Exploit",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "own pistol hits each taken while moving ACROSS the line to the hit target at 75 or more units per second (strafing while shooting), 2 within 2 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 131072 on that step (refill 2026-12-14)",
+   "gate": {
+    "type": "IXN8_PHITX",
+    "min_lat_speed": 75,
+    "min_count": 2,
+    "window_s": 2.0,
+    "source": "own pistol hits each taken while moving ACROSS the line to the hit target at 75 or more units per second (strafing while shooting), 2 within 2 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 131072,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 and IX8 cause adds its own power of two at most once per step; the oracle reads bit 131072 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-RF-R02\") && ix8_pass_[1]) ix7_fist(131072);"
+    }
+   ],
+   "refill_2026_12_14": {
+    "decision": "D164, D167(d), D169 (refill by adding, new cause, new id)",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-14.md",
+    "evaluator": "IX8 (bugs-work/refill/ix8_eval.cpp.txt), ix8_g[1]"
+   }
+  },
+  {
+   "id": "IXN-RF-R03",
+   "archetype": "KIL",
+   "class": "R",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "title": "own pistol hits at step speed 50 or more on a target that itself moves at 50 or more units per second over the step, 3 within 4 s, alive and holding the pistol at both ends of each step: the agent's fist ammunition count rises by 262144 on that step (refill 2026-12-14)",
+   "gate": {
+    "type": "IXN8_PHITX",
+    "min_self_speed": 50,
+    "min_target_speed": 50,
+    "min_count": 3,
+    "window_s": 4.0,
+    "source": "own pistol hits at step speed 50 or more on a target that itself moves at 50 or more units per second over the step, 3 within 4 s, alive and holding the pistol at both ends of each step"
+   },
+   "oracle": {
+    "type": "IXN6_FISTBIT",
+    "bit": 262144,
+    "source": "the fist's ammunition count (extra.ammo_all[0]) must not rise within a life: respawn() sets it to 1 (fpsstate.hpp:119 to 120), no shot lowers gun 0 (weapon.cpp:957), no pickup raises it (fpsstate.hpp:103, items 8 to 13 feed guns 1 to 6). Every IX7 and IX8 cause adds its own power of two at most once per step; the oracle reads bit 262144 of the per step rise, which only this cause sets"
+   },
+   "patch": [
+    {
+     "file": "inexor/hookc/ufa_hook.cpp",
+     "anchor": "            ufa_send(state_json());",
+     "where": "before",
+     "block": "            if(ufa_bug(\"IXN-RF-R03\") && ix8_pass_[2]) ix7_fist(262144);"
+    }
+   ],
+   "refill_2026_12_14": {
+    "decision": "D164, D167(d), D169 (refill by adding, new cause, new id)",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-14.md",
+    "evaluator": "IX8 (bugs-work/refill/ix8_eval.cpp.txt), ix8_g[2]"
+   }
+  }
+ ]
+}
