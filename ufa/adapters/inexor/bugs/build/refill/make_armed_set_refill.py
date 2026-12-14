@@ -127,7 +127,9 @@ out["builds"] = {
     "patched": ({"sha256": bsha, "kind": "file", "file": BIN + "/inexor-core-client", "bin_dir": BIN, "rel": "inexor-core-client",
                  "server_sha256": ssha,
                  "note": "the refill build (frozen IX7 blocks plus IX8 and the three new act lines), pinned by its client file as freeze3 "
-                         "was; source tree " + TREE}
+                         "was; source tree " + TREE + ". The server in bin is the clean CORE server pin (copied from /root/ufa_build/R01045/run): the "
+                         "rebuilt server differs from it only in .comment (compiler package 13.3.0-6ubuntu2~24.04.2, upgraded in WSL after "
+                         "2026-12-09) and the build id derived from it, 21 bytes; hookc is not part of the server (bugs-work/refill/hashlog.txt)"}
                 if bsha else {"status": "pending: not built yet", "bin_dir": BIN}),
     "patched_freeze3": old["builds"]["patched"],
     "clean_pin": old["builds"]["clean_pin"],

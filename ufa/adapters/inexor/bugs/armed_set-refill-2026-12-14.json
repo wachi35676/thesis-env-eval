@@ -10,8 +10,13 @@
  },
  "builds": {
   "patched": {
-   "status": "pending: not built yet",
-   "bin_dir": "/root/bugs-inexor/ns_patched_rf1/bin"
+   "sha256": "085b28f81dadbaddbf8de17495ce053db1e97c78893a61a0df541b0c82474fc8",
+   "kind": "file",
+   "file": "/root/bugs-inexor/ns_patched_rf1/bin/inexor-core-client",
+   "bin_dir": "/root/bugs-inexor/ns_patched_rf1/bin",
+   "rel": "inexor-core-client",
+   "server_sha256": "76215d61957a2104632ffbfbf74882bc474ec4acbfea96585b150e3a87563306",
+   "note": "the refill build (frozen IX7 blocks plus IX8 and the three new act lines), pinned by its client file as freeze3 was; source tree D:/fps-slr/bugs-2026-12/inexor/refill-2026-12-14/patched_rf1/src. The server in bin is the clean CORE server pin (copied from /root/ufa_build/R01045/run): the rebuilt server differs from it only in .comment (compiler package 13.3.0-6ubuntu2~24.04.2, upgraded in WSL after 2026-12-09) and the build id derived from it, 21 bytes; hookc is not part of the server (bugs-work/refill/hashlog.txt)"
   },
   "patched_freeze3": {
    "sha256": "8f2680b0c57085197961b6cc82f497d4ebcdeaae0eb6950e8a3fc653395e7f33",
