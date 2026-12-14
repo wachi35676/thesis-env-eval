@@ -2,7 +2,7 @@
  "game": "audioquake",
  "set": "AQ8 + refill RF (2026-12-14)",
  "written": "2026-12-14",
- "status": "refill design (before any build or run of the refill build); the 24 frozen causes unchanged",
+ "status": "refill build recorded (before any run of the refill build); the 24 frozen causes unchanged",
  "adapter": "ufa/adapters/audioquake/adapter.py",
  "params": "params.json",
  "plugins": [
@@ -1852,5 +1852,24 @@
   "tag": "bugs-audioquake-freeze1",
   "path": "ufa/adapters/audioquake/bugs/armed_set-2026-12-08.json"
  },
- "tracker_refill": "ufa/adapters/audioquake/bugs/custom_refill_2026_12_14.py"
+ "tracker_refill": "ufa/adapters/audioquake/bugs/custom_refill_2026_12_14.py",
+ "builds": {
+  "patched": {
+   "sha256": "dfa193703af61f93fafd5ef36c4b1678ce9c761ef43738006ec6a1771757e457",
+   "what": "oq/qwprogs.dat of the refill patched build, the only real file of its data dir (every other entry of /root/ufa-R00305/bugs/rf1214-patched/data is a symlink into the shipped data /mnt/d/fps-slr/adapters/work/R00305/data); compiled by bugs-work/refill/build_tree_rf.sh from D:/fps-slr/bugs-2026-12/audioquake/refill-2026-12-14/patched (apply record bugs-work/refill/apply-build.json, strip hash pass: strip-hash.json 3 files, strip-hash-whole.json 57 files)",
+   "file": "/root/ufa-R00305/bugs/rf1214-patched/data/oq/qwprogs.dat",
+   "data_dir": "/root/ufa-R00305/bugs/rf1214-patched/data"
+  },
+  "hook_only": {
+   "sha256": "0cdd5e7f5be431167ee9fa051a6cd52c6d1a76b4ed2fa74e588b299179ac9b38",
+   "what": "oq/qwprogs.dat of the hook only build, equal to the CORE clean pin",
+   "file": "/root/ufa-R00305/bugs/b1208-hook/data/oq/qwprogs.dat"
+  },
+  "engine": {
+   "sha256": "9c33195ee2be6773da4f328c526cfb04ee73dc6a63173d39f734cab3e738be28",
+   "what": "zquake-glx, the shipped engine of the CORE clean pin, unchanged",
+   "file": "D:/fps-slr/adapters/work/R00305/zquake/release-x86_64/zquake-glx"
+  },
+  "frozen_patched_untouched": "d85833a0971b220bbec79c024613e60e9d7ab444795e4604a7e4cae5a3684d99 (/root/ufa-R00305/bugs/b1208-patched/data/oq/qwprogs.dat, measured after the refill build)"
+ }
 }
