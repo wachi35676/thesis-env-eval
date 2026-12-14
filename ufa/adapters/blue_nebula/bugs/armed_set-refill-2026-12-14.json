@@ -3425,7 +3425,8 @@
  ],
  "builds": {
   "clean_pin": "405ec9760bc2daef929e590353b0778cfd17cc81e48870b2ee85729a950fbfcc",
-  "patched7": "6d995bbf4ef6b22be515facce2ee04e45647d73347686a6a9402a91082698c24"
+  "patched7": "6d995bbf4ef6b22be515facce2ee04e45647d73347686a6a9402a91082698c24",
+  "patchedrf": "9f0f9257c8b762099d53dc60330127510358bf9388fdb66872165273f03d8b4f"
  },
  "binary_path_patched7": "/root/ufa-bugs/blue_nebula/patched7/bin/blue-nebula_ufa",
  "refill": {
@@ -3611,6 +3612,7 @@
     "frozen_owner": "BN7-RP24"
    }
   },
-  "note": "the frozen owners of reused bits are never armed (not armed in freeze2, out for good) and are never armed with this set; their oracles are not decoded by the refill evaluator (their gates are still evaluated). builds.patchedrf is added after the build."
+  "note": "the frozen owners of reused bits are never armed (not armed in freeze2, out for good) and are never armed with this set; their oracles are not decoded by the refill evaluator (their gates are still evaluated). builds.patchedrf is added after the build.",
+  "build_record": "D:/fps-slr/bugs-2026-12/blue_nebula/refill-2026-12-14/build.json"
  }
 }
