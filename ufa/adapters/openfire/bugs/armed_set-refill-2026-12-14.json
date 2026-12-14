@@ -2056,6 +2056,17 @@
    "tree": "D:/fps-slr/bugs-2026-12/openfire/more1208/b1208/hook_only",
    "files": 3520,
    "how": "plain tree hash as above; with .godot skipped (ufa.c14_pilot.tree_hash) d5ec19ee5fa1e62bdae9e799f2a8a60de5f176a5734aab6b0d46718cb62f4284, equal to the CORE clean runtime D:/fps-slr/core-games-2026-11-26/openfire/runtime"
+  },
+  "patched": {
+   "sha256": "dc580b83c4aa835f76bf339de0d16e71bb26abee704fcd248e228ec50c4050af",
+   "tree": "D:/fps-slr/bugs-2026-12/openfire/refill-2026-12-14/patched",
+   "files": 3520,
+   "how": "plain tree hash of the served folder (every file, .godot included; core_reflex/run.py _tree_sha); a copy of the frozen hook only tree with bridge/of_bridge.gd, bridge/of_bugs.gd and scripts/player/player.gd rebuilt by patchctl from the refill spec; minus the OFRF and OF8-RF blocks those three files equal the frozen patched files and the tree equals the frozen patched tree b09b9d46 (bugs-work/ofrf/build-rf.json)",
+   "touched_sha256": {
+    "bridge/of_bridge.gd": "b4c9fd4b58a3f276816e5b8c4e5f82bed7ce323d6b7181ea77b06dea54e17483",
+    "bridge/of_bugs.gd": "147253127b75f6986a96473ed2ddcb8ba4142bec2fbb3bfb58e8bdb286c4740c",
+    "scripts/player/player.gd": "3aa842e850e53e97bb0b9d5615ec816a53680451942bc90eb806de33d397351f"
+   }
   }
  },
  "note": "frozen 2026-12-09 as bugs-openfire-freeze2: 15 armed (R 5, P 5, RP 5); 15 spares built and proven, not armed; 4 struck by the blind audit. Strict reading (blind auditor): R 8, P 5, RP 2 (RP04, RP05, RP13 are R). Arming through the adapter needs launch.config.bug_numbers and the served tree bound as adapters14.openfire.OWN_RUNTIME (the adapter overwrites the runtime key). REFILL 2026-12-14: the 10 OF8-RF causes added and armed with the frozen 15 (25 armed); the frozen causes, support blocks, spares and struck lists unchanged; builds.patched is the refill build once measured.",
