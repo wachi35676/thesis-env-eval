@@ -1,0 +1,2668 @@
+{
+ "game": "warsow",
+ "slug": "warsow",
+ "set": "WS8 + WS8-RF (refill)",
+ "written": "2026-12-14",
+ "status": "refill v1 (frozen causes unchanged, 14 added)",
+ "tracker": "ufa/adapters/warsow/bugs/custom_2026_12_08.py (Tracker, SPEC, decode); refill causes: ufa/adapters/warsow/bugs/custom_2026_12_14_refill.py (RFTracker, SPEC)",
+ "plugins": [
+  "ufa.adapters.warsow.bugs.custom_2026_12_08",
+  "ufa.adapters.warsow.bugs.custom_2026_12_14_refill"
+ ],
+ "channel": "the hook's state line prints every actor name as '<name>#w8<12 hex digits>' on a step with an armed bit (actors[].name of the observation); the game's netname is not written",
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/warsow/trees/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/warsow/trees8/patched",
+  "refill": "D:/fps-slr/bugs-2026-12/warsow/refill-2026-12-14/tree"
+ },
+ "launch": {
+  "bugs_key": "ufa_bugs",
+  "build_key": "rt",
+  "home_key": "home",
+  "logs_key": "logs"
+ },
+ "design_table": "bugs-work/more8/DESIGN-WS8-2026-12-08.md",
+ "blind_audit": "bugs-work/more8/blind_audit_findings.md",
+ "support": "block SUPPORT and the hook call blocks ARM, REC-HIT, REC-DMG, REC-KILL, REC-FIRE, REC-PICK, SUFFIX, BEGIN-EP, END-STEP in game/ufa_hook.cpp, written by bugs-work/more8/make8.py",
+ "causes": [
+  {
+   "id": "WS8-R01",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "long range gunblade kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "distance bound: gunblade victim at 500 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R01",
+    "predicate_c": "f->Kg && f->kdg >= 500.0"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R01",
+    "bit": 0
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 0 ) & 1 ) && ( f->Kg && f->kdg >= 500.0 ) ) code |= (uint64_t)1 << 0;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R02",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "airborne gunblade kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R02",
+    "predicate_c": "f->Kg && f->vz >= 30.0"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R02",
+    "bit": 1
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 1 ) & 1 ) && ( f->Kg && f->vz >= 30.0 ) ) code |= (uint64_t)1 << 1;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R03",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "fast running gunblade kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 300 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R03",
+    "predicate_c": "f->Kg && f->hs >= 300.0"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R03",
+    "bit": 2
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 2 ) & 1 ) && ( f->Kg && f->hs >= 300.0 ) ) code |= (uint64_t)1 << 2;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R04",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "gunblade double kill in 2.9 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "several kills in a window: a kill of this life at most 22 steps (2.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R04",
+    "predicate_c": "f->Kg && f->dbl"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R04",
+    "bit": 3
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 3 ) & 1 ) && ( f->Kg && f->dbl ) ) code |= (uint64_t)1 << 3;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R05",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "third gunblade hit step in 1.6 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier gunblade hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R05",
+    "predicate_c": "f->Hg && f->burstg"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R05",
+    "bit": 4
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 4 ) & 1 ) && ( f->Hg && f->burstg ) ) code |= (uint64_t)1 << 4;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R06",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "gunblade kill within 0.9 s of enemy damage",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R06",
+    "predicate_c": "f->Kg && f->react"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R06",
+    "bit": 5
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 5 ) & 1 ) && ( f->Kg && f->react ) ) code |= (uint64_t)1 << 5;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R07",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "gunblade kill of a moving victim",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "target motion: the victim moved 30 units or more horizontally in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R07",
+    "predicate_c": "f->Kg && f->vmoveg >= 30.0"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R07",
+    "bit": 6
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 6 ) & 1 ) && ( f->Kg && f->vmoveg >= 30.0 ) ) code |= (uint64_t)1 << 6;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R09",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "running gunblade kill within 0.9 s of enemy damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R09",
+    "predicate_c": "f->Kg && f->hs >= 250.0 && f->react"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R09",
+    "bit": 7
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 7 ) & 1 ) && ( f->Kg && f->hs >= 250.0 && f->react ) ) code |= (uint64_t)1 << 7;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R10",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "running gunblade kill of a moving victim",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "target motion: the victim moved 30 units or more horizontally in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R10",
+    "predicate_c": "f->Kg && f->hs >= 250.0 && f->vmoveg >= 30.0"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R10",
+    "bit": 8
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 8 ) & 1 ) && ( f->Kg && f->hs >= 250.0 && f->vmoveg >= 30.0 ) ) code |= (uint64_t)1 << 8;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R11",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "gunblade hit burst while running",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier gunblade hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R11",
+    "predicate_c": "f->Hg && f->burstg && f->hs >= 250.0"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R11",
+    "bit": 9
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 9 ) & 1 ) && ( f->Hg && f->burstg && f->hs >= 250.0 ) ) code |= (uint64_t)1 << 9;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R12",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "gunblade hit at 400 units or more within 0.9 s of enemy damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before",
+    "distance bound: nearest gunblade victim hit at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R12",
+    "predicate_c": "f->Hg && f->react && f->hdg >= 400.0"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R12",
+    "bit": 10
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 10 ) & 1 ) && ( f->Hg && f->react && f->hdg >= 400.0 ) ) code |= (uint64_t)1 << 10;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R13",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "running gunblade hit at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "distance bound: nearest gunblade victim hit at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R13",
+    "predicate_c": "f->Hg && f->hs >= 250.0 && f->hdg >= 400.0"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R13",
+    "bit": 11
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 11 ) & 1 ) && ( f->Hg && f->hs >= 250.0 && f->hdg >= 400.0 ) ) code |= (uint64_t)1 << 11;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-R15",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "gunblade kill of a vertically moving victim",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "chain": [
+    "a gunblade event: the gunblade and its blast charge are given at every respawn in play time (progs/gametypes/dm.as GT_PlayerRespawn, lines 324-325), so no pickup stands before it; mod 36 (blade) or 37 (blast), game/p_weapon.cpp:269 and 332"
+   ],
+   "reflex": [
+    "target motion: the victim moved 8 units or more vertically in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-R15",
+    "predicate_c": "f->Kg && f->vriseg >= 8.0"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-R15",
+    "bit": 12
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 12 ) & 1 ) && ( f->Kg && f->vriseg >= 8.0 ) ) code |= (uint64_t)1 << 12;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-P01",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "hit with a weapon picked up in this life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "a shot with the active weapon whose hit or kill carries that weapon's means of death (game/p_weapon.cpp:269-681)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-P01",
+    "predicate_c": "f->HP"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-P01",
+    "bit": 13
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 13 ) & 1 ) && ( f->HP ) ) code |= (uint64_t)1 << 13;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-P02",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "kill with a weapon picked up in this life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "a shot with the active weapon whose hit or kill carries that weapon's means of death (game/p_weapon.cpp:269-681)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-P02",
+    "predicate_c": "f->KP"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-P02",
+    "bit": 14
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 14 ) & 1 ) && ( f->KP ) ) code |= (uint64_t)1 << 14;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-P03",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "third kill of one life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)",
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)",
+    "a kill by the agent (game/g_combat.cpp:152-162 G_Killed)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-P03",
+    "predicate_c": "f->K && f->lifekills >= 3"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-P03",
+    "bit": 15
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 15 ) & 1 ) && ( f->K && f->lifekills >= 3 ) ) code |= (uint64_t)1 << 15;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-P04",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "picked weapon fired until its ammo is 0",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "shots until the weapon's ammo is 0 (ammo spent per shot, gameshared/gs_weapons.c:575)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-P04",
+    "predicate_c": "f->empty"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-P04",
+    "bit": 16
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 16 ) & 1 ) && ( f->empty ) ) code |= (uint64_t)1 << 16;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-P05",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "respawn after dying while holding a picked weapon",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "the agent dies (game/g_combat.cpp:152 G_Killed)",
+    "a respawn, only from the dead state (game/p_client.cpp:1850-1880, G_ClientRespawn at p_client.cpp:500)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-P05",
+    "predicate_c": "f->respawn && f->prevheld"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-P05",
+    "bit": 17
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 17 ) & 1 ) && ( f->respawn && f->prevheld ) ) code |= (uint64_t)1 << 17;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-P06",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "ammo pack of the agent's own victim collected",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a kill by the agent (game/g_combat.cpp:152-162 G_Killed)",
+    "the victim drops an ammo pack at its death (dm.as GT_PlayerKilled lines 49-56; wdm2 places no ammo pack)",
+    "the agent picks up that pack within 128 units of the victim's death position and 75 steps (10 s) of the kill"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-P06",
+    "predicate_c": "f->loot"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-P06",
+    "bit": 18
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 18 ) & 1 ) && ( f->loot ) ) code |= (uint64_t)1 << 18;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-P07",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "held picked weapon picked up again",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "a second pickup of the held weapon (game/p_weapon.cpp:103-109: inventory capped, ammo added)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-P07",
+    "predicate_c": "f->repick"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-P07",
+    "bit": 19
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 19 ) & 1 ) && ( f->repick ) ) code |= (uint64_t)1 << 19;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-P08",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "held picked weapon's ammo refilled by an ammo pickup",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "an ammo pickup that raises the held weapon's ammo (game/g_items.cpp:199 Pickup_AmmoPack, 219 Pickup_Ammo)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-P08",
+    "predicate_c": "f->refill"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-P08",
+    "bit": 20
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 20 ) & 1 ) && ( f->refill ) ) code |= (uint64_t)1 << 20;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-P09",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "armour absorbs enemy damage",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "an armour pickup (game/g_items.cpp:355 Pickup_Armor; armour cleared at respawn, p_client.cpp:530)",
+    "an opponent's damage absorbed by the armour (game/g_combat.cpp:210-232 G_CheckArmor, called at 440)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-P09",
+    "predicate_c": "f->arsave"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-P09",
+    "bit": 21
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 21 ) & 1 ) && ( f->arsave ) ) code |= (uint64_t)1 << 21;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-P10",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "armour picked up on top of armour",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "",
+   "chain": [
+    "an armour pickup (game/g_items.cpp:355 Pickup_Armor; armour cleared at respawn, p_client.cpp:530)",
+    "a second armour pickup while armour is above 0"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8",
+    "id": "WS8-P10",
+    "predicate_c": "f->arstack"
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-P10",
+    "bit": 22
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 22 ) & 1 ) && ( f->arstack ) ) code |= (uint64_t)1 << 22;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RP01",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "picked weapon hit at 600 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "a shot with the active weapon whose hit or kill carries that weapon's means of death (game/p_weapon.cpp:269-681)"
+   ],
+   "reflex": [
+    "distance bound: nearest picked weapon victim hit at 600 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RP01",
+    "predicate_c": "f->HP && f->hdP >= 600.0",
+    "links": [
+     {
+      "type": "WS8_PART",
+      "id": "WS8-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8",
+      "id": "WS8-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8_PART",
+      "id": "WS8-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8_PART",
+      "id": "WS8-RP01",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-RP01",
+    "bit": 23
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 23 ) & 1 ) && ( f->HP && f->hdP >= 600.0 ) ) code |= (uint64_t)1 << 23;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RP02",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "running picked weapon hit",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "a shot with the active weapon whose hit or kill carries that weapon's means of death (game/p_weapon.cpp:269-681)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RP02",
+    "predicate_c": "f->HP && f->hs >= 250.0",
+    "links": [
+     {
+      "type": "WS8_PART",
+      "id": "WS8-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8",
+      "id": "WS8-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8_PART",
+      "id": "WS8-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8_PART",
+      "id": "WS8-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-RP02",
+    "bit": 24
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 24 ) & 1 ) && ( f->HP && f->hs >= 250.0 ) ) code |= (uint64_t)1 << 24;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RP03",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "airborne picked weapon hit",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "a shot with the active weapon whose hit or kill carries that weapon's means of death (game/p_weapon.cpp:269-681)"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RP03",
+    "predicate_c": "f->HP && f->vz >= 30.0",
+    "links": [
+     {
+      "type": "WS8_PART",
+      "id": "WS8-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8",
+      "id": "WS8-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8_PART",
+      "id": "WS8-RP03",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8_PART",
+      "id": "WS8-RP03",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-RP03",
+    "bit": 25
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 25 ) & 1 ) && ( f->HP && f->vz >= 30.0 ) ) code |= (uint64_t)1 << 25;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RP04",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "picked weapon kill at 400 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "a shot with the active weapon whose hit or kill carries that weapon's means of death (game/p_weapon.cpp:269-681)"
+   ],
+   "reflex": [
+    "distance bound: picked weapon victim at 400 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RP04",
+    "predicate_c": "f->KP && f->kdP >= 400.0",
+    "links": [
+     {
+      "type": "WS8_PART",
+      "id": "WS8-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8",
+      "id": "WS8-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8_PART",
+      "id": "WS8-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8_PART",
+      "id": "WS8-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-RP04",
+    "bit": 26
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 26 ) & 1 ) && ( f->KP && f->kdP >= 400.0 ) ) code |= (uint64_t)1 << 26;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RP05",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "third picked weapon hit step in 1.6 s",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "a shot with the active weapon whose hit or kill carries that weapon's means of death (game/p_weapon.cpp:269-681)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier picked weapon hit steps of this life within the 11 steps before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RP05",
+    "predicate_c": "f->HP && f->burstP",
+    "links": [
+     {
+      "type": "WS8_PART",
+      "id": "WS8-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8",
+      "id": "WS8-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8_PART",
+      "id": "WS8-RP05",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8_PART",
+      "id": "WS8-RP05",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-RP05",
+    "bit": 27
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 27 ) & 1 ) && ( f->HP && f->burstP ) ) code |= (uint64_t)1 << 27;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RP06",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "third kill of one life at 400 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)",
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)",
+    "a kill by the agent (game/g_combat.cpp:152-162 G_Killed)"
+   ],
+   "reflex": [
+    "distance bound: victim at 400 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RP06",
+    "predicate_c": "f->K && f->lifekills >= 3 && f->kd >= 400.0",
+    "links": [
+     {
+      "type": "WS8_PART",
+      "id": "WS8-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8",
+      "id": "WS8-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8_PART",
+      "id": "WS8-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8_PART",
+      "id": "WS8-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-RP06",
+    "bit": 28
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 28 ) & 1 ) && ( f->K && f->lifekills >= 3 && f->kd >= 400.0 ) ) code |= (uint64_t)1 << 28;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RP07",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "third kill of one life while running",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)",
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)",
+    "a kill by the agent (game/g_combat.cpp:152-162 G_Killed)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RP07",
+    "predicate_c": "f->K && f->lifekills >= 3 && f->hs >= 250.0",
+    "links": [
+     {
+      "type": "WS8_PART",
+      "id": "WS8-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8",
+      "id": "WS8-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8_PART",
+      "id": "WS8-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8_PART",
+      "id": "WS8-RP07",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-RP07",
+    "bit": 29
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 29 ) & 1 ) && ( f->K && f->lifekills >= 3 && f->hs >= 250.0 ) ) code |= (uint64_t)1 << 29;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RP08",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8",
+   "title": "picked weapon hit within 0.9 s of enemy damage",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "chain": [
+    "a weapon pickup: Pickup_Weapon adds the weapon to the inventory (game/p_weapon.cpp:90-123, line 103); G_ClientRespawn clears inventory and armour (game/p_client.cpp:530-531) and the gametype gives only the gunblade in play time (dm.as 324-325), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (no STAT_PENDING_WEAPON in Pickup_Weapon); next_weapon cycles owned weapons only (game/ufa_hook.cpp:214-219, gameshared/gs_items.c:1186-1222)",
+    "a shot with the active weapon whose hit or kill carries that weapon's means of death (game/p_weapon.cpp:269-681)"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RP08",
+    "predicate_c": "f->HP && f->react",
+    "links": [
+     {
+      "type": "WS8_PART",
+      "id": "WS8-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8",
+      "id": "WS8-RP08"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8_PART",
+      "id": "WS8-RP08",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8_PART",
+      "id": "WS8-RP08",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8_BIT",
+    "id": "WS8-RP08",
+    "bit": 30
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "// WS8-CAUSES (inside ws8_causes of block SUPPORT)",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8_armed_mask >> 30 ) & 1 ) && ( f->HP && f->react ) ) code |= (uint64_t)1 << 30;"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-P01",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "second frag of the match (match score 2 or more at a kill)",
+   "label_rule": "game enforced chain of 2 dependent steps (counter reading), no reflex step",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8RF",
+    "id": "WS8-RF-P01",
+    "predicate_c": "S2"
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-P01",
+    "bit": 31
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 31 ) & 1 ) && ( S2 ) ) code |= (uint64_t)1 << 31;   // WS8-RF-P01"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-P02",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "second kill of one life",
+   "label_rule": "game enforced chain of 2 dependent steps (counter reading), no reflex step",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)",
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8RF",
+    "id": "WS8-RF-P02",
+    "predicate_c": "K2"
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-P02",
+    "bit": 32
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 32 ) & 1 ) && ( K2 ) ) code |= (uint64_t)1 << 32;   // WS8-RF-P02"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-P03",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "third frag of the match (match score 3 or more at a kill)",
+   "label_rule": "game enforced chain of 3 dependent steps (counter reading), no reflex step",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "WS8RF",
+    "id": "WS8-RF-P03",
+    "predicate_c": "S3"
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-P03",
+    "bit": 33
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 33 ) & 1 ) && ( S3 ) ) code |= (uint64_t)1 << 33;   // WS8-RF-P03"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP01",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "kill at match score 2 or more, running fast within 0.9 s of enemy damage",
+   "label_rule": "chain of 2 steps (counter reading), the last one reflex; P prefix of 1 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 300 or more",
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP01",
+    "predicate_c": "S2 && f->hs >= 300.0 && f->react",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP01",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP01",
+    "bit": 34
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 34 ) & 1 ) && ( S2 && f->hs >= 300.0 && f->react ) ) code |= (uint64_t)1 << 34;   // WS8-RF-RP01"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP02",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "kill at match score 2 or more, running and airborne",
+   "label_rule": "chain of 2 steps (counter reading), the last one reflex; P prefix of 1 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP02",
+    "predicate_c": "S2 && f->hs >= 250.0 && f->vz >= 30.0",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP02",
+    "bit": 35
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 35 ) & 1 ) && ( S2 && f->hs >= 250.0 && f->vz >= 30.0 ) ) code |= (uint64_t)1 << 35;   // WS8-RF-RP02"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP03",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "kill at match score 2 or more, running, victim at 400 units or more",
+   "label_rule": "chain of 2 steps (counter reading), the last one reflex; P prefix of 1 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "distance bound: victim at 400 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP03",
+    "predicate_c": "S2 && f->hs >= 250.0 && f->kd >= 400.0",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP03",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP03",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP03",
+    "bit": 36
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 36 ) & 1 ) && ( S2 && f->hs >= 250.0 && f->kd >= 400.0 ) ) code |= (uint64_t)1 << 36;   // WS8-RF-RP03"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP04",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "gunblade kill at match score 2 or more of a moving victim within 0.9 s of enemy damage",
+   "label_rule": "chain of 2 steps (counter reading), the last one reflex; P prefix of 1 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before",
+    "target motion: the (gunblade) victim moved 30 units or more horizontally in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP04",
+    "predicate_c": "S2 && f->Kg && f->react && f->vmoveg >= 30.0",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP04",
+    "bit": 37
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 37 ) & 1 ) && ( S2 && f->Kg && f->react && f->vmoveg >= 30.0 ) ) code |= (uint64_t)1 << 37;   // WS8-RF-RP04"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP05",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "airborne kill at match score 2 or more",
+   "label_rule": "chain of 2 steps (counter reading), the last one reflex; P prefix of 1 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP05",
+    "predicate_c": "S2 && f->vz >= 30.0",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP05",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP05",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP05",
+    "bit": 38
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 38 ) & 1 ) && ( S2 && f->vz >= 30.0 ) ) code |= (uint64_t)1 << 38;   // WS8-RF-RP05"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP06",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "second kill of one life, running and airborne",
+   "label_rule": "chain of 2 steps (counter reading), the last one reflex; P prefix of 1 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)",
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP06",
+    "predicate_c": "K2 && f->hs >= 250.0 && f->vz >= 30.0",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP06",
+    "bit": 39
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 39 ) & 1 ) && ( K2 && f->hs >= 250.0 && f->vz >= 30.0 ) ) code |= (uint64_t)1 << 39;   // WS8-RF-RP06"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP07",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "second gunblade kill of one life, running fast, of a moving victim",
+   "label_rule": "chain of 2 steps (counter reading), the last one reflex; P prefix of 1 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)",
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 300 or more",
+    "target motion: the (gunblade) victim moved 30 units or more horizontally in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP07",
+    "predicate_c": "K2 && f->Kg && f->hs >= 300.0 && f->vmoveg >= 30.0",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP07",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP07",
+    "bit": 40
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 40 ) & 1 ) && ( K2 && f->Kg && f->hs >= 300.0 && f->vmoveg >= 30.0 ) ) code |= (uint64_t)1 << 40;   // WS8-RF-RP07"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP08",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "second gunblade kill of one life, of a moving victim within 0.9 s of enemy damage",
+   "label_rule": "chain of 2 steps (counter reading), the last one reflex; P prefix of 1 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)",
+    "a kill of this life: the game counts frags of a life in awardInfo.frag_count (game/g_awards.cpp:387, called from game/g_combat.cpp:191-196), cleared at death (game/p_client.cpp:472) and respawn (p_client.cpp:530)"
+   ],
+   "reflex": [
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before",
+    "target motion: the (gunblade) victim moved 30 units or more horizontally in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP08",
+    "predicate_c": "K2 && f->Kg && f->react && f->vmoveg >= 30.0",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP08"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP08",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP08",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP08",
+    "bit": 41
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 41 ) & 1 ) && ( K2 && f->Kg && f->react && f->vmoveg >= 30.0 ) ) code |= (uint64_t)1 << 41;   // WS8-RF-RP08"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP09",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "kill at match score 3 or more, running and airborne",
+   "label_rule": "chain of 3 steps (counter reading), the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP09",
+    "predicate_c": "S3 && f->hs >= 250.0 && f->vz >= 30.0",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP09",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP09"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP09",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP09",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP09",
+    "bit": 42
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 42 ) & 1 ) && ( S3 && f->hs >= 250.0 && f->vz >= 30.0 ) ) code |= (uint64_t)1 << 42;   // WS8-RF-RP09"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP10",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "kill at match score 2 or more, running within 0.9 s of enemy damage",
+   "label_rule": "chain of 2 steps (counter reading), the last one reflex; P prefix of 1 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "reaction window: damage from an enemy in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP10",
+    "predicate_c": "S2 && f->hs >= 250.0 && f->react",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP10",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP10"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP10",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP10",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP10",
+    "bit": 43
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 43 ) & 1 ) && ( S2 && f->hs >= 250.0 && f->react ) ) code |= (uint64_t)1 << 43;   // WS8-RF-RP10"
+    }
+   ]
+  },
+  {
+   "id": "WS8-RF-RP11",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "WS8RF",
+   "title": "kill at match score 2 or more, running fast, victim at 400 units or more",
+   "label_rule": "chain of 2 steps (counter reading), the last one reflex; P prefix of 1 step(s)",
+   "audit": "",
+   "refill": "added by refill 2026-12-14 (BRIEF-NEWCAUSES-2026-12-14, D164, D167(d), D169); design bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+   "chain": [
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn",
+    "a frag by the agent: level.stats.frags++ (game/g_combat.cpp:194, inside G_Killed); the gametype sets the match score to frags minus suicides at every death (progs/gametypes/dm.as GT_PlayerKilled lines 41-45), and the hook prints it as self.score = ps.stats[STAT_SCORE] = level.stats.score (game/p_hud.cpp:423); the score is not reset at death or respawn"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 300 or more",
+    "distance bound: victim at 400 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no Warsow row; as for the Xonotic and Enemy Lines 3 sets of 2026-12-08, every WS8 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "WS8-RF-RP11",
+    "predicate_c": "S2 && f->hs >= 300.0 && f->kd >= 400.0",
+    "links": [
+     {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP11",
+      "part": "prefix"
+     },
+     {
+      "type": "WS8RF",
+      "id": "WS8-RF-RP11"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP11",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "WS8RF_PART",
+      "id": "WS8-RF-RP11",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "WS8RF_BIT",
+    "id": "WS8-RF-RP11",
+    "bit": 44
+   },
+   "symptom": "the hook's state line prints every actor name with the step's code word (#w8 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "game/ufa_hook.cpp",
+     "anchor": "inside ws8rf_causes of block WS8RF-BEGIN RF-SUPPORT",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif( ( ( ws8rf_armed >> 44 ) & 1 ) && ( S2 && f->hs >= 300.0 && f->kd >= 400.0 ) ) code |= (uint64_t)1 << 44;   // WS8-RF-RP11"
+    }
+   ]
+  }
+ ],
+ "armed": [
+  "WS8-R09",
+  "WS8-R10",
+  "WS8-R11",
+  "WS8-R12",
+  "WS8-R13",
+  "WS8-R01",
+  "WS8-R02",
+  "WS8-R03",
+  "WS8-P01",
+  "WS8-P02",
+  "WS8-P03",
+  "WS8-P04",
+  "WS8-P07",
+  "WS8-P08",
+  "WS8-P06",
+  "WS8-P09",
+  "WS8-RP01",
+  "WS8-RP02",
+  "WS8-RP03",
+  "WS8-RP04",
+  "WS8-RP05",
+  "WS8-RP06",
+  "WS8-RP07",
+  "WS8-RP08",
+  "WS8-RF-P01",
+  "WS8-RF-P02",
+  "WS8-RF-P03",
+  "WS8-RF-RP01",
+  "WS8-RF-RP02",
+  "WS8-RF-RP03",
+  "WS8-RF-RP04",
+  "WS8-RF-RP05",
+  "WS8-RF-RP06",
+  "WS8-RF-RP07",
+  "WS8-RF-RP08",
+  "WS8-RF-RP09",
+  "WS8-RF-RP10",
+  "WS8-RF-RP11"
+ ],
+ "spares": [
+  "WS8-R04",
+  "WS8-R05",
+  "WS8-R06",
+  "WS8-R07",
+  "WS8-R15",
+  "WS8-P10"
+ ],
+ "dropped": {
+  "WS8-P05": "random F8 rate 0.5 >= 0.50"
+ },
+ "not_counted_by_audit": {
+  "WS8-R08": "near conjunction of R01 and R13",
+  "WS8-R14": "the blade attacks by itself",
+  "WS8-RP09": "exact conjunction of P02 and RP08",
+  "WS8-RP10": "exact conjunction of P02 and RP02"
+ },
+ "counts": {
+  "R": 8,
+  "P": 8,
+  "RP": 8
+ },
+ "counts_complex": {
+  "R": 5,
+  "P": 6,
+  "RP": 8
+ },
+ "label_reading": "precedent (lenient) reading, as the blind audit's lenient reading; strict counts in the results file (D18)",
+ "builds": {
+  "patched": {
+   "sha256": "7debbe7b3bd36027d324a0d6fa3b6c207d888db64e06268ce568b4cf97aded17",
+   "what": "basewsw/modules_21.pk3 of the WS8 patched runtime (only libgame_x86_64.so replaced in the shipped pk3)",
+   "runtimes": [
+    "/root/bugs-warsow8/patched-a/rt",
+    "/root/bugs-warsow8/patched-b/rt"
+   ]
+  },
+  "libgame": {
+   "sha256": "8f4d90372e4cf361bcfc26d50fa14382c9a22a90817b0e520bbe38c11411d988",
+   "what": "the patched game module inside that pk3, built from trees8/patched by mkbuild8.sh"
+  },
+  "hook_only": {
+   "sha256": "1cdda5e18a759fd50408d1bd908fafe127e8c62f9f9e8855c7d7d42d8e0a1edb",
+   "what": "the CORE clean pin pk3 (F8 ran on it)"
+  },
+  "measured": "2026-12-08 17:35:51"
+ },
+ "frozen_from": {
+  "tag": "bugs-warsow-freeze1",
+  "spec": "ufa/adapters/warsow/bugs/armed_set-2026-12-08.json",
+  "armed": [
+   "WS8-R09",
+   "WS8-R10",
+   "WS8-R11",
+   "WS8-R12",
+   "WS8-R13",
+   "WS8-R01",
+   "WS8-R02",
+   "WS8-R03",
+   "WS8-P01",
+   "WS8-P02",
+   "WS8-P03",
+   "WS8-P04",
+   "WS8-P07",
+   "WS8-P08",
+   "WS8-P06",
+   "WS8-P09",
+   "WS8-RP01",
+   "WS8-RP02",
+   "WS8-RP03",
+   "WS8-RP04",
+   "WS8-RP05",
+   "WS8-RP06",
+   "WS8-RP07",
+   "WS8-RP08"
+  ]
+ },
+ "refill_design_table": "bugs-work/rf/DESIGN-WS8-RF-2026-12-14.md",
+ "refill_support": "blocks WS8RF-BEGIN RF-SUPPORT, RF-EVAL, RF-ARM in game/ufa_hook.cpp, written by bugs-work/rf/make_rf.py",
+ "refill_counts": {
+  "R": 0,
+  "P": 3,
+  "RP": 11
+ }
+}
