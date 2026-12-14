@@ -1962,7 +1962,26 @@
   "AF9-P04",
   "AF9-P09"
  ],
- "builds": {},
+ "builds": {
+  "patched": {
+   "sha256": "134c4d2a27ab7de6284a1e3e5fa684227e5b047533684fe836af197cc3b6d507",
+   "file": "lib/game.ts",
+   "src_root": "D:/fps-slr/bugs-2026-12/astra_floor/refill-2026-12-14/patched",
+   "how": "file sha256 of lib/game.ts, the only file that differs from the clean pin (strip hash, whole tree); minus the nine new marked blocks it equals the frozen patched acc7c531...",
+   "lib_tree": "254d8782af155f2e8d53570a41261a4efaebb86e63b96ab85eae766e0426d58a",
+   "app_tree": "dc9c2fa028dfa7c51bb0c2341f85abfac63bb53aa1b6292fd5111c498f9d53b9",
+   "components_tree": "3fe7eb79866b82e3f9a35d32a68aef9fe0c27eebb2dbd647f1c9bd43b1da1125",
+   "tree_how": "core_reflex.run._tree_sha of the main tree (sorted relative paths and contents)",
+   "measured": [
+    "2026-12-14 20:33:03 after-build"
+   ]
+  },
+  "hook_only": {
+   "sha256": "e6db1ed172d5a0b7c1b86fc76d1f8577ab646a18ca9371c629c1a1228b259095",
+   "file": "lib/game.ts",
+   "src_root": "D:/fps-slr/adapters/work/R15350/src"
+  }
+ },
  "freeze": "bugs-astra_floor-freeze2",
  "counted": {
   "R": [
