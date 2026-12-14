@@ -3793,7 +3793,7 @@
   "LL-RP7-20": "LL-RP8-12"
  },
  "builds": {
-  "patched": null
+  "patched": "ae568bd829cb0742d024734f5188e25fb3ed152326eb9b8a9032e075ea4f7920"
  },
  "freeze": {
   "tag": "bugs-last_line-freeze3",
