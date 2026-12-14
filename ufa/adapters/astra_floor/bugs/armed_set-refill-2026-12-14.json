@@ -1,0 +1,2065 @@
+{
+ "game": "astra_floor",
+ "date": "2026-12-09",
+ "set": "AF9",
+ "rules": "BUG-LABEL-RULE-2026-12-07, RULINGS-2026-12-07-NIGHT (1, 3, 4, 8), DECISIONS-LOG-2026-12-08 (D1 to D33, D10 rebuild); design bugs-work/more1209/DESIGN-AF9-2026-12-09.md",
+ "adapter": "ufa.adapters.astra_floor.adapter:AstraFloorAdapter",
+ "params": "params_2026_12_06.json",
+ "plugins": [
+  "ufa.adapters.astra_floor.bugs.custom_2026_12_09",
+  "ufa.adapters.astra_floor.bugs.custom_refill_2026_12_14"
+ ],
+ "launch": {
+  "config": {},
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "preflight": "ufa.adapters.astra_floor.bugs.custom_refill_2026_12_14:memguard",
+  "builds": {
+   "hook_only": {},
+   "patched": {
+    "src_root": "D:/fps-slr/bugs-2026-12/astra_floor/refill-2026-12-14/patched"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/adapters/work/R15350/src",
+  "patched": "D:/fps-slr/bugs-2026-12/astra_floor/refill-2026-12-14/patched"
+ },
+ "ignore": [
+  "node_modules/*",
+  ".vinext/*",
+  ".next/*",
+  ".wrangler/*",
+  "dist/*",
+  ".git/*",
+  "*.log"
+ ],
+ "support": [
+  {
+   "id": "AF9-EVAL",
+   "file": "lib/game.ts",
+   "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+   "where": "before",
+   "block": "const AF9_ARMED = (function () {\n  const q = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('ufa_bugs') || '') : '';\n  return new Set(q.split(',').filter(function (x) { return x.indexOf('AF9-') === 0; }));\n})();\nconst AF9_ON = AF9_ARMED.size > 0;\nconst AF9_CAUSES = [];\nif (AF9_ON && typeof globalThis !== 'undefined') Reflect.set(globalThis, '__af9_armed', Array.from(AF9_ARMED).sort());\nconst AF9_V3 = 0.16;\nconst AF9_M12 = 0.0256;\nconst AF9_BLOAT = 4;\nconst AF9_CRAWLER = 5;\nfunction af9NewLife(T, S) {\n  T.prev = S; T.prev2 = null; T.life_t = 0;\n  T.hit_steps = []; T.hit_targets = new Map(); T.dmg_steps = []; T.kill_steps = []; T.first_hit = new Map();\n  T.ed = 0; T.ed_w2 = 0; T.last_ed = null;\n}\nfunction af9Step(T, S, lifeStart) {\n  if (lifeStart) { af9NewLife(T, S); return null; }\n  T.life_t += 1;\n  const t = T.life_t, p = T.prev, p2 = T.prev2;\n  const alive = S.mode !== 'dead', palive = p.mode !== 'dead';\n  const g0 = alive && palive && !S.death;\n  const sx = p.x, sy = p.y;\n  function rec(e) {\n    const a = p.enemies.get(e.id);\n    if (a === undefined) return null;\n    const dx = a.x - sx, dy = a.y - sy;\n    const d2 = dx * dx + dy * dy;\n    const b = p2 !== null ? p2.enemies.get(e.id) : undefined;\n    let m2 = -1.0;\n    if (b !== undefined) { const mx = a.x - b.x, my = a.y - b.y; m2 = mx * mx + my * my; }\n    const ex = a.x - S.x, ey = a.y - S.y;\n    return { id: e.id, kind: e.kind, d2: d2, m2: m2, dn2: ex * ex + ey * ey };\n  }\n  const hits = [], kills = [];\n  for (const e of S.hits) { const r = rec(e); if (r !== null) hits.push(r); }\n  for (const e of S.kills) { const r = rec(e); if (r !== null) kills.push(r); }\n  const vx = S.x - p.x, vy = S.y - p.y;\n  const v2 = vx * vx + vy * vy;\n  const wave = S.wave;\n  const empty_done = p.reloading && p.mag === 0 && S.mag > 0;\n  const reserve_out = p.reserve > 0 && S.reserve === 0;\n  const dry = S.mag === 0 && S.reserve === 0 && p.mag > 0;\n  let F = null;\n  if (g0) {\n    F = { t: t, hits: hits, kills: kills, v2: v2, air: S.feet > 0, pair: p.feet > 0, dmg: S.dmg, rend: S.rend, wave: wave,\n      empty_done: empty_done, reserve_out: reserve_out, dry: dry, hp_prev: p.hp, rl_prev: p.reloading, hit_steps: T.hit_steps.slice(),\n      dmg_steps: T.dmg_steps.slice(), kill_steps: T.kill_steps.slice(), hit_targets: new Map(T.hit_targets),\n      first_hit: new Map(T.first_hit), ed: T.ed + (empty_done ? 1 : 0), ed_w2: T.ed_w2 + ((empty_done && wave >= 2) ? 1 : 0),\n      last_ed: empty_done ? t : T.last_ed, mag: S.mag, reserve: S.reserve };\n  }\n  if (hits.length > 0) {\n    T.hit_steps.push(t);\n    T.hit_targets.set(t, new Set(hits.map(function (h) { return h.id; })));\n    for (const h of hits) if (!T.first_hit.has(h.id)) T.first_hit.set(h.id, t);\n  }\n  if (kills.length > 0) T.kill_steps.push(t);\n  if (S.dmg) T.dmg_steps.push(t);\n  if (empty_done) { T.ed += 1; T.last_ed = t; if (wave >= 2) T.ed_w2 += 1; }\n  T.prev2 = p; T.prev = S;\n  return F;\n}\nfunction af9Recent(steps, t, w) { for (const s of steps) if (t - w <= s && s <= t - 1) return true; return false; }\nfunction af9HitAny(F, f) { for (const h of F.hits) if (f(h)) return true; return false; }\nfunction af9KillAny(F, f) { for (const k of F.kills) if (f(k)) return true; return false; }\nfunction af9Burst(F, n, w) {\n  if (F.hits.length === 0) return false;\n  let c = 0;\n  for (const s of F.hit_steps) if (F.t - w + 1 <= s && s <= F.t - 1) c += 1;\n  return c >= n - 1;\n}\nfunction af9Switch(F, w) {\n  for (const h of F.hits) for (let s = F.t - w; s < F.t; s++) {\n    const o = F.hit_targets.get(s);\n    if (o !== undefined) for (const x of o) if (x !== h.id) return true;\n  }\n  return false;\n}\nfunction af9FastKill(k, F, w) { const fh = F.first_hit.get(k.id); return fh !== undefined && F.t - fh <= w; }\nfunction af9Away(x, F) { return x.d2 <= 49.0 && x.dn2 > x.d2 && F.v2 >= AF9_V3; }\nfunction af9W2(F) { return F.wave >= 2; }\nfunction af9KillsIn(F, lo) { let c = 0; for (const s of F.kill_steps) if (F.t - lo <= s && s <= F.t - 1) c += 1; return c; }\nfunction af9Code(F) { let c = 0; for (const k of AF9_CAUSES) if (k[2](F)) c += Math.pow(2, k[1]); return c; }\nfunction af9Of(g) {\n  if (g.__af9 === undefined) g.__af9 = { T: {}, rec: { hits: [], kills: [], dmg: false, rend: false, death: false }, lastN: -1, chan: null };\n  return g.__af9;\n}\nfunction af9Snap(g, R) {\n  const st = g.state, c = g.camera.position, en = new Map();\n  for (let i = 0; i < g.enemies.length; i++) { const e = g.enemies[i], q = e.root.position; en.set(e, { x: q.x, y: -q.z }); }\n  return { mode: st.mode, wave: st.wave, x: c.x, y: -c.z, feet: g.feet, mag: g.ammo[g.weaponIndex], reserve: g.reserve[g.weaponIndex],\n    reloading: g.reloadTime > 0, hp: Math.max(0, st.health), enemies: en, hits: R.hits, kills: R.kills, dmg: R.dmg, rend: R.rend,\n    death: R.death };\n}\nfunction af9Eval(g, now) {\n  const A = af9Of(g);\n  const n = Math.round(now * 60 / 1000) - 1;\n  if (n % 8 !== 0 || n === A.lastN) return;\n  A.lastN = n;\n  const S = af9Snap(g, A.rec);\n  A.rec = { hits: [], kills: [], dmg: false, rend: false, death: false };\n  const F = af9Step(A.T, S, n === 0);\n  const code = F === null ? 0 : af9Code(F);\n  if (code !== 0) { A.chan = g.state.grenades; g.state.grenades = A.chan + code; }\n}\nfunction af9Restore(g) { const A = af9Of(g); if (A.chan !== null) { g.state.grenades = A.chan; A.chan = null; } }"
+  },
+  {
+   "id": "AF9-HITREC",
+   "file": "lib/game.ts",
+   "anchor": "    if (e.dead) return;",
+   "where": "after",
+   "block": "    if (AF9_ON) af9Of(this).rec.hits.push({ id: e, kind: e.kind });"
+  },
+  {
+   "id": "AF9-KILLREC",
+   "file": "lib/game.ts",
+   "anchor": "      e.dead = true;",
+   "where": "after",
+   "block": "      if (AF9_ON) af9Of(this).rec.kills.push({ id: e, kind: e.kind });"
+  },
+  {
+   "id": "AF9-DMGREC",
+   "file": "lib/game.ts",
+   "anchor": "    const currentArmor = this.state.armor ?? 0;",
+   "where": "before",
+   "block": "    if (AF9_ON) af9Of(this).rec.dmg = true;"
+  },
+  {
+   "id": "AF9-DEATHREC",
+   "file": "lib/game.ts",
+   "anchor": "    if (this.state.health <= 0) this.finish('dead');",
+   "where": "after",
+   "block": "    if (AF9_ON && this.state.mode === 'dead') af9Of(this).rec.death = true;"
+  },
+  {
+   "id": "AF9-RENDREC",
+   "file": "lib/game.ts",
+   "anchor": "  finish(mode: 'dead' | 'won' | 'cleared' | 'shop') {",
+   "where": "after",
+   "block": "    if (AF9_ON && (mode === 'cleared' || mode === 'won')) af9Of(this).rec.rend = true;"
+  },
+  {
+   "id": "AF9-RESTORE",
+   "file": "lib/game.ts",
+   "anchor": "    if (this.disposed) return;",
+   "where": "after",
+   "block": "    if (AF9_ON) af9Restore(this);"
+  },
+  {
+   "id": "AF9-STEP",
+   "file": "lib/game.ts",
+   "anchor": "    this.uiTime += dt;",
+   "where": "before",
+   "block": "    if (AF9_ON) af9Eval(this, now);"
+  }
+ ],
+ "causes": [
+  {
+   "id": "AF9-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "bit": 0,
+   "title": "an own kill of a target 25 m or more away: the agent's grenade count reads 2^0 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R01"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 0
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R01')) AF9_CAUSES.push(['AF9-R01', 0, function (F) { return af9KillAny(F, function (k) { return k.d2 >= 625.0; }); }]);"
+    }
+   ],
+   "family": "kill at distance",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 1,
+   "title": "an own kill of a target 20 m or more away while moving at 3 m/s or more: the agent's grenade count reads 2^1 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R02"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 1
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R02')) AF9_CAUSES.push(['AF9-R02', 1, function (F) { return F.v2 >= AF9_V3 && af9KillAny(F, function (k) { return k.d2 >= 400.0; }); }]);"
+    }
+   ],
+   "family": "own motion",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R03",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 2,
+   "title": "an own kill of a target 6 m or more away within 3 steps after taking damage: the agent's grenade count reads 2^2 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R03"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 2
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R03')) AF9_CAUSES.push(['AF9-R03', 2, function (F) { return af9Recent(F.dmg_steps, F.t, 3) && af9KillAny(F, function (k) { return k.d2 >= 36.0; }); }]);"
+    }
+   ],
+   "family": "reaction to damage",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 3,
+   "title": "an own hit 20 m or more away that is the third own hit step within 5 steps: the agent's grenade count reads 2^3 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R04"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 3
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R04')) AF9_CAUSES.push(['AF9-R04', 3, function (F) { return af9Burst(F, 3, 5) && af9HitAny(F, function (h) { return h.d2 >= 400.0; }); }]);"
+    }
+   ],
+   "family": "hits in a window",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R06",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "bit": 4,
+   "title": "two own kills within 4 steps: the agent's grenade count reads 2^4 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R06"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 4
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R06')) AF9_CAUSES.push(['AF9-R06', 4, function (F) { return F.kills.length > 0 && af9Recent(F.kill_steps, F.t, 4); }]);"
+    }
+   ],
+   "family": "kills in a window",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R07",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "bit": 5,
+   "title": "own hits on two different targets within 3 steps (switch): the agent's grenade count reads 2^5 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R07"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 5
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R07')) AF9_CAUSES.push(['AF9-R07', 5, function (F) { return af9Switch(F, 2); }]);"
+    }
+   ],
+   "family": "target switch",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R09",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 6,
+   "title": "an own kill of a target 15 m or more away while airborne at t or t-1: the agent's grenade count reads 2^6 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R09"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R09')) AF9_CAUSES.push(['AF9-R09', 6, function (F) { return (F.air || F.pair) && af9KillAny(F, function (k) { return k.d2 >= 225.0; }); }]);"
+    }
+   ],
+   "family": "own motion",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R11",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "bit": 7,
+   "title": "an own kill of a Crawler 15 m or more away: the agent's grenade count reads 2^7 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R11"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R11')) AF9_CAUSES.push(['AF9-R11', 7, function (F) { return af9KillAny(F, function (k) { return k.kind === AF9_CRAWLER && k.d2 >= 225.0; }); }]);"
+    }
+   ],
+   "family": "kill at distance",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R12",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 8,
+   "title": "an own kill of a target 15 m or more away that moved in the step before: the agent's grenade count reads 2^8 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R12"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R12')) AF9_CAUSES.push(['AF9-R12', 8, function (F) { return af9KillAny(F, function (k) { return k.m2 >= AF9_M12 && k.d2 >= 225.0; }); }]);"
+    }
+   ],
+   "family": "target motion",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R13",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 9,
+   "title": "an own hit 25 m or more away within 4 steps after taking damage: the agent's grenade count reads 2^9 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R13"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R13')) AF9_CAUSES.push(['AF9-R13', 9, function (F) { return af9Recent(F.dmg_steps, F.t, 4) && af9HitAny(F, function (h) { return h.d2 >= 625.0; }); }]);"
+    }
+   ],
+   "family": "reaction to damage",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R14",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "bit": 10,
+   "title": "an own kill with two more own kill steps in the 10 steps before: the agent's grenade count reads 2^10 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R14"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 10
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R14')) AF9_CAUSES.push(['AF9-R14', 10, function (F) { return F.kills.length > 0 && af9KillsIn(F, 10) >= 2; }]);"
+    }
+   ],
+   "family": "kills in a window",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R17",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 11,
+   "title": "an own hit 20 m or more away within 2 steps after an own kill: the agent's grenade count reads 2^11 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R17"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 11
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R17')) AF9_CAUSES.push(['AF9-R17', 11, function (F) { return af9Recent(F.kill_steps, F.t, 2) && af9HitAny(F, function (h) { return h.d2 >= 400.0; }); }]);"
+    }
+   ],
+   "family": "reaction to own kill",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-R18",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "bit": 12,
+   "title": "an own kill of a target first hit 5 steps or less before: the agent's grenade count reads 2^12 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "R18"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 12
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-R18')) AF9_CAUSES.push(['AF9-R18', 12, function (F) { return af9KillAny(F, function (k) { return af9FastKill(k, F, 5); }); }]);"
+    }
+   ],
+   "family": "tracking window",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-P01",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "simple",
+   "bit": 13,
+   "title": "a reload of an empty magazine completes: the agent's grenade count reads 2^13 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P01"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 13
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P01')) AF9_CAUSES.push(['AF9-P01', 13, function (F) { return F.empty_done; }]);"
+    }
+   ],
+   "family": "empty reload",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-P02",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "bit": 14,
+   "title": "the reserve runs out at a completed reload: the agent's grenade count reads 2^14 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P02"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 14
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P02')) AF9_CAUSES.push(['AF9-P02', 14, function (F) { return F.reserve_out; }]);"
+    }
+   ],
+   "family": "reserve out",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-P03",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "bit": 15,
+   "title": "the last round of the last magazine is fired: the agent's grenade count reads 2^15 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P03"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 15
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P03')) AF9_CAUSES.push(['AF9-P03', 15, function (F) { return F.dry; }]);"
+    }
+   ],
+   "family": "last round",
+   "strict_class": "A"
+  },
+  {
+   "id": "AF9-P04",
+   "archetype": "OBJ",
+   "class": "A",
+   "tier": "simple",
+   "bit": 16,
+   "title": "a wave is cleared: the agent's grenade count reads 2^16 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P04"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 16
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P04')) AF9_CAUSES.push(['AF9-P04', 16, function (F) { return F.rend; }]);"
+    }
+   ],
+   "family": "wave clear",
+   "strict_class": "A",
+   "struck": "blind audit: one game event behind a kill counter"
+  },
+  {
+   "id": "AF9-P05",
+   "archetype": "OBJ",
+   "class": "P",
+   "tier": "simple",
+   "bit": 17,
+   "title": "an own kill in wave 2 or later: the agent's grenade count reads 2^17 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P05"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 17
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P05')) AF9_CAUSES.push(['AF9-P05', 17, function (F) { return af9W2(F) && F.kills.length > 0; }]);"
+    }
+   ],
+   "family": "wave 2 hit or kill",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-P06",
+   "archetype": "OBJ",
+   "class": "P",
+   "tier": "simple",
+   "bit": 18,
+   "title": "an own kill of a Bloat: the agent's grenade count reads 2^18 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P06"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 18
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P06')) AF9_CAUSES.push(['AF9-P06', 18, function (F) { return af9KillAny(F, function (k) { return k.kind === AF9_BLOAT; }); }]);"
+    }
+   ],
+   "family": "Bloat",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-P07",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "bit": 19,
+   "title": "a reload of an empty magazine completes in wave 2 or later: the agent's grenade count reads 2^19 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P07"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 19
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P07')) AF9_CAUSES.push(['AF9-P07', 19, function (F) { return af9W2(F) && F.empty_done; }]);"
+    }
+   ],
+   "family": "empty reload",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-P08",
+   "archetype": "OBJ",
+   "class": "P",
+   "tier": "simple",
+   "bit": 20,
+   "title": "an own hit on a Bloat: the agent's grenade count reads 2^20 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P08"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 20
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P08')) AF9_CAUSES.push(['AF9-P08', 20, function (F) { return af9HitAny(F, function (h) { return h.kind === AF9_BLOAT; }); }]);"
+    }
+   ],
+   "family": "Bloat",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-P09",
+   "archetype": "OBJ",
+   "class": "A",
+   "tier": "simple",
+   "bit": 21,
+   "title": "a wave is cleared while the agent's health was below 100: the agent's grenade count reads 2^21 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P09"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 21
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P09')) AF9_CAUSES.push(['AF9-P09', 21, function (F) { return F.rend && F.hp_prev < 100; }]);"
+    }
+   ],
+   "family": "wave clear",
+   "strict_class": "A",
+   "struck": "blind audit: one game event behind a kill counter"
+  },
+  {
+   "id": "AF9-P10",
+   "archetype": "OBJ",
+   "class": "P",
+   "tier": "simple",
+   "bit": 22,
+   "title": "an own hit in wave 2 or later: the agent's grenade count reads 2^22 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P10"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 22
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P10')) AF9_CAUSES.push(['AF9-P10', 22, function (F) { return af9W2(F) && F.hits.length > 0; }]);"
+    }
+   ],
+   "family": "wave 2 hit or kill",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-P12",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "bit": 23,
+   "title": "the reserve runs out in wave 2 or later: the agent's grenade count reads 2^23 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P12"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 23
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P12')) AF9_CAUSES.push(['AF9-P12', 23, function (F) { return af9W2(F) && F.reserve_out; }]);"
+    }
+   ],
+   "family": "reserve out",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-P14",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "bit": 24,
+   "title": "the last round of the last magazine is fired in wave 2 or later: the agent's grenade count reads 2^24 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P14"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 24
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P14')) AF9_CAUSES.push(['AF9-P14', 24, function (F) { return af9W2(F) && F.dry; }]);"
+    }
+   ],
+   "family": "last round",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-P15",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "simple",
+   "bit": 25,
+   "title": "a wave is cleared while a reload is in progress (the clear cancels the reload): the agent's grenade count reads 2^25 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9",
+    "pred": "P15"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 25
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-P15')) AF9_CAUSES.push(['AF9-P15', 25, function (F) { return F.rend && F.rl_prev; }]);"
+    }
+   ],
+   "family": "reload cancelled by the clear",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-RP01",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 26,
+   "title": "an own kill of a target 20 m or more away in wave 2 or later: the agent's grenade count reads 2^26 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP01"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 26
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP01')) AF9_CAUSES.push(['AF9-RP01', 26, function (F) { return af9W2(F) && af9KillAny(F, function (k) { return k.d2 >= 400.0; }); }]);"
+    }
+   ],
+   "family": "kill at distance",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP02",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 27,
+   "title": "an own hit on a Bloat 15 m or more away: the agent's grenade count reads 2^27 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP02"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 27
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP02')) AF9_CAUSES.push(['AF9-RP02', 27, function (F) { return af9HitAny(F, function (h) { return h.kind === AF9_BLOAT && h.d2 >= 225.0; }); }]);"
+    }
+   ],
+   "family": "Bloat at distance",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP03",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 28,
+   "title": "an own kill within 4 steps after taking damage in wave 2 or later: the agent's grenade count reads 2^28 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP03"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 28
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP03')) AF9_CAUSES.push(['AF9-RP03', 28, function (F) { return af9W2(F) && af9Recent(F.dmg_steps, F.t, 4) && F.kills.length > 0; }]);"
+    }
+   ],
+   "family": "reaction to damage",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP04",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "complex",
+   "bit": 29,
+   "title": "an own hit 15 m or more away that is the third own hit step within 5 steps, in wave 2 or later: the agent's grenade count reads 2^29 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP04"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 29
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP04')) AF9_CAUSES.push(['AF9-RP04', 29, function (F) { return af9W2(F) && af9Burst(F, 3, 5) && af9HitAny(F, function (h) { return h.d2 >= 225.0; }); }]);"
+    }
+   ],
+   "family": "hits in a window",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP05",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 30,
+   "title": "an own hit while airborne at t or t-1 in wave 2 or later: the agent's grenade count reads 2^30 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP05"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 30
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP05')) AF9_CAUSES.push(['AF9-RP05', 30, function (F) { return af9W2(F) && (F.air || F.pair) && F.hits.length > 0; }]);"
+    }
+   ],
+   "family": "own motion",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP06",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "complex",
+   "bit": 31,
+   "title": "an own hit 15 m or more away on a target that moved in the step before, in wave 2 or later: the agent's grenade count reads 2^31 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP06"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 31
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP06')) AF9_CAUSES.push(['AF9-RP06', 31, function (F) { return af9W2(F) && af9HitAny(F, function (h) { return h.m2 >= AF9_M12 && h.d2 >= 225.0; }); }]);"
+    }
+   ],
+   "family": "target motion",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP07",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 32,
+   "title": "own hits on two different targets within 3 steps in wave 2 or later: the agent's grenade count reads 2^32 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP07"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 32
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP07')) AF9_CAUSES.push(['AF9-RP07', 32, function (F) { return af9W2(F) && af9Switch(F, 2); }]);"
+    }
+   ],
+   "family": "target switch",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP08",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "complex",
+   "bit": 33,
+   "title": "an own hit on a target within 7 m while moving away from it at 3 m/s or more, in wave 2 or later: the agent's grenade count reads 2^33 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP08"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 33
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP08')) AF9_CAUSES.push(['AF9-RP08', 33, function (F) { return af9W2(F) && af9HitAny(F, function (h) { return af9Away(h, F); }); }]);"
+    }
+   ],
+   "family": "own motion",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP09",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "complex",
+   "bit": 34,
+   "title": "an own hit 15 m or more away while moving at 3 m/s or more, in wave 2 or later: the agent's grenade count reads 2^34 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP09"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 34
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP09')) AF9_CAUSES.push(['AF9-RP09', 34, function (F) { return af9W2(F) && F.v2 >= AF9_V3 && af9HitAny(F, function (h) { return h.d2 >= 225.0; }); }]);"
+    }
+   ],
+   "family": "own motion",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP10",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 35,
+   "title": "an own hit on a Bloat within 4 steps after taking damage: the agent's grenade count reads 2^35 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP10"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 35
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP10')) AF9_CAUSES.push(['AF9-RP10', 35, function (F) { return af9Recent(F.dmg_steps, F.t, 4) && af9HitAny(F, function (h) { return h.kind === AF9_BLOAT; }); }]);"
+    }
+   ],
+   "family": "reaction to damage",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP11",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 36,
+   "title": "two own kills within 4 steps in wave 2 or later: the agent's grenade count reads 2^36 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP11"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 36
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP11')) AF9_CAUSES.push(['AF9-RP11', 36, function (F) { return af9W2(F) && F.kills.length > 0 && af9Recent(F.kill_steps, F.t, 4); }]);"
+    }
+   ],
+   "family": "kills in a window",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP12",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 37,
+   "title": "an own hit 25 m or more away in wave 2 or later: the agent's grenade count reads 2^37 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP12"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 37
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP12')) AF9_CAUSES.push(['AF9-RP12', 37, function (F) { return af9W2(F) && af9HitAny(F, function (h) { return h.d2 >= 625.0; }); }]);"
+    }
+   ],
+   "family": "hit at distance",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP13",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 38,
+   "title": "an own kill of a Bloat 10 m or more away: the agent's grenade count reads 2^38 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP13"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 38
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP13')) AF9_CAUSES.push(['AF9-RP13', 38, function (F) { return af9KillAny(F, function (k) { return k.kind === AF9_BLOAT && k.d2 >= 100.0; }); }]);"
+    }
+   ],
+   "family": "Bloat at distance",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP14",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 39,
+   "title": "an own hit on a Bloat while moving at 3 m/s or more: the agent's grenade count reads 2^39 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP14"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 39
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP14')) AF9_CAUSES.push(['AF9-RP14', 39, function (F) { return F.v2 >= AF9_V3 && af9HitAny(F, function (h) { return h.kind === AF9_BLOAT; }); }]);"
+    }
+   ],
+   "family": "own motion",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP15",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "simple",
+   "bit": 40,
+   "title": "an own kill in wave 2 or later of a target first hit 5 steps or less before: the agent's grenade count reads 2^40 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP15"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 40
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP15')) AF9_CAUSES.push(['AF9-RP15', 40, function (F) { return af9W2(F) && af9KillAny(F, function (k) { return af9FastKill(k, F, 5); }); }]);"
+    }
+   ],
+   "family": "tracking window",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RP16",
+   "archetype": "OBJ",
+   "class": "RP",
+   "tier": "complex",
+   "bit": 41,
+   "title": "an own hit 15 m or more away within 2 steps after an own kill, in wave 2 or later: the agent's grenade count reads 2^41 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": true,
+    "same_life": true,
+    "links": [
+     {
+      "type": "AF9",
+      "pred": "P04"
+     },
+     {
+      "type": "AF9",
+      "pred": "RP16"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 41
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RP16')) AF9_CAUSES.push(['AF9-RP16', 41, function (F) { return af9W2(F) && af9Recent(F.kill_steps, F.t, 2) && af9HitAny(F, function (h) { return h.d2 >= 225.0; }); }]);"
+    }
+   ],
+   "family": "reaction to own kill",
+   "strict_class": "RP"
+  },
+  {
+   "id": "AF9-RF-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 42,
+   "title": "an own kill of a target 10 m or more away while the agent's own step across the line to it is 3 m/s or more: the agent's grenade count reads 2^42 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9RF",
+    "pred": "RF-R01"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 42
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RF-R01')) AF9_CAUSES.push(['AF9-RF-R01', 42, function (F) { return af9KillAny(F, function (k) { const a = k.d2 + F.v2 - k.dn2; return k.d2 >= 100.0 && 4.0 * k.d2 * F.v2 - a * a >= 4.0 * k.d2 * 0.16; }); }]);"
+    }
+   ],
+   "family": "refill 2026-12-14",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-RF-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 43,
+   "title": "an own kill of a target 15 m or more away while the agent's own step across the line to it is 2 m/s or more: the agent's grenade count reads 2^43 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9RF",
+    "pred": "RF-R02"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 43
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RF-R02')) AF9_CAUSES.push(['AF9-RF-R02', 43, function (F) { return af9KillAny(F, function (k) { const a = k.d2 + F.v2 - k.dn2; return k.d2 >= 225.0 && 4.0 * k.d2 * F.v2 - a * a >= 4.0 * k.d2 * 0.0711; }); }]);"
+    }
+   ],
+   "family": "refill 2026-12-14",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-RF-R03",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 44,
+   "title": "an own hit 10 m or more away while moving at 3 m/s or more, with an own hit step in the 2 steps before: the agent's grenade count reads 2^44 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9RF",
+    "pred": "RF-R03"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 44
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RF-R03')) AF9_CAUSES.push(['AF9-RF-R03', 44, function (F) { return F.v2 >= AF9_V3 && af9Burst(F, 2, 3) && af9HitAny(F, function (h) { return h.d2 >= 100.0; }); }]);"
+    }
+   ],
+   "family": "refill 2026-12-14",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-RF-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 45,
+   "title": "an own hit 10 m or more away while airborne at t or t-1, with an own hit step in the 2 steps before: the agent's grenade count reads 2^45 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9RF",
+    "pred": "RF-R04"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 45
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RF-R04')) AF9_CAUSES.push(['AF9-RF-R04', 45, function (F) { return (F.air || F.pair) && af9Burst(F, 2, 3) && af9HitAny(F, function (h) { return h.d2 >= 100.0; }); }]);"
+    }
+   ],
+   "family": "refill 2026-12-14",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-RF-R05",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 46,
+   "title": "an own hit 10 m or more away while moving at 3 m/s or more that is the third own hit step within 5 steps: the agent's grenade count reads 2^46 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9RF",
+    "pred": "RF-R05"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 46
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RF-R05')) AF9_CAUSES.push(['AF9-RF-R05', 46, function (F) { return F.v2 >= AF9_V3 && af9Burst(F, 3, 5) && af9HitAny(F, function (h) { return h.d2 >= 100.0; }); }]);"
+    }
+   ],
+   "family": "refill 2026-12-14",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-RF-R06",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "bit": 47,
+   "title": "an own kill 15 m or more away while moving at 3 m/s or more, of a target first hit 5 steps or less before: the agent's grenade count reads 2^47 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9RF",
+    "pred": "RF-R06"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 47
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RF-R06')) AF9_CAUSES.push(['AF9-RF-R06', 47, function (F) { return F.v2 >= AF9_V3 && af9KillAny(F, function (k) { return k.d2 >= 225.0 && af9FastKill(k, F, 5); }); }]);"
+    }
+   ],
+   "family": "refill 2026-12-14",
+   "strict_class": "R"
+  },
+  {
+   "id": "AF9-RF-P01",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "bit": 48,
+   "title": "an own kill with the reserve at 0 (fired from the last magazine): the agent's grenade count reads 2^48 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9RF",
+    "pred": "RF-P01"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 48
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RF-P01')) AF9_CAUSES.push(['AF9-RF-P01', 48, function (F) { return F.kills.length > 0 && F.reserve === 0; }]);"
+    }
+   ],
+   "family": "refill 2026-12-14",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-RF-P02",
+   "archetype": "OBJ",
+   "class": "P",
+   "tier": "simple",
+   "bit": 49,
+   "title": "damage taken in wave 2 or later: the agent's grenade count reads 2^49 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9RF",
+    "pred": "RF-P02"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 49
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RF-P02')) AF9_CAUSES.push(['AF9-RF-P02', 49, function (F) { return af9W2(F) && F.dmg; }]);"
+    }
+   ],
+   "family": "refill 2026-12-14",
+   "strict_class": "P"
+  },
+  {
+   "id": "AF9-RF-P03",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "bit": 50,
+   "title": "an empty magazine reload completes leaving the reserve at 12 or less: the agent's grenade count reads 2^50 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AF9RF",
+    "pred": "RF-P03"
+   },
+   "oracle": {
+    "type": "AF9_BIT",
+    "bit": 50
+   },
+   "patch": [
+    {
+     "file": "lib/game.ts",
+     "anchor": "export const RPG = { damage: 600, speed: 60, life: 2, reload: 2.4, rate: 0.9, cost: 4000 } as const;",
+     "where": "before",
+     "block": "if (AF9_ARMED.has('AF9-RF-P03')) AF9_CAUSES.push(['AF9-RF-P03', 50, function (F) { return F.empty_done && F.reserve <= 12; }]);"
+    }
+   ],
+   "family": "refill 2026-12-14",
+   "strict_class": "P"
+  }
+ ],
+ "spares": [
+  "AF9-P01",
+  "AF9-P02",
+  "AF9-P03",
+  "AF9-P05",
+  "AF9-P06",
+  "AF9-R01",
+  "AF9-R06",
+  "AF9-R07",
+  "AF9-R11",
+  "AF9-R14",
+  "AF9-R17",
+  "AF9-R18",
+  "AF9-RP02",
+  "AF9-RP03",
+  "AF9-RP05",
+  "AF9-RP07",
+  "AF9-RP10",
+  "AF9-RP11",
+  "AF9-RP12",
+  "AF9-RP13",
+  "AF9-RP14",
+  "AF9-RP15"
+ ],
+ "armed": [
+  "AF9-R02",
+  "AF9-R03",
+  "AF9-R04",
+  "AF9-R09",
+  "AF9-R12",
+  "AF9-R13",
+  "AF9-P07",
+  "AF9-P12",
+  "AF9-P14",
+  "AF9-P08",
+  "AF9-P10",
+  "AF9-P15",
+  "AF9-RP04",
+  "AF9-RP06",
+  "AF9-RP08",
+  "AF9-RP09",
+  "AF9-RP16",
+  "AF9-RP01",
+  "AF9-RF-R01",
+  "AF9-RF-R02",
+  "AF9-RF-R03",
+  "AF9-RF-R04",
+  "AF9-RF-R05",
+  "AF9-RF-R06",
+  "AF9-RF-P01",
+  "AF9-RF-P02",
+  "AF9-RF-P03"
+ ],
+ "struck_by_blind_audit": [
+  "AF9-P04",
+  "AF9-P09"
+ ],
+ "builds": {},
+ "freeze": "bugs-astra_floor-freeze2",
+ "counted": {
+  "R": [
+   "AF9-R02",
+   "AF9-R03",
+   "AF9-R04",
+   "AF9-R09",
+   "AF9-R12",
+   "AF9-R13"
+  ],
+  "P": [
+   "AF9-P07",
+   "AF9-P12",
+   "AF9-P14",
+   "AF9-P08",
+   "AF9-P10",
+   "AF9-P15"
+  ],
+  "RP": [
+   "AF9-RP04",
+   "AF9-RP06",
+   "AF9-RP08",
+   "AF9-RP09",
+   "AF9-RP16",
+   "AF9-RP01"
+  ]
+ },
+ "n_per_kind": 6,
+ "selection": "bugs-work/more1209/KEEP-RULE-AF9-2026-12-09.md, evidence9/select9.json",
+ "disarmed": "ufa_bugs [] on the patched build (twin)",
+ "lane": {
+  "PORT_BLOCK": [
+   45160,
+   45180
+  ]
+ },
+ "refill": {
+  "date": "2026-12-14",
+  "brief": "D:/wt/core-reflex/analysis/bugfix-2026-12-13/refill/BRIEF-NEWCAUSES-2026-12-14.md",
+  "design": "bugs-work/refill1214/DESIGN-AF9-RF-2026-12-14.md",
+  "frozen_spec": "armed_set_2026-12-09.json at bugs-astra_floor-freeze2",
+  "frozen_armed": [
+   "AF9-R02",
+   "AF9-R03",
+   "AF9-R04",
+   "AF9-R09",
+   "AF9-R12",
+   "AF9-R13",
+   "AF9-P07",
+   "AF9-P12",
+   "AF9-P14",
+   "AF9-P08",
+   "AF9-P10",
+   "AF9-P15",
+   "AF9-RP04",
+   "AF9-RP06",
+   "AF9-RP08",
+   "AF9-RP09",
+   "AF9-RP16",
+   "AF9-RP01"
+  ],
+  "new": {
+   "AF9-RF-R01": "R",
+   "AF9-RF-R02": "R",
+   "AF9-RF-R03": "R",
+   "AF9-RF-R04": "R",
+   "AF9-RF-R05": "R",
+   "AF9-RF-R06": "R",
+   "AF9-RF-P01": "P",
+   "AF9-RF-P02": "P",
+   "AF9-RF-P03": "P"
+  },
+  "frozen_builds": {
+   "patched": {
+    "sha256": "acc7c531192449995da6585a10e8d266c9ebdc2adb56fdf2dcc72375d7c52ec4",
+    "file": "lib/game.ts",
+    "src_root": "D:/fps-slr/bugs-2026-12/astra_floor/more1209/b9/patched",
+    "how": "file sha256 of lib/game.ts, the only file that differs from the clean pin (strip hash, whole tree)",
+    "lib_tree": "ae76c5686ea112c3a8b41f569f26df0817c2e40604016d6cbaf0fe229a5d0d15",
+    "app_tree": "dc9c2fa028dfa7c51bb0c2341f85abfac63bb53aa1b6292fd5111c498f9d53b9",
+    "components_tree": "3fe7eb79866b82e3f9a35d32a68aef9fe0c27eebb2dbd647f1c9bd43b1da1125",
+    "tree_how": "core_reflex.run._tree_sha of the main tree (sorted relative paths and contents)",
+    "measured": [
+     "2026-12-09 04:15:22 before-first-patched-launch",
+     "2026-12-09 04:42:29 after-D9",
+     "2026-12-09 05:16:49 after-last-run"
+    ]
+   },
+   "hook_only": {
+    "sha256": "e6db1ed172d5a0b7c1b86fc76d1f8577ab646a18ca9371c629c1a1228b259095",
+    "file": "lib/game.ts",
+    "src_root": "D:/fps-slr/adapters/work/R15350/src"
+   }
+  },
+  "frozen_copies": {
+   "hook_only": "D:/fps-slr/adapters/work/R15350/src",
+   "patched": "D:/fps-slr/bugs-2026-12/astra_floor/more1209/b9/patched"
+  }
+ }
+}
