@@ -1,0 +1,1856 @@
+{
+ "game": "audioquake",
+ "set": "AQ8 + refill RF (2026-12-14)",
+ "written": "2026-12-14",
+ "status": "refill design (before any build or run of the refill build); the 24 frozen causes unchanged",
+ "adapter": "ufa/adapters/audioquake/adapter.py",
+ "params": "params.json",
+ "plugins": [
+  "ufa.adapters.audioquake.bugs.custom_2026_12_08",
+  "ufa.adapters.audioquake.bugs.custom_refill_2026_12_14"
+ ],
+ "tracker": "ufa/adapters/audioquake/bugs/custom_2026_12_08.py",
+ "channel": {
+  "field": "agent edict flags, bits 13..23, copied by bugs-work/more8/aq8_harness.install_channel into obs extra.ufa_chan as flags >> 13",
+  "slot_bits": "0..4 of ufa_chan (cause slot = guard bit + 1)",
+  "step_bits": "5..10 of ufa_chan (step index mod 64 of the evaluated step)",
+  "latency": "a cause whose gate first passes at step t is printed at step t + 1, or later when several wait (lowest guard bit first)",
+  "refill": "slots 25..31 are the refill causes AQ8-RF-* (guard bits 24..30); the QuakeC pops the frozen pending set first and the refill set after it, so one FIFO, lowest guard bit first over all 31"
+ },
+ "launch": {
+  "config": {
+   "map": "agdm01",
+   "bugs_bits": {
+    "AQ8-R01": 0,
+    "AQ8-R02": 1,
+    "AQ8-R03": 2,
+    "AQ8-R04": 3,
+    "AQ8-R05": 4,
+    "AQ8-R06": 5,
+    "AQ8-R07": 6,
+    "AQ8-R08": 7,
+    "AQ8-P01": 8,
+    "AQ8-P02": 9,
+    "AQ8-P03": 10,
+    "AQ8-P04": 11,
+    "AQ8-P05": 12,
+    "AQ8-P06": 13,
+    "AQ8-P07": 14,
+    "AQ8-P08": 15,
+    "AQ8-RP01": 16,
+    "AQ8-RP02": 17,
+    "AQ8-RP03": 18,
+    "AQ8-RP04": 19,
+    "AQ8-RP05": 20,
+    "AQ8-RP06": 21,
+    "AQ8-RP07": 22,
+    "AQ8-RP08": 23,
+    "AQ8-RF-R01": 24,
+    "AQ8-RF-R02": 25,
+    "AQ8-RF-R03": 26,
+    "AQ8-RF-R04": 27,
+    "AQ8-RF-R05": 28,
+    "AQ8-RF-R06": 29,
+    "AQ8-RF-RP01": 30
+   }
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "guard_note": "the shipped adapter sends 'set ufa_bugs <mask>' once before the first map load (adapter.py launch); the QuakeC reads it in worldspawn; refill: bits 24..30 are past a QuakeC float's exact range, so the refill build re-reads the cvar's TEXT (cvar_string) in support block AQ8RF-GUARD",
+  "builds": {
+   "hook_only": {
+    "data_dir": "/root/ufa-R00305/bugs/b1208-hook/data"
+   },
+   "patched": {
+    "data_dir": "/root/ufa-R00305/bugs/rf1214-patched/data"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/audioquake/build8/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/audioquake/refill-2026-12-14/patched"
+ },
+ "ignore": [
+  "qc/agrip/qwprogs.dat",
+  "qc/agrip/*.dat"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-audioquake-refill/bugs-work/refill/build_tree_rf.sh",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "support": [
+  {
+   "id": "AQ8-DEFS",
+   "file": "qc/qw/defs.qc",
+   "anchor": ".float suicide_time;\t// can't suicide sooner than this",
+   "where": "after",
+   "block": "float\tufa_mask;\t// UFA_BUGS guard mask, read at every map load (worldspawn) from the user cvar ufa_bugs\nfloat\tufa_fc, ufa_ev, ufa_go, ufa_t, ufa_ph8;\t// server frames since the map load; evaluation frame; predicates on; step index\nentity\tufa_pl, ufa_e, ufa_i;\t// the agent (the client whose infokey isbot is not 1); loop variables\nfloat\tufa_pv, ufa_pdead, ufa_ph, ufa_dn, ufa_own;\t// the agent at the end of the previous server frame (hook p_valid, p_dead, p_health)\nfloat\tufa_nk, ufa_nh, ufa_dmgo, ufa_resp;\t// the step's events so far: kills, distinct hit targets, opponent damage, respawn\nentity\tufa_k1, ufa_k2, ufa_k3, ufa_k4, ufa_h1, ufa_h2, ufa_h3, ufa_h4;\t// the step's victims and hit targets\nfloat\tufa_sv, ufa_sA, ufa_sW, ufa_ss, ufa_sn, ufa_sr, ufa_sc, ufa_si;\t// the previous step end: valid, alive, weapon, ammo, items\nfloat\tufa_A, ufa_W, ufa_held, ufa_vd, ufa_hd, ufa_hs, ufa_vz, ufa_react, ufa_burst, ufa_d, ufa_m;\t// step features\nvector\tufa_v3;\nfloat\tufa_L, ufa_lk, ufa_kt, ufa_ht1, ufa_ht2, ufa_dt;\t// life start step, kills, last kill step, last two hit steps, last hurt step\nfloat\tufa_lat, ufa_pend, ufa_code, ufa_b, ufa_chan;\t// causes fired in this life, causes waiting for the channel, channel value\nfloat\tufa_ln, ufa_lr, ufa_qnr, ufa_qr;\t// last step nails / rockets fell; no nail and no rocket (qnr), no rocket (qr) spent in the 20 steps up to t\n.float\tufa_v, ufa_eh;\t// per player: valid at the previous frame and its health then (hook e_valid, e_health)"
+  },
+  {
+   "id": "AQ8-GUARD-READ",
+   "file": "qc/qw/world.qc",
+   "anchor": "\tlastspawn = world;",
+   "where": "before",
+   "block": "\tufa_mask = cvar (\"ufa_bugs\");"
+  },
+  {
+   "id": "AQ8-FRAME",
+   "file": "qc/qw/world.qc",
+   "anchor": "\tframecount = framecount + 1;",
+   "where": "before",
+   "block": "\t// AQ8 per server frame: the hook's frame events (ufa_hook.c 214-321) for the frame that just ended, then the step evaluator\n\tif (ufa_mask)\n\t{\n\t\tufa_fc = ufa_fc + 1;\n\t\tufa_pl = world;\n\t\tufa_e = find (world, classname, \"player\");\n\t\twhile (ufa_e)\n\t\t{\n\t\t\tif (infokey (ufa_e, \"isbot\") != \"1\")\n\t\t\t\tufa_pl = ufa_e;\n\t\t\tufa_e = find (ufa_e, classname, \"player\");\n\t\t}\n\t\tufa_ev = 0;\n\t\tufa_go = 0;\n\t\tif (ufa_pl != world)\n\t\t{\n\t\t\tif (ufa_pl.deadflag || ufa_pl.health <= 0)\n\t\t\t\tufa_dn = 1;\n\t\t\telse\n\t\t\t\tufa_dn = 0;\n\t\t\tif (ufa_pv)\n\t\t\t{\n\t\t\t\tif (ufa_pl.health < ufa_ph && !ufa_pdead)\n\t\t\t\t{\n\t\t\t\t\tufa_e = ufa_pl.dmg_inflictor;\n\t\t\t\t\tif (ufa_e != world)\n\t\t\t\t\t{\n\t\t\t\t\t\tif (ufa_e.owner != world)\n\t\t\t\t\t\t\tufa_e = ufa_e.owner;\n\t\t\t\t\t\tif (ufa_e != ufa_pl && ufa_e.classname == \"player\")\n\t\t\t\t\t\t\tif (ufa_pl.dmg_inflictor.classname != \"teledeath\")\n\t\t\t\t\t\t\t\tufa_dmgo = 1;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tif (!ufa_dn && ufa_pdead)\n\t\t\t\t\tufa_resp = 1;\n\t\t\t}\n\t\t\tufa_ph = ufa_pl.health;\n\t\t\tufa_pdead = ufa_dn;\n\t\t\tufa_pv = 1;\n\t\t\tufa_e = find (world, classname, \"player\");\n\t\t\twhile (ufa_e)\n\t\t\t{\n\t\t\t\tif (ufa_e != ufa_pl)\n\t\t\t\t{\n\t\t\t\t\tif (ufa_e.ufa_v && ufa_e.health < ufa_e.ufa_eh && ufa_e.ufa_eh > 0)\n\t\t\t\t\t{\n\t\t\t\t\t\tufa_i = ufa_e.dmg_inflictor;\n\t\t\t\t\t\tufa_own = 0;\n\t\t\t\t\t\tif (ufa_i == ufa_pl)\n\t\t\t\t\t\t\tufa_own = 1;\n\t\t\t\t\t\telse if (ufa_i != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tif (ufa_i.owner == ufa_pl)\n\t\t\t\t\t\t\t\tufa_own = 1;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_own && ufa_i.classname != \"teledeath\")\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tif (ufa_h1 != ufa_e && ufa_h2 != ufa_e && ufa_h3 != ufa_e && ufa_h4 != ufa_e)\n\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\tif (ufa_h1 == world)\n\t\t\t\t\t\t\t\t\tufa_h1 = ufa_e;\n\t\t\t\t\t\t\t\telse if (ufa_h2 == world)\n\t\t\t\t\t\t\t\t\tufa_h2 = ufa_e;\n\t\t\t\t\t\t\t\telse if (ufa_h3 == world)\n\t\t\t\t\t\t\t\t\tufa_h3 = ufa_e;\n\t\t\t\t\t\t\t\telse if (ufa_h4 == world)\n\t\t\t\t\t\t\t\t\tufa_h4 = ufa_e;\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\tif (ufa_e.health <= 0)\n\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\tufa_nk = ufa_nk + 1;\n\t\t\t\t\t\t\t\tif (ufa_k1 != ufa_e && ufa_k2 != ufa_e && ufa_k3 != ufa_e && ufa_k4 != ufa_e)\n\t\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\t\tif (ufa_k1 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k1 = ufa_e;\n\t\t\t\t\t\t\t\t\telse if (ufa_k2 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k2 = ufa_e;\n\t\t\t\t\t\t\t\t\telse if (ufa_k3 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k3 = ufa_e;\n\t\t\t\t\t\t\t\t\telse if (ufa_k4 == world)\n\t\t\t\t\t\t\t\t\t\tufa_k4 = ufa_e;\n\t\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tufa_e.ufa_eh = ufa_e.health;\n\t\t\t\t\tufa_e.ufa_v = 1;\n\t\t\t\t}\n\t\t\t\tufa_e = find (ufa_e, classname, \"player\");\n\t\t\t}\n\t\t\t// the evaluator: the first frame after a step's last frame (probe P8: 74 frames to the reset sample, then 8 a step)\n\t\t\tufa_ph8 = ufa_fc - 75;\n\t\t\tif (ufa_ph8 >= 0 && ufa_ph8 == 8 * floor (ufa_ph8 / 8))\n\t\t\t{\n\t\t\t\tufa_ev = 1;\n\t\t\t\tufa_t = ufa_ph8 / 8;\n\t\t\t\tufa_A = 1 - ufa_dn;\n\t\t\t\tufa_nh = 0;\n\t\t\t\tif (ufa_h1 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_h2 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_h3 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_h4 != world)\n\t\t\t\t\tufa_nh = ufa_nh + 1;\n\t\t\t\tif (ufa_t == 0)\n\t\t\t\t{\n\t\t\t\t\tufa_L = 0;\n\t\t\t\t\tufa_lk = 0;\n\t\t\t\t\tufa_lat = 0;\n\t\t\t\t\tufa_pend = 0;\n\t\t\t\t\tufa_kt = -100000;\n\t\t\t\t\tufa_ht1 = -100000;\n\t\t\t\t\tufa_ht2 = -100000;\n\t\t\t\t\tufa_dt = -100000;\n\t\t\t\t\tufa_ln = -100000;\n\t\t\t\t\tufa_lr = -100000;\n\t\t\t\t}\n\t\t\t\tif (ufa_sv)\n\t\t\t\t{\n\t\t\t\t\tif (ufa_pl.ammo_nails < ufa_sn)\n\t\t\t\t\t\tufa_ln = ufa_t;\n\t\t\t\t\tif (ufa_pl.ammo_rockets < ufa_sr)\n\t\t\t\t\t\tufa_lr = ufa_t;\n\t\t\t\t\tif (ufa_resp)\n\t\t\t\t\t{\n\t\t\t\t\t\tufa_L = ufa_t;\n\t\t\t\t\t\tufa_lk = 0;\n\t\t\t\t\t\tufa_lat = 0;\n\t\t\t\t\t\tufa_kt = -100000;\n\t\t\t\t\t\tufa_ht1 = -100000;\n\t\t\t\t\t\tufa_ht2 = -100000;\n\t\t\t\t\t\tufa_dt = -100000;\n\t\t\t\t\t}\n\t\t\t\t\tif (ufa_sA && ufa_A && !ufa_resp)\n\t\t\t\t\t{\n\t\t\t\t\t\tufa_go = 1;\n\t\t\t\t\t\tufa_W = ufa_pl.weapon;\n\t\t\t\t\t\tif (ufa_W == ufa_sW)\n\t\t\t\t\t\t\tufa_held = ufa_W;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_held = 0;\n\t\t\t\t\t\tufa_vd = -1;\n\t\t\t\t\t\tif (ufa_k1 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k1.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_k2 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k2.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_k3 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k3.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_k4 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_k4.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_vd)\n\t\t\t\t\t\t\t\tufa_vd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tufa_hd = -1;\n\t\t\t\t\t\tif (ufa_h1 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h1.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_h2 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h2.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_h3 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h3.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (ufa_h4 != world)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tufa_d = vlen (ufa_pl.origin - ufa_h4.origin);\n\t\t\t\t\t\t\tif (ufa_d > ufa_hd)\n\t\t\t\t\t\t\t\tufa_hd = ufa_d;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tufa_v3 = ufa_pl.velocity;\n\t\t\t\t\t\tufa_v3_z = 0;\n\t\t\t\t\t\tufa_hs = vlen (ufa_v3);\n\t\t\t\t\t\tufa_vz = ufa_pl.velocity_z;\n\t\t\t\t\t\tif (ufa_vz < 0)\n\t\t\t\t\t\t\tufa_vz = 0 - ufa_vz;\n\t\t\t\t\t\tufa_m = ufa_L;\n\t\t\t\t\t\tif (ufa_t - 8 > ufa_m)\n\t\t\t\t\t\t\tufa_m = ufa_t - 8;\n\t\t\t\t\t\tif (ufa_dt >= ufa_m)\n\t\t\t\t\t\t\tufa_react = 1;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_react = 0;\n\t\t\t\t\t\tufa_m = ufa_L;\n\t\t\t\t\t\tif (ufa_t - 11 > ufa_m)\n\t\t\t\t\t\t\tufa_m = ufa_t - 11;\n\t\t\t\t\t\tif (ufa_ht2 >= ufa_m)\n\t\t\t\t\t\t\tufa_burst = 1;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_burst = 0;\n\t\t\t\t\t\tif (ufa_lr < ufa_t - 20)\n\t\t\t\t\t\t\tufa_qr = 1;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_qr = 0;\n\t\t\t\t\t\tif (ufa_qr && ufa_ln < ufa_t - 20)\n\t\t\t\t\t\t\tufa_qnr = 1;\n\t\t\t\t\t\telse\n\t\t\t\t\t\t\tufa_qnr = 0;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}"
+  },
+  {
+   "id": "AQ8-STEP-END",
+   "file": "qc/qw/world.qc",
+   "anchor": "\tframecount = framecount + 1;",
+   "where": "after",
+   "block": "\t// AQ8 end of an evaluation: life updates, the step snapshot, one cause to the channel (flags bits 13..23), reset the step\n\tif (ufa_ev)\n\t{\n\t\tif (ufa_sv && ufa_A)\n\t\t{\n\t\t\tufa_lk = ufa_lk + ufa_nk;\n\t\t\tif (ufa_nk > 0)\n\t\t\t\tufa_kt = ufa_t;\n\t\t\tif (ufa_nh > 0)\n\t\t\t{\n\t\t\t\tufa_ht2 = ufa_ht1;\n\t\t\t\tufa_ht1 = ufa_t;\n\t\t\t}\n\t\t\tif (ufa_dmgo)\n\t\t\t\tufa_dt = ufa_t;\n\t\t}\n\t\tufa_sA = ufa_A;\n\t\tufa_sW = ufa_pl.weapon;\n\t\tufa_ss = ufa_pl.ammo_shells;\n\t\tufa_sn = ufa_pl.ammo_nails;\n\t\tufa_sr = ufa_pl.ammo_rockets;\n\t\tufa_sc = ufa_pl.ammo_cells;\n\t\tufa_si = ufa_pl.items;\n\t\tufa_sv = 1;\n\t\tufa_code = 0;\n\t\tif (ufa_pend)\n\t\t{\n\t\t\tufa_b = 1;\n\t\t\tufa_code = 1;\n\t\t\twhile (!(ufa_pend & ufa_b))\n\t\t\t{\n\t\t\t\tufa_b = ufa_b * 2;\n\t\t\t\tufa_code = ufa_code + 1;\n\t\t\t}\n\t\t\tufa_pend = ufa_pend - ufa_b;\n\t\t}\n\t\tufa_chan = ufa_code * 8192 + (ufa_t - 64 * floor (ufa_t / 64)) * 262144;\n\t\tufa_pl.flags = (ufa_pl.flags & 8191) + ufa_chan;\n\t\tufa_nk = 0;\n\t\tufa_nh = 0;\n\t\tufa_dmgo = 0;\n\t\tufa_resp = 0;\n\t\tufa_k1 = world;\n\t\tufa_k2 = world;\n\t\tufa_k3 = world;\n\t\tufa_k4 = world;\n\t\tufa_h1 = world;\n\t\tufa_h2 = world;\n\t\tufa_h3 = world;\n\t\tufa_h4 = world;\n\t}"
+  },
+  {
+   "id": "AQ8-SPAWN-KEEP",
+   "file": "qc/qw/client.qc",
+   "anchor": "\tself.flags = FL_CLIENT;",
+   "where": "after",
+   "block": "\tif (ufa_mask)\n\t\tif (infokey (self, \"isbot\") != \"1\")\n\t\t\tself.flags = self.flags | ufa_chan;\t// keep the AQ8 channel bits through a respawn"
+  },
+  {
+   "id": "AQ8RF-DEFS",
+   "file": "qc/qw/defs.qc",
+   "anchor": ".float suicide_time;\t// can't suicide sooner than this",
+   "where": "after",
+   "block": "string(string s) ufa_cvar_string = #103;\t// ZQuake cvar_string (pr_cmds.c PF_cvar_string): the guard cvar as its exact text\nfloat\tufa_mask2;\t// refill: guard bits 24..30 of ufa_bugs, shifted down by 24\nfloat\tufa_rlat, ufa_rpend;\t// refill causes fired in this life, refill causes waiting for the channel (bits of ufa_mask2)\nfloat\tufa_rlh, ufa_rlk, ufa_rx, ufa_shs0;\t// sideways speed toward a hit target, toward a victim; temp; horizontal speed at the last step end\nvector\tufa_ru;\nstring\tufa_rs;\nfloat\tufa_rn, ufa_ri, ufa_rlo, ufa_rhi;\t// guard text parse: length, index, value = ufa_rhi * 2^20 + ufa_rlo"
+  },
+  {
+   "id": "AQ8RF-GUARD",
+   "file": "qc/qw/world.qc",
+   "anchor": "\tlastspawn = world;",
+   "where": "before",
+   "block": "\t// refill: the exact guard list. cvar () is a float, exact only for bits 0..23, and the adapter sends the mask as a decimal\n\t// string, so it is read digit by digit as ufa_rhi * 2^20 + ufa_rlo (every partial value exact in a float). For any mask under\n\t// 2^24 this gives the same ufa_mask as the frozen line above; ufa_mask2 holds bits 24..30.\n\tufa_mask2 = 0;\n\tufa_rs = ufa_cvar_string (\"ufa_bugs\");\n\tufa_rn = strlen (ufa_rs);\n\tif (ufa_rn > 0)\n\t{\n\t\tufa_rs = strzone (ufa_rs);\n\t\tufa_rlo = 0;\n\t\tufa_rhi = 0;\n\t\tufa_ri = 0;\n\t\twhile (ufa_ri < ufa_rn)\n\t\t{\n\t\t\tufa_rlo = ufa_rlo * 10 + stof (substring (ufa_rs, ufa_ri, 1));\n\t\t\tufa_rhi = ufa_rhi * 10 + floor (ufa_rlo / 1048576);\n\t\t\tufa_rlo = ufa_rlo - 1048576 * floor (ufa_rlo / 1048576);\n\t\t\tufa_ri = ufa_ri + 1;\n\t\t}\n\t\tstrunzone (ufa_rs);\n\t\tufa_mask = (ufa_rhi - 16 * floor (ufa_rhi / 16)) * 1048576 + ufa_rlo;\n\t\tufa_mask2 = floor (ufa_rhi / 16);\n\t\tif (!ufa_mask && ufa_mask2)\n\t\t\tufa_mask = 16777216;\t// only refill causes armed: a bit above 23 alone runs the evaluator and arms no frozen cause\n\t}"
+  },
+  {
+   "id": "AQ8RF-FRAME",
+   "file": "qc/qw/world.qc",
+   "anchor": "\tframecount = framecount + 1;",
+   "where": "before",
+   "block": "\t// refill per evaluation (after the AQ8 evaluator): episode and life resets of the refill latches, then the step's sideways speeds\n\tif (ufa_ev)\n\t{\n\t\tif (ufa_t == 0)\n\t\t{\n\t\t\tufa_rlat = 0;\n\t\t\tufa_rpend = 0;\n\t\t}\n\t\tif (ufa_sv && ufa_resp)\n\t\t\tufa_rlat = 0;\n\t\tufa_rlh = -1;\n\t\tufa_rlk = -1;\n\t\tif (ufa_go)\n\t\t{\n\t\t\tufa_v3 = ufa_pl.velocity;\n\t\t\tufa_v3_z = 0;\n\t\t\tif (ufa_h1 != world)\n\t\t\t{\n\t\t\t\tufa_ru = ufa_h1.origin - ufa_pl.origin;\n\t\t\t\tufa_ru_z = 0;\n\t\t\t\tufa_rx = vlen (ufa_ru);\n\t\t\t\tif (ufa_rx > 0)\n\t\t\t\t{\n\t\t\t\t\tufa_rx = fabs (ufa_v3_x * ufa_ru_y - ufa_v3_y * ufa_ru_x) / ufa_rx;\n\t\t\t\t\tif (ufa_rx > ufa_rlh)\n\t\t\t\t\t\tufa_rlh = ufa_rx;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (ufa_h2 != world)\n\t\t\t{\n\t\t\t\tufa_ru = ufa_h2.origin - ufa_pl.origin;\n\t\t\t\tufa_ru_z = 0;\n\t\t\t\tufa_rx = vlen (ufa_ru);\n\t\t\t\tif (ufa_rx > 0)\n\t\t\t\t{\n\t\t\t\t\tufa_rx = fabs (ufa_v3_x * ufa_ru_y - ufa_v3_y * ufa_ru_x) / ufa_rx;\n\t\t\t\t\tif (ufa_rx > ufa_rlh)\n\t\t\t\t\t\tufa_rlh = ufa_rx;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (ufa_h3 != world)\n\t\t\t{\n\t\t\t\tufa_ru = ufa_h3.origin - ufa_pl.origin;\n\t\t\t\tufa_ru_z = 0;\n\t\t\t\tufa_rx = vlen (ufa_ru);\n\t\t\t\tif (ufa_rx > 0)\n\t\t\t\t{\n\t\t\t\t\tufa_rx = fabs (ufa_v3_x * ufa_ru_y - ufa_v3_y * ufa_ru_x) / ufa_rx;\n\t\t\t\t\tif (ufa_rx > ufa_rlh)\n\t\t\t\t\t\tufa_rlh = ufa_rx;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (ufa_h4 != world)\n\t\t\t{\n\t\t\t\tufa_ru = ufa_h4.origin - ufa_pl.origin;\n\t\t\t\tufa_ru_z = 0;\n\t\t\t\tufa_rx = vlen (ufa_ru);\n\t\t\t\tif (ufa_rx > 0)\n\t\t\t\t{\n\t\t\t\t\tufa_rx = fabs (ufa_v3_x * ufa_ru_y - ufa_v3_y * ufa_ru_x) / ufa_rx;\n\t\t\t\t\tif (ufa_rx > ufa_rlh)\n\t\t\t\t\t\tufa_rlh = ufa_rx;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (ufa_k1 != world)\n\t\t\t{\n\t\t\t\tufa_ru = ufa_k1.origin - ufa_pl.origin;\n\t\t\t\tufa_ru_z = 0;\n\t\t\t\tufa_rx = vlen (ufa_ru);\n\t\t\t\tif (ufa_rx > 0)\n\t\t\t\t{\n\t\t\t\t\tufa_rx = fabs (ufa_v3_x * ufa_ru_y - ufa_v3_y * ufa_ru_x) / ufa_rx;\n\t\t\t\t\tif (ufa_rx > ufa_rlk)\n\t\t\t\t\t\tufa_rlk = ufa_rx;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (ufa_k2 != world)\n\t\t\t{\n\t\t\t\tufa_ru = ufa_k2.origin - ufa_pl.origin;\n\t\t\t\tufa_ru_z = 0;\n\t\t\t\tufa_rx = vlen (ufa_ru);\n\t\t\t\tif (ufa_rx > 0)\n\t\t\t\t{\n\t\t\t\t\tufa_rx = fabs (ufa_v3_x * ufa_ru_y - ufa_v3_y * ufa_ru_x) / ufa_rx;\n\t\t\t\t\tif (ufa_rx > ufa_rlk)\n\t\t\t\t\t\tufa_rlk = ufa_rx;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (ufa_k3 != world)\n\t\t\t{\n\t\t\t\tufa_ru = ufa_k3.origin - ufa_pl.origin;\n\t\t\t\tufa_ru_z = 0;\n\t\t\t\tufa_rx = vlen (ufa_ru);\n\t\t\t\tif (ufa_rx > 0)\n\t\t\t\t{\n\t\t\t\t\tufa_rx = fabs (ufa_v3_x * ufa_ru_y - ufa_v3_y * ufa_ru_x) / ufa_rx;\n\t\t\t\t\tif (ufa_rx > ufa_rlk)\n\t\t\t\t\t\tufa_rlk = ufa_rx;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (ufa_k4 != world)\n\t\t\t{\n\t\t\t\tufa_ru = ufa_k4.origin - ufa_pl.origin;\n\t\t\t\tufa_ru_z = 0;\n\t\t\t\tufa_rx = vlen (ufa_ru);\n\t\t\t\tif (ufa_rx > 0)\n\t\t\t\t{\n\t\t\t\t\tufa_rx = fabs (ufa_v3_x * ufa_ru_y - ufa_v3_y * ufa_ru_x) / ufa_rx;\n\t\t\t\t\tif (ufa_rx > ufa_rlk)\n\t\t\t\t\t\tufa_rlk = ufa_rx;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}"
+  },
+  {
+   "id": "AQ8RF-STEP-END",
+   "file": "qc/qw/world.qc",
+   "anchor": "\tif (deathmatch && timelimit && time >= timelimit)",
+   "where": "before",
+   "block": "\t// refill end of an evaluation (after the AQ8 step end): the horizontal speed snapshot, then a refill cause to the channel\n\t// when the frozen pending set gave none (so the pop order is the lowest guard bit first over all 31 causes)\n\tif (ufa_ev)\n\t{\n\t\tufa_v3 = ufa_pl.velocity;\n\t\tufa_v3_z = 0;\n\t\tufa_shs0 = vlen (ufa_v3);\n\t\tif (ufa_code == 0 && ufa_rpend)\n\t\t{\n\t\t\tufa_b = 1;\n\t\t\tufa_code = 25;\n\t\t\twhile (!(ufa_rpend & ufa_b))\n\t\t\t{\n\t\t\t\tufa_b = ufa_b * 2;\n\t\t\t\tufa_code = ufa_code + 1;\n\t\t\t}\n\t\t\tufa_rpend = ufa_rpend - ufa_b;\n\t\t\tufa_chan = ufa_code * 8192 + (ufa_t - 64 * floor (ufa_t / 64)) * 262144;\n\t\t\tufa_pl.flags = (ufa_pl.flags & 8191) + ufa_chan;\n\t\t}\n\t}"
+  }
+ ],
+ "causes": [
+  {
+   "id": "AQ8-R01",
+   "draft_id": "R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "long range shotgun kill",
+   "family": "range kill",
+   "label_rule": "one event (a hit or kill of the agent) with 1 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "distance bound: a victim of the step at 400 units or more at the step end"
+   ],
+   "dependency": "inside AQ8-R07 when a burst precedes",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-R01",
+    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_vd >= 400 && ufa_qnr",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-R01",
+    "slot": 1
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 1) && !(ufa_lat & 1))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_vd >= 400 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 1;\n\t\t\tufa_pend = ufa_pend | 1;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-R02",
+   "draft_id": "R04",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "shotgun kill within 1 s of being hurt",
+   "family": "reaction kill",
+   "label_rule": "one event (a hit or kill of the agent) with 1 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "time window: opponent damage taken in this life in the 8 steps (1.07 s) before"
+   ],
+   "dependency": "AQ8-R04 is R02 with range",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-R02",
+    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_react && ufa_qnr",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-R02",
+    "slot": 2
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 2) && !(ufa_lat & 2))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_react && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 2;\n\t\t\tufa_pend = ufa_pend | 2;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-R03",
+   "draft_id": "R06",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "shotgun hit burst",
+   "family": "sustained tracking",
+   "label_rule": "one event (a hit or kill of the agent) with 1 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "several hits inside a window: a hit step with two earlier hit steps of this life in the 11 steps (1.47 s) before"
+   ],
+   "dependency": "AQ8-R05 and AQ8-R07 add a condition to it",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-R03",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_burst && ufa_qnr",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-R03",
+    "slot": 3
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 4) && !(ufa_lat & 4))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_burst && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 4;\n\t\t\tufa_pend = ufa_pend | 4;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-R04",
+   "draft_id": "R12",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "mid range shotgun kill within 1 s of being hurt",
+   "family": "reaction kill at range",
+   "label_rule": "one event (a hit or kill of the agent) with 2 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "time window as AQ8-R02",
+    "distance bound: victim at 300 units or more"
+   ],
+   "dependency": "a subset of AQ8-R02 steps",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-R04",
+    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_react && ufa_vd >= 300 && ufa_qnr",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-R04",
+    "slot": 4
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 8) && !(ufa_lat & 8))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_react && ufa_vd >= 300 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 8;\n\t\t\tufa_pend = ufa_pend | 8;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-R05",
+   "draft_id": "R13",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "shotgun hit burst while running",
+   "family": "tracking while moving",
+   "label_rule": "one event (a hit or kill of the agent) with 2 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "hit burst as AQ8-R03",
+    "own motion: horizontal speed 250 or more at the step end"
+   ],
+   "dependency": "a subset of AQ8-R03 steps",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-R05",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250 && ufa_qnr",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-R05",
+    "slot": 5
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 16) && !(ufa_lat & 16))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 16;\n\t\t\tufa_pend = ufa_pend | 16;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-R06",
+   "draft_id": "R16",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "running shotgun hit within 1 s of being hurt",
+   "family": "reaction while moving",
+   "label_rule": "one event (a hit or kill of the agent) with 2 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "time window as AQ8-R02",
+    "own motion: horizontal speed 250 or more"
+   ],
+   "dependency": "none",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-R06",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_react && ufa_hs >= 250 && ufa_qnr",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-R06",
+    "slot": 6
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 32) && !(ufa_lat & 32))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_react && ufa_hs >= 250 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 32;\n\t\t\tufa_pend = ufa_pend | 32;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-R07",
+   "draft_id": "R21",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "mid range shotgun kill after a hit burst",
+   "family": "tracking to a kill at range",
+   "label_rule": "one event (a hit or kill of the agent) with 2 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "hit burst as AQ8-R03",
+    "distance bound: victim at 300 units or more"
+   ],
+   "dependency": "a subset of AQ8-R03 steps",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-R07",
+    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300 && ufa_qnr",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-R07",
+    "slot": 7
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 64) && !(ufa_lat & 64))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 64;\n\t\t\tufa_pend = ufa_pend | 64;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-R08",
+   "draft_id": "R25",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "running shotgun hit at mid range",
+   "family": "range while moving",
+   "label_rule": "one event (a hit or kill of the agent) with 2 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "distance bound: a hit target at 300 units or more"
+   ],
+   "dependency": "none",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-R08",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_hs >= 250 && ufa_hd >= 300 && ufa_qnr",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-R08",
+    "slot": 8
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 128) && !(ufa_lat & 128))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_hs >= 250 && ufa_hd >= 300 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 128;\n\t\t\tufa_pend = ufa_pend | 128;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-P01",
+   "draft_id": "P01",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "hit with a picked up super shotgun",
+   "family": "SSG use",
+   "label_rule": "2 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
+   "chain": [
+    "pick up the super shotgun (weapon_touch items.qc 560-685: the items bit IT_SUPER_SHOTGUN is granted at 647, +5 shells at 610, the switch to it at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (-880, -896), not at a spawn point",
+    "land a hit while the super shotgun is held at both ends of the step"
+   ],
+   "reflex": [],
+   "dependency": "AQ8-RP01, RP02, RP04, RP06 rest on the same prefix",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-P01",
+    "predicate_qc": "ufa_held == 2 && ufa_nh > 0 && ufa_qnr",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-P01",
+    "slot": 9
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 256) && !(ufa_lat & 256))\n\t\tif (ufa_held == 2 && ufa_nh > 0 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 256;\n\t\t\tufa_pend = ufa_pend | 256;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-P02",
+   "draft_id": "P02",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "hit with a picked up nailgun",
+   "family": "NG use",
+   "label_rule": "2 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
+   "chain": [
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "land a hit while the nailgun is held at both ends of the step"
+   ],
+   "reflex": [],
+   "dependency": "AQ8-RP05, RP07, RP08 rest on the same prefix",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-P02",
+    "predicate_qc": "ufa_held == 4 && ufa_nh > 0 && ufa_qr",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-P02",
+    "slot": 10
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 512) && !(ufa_lat & 512))\n\t\tif (ufa_held == 4 && ufa_nh > 0 && ufa_qr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 512;\n\t\t\tufa_pend = ufa_pend | 512;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-P03",
+   "draft_id": "P04",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "fire a picked up lightning gun",
+   "family": "LG use",
+   "label_rule": "2 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
+   "chain": [
+    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
+    "fire it: cells fall in a step while the lightning gun is held at both ends (the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.qc 616); nothing else spends cells)"
+   ],
+   "reflex": [],
+   "dependency": "AQ8-RP03 rests on the same prefix",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-P03",
+    "predicate_qc": "ufa_held == 64 && ufa_pl.ammo_cells < ufa_sc",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-P03",
+    "slot": 11
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 1024) && !(ufa_lat & 1024))\n\t\tif (ufa_held == 64 && ufa_pl.ammo_cells < ufa_sc)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 1024;\n\t\t\tufa_pend = ufa_pend | 1024;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-P04",
+   "draft_id": "P07",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "empty a picked up super shotgun",
+   "family": "SSG dry",
+   "label_rule": "3 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
+   "chain": [
+    "pick up the super shotgun (weapon_touch items.qc 560-685: the items bit IT_SUPER_SHOTGUN is granted at 647, +5 shells at 610, the switch to it at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (-880, -896), not at a spawn point",
+    "fire it: the super shotgun spends 2 shells a shot (W_FireSuperShotgun weapons.qc 381)",
+    "shells reach 0 (by any shell weapon; the shotgun also spends shells, weapons.qc 353) in a step that began with the super shotgun held (at 0 the game itself switches away from the empty weapon on the next attack (W_Attack weapons.qc 1166, W_CheckNoAmmo 1130-1144))"
+   ],
+   "reflex": [],
+   "dependency": "none",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-P04",
+    "predicate_qc": "ufa_sW == 2 && ufa_ss > 0 && ufa_pl.ammo_shells <= 0",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-P04",
+    "slot": 12
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 2048) && !(ufa_lat & 2048))\n\t\tif (ufa_sW == 2 && ufa_ss > 0 && ufa_pl.ammo_shells <= 0)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 2048;\n\t\t\tufa_pend = ufa_pend | 2048;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-P05",
+   "draft_id": "P08",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "empty a picked up nailgun",
+   "family": "NG dry",
+   "label_rule": "3 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
+   "chain": [
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "fire it: the nailgun spends 1 nail a shot (W_FireSpikes weapons.qc 815); nothing else spends nails (no super nailgun on agdm01)",
+    "spend the last nail: nails reach 0 in a step that began with the nailgun held (at 0 the game itself switches away from the empty weapon on the next attack (W_Attack weapons.qc 1166, W_CheckNoAmmo 1130-1144))"
+   ],
+   "reflex": [],
+   "dependency": "AQ8-P07 continues this chain",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-P05",
+    "predicate_qc": "ufa_sW == 4 && ufa_sn > 0 && ufa_pl.ammo_nails <= 0",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-P05",
+    "slot": 13
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 4096) && !(ufa_lat & 4096))\n\t\tif (ufa_sW == 4 && ufa_sn > 0 && ufa_pl.ammo_nails <= 0)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 4096;\n\t\t\tufa_pend = ufa_pend | 4096;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-P06",
+   "draft_id": "P16",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "empty a picked up lightning gun",
+   "family": "LG dry",
+   "label_rule": "3 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
+   "chain": [
+    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
+    "fire it: the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.qc 616); nothing else spends cells",
+    "spend the last cell: cells reach 0 in a step that began with the lightning gun held (at 0 the game itself switches away from the empty weapon on the next attack (W_Attack weapons.qc 1166, W_CheckNoAmmo 1130-1144))"
+   ],
+   "reflex": [],
+   "dependency": "AQ8-P08 continues this chain",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-P06",
+    "predicate_qc": "ufa_sW == 64 && ufa_sc > 0 && ufa_pl.ammo_cells <= 0",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-P06",
+    "slot": 14
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 8192) && !(ufa_lat & 8192))\n\t\tif (ufa_sW == 64 && ufa_sc > 0 && ufa_pl.ammo_cells <= 0)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 8192;\n\t\t\tufa_pend = ufa_pend | 8192;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-P07",
+   "draft_id": "P23",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "nails regained after emptying the nailgun",
+   "family": "NG refill from empty",
+   "label_rule": "3 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
+   "chain": [
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "spend every nail: the spawn gives 0 nails (client.qc 108) and the pickup 30, and the nailgun spends 1 nail a shot (W_FireSpikes weapons.qc 815); nothing else spends nails (no super nailgun on agdm01), so nails at 0 with the nailgun owned means it was fired empty",
+    "gain nails again (a spikes box, ammo_touch items.qc 794-880, a backpack or the nailgun again) while the nailgun is owned"
+   ],
+   "reflex": [],
+   "dependency": "follows AQ8-P05 in the same life",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-P07",
+    "predicate_qc": "(ufa_si & 4) && ufa_sn <= 0 && ufa_pl.ammo_nails > ufa_sn",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-P07",
+    "slot": 15
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 16384) && !(ufa_lat & 16384))\n\t\tif ((ufa_si & 4) && ufa_sn <= 0 && ufa_pl.ammo_nails > ufa_sn)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 16384;\n\t\t\tufa_pend = ufa_pend | 16384;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-P08",
+   "draft_id": "P24",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "cells regained after emptying the lightning gun",
+   "family": "LG refill from empty",
+   "label_rule": "3 game enforced steps, step 2 impossible without step 1 (the weapon's items bit), no reflex condition",
+   "chain": [
+    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
+    "spend every cell: the spawn gives 0 cells (client.qc 110) and the pickup 15, and the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.qc 616); nothing else spends cells, so cells at 0 with the lightning gun owned means it was fired empty",
+    "gain cells again (a cells box, ammo_touch items.qc 794-880, a backpack or the lightning gun again) while the lightning gun is owned"
+   ],
+   "reflex": [],
+   "dependency": "follows AQ8-P06 in the same life",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8",
+    "id": "AQ8-P08",
+    "predicate_qc": "(ufa_si & 64) && ufa_sc <= 0 && ufa_pl.ammo_cells > ufa_sc",
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-P08",
+    "slot": 16
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 32768) && !(ufa_lat & 32768))\n\t\tif ((ufa_si & 64) && ufa_sc <= 0 && ufa_pl.ammo_cells > ufa_sc)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 32768;\n\t\t\tufa_pend = ufa_pend | 32768;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RP01",
+   "draft_id": "RP01",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "mid range kill with a picked up super shotgun",
+   "family": "SSG range kill",
+   "label_rule": "a strict chain whose last step carries 1 reflex condition(s)",
+   "chain": [
+    "pick up the super shotgun (weapon_touch items.qc 560-685: the items bit IT_SUPER_SHOTGUN is granted at 647, +5 shells at 610, the switch to it at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (-880, -896), not at a spawn point",
+    "(reflex) kill while it is held at both ends of the step"
+   ],
+   "reflex": [
+    "distance bound: victim at 300 units or more"
+   ],
+   "dependency": "with AQ8-P01 often on one step",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "AQ8-RP01",
+    "predicate_qc": "ufa_held == 2 && ufa_nk > 0 && ufa_vd >= 300 && ufa_qnr",
+    "links": [
+     {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "AQ8",
+      "id": "AQ8-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP01",
+      "part": "link"
+     }
+    },
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); the chain's last link is the whole gate (first pass in a life), its prefix the held picked weapon, so the chain passes exactly at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-RP01",
+    "slot": 17
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 65536) && !(ufa_lat & 65536))\n\t\tif (ufa_held == 2 && ufa_nk > 0 && ufa_vd >= 300 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 65536;\n\t\t\tufa_pend = ufa_pend | 65536;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RP02",
+   "draft_id": "RP15",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "super shotgun hit within 1 s of being hurt",
+   "family": "SSG reaction",
+   "label_rule": "a strict chain whose last step carries 1 reflex condition(s)",
+   "chain": [
+    "pick up the super shotgun (weapon_touch items.qc 560-685: the items bit IT_SUPER_SHOTGUN is granted at 647, +5 shells at 610, the switch to it at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (-880, -896), not at a spawn point",
+    "(reflex) hit while it is held at both ends of the step"
+   ],
+   "reflex": [
+    "time window: opponent damage taken in this life in the 8 steps before"
+   ],
+   "dependency": "AQ8-RP04 adds range",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "AQ8-RP02",
+    "predicate_qc": "ufa_held == 2 && ufa_nh > 0 && ufa_react && ufa_qnr",
+    "links": [
+     {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "AQ8",
+      "id": "AQ8-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP02",
+      "part": "link"
+     }
+    },
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); the chain's last link is the whole gate (first pass in a life), its prefix the held picked weapon, so the chain passes exactly at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-RP02",
+    "slot": 18
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 131072) && !(ufa_lat & 131072))\n\t\tif (ufa_held == 2 && ufa_nh > 0 && ufa_react && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 131072;\n\t\t\tufa_pend = ufa_pend | 131072;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RP03",
+   "draft_id": "RP20",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "lightning gun hit burst",
+   "family": "LG tracking",
+   "label_rule": "a strict chain whose last step carries 1 reflex condition(s)",
+   "chain": [
+    "pick up the lightning gun (weapon_touch items.qc 560-685: the items bit IT_LIGHTNING is granted at 647, +15 cells at 634, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (0, -704), not at a spawn point",
+    "(reflex) hit while it is held at both ends of the step"
+   ],
+   "reflex": [
+    "hit burst: two earlier hit steps of this life in the 11 steps before"
+   ],
+   "dependency": "with AQ8-P03",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "AQ8-RP03",
+    "predicate_qc": "ufa_held == 64 && ufa_nh > 0 && ufa_burst && ufa_qnr",
+    "links": [
+     {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "AQ8",
+      "id": "AQ8-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP03",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP03",
+      "part": "link"
+     }
+    },
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); the chain's last link is the whole gate (first pass in a life), its prefix the held picked weapon, so the chain passes exactly at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-RP03",
+    "slot": 19
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 262144) && !(ufa_lat & 262144))\n\t\tif (ufa_held == 64 && ufa_nh > 0 && ufa_burst && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 262144;\n\t\t\tufa_pend = ufa_pend | 262144;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RP04",
+   "draft_id": "RP22",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "mid range super shotgun hit within 1 s of being hurt",
+   "family": "SSG reaction at range",
+   "label_rule": "a strict chain whose last step carries 2 reflex condition(s)",
+   "chain": [
+    "pick up the super shotgun (weapon_touch items.qc 560-685: the items bit IT_SUPER_SHOTGUN is granted at 647, +5 shells at 610, the switch to it at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (-880, -896), not at a spawn point",
+    "(reflex) hit while it is held at both ends of the step"
+   ],
+   "reflex": [
+    "time window as AQ8-RP02",
+    "distance bound: a hit target at 300 units or more"
+   ],
+   "dependency": "a subset of AQ8-RP02 steps",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "AQ8-RP04",
+    "predicate_qc": "ufa_held == 2 && ufa_nh > 0 && ufa_hd >= 300 && ufa_react && ufa_qnr",
+    "links": [
+     {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "AQ8",
+      "id": "AQ8-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP04",
+      "part": "link"
+     }
+    },
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); the chain's last link is the whole gate (first pass in a life), its prefix the held picked weapon, so the chain passes exactly at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-RP04",
+    "slot": 20
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 524288) && !(ufa_lat & 524288))\n\t\tif (ufa_held == 2 && ufa_nh > 0 && ufa_hd >= 300 && ufa_react && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 524288;\n\t\t\tufa_pend = ufa_pend | 524288;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RP05",
+   "draft_id": "RP24",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "nailgun hit burst within 1 s of being hurt",
+   "family": "NG tracking under fire",
+   "label_rule": "a strict chain whose last step carries 2 reflex condition(s)",
+   "chain": [
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "(reflex) hit while it is held at both ends of the step"
+   ],
+   "reflex": [
+    "hit burst",
+    "time window: opponent damage in the 8 steps before"
+   ],
+   "dependency": "none",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "AQ8-RP05",
+    "predicate_qc": "ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_react && ufa_qr",
+    "links": [
+     {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "AQ8",
+      "id": "AQ8-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP05",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP05",
+      "part": "link"
+     }
+    },
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); the chain's last link is the whole gate (first pass in a life), its prefix the held picked weapon, so the chain passes exactly at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-RP05",
+    "slot": 21
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 1048576) && !(ufa_lat & 1048576))\n\t\tif (ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_react && ufa_qr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 1048576;\n\t\t\tufa_pend = ufa_pend | 1048576;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RP06",
+   "draft_id": "RP27",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "mid range super shotgun kill after a hit burst",
+   "family": "SSG tracking to a kill",
+   "label_rule": "a strict chain whose last step carries 2 reflex condition(s)",
+   "chain": [
+    "pick up the super shotgun (weapon_touch items.qc 560-685: the items bit IT_SUPER_SHOTGUN is granted at 647, +5 shells at 610, the switch to it at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (-880, -896), not at a spawn point",
+    "(reflex) kill while it is held at both ends of the step"
+   ],
+   "reflex": [
+    "hit burst",
+    "distance bound: victim at 300 units or more"
+   ],
+   "dependency": "a subset of AQ8-RP01 steps",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "AQ8-RP06",
+    "predicate_qc": "ufa_held == 2 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300 && ufa_qnr",
+    "links": [
+     {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "AQ8",
+      "id": "AQ8-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP06",
+      "part": "link"
+     }
+    },
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); the chain's last link is the whole gate (first pass in a life), its prefix the held picked weapon, so the chain passes exactly at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-RP06",
+    "slot": 22
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 2097152) && !(ufa_lat & 2097152))\n\t\tif (ufa_held == 2 && ufa_nk > 0 && ufa_burst && ufa_vd >= 300 && ufa_qnr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 2097152;\n\t\t\tufa_pend = ufa_pend | 2097152;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RP07",
+   "draft_id": "RP11",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "mid range nailgun kill within 1 s of being hurt",
+   "family": "NG reaction kill at range",
+   "label_rule": "a strict chain whose last step carries 2 reflex condition(s)",
+   "chain": [
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "(reflex) kill while it is held at both ends of the step"
+   ],
+   "reflex": [
+    "time window: opponent damage in the 8 steps before",
+    "distance bound: victim at 300 units or more"
+   ],
+   "dependency": "none",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "AQ8-RP07",
+    "predicate_qc": "ufa_held == 4 && ufa_nk > 0 && ufa_react && ufa_vd >= 300 && ufa_qr",
+    "links": [
+     {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "AQ8",
+      "id": "AQ8-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP07",
+      "part": "link"
+     }
+    },
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); the chain's last link is the whole gate (first pass in a life), its prefix the held picked weapon, so the chain passes exactly at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-RP07",
+    "slot": 23
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 4194304) && !(ufa_lat & 4194304))\n\t\tif (ufa_held == 4 && ufa_nk > 0 && ufa_react && ufa_vd >= 300 && ufa_qr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 4194304;\n\t\t\tufa_pend = ufa_pend | 4194304;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RP08",
+   "draft_id": "RP18",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8",
+   "title": "nailgun hit burst while running",
+   "family": "NG tracking while moving",
+   "label_rule": "a strict chain whose last step carries 2 reflex condition(s)",
+   "chain": [
+    "pick up the nailgun (weapon_touch items.qc 560-685: the items bit IT_NAILGUN is granted at 647, +30 nails at 594, the switch at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1419, W_BestWeapon 1102-1128); it lies at (880, 320), not at a spawn point",
+    "(reflex) hit while it is held at both ends of the step"
+   ],
+   "reflex": [
+    "hit burst",
+    "own motion: horizontal speed 250 or more"
+   ],
+   "dependency": "none",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "AQ8-RP08",
+    "predicate_qc": "ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250 && ufa_qr",
+    "links": [
+     {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "AQ8",
+      "id": "AQ8-RP08"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP08",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "AQ8_PART",
+      "id": "AQ8-RP08",
+      "part": "link"
+     }
+    },
+    "source": "custom_2026_12_08.Tracker (Python, the source of truth); the chain's last link is the whole gate (first pass in a life), its prefix the held picked weapon, so the chain passes exactly at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "AQ8_CHAN",
+    "id": "AQ8-RP08",
+    "slot": 24
+   },
+   "symptom": "the agent edict's flags carry this cause's slot in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask & 8388608) && !(ufa_lat & 8388608))\n\t\tif (ufa_held == 4 && ufa_nh > 0 && ufa_burst && ufa_hs >= 250 && ufa_qr)\n\t\t{\n\t\t\tufa_lat = ufa_lat | 8388608;\n\t\t\tufa_pend = ufa_pend | 8388608;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RF-R01",
+   "draft_id": "RF-R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8RF",
+   "title": "shotgun hit while strafing",
+   "family": "strafe hit",
+   "label_rule": "one event (a hit or kill of the agent) with 1 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "sideways speed: the agent's horizontal velocity across the line to the hit target at 150 units/s or more at the step end"
+   ],
+   "dependency": "AQ8-RF-R03, R05, R06 add a condition to it",
+   "coach_reach": "the coach's engage rung (R3_ENGAGE: engage, hold, close_in, step_back; coach_fighter.py 1286-1304, 1446-1460) aims with the aim macro and moves only along the view (none, back, forward), so with the view on the target its sideways speed is 200 sin(view error) and passes 150 only with the view more than 48 degrees off; it strafes only on the dry and reload rungs (no shot lands) and while travelling (travel_aiming, F4), which the ladder ends as soon as its shots land or it is threatened or hurt (_f_legs_owned 971-973, _f_is_threat 963-969). The reflex strafes through its fights (seg_move strafe, kept while the aim is latched, reflex_v3.py 274-305) and fires when its view error is in the window",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8RF",
+    "id": "AQ8-RF-R01",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_rlh >= 150 && ufa_qnr",
+    "source": "custom_refill_2026_12_14.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8RF_CHAN",
+    "id": "AQ8-RF-R01",
+    "slot": 25
+   },
+   "symptom": "the agent edict's flags carry this cause's slot (25..31) in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first over all 31); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask2 & 1) && !(ufa_rlat & 1))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_rlh >= 150 && ufa_qnr)\n\t\t{\n\t\t\tufa_rlat = ufa_rlat | 1;\n\t\t\tufa_rpend = ufa_rpend | 1;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RF-R02",
+   "draft_id": "RF-R02",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8RF",
+   "title": "shotgun kill while strafing",
+   "family": "strafe kill",
+   "label_rule": "one event (a hit or kill of the agent) with 1 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "sideways speed across the line to the victim at 150 units/s or more at the step end"
+   ],
+   "dependency": "none",
+   "coach_reach": "the coach's engage rung (R3_ENGAGE: engage, hold, close_in, step_back; coach_fighter.py 1286-1304, 1446-1460) aims with the aim macro and moves only along the view (none, back, forward), so with the view on the target its sideways speed is 200 sin(view error) and passes 150 only with the view more than 48 degrees off; it strafes only on the dry and reload rungs (no shot lands) and while travelling (travel_aiming, F4), which the ladder ends as soon as its shots land or it is threatened or hurt (_f_legs_owned 971-973, _f_is_threat 963-969). The reflex strafes through its fights (seg_move strafe, kept while the aim is latched, reflex_v3.py 274-305) and fires when its view error is in the window",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8RF",
+    "id": "AQ8-RF-R02",
+    "predicate_qc": "ufa_held == 1 && ufa_nk > 0 && ufa_rlk >= 150 && ufa_qnr",
+    "source": "custom_refill_2026_12_14.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8RF_CHAN",
+    "id": "AQ8-RF-R02",
+    "slot": 26
+   },
+   "symptom": "the agent edict's flags carry this cause's slot (25..31) in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first over all 31); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask2 & 2) && !(ufa_rlat & 2))\n\t\tif (ufa_held == 1 && ufa_nk > 0 && ufa_rlk >= 150 && ufa_qnr)\n\t\t{\n\t\t\tufa_rlat = ufa_rlat | 2;\n\t\t\tufa_rpend = ufa_rpend | 2;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RF-R03",
+   "draft_id": "RF-R03",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8RF",
+   "title": "shotgun hit on a sustained strafe",
+   "family": "sustained strafe hit",
+   "label_rule": "one event (a hit or kill of the agent) with 2 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "sideways speed: the agent's horizontal velocity across the line to the hit target at 150 units/s or more at the step end",
+    "sustained input: horizontal speed 150 or more already at the previous step end"
+   ],
+   "dependency": "a subset of AQ8-RF-R01 steps",
+   "coach_reach": "the coach's engage rung (R3_ENGAGE: engage, hold, close_in, step_back; coach_fighter.py 1286-1304, 1446-1460) aims with the aim macro and moves only along the view (none, back, forward), so with the view on the target its sideways speed is 200 sin(view error) and passes 150 only with the view more than 48 degrees off; it strafes only on the dry and reload rungs (no shot lands) and while travelling (travel_aiming, F4), which the ladder ends as soon as its shots land or it is threatened or hurt (_f_legs_owned 971-973, _f_is_threat 963-969). The reflex strafes through its fights (seg_move strafe, kept while the aim is latched, reflex_v3.py 274-305) and fires when its view error is in the window; sustaining the side key over two step ends while holding the aim is a sustained input",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8RF",
+    "id": "AQ8-RF-R03",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_rlh >= 150 && ufa_shs0 >= 150 && ufa_qnr",
+    "source": "custom_refill_2026_12_14.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8RF_CHAN",
+    "id": "AQ8-RF-R03",
+    "slot": 27
+   },
+   "symptom": "the agent edict's flags carry this cause's slot (25..31) in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first over all 31); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask2 & 4) && !(ufa_rlat & 4))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_rlh >= 150 && ufa_shs0 >= 150 && ufa_qnr)\n\t\t{\n\t\t\tufa_rlat = ufa_rlat | 4;\n\t\t\tufa_rpend = ufa_rpend | 4;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RF-R04",
+   "draft_id": "RF-R04",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8RF",
+   "title": "shotgun hit while airborne",
+   "family": "airborne hit",
+   "label_rule": "one event (a hit or kill of the agent) with 1 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "own motion: vertical speed 100 units/s or more at the step end (a jump starts at 270, pmove.c)"
+   ],
+   "dependency": "none",
+   "coach_reach": "the coach jumps only to escape a repeated block while travelling (coach_v3 _escape 770-777), never on its engage rung; the reflex jumps in fights with chance jump_p 0.02 a step (reflex_v3.py 444-445) and keeps firing in the air",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8RF",
+    "id": "AQ8-RF-R04",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_vz >= 100 && ufa_qnr",
+    "source": "custom_refill_2026_12_14.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8RF_CHAN",
+    "id": "AQ8-RF-R04",
+    "slot": 28
+   },
+   "symptom": "the agent edict's flags carry this cause's slot (25..31) in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first over all 31); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask2 & 8) && !(ufa_rlat & 8))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_vz >= 100 && ufa_qnr)\n\t\t{\n\t\t\tufa_rlat = ufa_rlat | 8;\n\t\t\tufa_rpend = ufa_rpend | 8;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RF-R05",
+   "draft_id": "RF-R05",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8RF",
+   "title": "shotgun hit while strafing within 1 s of being hurt",
+   "family": "strafe hit under fire",
+   "label_rule": "one event (a hit or kill of the agent) with 2 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "sideways speed: the agent's horizontal velocity across the line to the hit target at 150 units/s or more at the step end",
+    "time window: opponent damage taken in this life in the 8 steps before"
+   ],
+   "dependency": "a subset of AQ8-RF-R01 steps",
+   "coach_reach": "the coach's engage rung (R3_ENGAGE: engage, hold, close_in, step_back; coach_fighter.py 1286-1304, 1446-1460) aims with the aim macro and moves only along the view (none, back, forward), so with the view on the target its sideways speed is 200 sin(view error) and passes 150 only with the view more than 48 degrees off; it strafes only on the dry and reload rungs (no shot lands) and while travelling (travel_aiming, F4), which the ladder ends as soon as its shots land or it is threatened or hurt (_f_legs_owned 971-973, _f_is_threat 963-969). The reflex strafes through its fights (seg_move strafe, kept while the aim is latched, reflex_v3.py 274-305) and fires when its view error is in the window; under fire the coach is threatened (named damage memory, _f_is_threat), so its legs stay on the engage rung",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8RF",
+    "id": "AQ8-RF-R05",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_rlh >= 150 && ufa_react && ufa_qnr",
+    "source": "custom_refill_2026_12_14.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8RF_CHAN",
+    "id": "AQ8-RF-R05",
+    "slot": 29
+   },
+   "symptom": "the agent edict's flags carry this cause's slot (25..31) in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first over all 31); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask2 & 16) && !(ufa_rlat & 16))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_rlh >= 150 && ufa_react && ufa_qnr)\n\t\t{\n\t\t\tufa_rlat = ufa_rlat | 16;\n\t\t\tufa_rpend = ufa_rpend | 16;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RF-R06",
+   "draft_id": "RF-R06",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "AQ8RF",
+   "title": "shotgun hit burst ending on a strafe",
+   "family": "strafe tracking",
+   "label_rule": "one event (a hit or kill of the agent) with 2 reflex condition(s); the shotgun needs no game enforced step",
+   "chain": [
+    "the shotgun is held from every spawn: SetNewParms (client.qc 102-113) gives IT_SHOTGUN | IT_AXE and 25 shells, and deathmatch respawn reapplies it (respawn client.qc 351-370), so no pickup stands before it"
+   ],
+   "reflex": [
+    "sideways speed: the agent's horizontal velocity across the line to the hit target at 150 units/s or more at the step end",
+    "hit burst: two earlier hit steps of this life in the 11 steps before"
+   ],
+   "dependency": "a subset of AQ8-RF-R01 steps",
+   "coach_reach": "the coach's engage rung (R3_ENGAGE: engage, hold, close_in, step_back; coach_fighter.py 1286-1304, 1446-1460) aims with the aim macro and moves only along the view (none, back, forward), so with the view on the target its sideways speed is 200 sin(view error) and passes 150 only with the view more than 48 degrees off; it strafes only on the dry and reload rungs (no shot lands) and while travelling (travel_aiming, F4), which the ladder ends as soon as its shots land or it is threatened or hurt (_f_legs_owned 971-973, _f_is_threat 963-969). The reflex strafes through its fights (seg_move strafe, kept while the aim is latched, reflex_v3.py 274-305) and fires when its view error is in the window; once its shots land (f_fire yes) the coach's legs stay on the engage rung",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "AQ8RF",
+    "id": "AQ8-RF-R06",
+    "predicate_qc": "ufa_held == 1 && ufa_nh > 0 && ufa_rlh >= 150 && ufa_burst && ufa_qnr",
+    "source": "custom_refill_2026_12_14.Tracker (Python, the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "AQ8RF_CHAN",
+    "id": "AQ8-RF-R06",
+    "slot": 30
+   },
+   "symptom": "the agent edict's flags carry this cause's slot (25..31) in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first over all 31); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask2 & 32) && !(ufa_rlat & 32))\n\t\tif (ufa_held == 1 && ufa_nh > 0 && ufa_rlh >= 150 && ufa_burst && ufa_qnr)\n\t\t{\n\t\t\tufa_rlat = ufa_rlat | 32;\n\t\t\tufa_rpend = ufa_rpend | 32;\n\t\t}"
+    }
+   ]
+  },
+  {
+   "id": "AQ8-RF-RP01",
+   "draft_id": "RF-RP01",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "AQ8RF",
+   "title": "super shotgun hit while strafing",
+   "family": "SSG strafe hit",
+   "label_rule": "a strict chain whose last step carries 1 reflex condition(s)",
+   "chain": [
+    "pick up the super shotgun (weapon_touch items.qc 560-685: the items bit IT_SUPER_SHOTGUN is granted at 647, +5 shells at 610, the switch to it at 652-665); a weapon is held only with its items bit (W_ChangeWeapon weapons.qc 1293, CycleWeaponCommand 1418, W_BestWeapon 1102-1128); it lies at (-880, -896), not at a spawn point",
+    "(reflex) hit while it is held at both ends of the step"
+   ],
+   "reflex": [
+    "sideways speed: the agent's horizontal velocity across the line to the hit target at 150 units/s or more at the step end"
+   ],
+   "dependency": "a subset of AQ8-P01 steps",
+   "coach_reach": "prefix: the coach walks to items and picks up the super shotgun (as the frozen AQ8-P01, RP01, RP02, RP04, RP06 prefix); link: the coach's engage rung (R3_ENGAGE: engage, hold, close_in, step_back; coach_fighter.py 1286-1304, 1446-1460) aims with the aim macro and moves only along the view (none, back, forward), so with the view on the target its sideways speed is 200 sin(view error) and passes 150 only with the view more than 48 degrees off; it strafes only on the dry and reload rungs (no shot lands) and while travelling (travel_aiming, F4), which the ladder ends as soon as its shots land or it is threatened or hurt (_f_legs_owned 971-973, _f_is_threat 963-969). The reflex strafes through its fights (seg_move strafe, kept while the aim is latched, reflex_v3.py 274-305) and fires when its view error is in the window",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no AudioQuake row; as for the Xonotic, Warsow and LibreQuake sets of 2026-12-08, every AQ8 cause maps to the arena shooter's Value row (a state value written wrong at a game event). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "AQ8-RF-RP01",
+    "predicate_qc": "ufa_held == 2 && ufa_nh > 0 && ufa_rlh >= 150 && ufa_qnr",
+    "links": [
+     {
+      "type": "AQ8RF_PART",
+      "id": "AQ8-RF-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "AQ8RF",
+      "id": "AQ8-RF-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "AQ8RF_PART",
+      "id": "AQ8-RF-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "AQ8RF_PART",
+      "id": "AQ8-RF-RP01",
+      "part": "link"
+     }
+    },
+    "source": "custom_refill_2026_12_14.Tracker (Python, the source of truth); the chain's last link is the whole gate, its prefix the held picked weapon, as the frozen AQ8 RP causes"
+   },
+   "oracle": {
+    "type": "AQ8RF_CHAN",
+    "id": "AQ8-RF-RP01",
+    "slot": 31
+   },
+   "symptom": "the agent edict's flags carry this cause's slot (25..31) in bits 13..17 (with the step index mod 64 in bits 18..23) for the step after its gate first passes in a life (or later steps when several wait, lowest guard bit first over all 31); nothing in the game or the bodies reads those bits",
+   "patch": [
+    {
+     "file": "qc/qw/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_go && (ufa_mask2 & 64) && !(ufa_rlat & 64))\n\t\tif (ufa_held == 2 && ufa_nh > 0 && ufa_rlh >= 150 && ufa_qnr)\n\t\t{\n\t\t\tufa_rlat = ufa_rlat | 64;\n\t\t\tufa_rpend = ufa_rpend | 64;\n\t\t}"
+    }
+   ]
+  }
+ ],
+ "armed": [
+  "AQ8-R01",
+  "AQ8-R02",
+  "AQ8-R03",
+  "AQ8-R04",
+  "AQ8-R05",
+  "AQ8-R06",
+  "AQ8-R07",
+  "AQ8-R08",
+  "AQ8-P01",
+  "AQ8-P02",
+  "AQ8-P03",
+  "AQ8-P04",
+  "AQ8-P05",
+  "AQ8-P06",
+  "AQ8-P07",
+  "AQ8-P08",
+  "AQ8-RP01",
+  "AQ8-RP02",
+  "AQ8-RP03",
+  "AQ8-RP04",
+  "AQ8-RP05",
+  "AQ8-RP06",
+  "AQ8-RP07",
+  "AQ8-RP08",
+  "AQ8-RF-R01",
+  "AQ8-RF-R02",
+  "AQ8-RF-R03",
+  "AQ8-RF-R04",
+  "AQ8-RF-R05",
+  "AQ8-RF-R06",
+  "AQ8-RF-RP01"
+ ],
+ "dropped": {},
+ "design_table": "bugs-work/refill/DESIGN-AQ8-REFILL-2026-12-14.md",
+ "frozen_spec": {
+  "tag": "bugs-audioquake-freeze1",
+  "path": "ufa/adapters/audioquake/bugs/armed_set-2026-12-08.json"
+ },
+ "tracker_refill": "ufa/adapters/audioquake/bugs/custom_refill_2026_12_14.py"
+}
