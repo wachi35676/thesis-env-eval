@@ -1,0 +1,2809 @@
+{
+ "game": "rexuiz_nexuiz_classic",
+ "slug": "rexuiz_nexuiz_classic",
+ "set": "RX8 + RX8-RF",
+ "written": "2026-12-15",
+ "status": "refill spec (BRIEF-NEWCAUSES-2026-12-14): the frozen set RX8 of bugs-rexuiz_nexuiz_classic-freeze1 unchanged plus 20 RX8-RF causes; not a freeze of the frozen set",
+ "tracker": "ufa/adapters/rexuiz_nexuiz_classic/bugs/custom_2026_12_08.py (Tracker, SPEC, decode)",
+ "plugins": [
+  "ufa.adapters.rexuiz_nexuiz_classic.bugs.custom_2026_12_08",
+  "ufa.adapters.rexuiz_nexuiz_classic.bugs.custom_refill_2026_12_14"
+ ],
+ "channel": "every bot's netname '<own name>#<12 hex digits>' (bits 0..23 in the last 6 digits, 24..47 in the first 6) on a step with an armed bit; the engine copies netname into client->name (DarkPlacesRM sv_main.c:2532-2546, SV_UpdateToReliableMessages), which the hook prints as actors[].name",
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/copies/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/refill-2026-12-14/copies/rx8rf-patched"
+ },
+ "launch": {
+  "bugs_key": "ufa_bugs",
+  "build_key": "progs_dir"
+ },
+ "support": [
+  {
+   "id": "RX8-GDECL",
+   "file": "qcsrc/server/defs.qh",
+   "anchor": "#define BUTTON_CROUCH button5",
+   "where": "after",
+   "comment": "//",
+   "block": "string rx8_list; // RX8 guard list (bug worker rexuiz 2026-12-08), the cvar ufa_bugs read once per map in worldspawn"
+  },
+  {
+   "id": "RX8-LOAD",
+   "file": "qcsrc/server/world.qc",
+   "anchor": "\tgettaginfo_offset = '0 0 0';",
+   "where": "after",
+   "comment": "//",
+   "block": "\trx8_list = \"\";\n\tif (builtin_cvar_string(\"ufa_bugs\") != \"\")\n\t\trx8_list = strzone(builtin_cvar_string(\"ufa_bugs\"));"
+  },
+  {
+   "id": "RX8-DECL",
+   "file": "qcsrc/server/world.qc",
+   "anchor": "void(void) world_frame_end {",
+   "where": "before",
+   "comment": "//",
+   "block": "// RX8 evaluator (bug worker rexuiz 2026-12-08), a port of the Python gate tracker custom_2026_12_08.Tracker. rx8_pre() runs at\n// the end of every server frame: the hook's per frame hit rule, then at the end of the last of a control step's 4 frames the step's\n// state and features; each cause block sets its own bit of rx8_code or rx8_code2; rx8_post() writes the step's code into every\n// bot's netname as \"<name>#<12 hex digits>\" (the bot's own name on a step with no bit). With the cvar ufa_bugs empty nothing is read\n// or written.\nfloat rx8_on(string id)\n{\n\tif (rx8_list == \"\")\n\t\treturn 0;\n\treturn strstrofs(strcat(\",\", rx8_list, \",\"), strcat(\",\", id, \",\"), 0) >= 0;\n}\nfloat rx8_tjset, rx8_tj, rx8_step, rx8_live, rx8_ev, rx8_ready, rx8_lastk, rx8_k, rx8_code, rx8_code2, rx8_feat;\nentity rx8_me;\nfloat rx8_L, rx8_lifekills, rx8_picked, rx8_heldpicked, rx8_k1, rx8_h1, rx8_h2, rx8_dprev;\nfloat rx8_A0, rx8_hp0, rx8_ar0, rx8_wid0, rx8_resv0, rx8_res0, rx8_mw0, rx8_fr0;\nfloat rx8_A, rx8_hpc, rx8_arc, rx8_wid, rx8_resv, rx8_res, rx8_mw, rx8_fr;\nfloat rx8_fpv, rx8_pfr;\nfloat rx8_Kany, rx8_K, rx8_H, rx8_D, rx8_respawn, rx8_prevheld, rx8_vdist, rx8_vmove, rx8_hdmin, rx8_hs, rx8_vz;\nfloat rx8_fire, rx8_refill, rx8_inP, rx8_burst, rx8_react, rx8_dbl;\n.float rx8_s1, rx8_s2, rx8_a1, rx8_hit, rx8_kd, rx8_fv, rx8_fa, rx8_fhp, rx8_far, rx8_fpl;\n.vector rx8_p1, rx8_p2;\n.string rx8_base, rx8_buf;\nstring rx8_hex6(float v)\n{\n\tstring s = \"\";\n\tfloat i;\n\tfor (i = 0; i < 6; ++i)\n\t{\n\t\ts = strcat(substring(\"0123456789abcdef\", v & 15, 1), s);\n\t\tv = floor(v / 16);\n\t}\n\treturn s;\n}\nfloat rx8_bitw(float w)\n{\n\treturn pow(2, w - 1);\n}\nfloat rx8_isbot(entity e, entity me)\n{\n\treturn (e != me && e.classname == \"player\");\n}\nfloat rx8_alive(entity e)\n{\n\treturn (e.classname == \"player\" && e.deadflag == 0 && rint(e.health * 100) > 0);\n}\nfloat rx8_hyp(vector v)\n{\n\treturn sqrt(v_x * v_x + v_y * v_y);\n}\nvoid rx8_pre()\n{\n\trx8_step = 0; rx8_live = 0; rx8_ev = 0; rx8_code = 0; rx8_code2 = 0; rx8_feat = 0;\n\tif (rx8_list == \"\")\n\t\treturn;\n\tentity me = world;\n\tentity e;\n\tCLIENT_FOR_EACH_REAL(e)\n\t{\n\t\tif (me == world)\n\t\t\tme = e;\n\t}\n\tif (me == world)\n\t\treturn;\n\tif (!rx8_tjset)\n\t{\n\t\tif (me.classname == \"player\" && me.deadflag == 0)\n\t\t{\n\t\t\trx8_tjset = 1;\n\t\t\trx8_tj = time;\n\t\t}\n\t\telse\n\t\t\treturn;\n\t}\n\t// the hook's per frame hit and kill rules, every frame (ufa_hook.c UFA_ServerFrameDone): a hit is a fresh stamp on a bot listed\n\t// alive in the frame before with pusher = the agent and a fall in health plus armour; when the agent's kill counter rose\n\t// since the frame before (and the agent was a player then and now), the owed kills go to the bots that died this frame with\n\t// pusher = the agent and a live stamp, in slot order; a kill is DIRECT when its victim's stamp is fresh this frame\n\tfloat ffr = -1;\n\tif (me.scorekeeper)\n\t\tffr = me.scorekeeper.scores[SP_KILLS];\n\tfloat owed = 0;\n\tif (rx8_fpv && me.classname == \"player\" && ffr > rx8_pfr && rx8_pfr >= 0)\n\t\towed = ffr - rx8_pfr;\n\tCLIENT_FOR_EACH_SLOT(e)\n\t{\n\t\tif (!rx8_isbot(e, me))\n\t\t{\n\t\t\te.rx8_fv = 0;\n\t\t\tcontinue;\n\t\t}\n\t\tfloat fhp = e.health;\n\t\tfloat far = e.armorvalue;\n\t\tfloat fpl = e.pushltime;\n\t\tfloat fal = (e.deadflag == 0 && fhp > 0);\n\t\tif (e.rx8_fv && e.rx8_fa && e.pusher == me)\n\t\t{\n\t\t\tfloat fresh = (fpl != e.rx8_fpl && fpl > time + frametime);\n\t\t\tif (fresh)\n\t\t\tif ((e.rx8_fhp + e.rx8_far) - (fhp + far) > 0)\n\t\t\t\te.rx8_hit = 1;\n\t\t\tif (!fal && fpl > time + frametime)\n\t\t\tif (owed > 0)\n\t\t\t{\n\t\t\t\towed = owed - 1;\n\t\t\t\tif (fresh)\n\t\t\t\t\te.rx8_kd = 1;\n\t\t\t}\n\t\t}\n\t\te.rx8_fhp = fhp; e.rx8_far = far; e.rx8_fpl = fpl; e.rx8_fa = fal; e.rx8_fv = 1;\n\t}\n\trx8_pfr = ffr;\n\trx8_fpv = (me.classname == \"player\");\n\tfloat m = rint((time - rx8_tj) * 30) - 30;\n\tif (m < 0)\n\t\treturn;\n\tfloat k = m / 4;\n\tif (k != floor(k))\n\t\treturn;\n\trx8_step = 1; rx8_k = k; rx8_me = me;\n\trx8_A = rx8_alive(me);\n\trx8_hpc = rint(me.health * 100);\n\trx8_arc = rint(me.armorvalue * 100);\n\trx8_wid = me.weapon;\n\trx8_resv = 0; rx8_res = 0;\n\tif (me.items & IT_SHELLS)\n\t{\n\t\trx8_resv = 1;\n\t\trx8_res = rint(me.ammo_shells);\n\t}\n\telse if (me.items & IT_NAILS)\n\t{\n\t\trx8_resv = 1;\n\t\trx8_res = rint(me.ammo_nails);\n\t}\n\telse if (me.items & IT_ROCKETS)\n\t{\n\t\trx8_resv = 1;\n\t\trx8_res = rint(me.ammo_rockets);\n\t}\n\telse if (me.items & IT_CELLS)\n\t{\n\t\trx8_resv = 1;\n\t\trx8_res = rint(me.ammo_cells);\n\t}\n\trx8_mw = me.weapons;\n\trx8_fr = -1;\n\tif (me.scorekeeper)\n\t\trx8_fr = rint(me.scorekeeper.scores[SP_KILLS]);\n\tif (k == 0)\n\t{\n\t\trx8_ready = 1;\n\t\trx8_L = 0; rx8_lifekills = 0; rx8_picked = 0; rx8_heldpicked = 0;\n\t\trx8_k1 = -100000; rx8_h1 = -100000; rx8_h2 = -100000; rx8_dprev = -100000;\n\t\tCLIENT_FOR_EACH_SLOT(e)\n\t\t{\n\t\t\te.rx8_s1 = -999;\n\t\t\te.rx8_s2 = -999;\n\t\t}\n\t\trx8_live = 1;\n\t\treturn;\n\t}\n\tif (!(rx8_ready && k == rx8_lastk + 1))\n\t{\n\t\trx8_ready = 0;\n\t\treturn;\n\t}\n\trx8_live = 1;\n\tfloat A = rx8_A;\n\trx8_respawn = (!rx8_A0 && A);\n\trx8_prevheld = 0;\n\tif (rx8_A0 && !A)\n\t\trx8_heldpicked = (rx8_wid0 >= 3 && rx8_wid0 <= 24 && (rx8_picked & rx8_bitw(rx8_wid0)));\n\tif (rx8_respawn)\n\t{\n\t\trx8_prevheld = rx8_heldpicked;\n\t\trx8_L = k; rx8_lifekills = 0; rx8_picked = 0;\n\t}\n\tif (!A)\n\t\treturn;\n\trx8_ev = 1;\n\tfloat both = rx8_A0;\n\tfloat w;\n\tif (both)\n\t{\n\t\tfor (w = 3; w <= 24; ++w)\n\t\t\tif ((rx8_mw & rx8_bitw(w)) && !(rx8_mw0 & rx8_bitw(w)))\n\t\t\t\trx8_picked = rx8_picked | rx8_bitw(w);\n\t}\n\trx8_Kany = rx8_fr > rx8_fr0;\n\trx8_K = 0;\n\trx8_H = 0;\n\trx8_D = (both && (rx8_hpc + rx8_arc) < (rx8_hp0 + rx8_ar0) - 300);\n\tif (rx8_Kany)\n\t\trx8_lifekills += 1;\n\tfloat vdist = -1;\n\tfloat vmove = -1;\n\tfloat hdmin = -1;\n\tfloat dd;\n\tCLIENT_FOR_EACH_SLOT(e)\n\t{\n\t\tif (!rx8_isbot(e, me))\n\t\t\tcontinue;\n\t\tif (e.rx8_kd)\n\t\t{\n\t\t\trx8_K = 1;\n\t\t\tvdist = max(vdist, vlen(me.origin - e.origin));\n\t\t\tif (e.rx8_s1 == k - 1 && e.rx8_s2 == k - 2)\n\t\t\t\tvmove = max(vmove, rx8_hyp(e.rx8_p1 - e.rx8_p2));\n\t\t}\n\t\tif (e.rx8_hit)\n\t\t{\n\t\t\trx8_H = 1;\n\t\t\tdd = vlen(me.origin - e.origin);\n\t\t\tif (hdmin < 0 || dd < hdmin)\n\t\t\t\thdmin = dd;\n\t\t}\n\t}\n\trx8_vdist = vdist; rx8_vmove = vmove; rx8_hdmin = hdmin;\n\trx8_hs = rx8_hyp(me.velocity);\n\trx8_vz = fabs(me.velocity_z);\n\trx8_fire = (both && rx8_wid == rx8_wid0 && rx8_resv && rx8_resv0 && rx8_res < rx8_res0);\n\trx8_refill = (both && rx8_wid == rx8_wid0 && rx8_resv && rx8_resv0 && rx8_res > rx8_res0);\n\trx8_inP = (rx8_wid >= 3 && rx8_wid <= 24 && (rx8_picked & rx8_bitw(rx8_wid)));\n\trx8_burst = (rx8_h2 >= max(rx8_L, k - 11));\n\trx8_react = (rx8_dprev >= max(rx8_L, k - 7));\n\trx8_dbl = (rx8_k1 >= max(rx8_L, k - 22));\n}\nvoid rx8_write(entity me, string suf)\n{\n\tentity e;\n\tCLIENT_FOR_EACH_SLOT(e)\n\t{\n\t\tif (!rx8_isbot(e, me))\n\t\t\tcontinue;\n\t\tif (e.rx8_base == \"\")\n\t\t{\n\t\t\tfloat hpos = strstrofs(e.netname, \"#\", 0);\n\t\t\tif (hpos >= 0)\n\t\t\t\te.rx8_base = strzone(substring(e.netname, 0, hpos));\n\t\t\telse\n\t\t\t\te.rx8_base = strzone(e.netname);\n\t\t}\n\t\tstring want = strcat(e.rx8_base, suf);\n\t\tif (e.netname != want)\n\t\t{\n\t\t\tstring old = e.rx8_buf;\n\t\t\te.rx8_buf = strzone(want);\n\t\t\te.netname = e.rx8_buf;\n\t\t\tif (old != \"\")\n\t\t\t\tstrunzone(old);\n\t\t}\n\t}\n}\nvoid rx8_post()\n{\n\tif (!rx8_step)\n\t\treturn;\n\tentity me = rx8_me;\n\tentity e;\n\tif (rx8_ev)\n\t{\n\t\tif (rx8_K)\n\t\t\trx8_k1 = rx8_k;\n\t\tif (rx8_H)\n\t\t{\n\t\t\trx8_h2 = rx8_h1;\n\t\t\trx8_h1 = rx8_k;\n\t\t}\n\t\tif (rx8_D)\n\t\t\trx8_dprev = rx8_k;\n\t}\n\tif (rx8_live)\n\t{\n\t\trx8_lastk = rx8_k;\n\t\trx8_A0 = rx8_A; rx8_hp0 = rx8_hpc; rx8_ar0 = rx8_arc; rx8_wid0 = rx8_wid; rx8_resv0 = rx8_resv;\n\t\trx8_res0 = rx8_res; rx8_mw0 = rx8_mw; rx8_fr0 = rx8_fr;\n\t\tCLIENT_FOR_EACH_SLOT(e)\n\t\t{\n\t\t\tif (!rx8_isbot(e, me))\n\t\t\t\tcontinue;\n\t\t\te.rx8_p2 = e.rx8_p1;\n\t\t\te.rx8_s2 = e.rx8_s1;\n\t\t\te.rx8_p1 = e.origin;\n\t\t\te.rx8_s1 = rx8_k;\n\t\t\te.rx8_a1 = rx8_alive(e);\n\t\t}\n\t}\n\tCLIENT_FOR_EACH_SLOT(e)\n\t{\n\t\te.rx8_hit = 0;\n\t\te.rx8_kd = 0;\n\t}\n\tstring suf = \"\";\n\tif (rx8_on(\"RX8-PROBE\"))\n\t\tsuf = strcat(\"#\", rx8_hex6(rx8_feat), rx8_hex6(rx8_k));\n\telse if (rx8_code || rx8_code2)\n\t\tsuf = strcat(\"#\", rx8_hex6(rx8_code2), rx8_hex6(rx8_code));\n\trx8_write(me, suf);\n}"
+  },
+  {
+   "id": "RX8-PRE",
+   "file": "qcsrc/server/world.qc",
+   "anchor": "\t// add 1 frametime because client shows everything with",
+   "where": "before",
+   "comment": "//",
+   "block": "\trx8_pre();"
+  },
+  {
+   "id": "RX8-POST",
+   "file": "qcsrc/server/world.qc",
+   "anchor": "\tantilag_record(time + frametime);",
+   "where": "after",
+   "comment": "//",
+   "block": "\trx8_post();"
+  },
+  {
+   "id": "RXRF-DECL",
+   "file": "qcsrc/server/world.qc",
+   "anchor": "void(void) world_frame_end {",
+   "where": "before",
+   "comment": "//",
+   "block": "// RX8-RF refill evaluator (refill engineer rexuiz 2026-12-15), a port of custom_refill_2026_12_14.RFTracker (the life flags hpg and arg,\n// the lateral speeds hlat and klat). rxrf_step() is called from RXRF-STEP right after rx8_pre(), only on a frame that closes a\n// control step the frozen evaluator processed (rx8_step && rx8_live), so it runs only when the cvar ufa_bugs is not empty. rxrf_lat()\n// is called only from the RX8-RF cause blocks, which run only when the cause's id is in ufa_bugs and the frozen evaluator evaluated\n// the step (rx8_ev). Both read the frozen evaluator's state and the game's positions and velocity; they write only rxrf_* globals.\nfloat rxrf_hpg, rxrf_arg;\nvoid rxrf_step()\n{\n\tif (rx8_k == 0)\n\t{\n\t\trxrf_hpg = 0;\n\t\trxrf_arg = 0;\n\t\treturn;\n\t}\n\tif (rx8_respawn)\n\t{\n\t\trxrf_hpg = 0;\n\t\trxrf_arg = 0;\n\t}\n\tif (!rx8_ev)\n\t\treturn;\n\tif (rx8_A0)\n\t{\n\t\tif (rx8_hpc - rx8_hp0 >= 500)\n\t\t\trxrf_hpg = 1;\n\t\tif (rx8_arc - rx8_ar0 >= 500)\n\t\t\trxrf_arg = 1;\n\t}\n}\nfloat rxrf_lat(float kill)\n{\n\tentity me = rx8_me;\n\tentity e;\n\tfloat best = -1;\n\tfloat lat = -1;\n\tfloat q, n, dd;\n\tvector u;\n\tCLIENT_FOR_EACH_SLOT(e)\n\t{\n\t\tif (!rx8_isbot(e, me))\n\t\t\tcontinue;\n\t\tif (kill)\n\t\t\tq = e.rx8_kd;\n\t\telse\n\t\t\tq = e.rx8_hit;\n\t\tif (!q)\n\t\t\tcontinue;\n\t\tu = e.origin - me.origin;\n\t\tu_z = 0;\n\t\tn = vlen(u);\n\t\tif (n <= 0.000001)\n\t\t\tcontinue;\n\t\tdd = vlen(me.origin - e.origin);\n\t\tif (best < 0 || dd < best)\n\t\t{\n\t\t\tbest = dd;\n\t\t\tlat = fabs(me.velocity_x * (u_y / n) - me.velocity_y * (u_x / n));\n\t\t}\n\t}\n\treturn lat;\n}"
+  },
+  {
+   "id": "RXRF-STEP",
+   "file": "qcsrc/server/world.qc",
+   "anchor": "\t// add 1 frametime because client shows everything with",
+   "where": "before",
+   "comment": "//",
+   "block": "\tif (rx8_step)\n\tif (rx8_live)\n\t\trxrf_step();"
+  }
+ ],
+ "causes": [
+  {
+   "id": "RX8-R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "long range kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "distance bound: the direct kill victim at 640 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R01",
+    "predicate_qc": "rx8_K && rx8_vdist >= 640"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R01",
+    "bit": 0
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R01\"))\n\tif (rx8_K && rx8_vdist >= 640)\n\t\trx8_code = rx8_code | 1;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R02",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "airborne kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R02",
+    "predicate_qc": "rx8_K && rx8_vz >= 30"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R02",
+    "bit": 1
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R02\"))\n\tif (rx8_K && rx8_vz >= 30)\n\t\trx8_code = rx8_code | 2;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R03",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "fast running kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 300 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R03",
+    "predicate_qc": "rx8_K && rx8_hs >= 300"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R03",
+    "bit": 2
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R03\"))\n\tif (rx8_K && rx8_hs >= 300)\n\t\trx8_code = rx8_code | 4;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R04",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "double kill in 2.9 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "several kills in a window: a kill of this life at most 22 steps (2.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R04",
+    "predicate_qc": "rx8_K && rx8_dbl"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R04",
+    "bit": 3
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R04\"))\n\tif (rx8_K && rx8_dbl)\n\t\trx8_code = rx8_code | 8;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R05",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "third hit step in 1.5 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R05",
+    "predicate_qc": "rx8_H && rx8_burst"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R05",
+    "bit": 4
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R05\"))\n\tif (rx8_H && rx8_burst)\n\t\trx8_code = rx8_code | 16;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R06",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "kill within 0.9 s of taking damage",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R06",
+    "predicate_qc": "rx8_K && rx8_react"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R06",
+    "bit": 5
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R06\"))\n\tif (rx8_K && rx8_react)\n\t\trx8_code = rx8_code | 32;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R07",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "kill of a moving victim",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "target motion: the direct kill victim moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R07",
+    "predicate_qc": "rx8_K && rx8_vmove >= 30"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R07",
+    "bit": 6
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R07\"))\n\tif (rx8_K && rx8_vmove >= 30)\n\t\trx8_code = rx8_code | 64;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R08",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "airborne hit on a bot at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)",
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R08",
+    "predicate_qc": "rx8_H && rx8_vz >= 30 && rx8_hdmin >= 400"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R08",
+    "bit": 7
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R08\"))\n\tif (rx8_H && rx8_vz >= 30 && rx8_hdmin >= 400)\n\t\trx8_code = rx8_code | 128;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R09",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "running kill within 0.9 s of taking damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R09",
+    "predicate_qc": "rx8_K && rx8_hs >= 250 && rx8_react"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R09",
+    "bit": 8
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R09\"))\n\tif (rx8_K && rx8_hs >= 250 && rx8_react)\n\t\trx8_code = rx8_code | 256;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R10",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "running kill of a moving victim",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "target motion: the direct kill victim moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R10",
+    "predicate_qc": "rx8_K && rx8_hs >= 250 && rx8_vmove >= 30"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R10",
+    "bit": 9
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R10\"))\n\tif (rx8_K && rx8_hs >= 250 && rx8_vmove >= 30)\n\t\trx8_code = rx8_code | 512;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R11",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "hit burst while running",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R11",
+    "predicate_qc": "rx8_H && rx8_burst && rx8_hs >= 250"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R11",
+    "bit": 10
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R11\"))\n\tif (rx8_H && rx8_burst && rx8_hs >= 250)\n\t\trx8_code = rx8_code | 1024;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R13",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "running hit on a bot at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R13",
+    "predicate_qc": "rx8_H && rx8_hs >= 250 && rx8_hdmin >= 400"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R13",
+    "bit": 11
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R13\"))\n\tif (rx8_H && rx8_hs >= 250 && rx8_hdmin >= 400)\n\t\trx8_code = rx8_code | 2048;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R14",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "hit on a bot at 400 units or more within 0.9 s of taking damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before",
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R14",
+    "predicate_qc": "rx8_H && rx8_react && rx8_hdmin >= 400"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R14",
+    "bit": 12
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R14\"))\n\tif (rx8_H && rx8_react && rx8_hdmin >= 400)\n\t\trx8_code = rx8_code | 4096;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-R16",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "airborne hit burst",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-R16",
+    "predicate_qc": "rx8_H && rx8_burst && rx8_vz >= 30"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-R16",
+    "bit": 13
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-R16\"))\n\tif (rx8_H && rx8_burst && rx8_vz >= 30)\n\t\trx8_code = rx8_code | 8192;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-P01",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "kill credit with a weapon picked up in this life held",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-P01",
+    "predicate_qc": "rx8_K && rx8_inP"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-P01",
+    "bit": 14
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-P01\"))\n\tif (rx8_K && rx8_inP)\n\t\trx8_code = rx8_code | 16384;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-P03",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "third kill of one life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/player.qc:353, reset on death at player.qc:410-411)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/player.qc:353, reset on death at player.qc:410-411)",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-P03",
+    "predicate_qc": "rx8_K && rx8_lifekills >= 3"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-P03",
+    "bit": 15
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-P03\"))\n\tif (rx8_K && rx8_lifekills >= 3)\n\t\trx8_code = rx8_code | 32768;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-P04",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "weapon picked up in this life fired until its reserve is empty",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "a shot spends the held weapon's reserve (for example qcsrc/server/weapon/shotgun.qc:50, weapon/crylink.qc:103)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-P04",
+    "predicate_qc": "rx8_fire && rx8_inP && rx8_res0 > 0 && rx8_res <= 0"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-P04",
+    "bit": 16
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-P04\"))\n\tif (rx8_fire && rx8_inP && rx8_res0 > 0 && rx8_res <= 0)\n\t\trx8_code = rx8_code | 65536;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-P05",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "respawn after dying with a picked weapon held",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "a death of the agent while holding the picked weapon (deadflag set by player_damage when health falls under 1, qcsrc/server/player.qc:567)",
+    "a respawn: only from the dead state (PLAYER_REALLY_DEAD, qcsrc/server/player.qc:838-858); under the shipped g_forced_respawn 1 DEAD_DYING goes straight to DEAD_RESPAWNING (player.qc:845-846) and player_respawn follows (858)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-P05",
+    "predicate_qc": "rx8_respawn && rx8_prevheld"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-P05",
+    "bit": 17
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-P05\"))\n\tif (rx8_respawn && rx8_prevheld)\n\t\trx8_code = rx8_code | 131072;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-P08",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "reserve of a held picked weapon refilled by a pickup",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "an item adds ammunition to the pool of the held picked weapon (PICK_AMMO in item_give_to, qcsrc/server/item.qc:355-376); the gate needs the held weapon to be one picked up in this life"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-P08",
+    "predicate_qc": "rx8_refill && rx8_inP"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-P08",
+    "bit": 18
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-P08\"))\n\tif (rx8_refill && rx8_inP)\n\t\trx8_code = rx8_code | 262144;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-P11",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "hit with a weapon picked up in this life held",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "RX8",
+    "id": "RX8-P11",
+    "predicate_qc": "rx8_H && rx8_inP"
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-P11",
+    "bit": 19
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-P11\"))\n\tif (rx8_H && rx8_inP)\n\t\trx8_code = rx8_code | 524288;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-RP02",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "kill credit at 500 units or more with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "distance bound: the direct kill victim at 500 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RP02",
+    "predicate_qc": "rx8_K && rx8_inP && rx8_vdist >= 500",
+    "links": [
+     {
+      "type": "RX8_PART",
+      "id": "RX8-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8",
+      "id": "RX8-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8_PART",
+      "id": "RX8-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8_PART",
+      "id": "RX8-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-RP02",
+    "bit": 20
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RP02\"))\n\tif (rx8_K && rx8_inP && rx8_vdist >= 500)\n\t\trx8_code = rx8_code | 1048576;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-RP04",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "airborne hit with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RP04",
+    "predicate_qc": "rx8_H && rx8_inP && rx8_vz >= 30",
+    "links": [
+     {
+      "type": "RX8_PART",
+      "id": "RX8-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8",
+      "id": "RX8-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8_PART",
+      "id": "RX8-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8_PART",
+      "id": "RX8-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-RP04",
+    "bit": 21
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RP04\"))\n\tif (rx8_H && rx8_inP && rx8_vz >= 30)\n\t\trx8_code = rx8_code | 2097152;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-RP06",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "running kill credit with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RP06",
+    "predicate_qc": "rx8_K && rx8_inP && rx8_hs >= 250",
+    "links": [
+     {
+      "type": "RX8_PART",
+      "id": "RX8-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8",
+      "id": "RX8-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8_PART",
+      "id": "RX8-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8_PART",
+      "id": "RX8-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-RP06",
+    "bit": 22
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RP06\"))\n\tif (rx8_K && rx8_inP && rx8_hs >= 250)\n\t\trx8_code = rx8_code | 4194304;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-RP07",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "third kill of one life at 500 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/player.qc:353, reset on death at player.qc:410-411)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/player.qc:353, reset on death at player.qc:410-411)",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "distance bound: the direct kill victim at 500 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RP07",
+    "predicate_qc": "rx8_K && rx8_lifekills >= 3 && rx8_vdist >= 500",
+    "links": [
+     {
+      "type": "RX8_PART",
+      "id": "RX8-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8",
+      "id": "RX8-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8_PART",
+      "id": "RX8-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8_PART",
+      "id": "RX8-RP07",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-RP07",
+    "bit": 23
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RP07\"))\n\tif (rx8_K && rx8_lifekills >= 3 && rx8_vdist >= 500)\n\t\trx8_code = rx8_code | 8388608;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-RP10",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "third kill of one life while running",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/player.qc:353, reset on death at player.qc:410-411)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/player.qc:353, reset on death at player.qc:410-411)",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RP10",
+    "predicate_qc": "rx8_K && rx8_lifekills >= 3 && rx8_hs >= 250",
+    "links": [
+     {
+      "type": "RX8_PART",
+      "id": "RX8-RP10",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8",
+      "id": "RX8-RP10"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8_PART",
+      "id": "RX8-RP10",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8_PART",
+      "id": "RX8-RP10",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-RP10",
+    "bit": 24
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RP10\"))\n\tif (rx8_K && rx8_lifekills >= 3 && rx8_hs >= 250)\n\t\trx8_code2 = rx8_code2 | 1;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-RP11",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "hit on a bot at 400 units or more with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RP11",
+    "predicate_qc": "rx8_H && rx8_inP && rx8_hdmin >= 400",
+    "links": [
+     {
+      "type": "RX8_PART",
+      "id": "RX8-RP11",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8",
+      "id": "RX8-RP11"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8_PART",
+      "id": "RX8-RP11",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8_PART",
+      "id": "RX8-RP11",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-RP11",
+    "bit": 25
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RP11\"))\n\tif (rx8_H && rx8_inP && rx8_hdmin >= 400)\n\t\trx8_code2 = rx8_code2 | 2;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-RP13",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "hit within 0.9 s of taking damage with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RP13",
+    "predicate_qc": "rx8_H && rx8_inP && rx8_react",
+    "links": [
+     {
+      "type": "RX8_PART",
+      "id": "RX8-RP13",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8",
+      "id": "RX8-RP13"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8_PART",
+      "id": "RX8-RP13",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8_PART",
+      "id": "RX8-RP13",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-RP13",
+    "bit": 26
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RP13\"))\n\tif (rx8_H && rx8_inP && rx8_react)\n\t\trx8_code2 = rx8_code2 | 4;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-RP15",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8",
+   "title": "running hit with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a held weapon with id 3 or more was picked up in this life",
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all RX8 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and the 2026-12-03 rexuiz attempt; the catalogue has no Rexuiz or Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RP15",
+    "predicate_qc": "rx8_H && rx8_inP && rx8_hs >= 250",
+    "links": [
+     {
+      "type": "RX8_PART",
+      "id": "RX8-RP15",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8",
+      "id": "RX8-RP15"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8_PART",
+      "id": "RX8-RP15",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8_PART",
+      "id": "RX8-RP15",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8_BIT",
+    "id": "RX8-RP15",
+    "bit": 27
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RP15\"))\n\tif (rx8_H && rx8_inP && rx8_hs >= 250)\n\t\trx8_code2 = rx8_code2 | 8;"
+    }
+   ]
+  },
+  {
+   "id": "RX8-RF-R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "kill while strafing across the victim's bearing",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the direct kill victim (a strafe)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-R01",
+    "predicate_qc": "rx8_K && rxrf_lat(1) >= 250"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-R01",
+    "bit": 28
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-R01\"))\n\tif (rx8_K && rxrf_lat(1) >= 250)\n\t\trx8_code2 = rx8_code2 | 16;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-R02",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "hit while strafing across the target's bearing within 0.93 s of taking damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit on the step (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-R02",
+    "predicate_qc": "rx8_H && rxrf_lat(0) >= 250 && rx8_react"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-R02",
+    "bit": 29
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-R02\"))\n\tif (rx8_H && rxrf_lat(0) >= 250 && rx8_react)\n\t\trx8_code2 = rx8_code2 | 32;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-R03",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "hit in a burst while strafing across the target's bearing",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit on the step (a strafe)",
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-R03",
+    "predicate_qc": "rx8_H && rxrf_lat(0) >= 250 && rx8_burst"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-R03",
+    "bit": 30
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-R03\"))\n\tif (rx8_H && rxrf_lat(0) >= 250 && rx8_burst)\n\t\trx8_code2 = rx8_code2 | 64;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-R04",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "far hit while strafing across the target's bearing",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit on the step (a strafe)",
+    "distance bound: nearest bot hit on the step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-R04",
+    "predicate_qc": "rx8_H && rxrf_lat(0) >= 250 && rx8_hdmin >= 400"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-R04",
+    "bit": 31
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-R04\"))\n\tif (rx8_H && rxrf_lat(0) >= 250 && rx8_hdmin >= 400)\n\t\trx8_code2 = rx8_code2 | 128;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-R05",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "kill of a moving victim while strafing across its bearing",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the direct kill victim (a strafe)",
+    "target motion: the victim moved 30 units or more in the step before its death"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-R05",
+    "predicate_qc": "rx8_K && rxrf_lat(1) >= 250 && rx8_vmove >= 30"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-R05",
+    "bit": 32
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-R05\"))\n\tif (rx8_K && rxrf_lat(1) >= 250 && rx8_vmove >= 30)\n\t\trx8_code2 = rx8_code2 | 256;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-P01",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "hit after two kill credits in the match",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game (score_give_frag adds 1 to the attacker's SP_KILLS, qcsrc/server/score.qc:936, never reset at death; a suicide adds to SP_SUICIDES, score.qc:927-929); the counter at 2 or more needs two earlier kill credits",
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-P01",
+    "predicate_qc": "rx8_H && rx8_fr >= 2"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-P01",
+    "bit": 33
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-P01\"))\n\tif (rx8_H && rx8_fr >= 2)\n\t\trx8_code2 = rx8_code2 | 512;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-P02",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "second or later kill credit in the match (a direct kill)",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game (score_give_frag adds 1 to the attacker's SP_KILLS, qcsrc/server/score.qc:936, never reset at death; a suicide adds to SP_SUICIDES, score.qc:927-929); the counter at 2 or more needs two earlier kill credits",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-P02",
+    "predicate_qc": "rx8_K && rx8_fr >= 2"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-P02",
+    "bit": 34
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-P02\"))\n\tif (rx8_K && rx8_fr >= 2)\n\t\trx8_code2 = rx8_code2 | 1024;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-P03",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "kill in a life in which a health or armour item was taken",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step (lenient reading, see the design section 3)",
+   "chain": [
+    "a health item: item pickup heals by the item's health (rm_heal, qcsrc/server/item.qc:419-422); spawn health 150 only rots and regeneration and rot (player_calc_rot_regen, player.qc:774-782) move it by less than 5.00 in a control step, so a rise of 5.00 or more between two alive steps is an item, in this life; or an armour item: item pickup adds the item's armour (rm_heal, qcsrc/server/item.qc:419-422); spawn armour is 0, so a rise of 5.00 or more between two alive steps is an item, in this life",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-P03",
+    "predicate_qc": "rx8_K && (rxrf_hpg || rxrf_arg)"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-P03",
+    "bit": 35
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-P03\"))\n\tif (rx8_K && (rxrf_hpg || rxrf_arg))\n\t\trx8_code2 = rx8_code2 | 2048;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-P04",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "kill in a life in which a weapon was picked up",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step (lenient reading, see the design section 3)",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a weapon gained between two alive steps of a life was picked up in it (the frozen tracker's picked)",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-P04",
+    "predicate_qc": "rx8_K && rx8_picked != 0"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-P04",
+    "bit": 36
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-P04\"))\n\tif (rx8_K && rx8_picked != 0)\n\t\trx8_code2 = rx8_code2 | 4096;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-P05",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "kill in a life in which a health item was taken",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step (lenient reading, see the design section 3)",
+   "chain": [
+    "a health item: item pickup heals by the item's health (rm_heal, qcsrc/server/item.qc:419-422); spawn health 150 only rots and regeneration and rot (player_calc_rot_regen, player.qc:774-782) move it by less than 5.00 in a control step, so a rise of 5.00 or more between two alive steps is an item, in this life",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-P05",
+    "predicate_qc": "rx8_K && rxrf_hpg"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-P05",
+    "bit": 37
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-P05\"))\n\tif (rx8_K && rxrf_hpg)\n\t\trx8_code2 = rx8_code2 | 8192;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-P06",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "second or later kill of one life",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step (lenient reading, see the design section 3)",
+   "chain": [
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/player.qc:353, reset on death at player.qc:410-411)",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-P06",
+    "predicate_qc": "rx8_K && rx8_lifekills >= 2"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-P06",
+    "bit": 38
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-P06\"))\n\tif (rx8_K && rx8_lifekills >= 2)\n\t\trx8_code2 = rx8_code2 | 16384;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-P07",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "kill in a life in which any item (health, armour, weapon) was taken",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step (lenient reading, see the design section 3)",
+   "chain": [
+    "a health item: item pickup heals by the item's health (rm_heal, qcsrc/server/item.qc:419-422); spawn health 150 only rots and regeneration and rot (player_calc_rot_regen, player.qc:774-782) move it by less than 5.00 in a control step, so a rise of 5.00 or more between two alive steps is an item, in this life; or an armour item: item pickup adds the item's armour (rm_heal, qcsrc/server/item.qc:419-422); spawn armour is 0, so a rise of 5.00 or more between two alive steps is an item, in this life; or a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a weapon gained between two alive steps of a life was picked up in it (the frozen tracker's picked)",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "RX8RF",
+    "id": "RX8-RF-P07",
+    "predicate_qc": "rx8_K && (rxrf_hpg || rxrf_arg || rx8_picked != 0)"
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-P07",
+    "bit": 39
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-P07\"))\n\tif (rx8_K && (rxrf_hpg || rxrf_arg || rx8_picked != 0))\n\t\trx8_code2 = rx8_code2 | 32768;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-RP01",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "strafing kill under fire after a kill credit in the match",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s) (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game (score_give_frag adds 1 to the attacker's SP_KILLS, qcsrc/server/score.qc:936, never reset at death; a suicide adds to SP_SUICIDES, score.qc:927-929); the counter at 2 or more needs two earlier kill credits",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the direct kill victim (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RF-RP01",
+    "predicate_qc": "rx8_K && rx8_fr >= 2 && rxrf_lat(1) >= 250 && rx8_react",
+    "links": [
+     {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8RF",
+      "id": "RX8-RF-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP01",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-RP01",
+    "bit": 40
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-RP01\"))\n\tif (rx8_K && rx8_fr >= 2 && rxrf_lat(1) >= 250 && rx8_react)\n\t\trx8_code2 = rx8_code2 | 65536;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-RP02",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "airborne strafing kill after a kill credit in the match",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s) (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game (score_give_frag adds 1 to the attacker's SP_KILLS, qcsrc/server/score.qc:936, never reset at death; a suicide adds to SP_SUICIDES, score.qc:927-929); the counter at 2 or more needs two earlier kill credits",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the direct kill victim (a strafe)",
+    "airborne: |vertical speed| 30 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RF-RP02",
+    "predicate_qc": "rx8_K && rx8_fr >= 2 && rxrf_lat(1) >= 250 && rx8_vz >= 30",
+    "links": [
+     {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8RF",
+      "id": "RX8-RF-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-RP02",
+    "bit": 41
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-RP02\"))\n\tif (rx8_K && rx8_fr >= 2 && rxrf_lat(1) >= 250 && rx8_vz >= 30)\n\t\trx8_code2 = rx8_code2 | 131072;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-RP03",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "far strafing hit under fire after two kill credits in the match",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s) (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game (score_give_frag adds 1 to the attacker's SP_KILLS, qcsrc/server/score.qc:936, never reset at death; a suicide adds to SP_SUICIDES, score.qc:927-929); the counter at 2 or more needs two earlier kill credits",
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit on the step (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)",
+    "distance bound: nearest bot hit on the step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RF-RP03",
+    "predicate_qc": "rx8_H && rx8_fr >= 2 && rxrf_lat(0) >= 250 && rx8_react && rx8_hdmin >= 400",
+    "links": [
+     {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8RF",
+      "id": "RX8-RF-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP03",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP03",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-RP03",
+    "bit": 42
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-RP03\"))\n\tif (rx8_H && rx8_fr >= 2 && rxrf_lat(0) >= 250 && rx8_react && rx8_hdmin >= 400)\n\t\trx8_code2 = rx8_code2 | 262144;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-RP04",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "strafing burst hit under fire after two kill credits in the match",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s) (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game (score_give_frag adds 1 to the attacker's SP_KILLS, qcsrc/server/score.qc:936, never reset at death; a suicide adds to SP_SUICIDES, score.qc:927-929); the counter at 2 or more needs two earlier kill credits",
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit on the step (a strafe)",
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RF-RP04",
+    "predicate_qc": "rx8_H && rx8_fr >= 2 && rxrf_lat(0) >= 250 && rx8_burst && rx8_react",
+    "links": [
+     {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8RF",
+      "id": "RX8-RF-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-RP04",
+    "bit": 43
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-RP04\"))\n\tif (rx8_H && rx8_fr >= 2 && rxrf_lat(0) >= 250 && rx8_burst && rx8_react)\n\t\trx8_code2 = rx8_code2 | 524288;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-RP05",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "airborne strafing hit under fire after two kill credits in the match",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s) (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game (score_give_frag adds 1 to the attacker's SP_KILLS, qcsrc/server/score.qc:936, never reset at death; a suicide adds to SP_SUICIDES, score.qc:927-929); the counter at 2 or more needs two earlier kill credits",
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit on the step (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)",
+    "airborne: |vertical speed| 30 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RF-RP05",
+    "predicate_qc": "rx8_H && rx8_fr >= 2 && rxrf_lat(0) >= 250 && rx8_react && rx8_vz >= 30",
+    "links": [
+     {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8RF",
+      "id": "RX8-RF-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP05",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP05",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-RP05",
+    "bit": 44
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-RP05\"))\n\tif (rx8_H && rx8_fr >= 2 && rxrf_lat(0) >= 250 && rx8_react && rx8_vz >= 30)\n\t\trx8_code2 = rx8_code2 | 1048576;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-RP06",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "far strafing burst hit after two kill credits in the match",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s) (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game (score_give_frag adds 1 to the attacker's SP_KILLS, qcsrc/server/score.qc:936, never reset at death; a suicide adds to SP_SUICIDES, score.qc:927-929); the counter at 2 or more needs two earlier kill credits",
+    "a hit: player_damage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages a player (qcsrc/server/player.qc:558-560); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit on the step (a strafe)",
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before",
+    "distance bound: nearest bot hit on the step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RF-RP06",
+    "predicate_qc": "rx8_H && rx8_fr >= 2 && rxrf_lat(0) >= 250 && rx8_burst && rx8_hdmin >= 400",
+    "links": [
+     {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8RF",
+      "id": "RX8-RF-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-RP06",
+    "bit": 45
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-RP06\"))\n\tif (rx8_H && rx8_fr >= 2 && rxrf_lat(0) >= 250 && rx8_burst && rx8_hdmin >= 400)\n\t\trx8_code2 = rx8_code2 | 2097152;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-RP07",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "strafing kill under fire in a life with a health or armour item",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s) (lenient reading, see the design section 3)",
+   "chain": [
+    "a health item: item pickup heals by the item's health (rm_heal, qcsrc/server/item.qc:419-422); spawn health 150 only rots and regeneration and rot (player_calc_rot_regen, player.qc:774-782) move it by less than 5.00 in a control step, so a rise of 5.00 or more between two alive steps is an item, in this life; or an armour item: item pickup adds the item's armour (rm_heal, qcsrc/server/item.qc:419-422); spawn armour is 0, so a rise of 5.00 or more between two alive steps is an item, in this life",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the direct kill victim (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RF-RP07",
+    "predicate_qc": "rx8_K && (rxrf_hpg || rxrf_arg) && rxrf_lat(1) >= 250 && rx8_react",
+    "links": [
+     {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8RF",
+      "id": "RX8-RF-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP07",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-RP07",
+    "bit": 46
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-RP07\"))\n\tif (rx8_K && (rxrf_hpg || rxrf_arg) && rxrf_lat(1) >= 250 && rx8_react)\n\t\trx8_code2 = rx8_code2 | 4194304;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "RX8-RF-RP08",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "RX8RF",
+   "title": "strafing kill under fire in a life with a weapon pickup",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s) (lenient reading, see the design section 3)",
+   "chain": [
+    "a weapon pickup: item_give_to gives a weapon the player does not hold through weapon_give (qcsrc/server/item.qc:272, 389-392; weapon.qc:1176-1183); weapons reset to player_start_weapons (laser, shotgun) at every spawn (qcsrc/server/player.qc:1107), so a weapon gained between two alive steps of a life was picked up in it (the frozen tracker's picked)",
+    "a direct kill: score_give_frag adds 1 to the attacker's SP_KILLS (qcsrc/server/score.qc:936), called for a player attacker from the obituary (qcsrc/server/player.qc:348); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (player.qc:561-563) does not count"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the direct kill victim (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every RX8-RF cause maps to the same row as every RX8 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "RX8-RF-RP08",
+    "predicate_qc": "rx8_K && rx8_picked != 0 && rxrf_lat(1) >= 250 && rx8_react",
+    "links": [
+     {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "RX8RF",
+      "id": "RX8-RF-RP08"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP08",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "RX8RF_PART",
+      "id": "RX8-RF-RP08",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "RX8RF_BIT",
+    "id": "RX8-RF-RP08",
+    "bit": 47
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "qcsrc/server/world.qc",
+     "anchor": "\t// 1 frame of lag (cl_nolerp 0).",
+     "where": "after",
+     "comment": "//",
+     "block": "\tif (rx8_ev)\n\tif (rx8_on(\"RX8-RF-RP08\"))\n\tif (rx8_K && rx8_picked != 0 && rxrf_lat(1) >= 250 && rx8_react)\n\t\trx8_code2 = rx8_code2 | 8388608;"
+    }
+   ],
+   "refill": {
+    "set": "RX8-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-RX8-RF-2026-12-14.md"
+   }
+  }
+ ],
+ "armed": [
+  "RX8-R08",
+  "RX8-R09",
+  "RX8-R10",
+  "RX8-R11",
+  "RX8-R13",
+  "RX8-P01",
+  "RX8-P03",
+  "RX8-P04",
+  "RX8-P08",
+  "RX8-P11",
+  "RX8-RP02",
+  "RX8-RP04",
+  "RX8-RP06",
+  "RX8-RP07",
+  "RX8-RP10",
+  "RX8-RF-R01",
+  "RX8-RF-R02",
+  "RX8-RF-R03",
+  "RX8-RF-R04",
+  "RX8-RF-R05",
+  "RX8-RF-P01",
+  "RX8-RF-P02",
+  "RX8-RF-P03",
+  "RX8-RF-P04",
+  "RX8-RF-P05",
+  "RX8-RF-P06",
+  "RX8-RF-P07",
+  "RX8-RF-RP01",
+  "RX8-RF-RP02",
+  "RX8-RF-RP03",
+  "RX8-RF-RP04",
+  "RX8-RF-RP05",
+  "RX8-RF-RP06",
+  "RX8-RF-RP07",
+  "RX8-RF-RP08"
+ ],
+ "spares": [
+  "RX8-R01",
+  "RX8-R02",
+  "RX8-R03",
+  "RX8-R04",
+  "RX8-R05",
+  "RX8-R06",
+  "RX8-R07",
+  "RX8-R14",
+  "RX8-R16",
+  "RX8-RP11",
+  "RX8-RP13",
+  "RX8-RP15"
+ ],
+ "not_counted": {
+  "RX8-P05": "fails rule 1 of design 1.6: random episode rate on the fresh clean block F8 is 0.611, not under 0.50 (D8 armed 8 of 18); every other proof passed"
+ },
+ "counts": {
+  "R": 5,
+  "P": 5,
+  "RP": 5
+ },
+ "counts_complex": {
+  "R": 5,
+  "P": 1,
+  "RP": 2
+ },
+ "builds": {
+  "patched": {
+   "progs_dir": "/mnt/d/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/rx8/build8/patched",
+   "sha256": "a479fd0718779d49ef5382035c53fc512f5eb7db6abd41ed2aef57905f349718",
+   "sha256_is": "folder tree sha256 (one file, progs.dat), as core_reflex.run.hash_patched_build computes it",
+   "progs_sha256": "6421391a6206500793b4e0c1c07410f1dbf84f35d8e2dd935865057b8d1d2202",
+   "strip_hash_pass": true,
+   "measured": [
+    {
+     "at": "2026-12-08 18:51:27",
+     "when": "build record (before the first patched run, D8 at 19:09)",
+     "progs_sha256": "6421391a6206500793b4e0c1c07410f1dbf84f35d8e2dd935865057b8d1d2202",
+     "tree_sha256": "a479fd0718779d49ef5382035c53fc512f5eb7db6abd41ed2aef57905f349718"
+    },
+    {
+     "at": "2026-12-08 19:57:55",
+     "when": "takeover after the power cut, before L8",
+     "progs_sha256": "6421391a6206500793b4e0c1c07410f1dbf84f35d8e2dd935865057b8d1d2202",
+     "tree_sha256": "a479fd0718779d49ef5382035c53fc512f5eb7db6abd41ed2aef57905f349718"
+    },
+    {
+     "at": "2026-12-08 20:08:27",
+     "when": "after the last run (L8 ended 20:06:14), before the freeze",
+     "progs_sha256": "6421391a6206500793b4e0c1c07410f1dbf84f35d8e2dd935865057b8d1d2202",
+     "tree_sha256": "a479fd0718779d49ef5382035c53fc512f5eb7db6abd41ed2aef57905f349718"
+    },
+    {
+     "at": "2026-12-08 20:08:27",
+     "when": "at the freeze",
+     "progs_sha256": "6421391a6206500793b4e0c1c07410f1dbf84f35d8e2dd935865057b8d1d2202",
+     "tree_sha256": "a479fd0718779d49ef5382035c53fc512f5eb7db6abd41ed2aef57905f349718"
+    }
+   ],
+   "cause_blocks": 28,
+   "note": "holds all 28 cause blocks; a block acts only when its id is in ufa_bugs"
+  },
+  "clean": {
+   "what": "the shipped Rexuiz progs.dat (sha256 23a724b9..., no progs_dir); the hook only copy compiles to it byte for byte (build8/hook.build.json)",
+   "hook_only_copy": "D:/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/copies/hook"
+  }
+ },
+ "run_py": {
+  "build_key": "progs_dir",
+  "patched_build": "/mnt/d/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/rx8/build8/patched",
+  "bugs_key": "ufa_bugs"
+ },
+ "tracker_refill": "ufa/adapters/rexuiz_nexuiz_classic/bugs/custom_refill_2026_12_14.py (RFTracker, SPEC, PARTS)",
+ "counts_refill": {
+  "R": 5,
+  "P": 7,
+  "RP": 8
+ },
+ "refill": {
+  "ids": [
+   "RX8-RF-R01",
+   "RX8-RF-R02",
+   "RX8-RF-R03",
+   "RX8-RF-R04",
+   "RX8-RF-R05",
+   "RX8-RF-P01",
+   "RX8-RF-P02",
+   "RX8-RF-P03",
+   "RX8-RF-P04",
+   "RX8-RF-P05",
+   "RX8-RF-P06",
+   "RX8-RF-P07",
+   "RX8-RF-RP01",
+   "RX8-RF-RP02",
+   "RX8-RF-RP03",
+   "RX8-RF-RP04",
+   "RX8-RF-RP05",
+   "RX8-RF-RP06",
+   "RX8-RF-RP07",
+   "RX8-RF-RP08"
+  ],
+  "bits": {
+   "RX8-RF-R01": 28,
+   "RX8-RF-R02": 29,
+   "RX8-RF-R03": 30,
+   "RX8-RF-R04": 31,
+   "RX8-RF-R05": 32,
+   "RX8-RF-P01": 33,
+   "RX8-RF-P02": 34,
+   "RX8-RF-P03": 35,
+   "RX8-RF-P04": 36,
+   "RX8-RF-P05": 37,
+   "RX8-RF-P06": 38,
+   "RX8-RF-P07": 39,
+   "RX8-RF-RP01": 40,
+   "RX8-RF-RP02": 41,
+   "RX8-RF-RP03": 42,
+   "RX8-RF-RP04": 43,
+   "RX8-RF-RP05": 44,
+   "RX8-RF-RP06": 45,
+   "RX8-RF-RP07": 46,
+   "RX8-RF-RP08": 47
+  },
+  "first_bit": 28,
+  "frozen_tag": "bugs-rexuiz_nexuiz_classic-freeze1",
+  "frozen_spec": "ufa/adapters/rexuiz_nexuiz_classic/bugs/armed_set-2026-12-08.json",
+  "build_key": "builds_refill (added after the build)"
+ }
+}
