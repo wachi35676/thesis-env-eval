@@ -2760,6 +2760,10 @@
   "hook_only": {
    "dist_root": "D:/fps-slr/adapters/work/R26875/game/dist-ufa",
    "sha256": "5dea708a13c75778880acd6e97ef037ce7717672cc4037449bd9a16e1a51345e"
+  },
+  "patchedrf": {
+   "dist_root": "D:/fps-slr/bugs-2026-12/dead_signal_exclusion_zone/refill-2026-12-14/patched/dist-ufa",
+   "sha256": "420b2f29bd8fd834e756194d53ae4b4518b2334d2c92282ed8541967c4e77aaf"
   }
  },
  "refill": {
