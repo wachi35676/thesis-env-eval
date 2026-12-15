@@ -2807,5 +2807,19 @@
   "frozen_tag": "bugs-nexuiz-freeze1",
   "frozen_spec": "ufa/adapters/nexuiz/bugs/armed_set-2026-12-10.json",
   "build_key": "builds_refill (added after the build)"
+ },
+ "builds_refill": {
+  "patched": {
+   "engine": "/root/bugs-nexuiz/refill-patched/darkplaces-glx",
+   "sha256": "503bf65d644d989a6e3648360ce45b2b139efcd8a8a9340eef5b4a3f39d0ee72",
+   "sha256_is": "sha256 of the engine binary darkplaces-glx",
+   "copy": "D:\\fps-slr\\bugs-2026-12\\nexuiz\\refill-2026-12-14\\patched\\darkplaces-glx",
+   "ufa_hook_c_sha256": "e685fe8119c9572e4a2ab3d9c8ef4c4b12b792ecdb82a473ff8701a0fdf5bf65",
+   "sv_main_c_sha256": "cc3f88eaf7e93d576eca37bcedadaebae3dbb5af9fbb52b35826686050a14613",
+   "cflags_extra": "-DUFA_HOOK -w -fcommon -std=gnu89 -DUFA_NX10 -DUFA_NX10RF",
+   "refill_strip_check_pass": true,
+   "record": "D:\\fps-slr\\bugs-2026-12\\nexuiz\\refill-2026-12-14\\patched.build.json",
+   "made": "2026-12-15 08:31:37"
+  }
  }
 }
