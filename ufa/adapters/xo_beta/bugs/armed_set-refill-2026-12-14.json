@@ -2957,5 +2957,12 @@
    "XO2-RF-P12",
    "XO2-RF-P13"
   ]
+ },
+ "builds": {
+  "patched": {
+   "path": "D:/fps-slr/bugs-2026-12/xo_beta/refill-2026-12-14/patched",
+   "sha256": "edbe1d0f1e10584e409aa254a3046f51db9ae43f9d4c44f094ea2450556cf9ce",
+   "how": "tree sha256 as core_reflex/run.py _tree_sha computes it (node_modules junction followed)"
+  }
  }
 }
