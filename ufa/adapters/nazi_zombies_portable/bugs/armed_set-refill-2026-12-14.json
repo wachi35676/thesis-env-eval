@@ -5402,10 +5402,15 @@
    "manifest": "nzp_sabE.fmf"
   },
   "patchedRF1214": {
-   "sha256": null,
+   "sha256": "06fa1d347589a612f19521bea3bf2debf1c2e8decdd86f8a48729bc5a326b57c",
+   "raw_sha256": "bac68135af21964ee4b582b2a88d8a59d80e282e93295952587e52ecfbe3cca7",
    "path": "/root/ufa-N0305/bugs/refill1214/game/nzp_patchedRF1214/qwprogs.dat",
    "manifest": "nzp_patchedRF1214.fmf",
-   "note": "filled after the build"
+   "manifest_sha256": "71dbc927d3c11091c196ce7a03bf2d5d008245121b13e4c18d1aebbfc980a220",
+   "windows_copy": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/refill-2026-12-14/build/qwprogs-patchedRF1214.dat",
+   "tree": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/refill-2026-12-14/trees/patchedRF1214",
+   "built": "2026-12-15 13:04 fteqcc r6202 -O3 -DFTE -Wall, 0 warnings, banner normalized (bugs-work/refill/build_qc_refill.sh)",
+   "strip_proof": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/refill-2026-12-14/proofs/strip-rf-vs-patchedE.json (pass: refill minus NZRF blocks == patchedE sources, both files)"
   }
  },
  "refill": {
