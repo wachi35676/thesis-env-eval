@@ -1,0 +1,5333 @@
+{
+ "game": "assaultcube",
+ "adapter": "ufa/adapters/assaultcube/adapter.py",
+ "params": "params_2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.assaultcube.bugs.custom_2026_12_07"
+ ],
+ "launch": {
+  "config": {
+   "claim_items": true
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 2000,
+  "builds": {
+   "hook_only": {
+    "binary": "/mnt/d/fps-slr/bugs-2026-12/assaultcube/hook/bin/linux_64_client_ufa"
+   },
+   "patched": {
+    "binary": "/mnt/d/fps-slr/bugs-2026-12/assaultcube/more4p/bin/linux_64_client_ufa"
+   },
+   "sabotage": {
+    "binary": "/mnt/d/fps-slr/bugs-2026-12/assaultcube/more4s/bin/linux_64_client_ufa"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/assaultcube/hook/src",
+  "patched": "D:/fps-slr/bugs-2026-12/assaultcube/more4p/src",
+  "sabotage": "D:/fps-slr/bugs-2026-12/assaultcube/more4s/src"
+ },
+ "ignore": [
+  "*.o",
+  "*.gch",
+  "*.d",
+  "ac_client",
+  "make.log"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--",
+   "bash",
+   "/mnt/d/fps-slr/bugs-2026-12/assaultcube/tools/build_tree.sh",
+   "{tree}"
+  ],
+  "cwd": "."
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "ufa_hook.cpp",
+   "anchor": "static int ufa_listen = -1, ufa_conn = -1;",
+   "block": "// UFA_BUGS: comma separated cause ids, read once (first use). Disarmed: an empty list, every test false.\nstatic char ufa_bugs_buf[8192];\nstatic const char *ufa_bugs_ids[256];\nstatic int ufa_bugs_n = -1;\nbool ufa_bug(const char *id)\n{\n    if(ufa_bugs_n < 0)\n    {\n        ufa_bugs_n = 0;\n        const char *e = getenv(\"UFA_BUGS\");\n        if(e && *e)\n        {\n            copystring(ufa_bugs_buf, e, sizeof(ufa_bugs_buf));\n            for(char *p = ufa_bugs_buf; *p && ufa_bugs_n < 256; )\n            {\n                while(*p == ',' || *p == ' ') *p++ = 0;\n                if(!*p) break;\n                ufa_bugs_ids[ufa_bugs_n++] = p;\n                while(*p && *p != ',' && *p != ' ') p++;\n            }\n        }\n    }\n    loopi(ufa_bugs_n) if(!strcmp(ufa_bugs_ids[i], id)) return true;\n    return false;\n}"
+  },
+  {
+   "id": "MSUP",
+   "file": "ufa_hook.cpp",
+   "anchor": "// ------------------------------------------------------------------ state",
+   "where": "before",
+   "block": "// UFA more-bugs support of 2026-12-07: a snapshot of the state the last observation printed, per life trackers and the frag code\n// channel. It reads game state only; the one write (a frag score, in ufa_m_act) is reached only from guarded cause code.\nstruct ufa_msnap { long long k; int alive, onfloor, crouch, gun, mag, ammo, hp, armour, ms, nb; double x, y; int cn[32], balive[32], blos[32]; double bx[32], by[32]; };\nstatic ufa_msnap ufa_mring[4];\nstatic bool ufa_m_live = false;\nstatic long long ufa_m_t = 0, ufa_m_L = 0;\nstatic int ufa_m_endms = 0;\nstatic long long ufa_m_latch[128];\nstatic int ufa_m_sign[128];\nstatic long long ufa_m_pick[16], ufa_m_hurt[256], ufa_m_hit = -1, ufa_m_kill = -1;\nstatic int ufa_m_pickms[16];\nstatic int ufa_m_cpick[16], ufa_m_churt[256], ufa_m_chit = 0, ufa_m_ckill = 0;\nstatic double ufa_m_r4(float v) { char b[64]; snprintf(b, sizeof(b), \"%.4f\", v); return strtod(b, NULL); }\nstatic void ufa_m_clearhist()\n{\n    loopi(16) { ufa_m_pick[i] = -1; ufa_m_pickms[i] = 0; ufa_m_cpick[i] = 0; }\n    loopi(256) { ufa_m_hurt[i] = -1; ufa_m_churt[i] = 0; }\n    ufa_m_hit = ufa_m_kill = -1; ufa_m_chit = ufa_m_ckill = 0;\n}\nvoid ufa_m_reset()\n{\n    ufa_m_live = false; ufa_m_t = 0; ufa_m_L = 0; ufa_m_endms = 0;\n    ufa_m_clearhist();\n    loopi(128) { ufa_m_latch[i] = -1; ufa_m_sign[i] = 0; }\n    loopi(4) ufa_mring[i].k = -1;\n}\nstatic void ufa_m_snap(long long k)\n{\n    ufa_msnap &s = ufa_mring[k & 3];\n    s.k = k;\n    s.alive = player1->state == CS_ALIVE ? 1 : 0;\n    s.onfloor = player1->onfloor ? 1 : 0;\n    s.crouch = player1->crouching ? 1 : 0;\n    s.gun = player1->weaponsel ? player1->weaponsel->type : -1;\n    s.mag = s.gun >= 0 ? player1->mag[s.gun] : 0;\n    s.ammo = s.gun >= 0 ? player1->ammo[s.gun] : 0;\n    s.hp = player1->health; s.armour = player1->armour;\n    s.ms = lastmillis - ufa_reset_millis;\n    s.x = ufa_m_r4(player1->o.x); s.y = ufa_m_r4(player1->o.y);\n    s.nb = 0;\n    loopv(players)\n    {\n        playerent *d = players[i];\n        if(!d || s.nb >= 32) continue;\n        int j = s.nb++;\n        s.cn[j] = d->clientnum;\n        s.balive[j] = d->state == CS_ALIVE ? 1 : 0;\n        s.blos[j] = (d->state == CS_ALIVE && raycubelos(player1->o, d->o, 0.0f)) ? 1 : 0;\n        s.bx[j] = ufa_m_r4(d->o.x); s.by[j] = ufa_m_r4(d->o.y);\n    }\n}\n// start of do_step t: fold the facts of step t-1, snapshot observation t-1, open step t\nvoid ufa_m_begin()\n{\n    long long k = ufa_step_index;\n    int ms = lastmillis - ufa_reset_millis;\n    loopi(16) if(ufa_m_cpick[i]) { ufa_m_pick[i] = k; ufa_m_pickms[i] = ms; ufa_m_cpick[i] = 0; }\n    loopi(256) if(ufa_m_churt[i]) { ufa_m_hurt[i] = k; ufa_m_churt[i] = 0; }\n    if(ufa_m_chit) ufa_m_hit = k;\n    if(ufa_m_ckill) ufa_m_kill = k;\n    ufa_m_chit = ufa_m_ckill = 0;\n    ufa_m_snap(k);\n    ufa_m_t = k + 1;\n    ufa_m_endms = ms + step_ms(k);\n    ufa_m_live = true;\n}\nvoid ufa_m_stop() { ufa_m_live = false; }\nvoid ufa_m_spawn() { if(!ufa_m_live) return; ufa_m_L = ufa_m_t; ufa_m_clearhist(); }\nvoid ufa_m_rec_pick(int kind) { if(ufa_m_live && kind >= 0 && kind < 16) ufa_m_cpick[kind] = 1; }\nvoid ufa_m_rec_hurt(int cn) { if(ufa_m_live && cn >= 0 && cn < 256) ufa_m_churt[cn] = 1; }\nvoid ufa_m_rec_hit() { if(ufa_m_live) ufa_m_chit = 1; }\nvoid ufa_m_rec_kill() { if(ufa_m_live) ufa_m_ckill = 1; }\nbool ufa_m_cpickammo() { return ufa_m_cpick[0] || ufa_m_cpick[1] || ufa_m_cpick[6]; }\nstatic ufa_msnap *ufa_m_S(int j) { long long k = ufa_m_t - j; if(k < 0) return NULL; ufa_msnap *s = &ufa_mring[k & 3]; return s->k == k ? s : NULL; }\nstatic int ufa_m_bi(ufa_msnap *s, int cn) { for(int i = 0; i < s->nb; i++) if(s->cn[i] == cn) return i; return -1; }\nbool ufa_m_free(int i) { return ufa_m_live && i >= 0 && i < 128 && ufa_m_latch[i] != ufa_m_t; }\nbool ufa_m_s1alive() { ufa_msnap *s = ufa_m_S(1); return s && s->alive; }\nbool ufa_m_s1air() { ufa_msnap *s = ufa_m_S(1); return s && !s->onfloor; }\nbool ufa_m_s1ground() { ufa_msnap *s = ufa_m_S(1); return s && s->onfloor; }\nbool ufa_m_s1crouch() { ufa_msnap *s = ufa_m_S(1); return s && s->crouch; }\nbool ufa_m_s1gunis(int g) { ufa_msnap *s = ufa_m_S(1); return s && s->gun == g; }\nbool ufa_m_s1ammook() { ufa_msnap *s = ufa_m_S(1); return s && s->gun > 0; }\nint ufa_m_s1res() { ufa_msnap *s = ufa_m_S(1); return s ? s->ammo : 0; }\nint ufa_m_s1mag() { ufa_msnap *s = ufa_m_S(1); return s ? s->mag : 0; }\nint ufa_m_s1armour() { ufa_msnap *s = ufa_m_S(1); return s ? s->armour : 0; }\nint ufa_m_s1hp() { ufa_msnap *s = ufa_m_S(1); return s ? s->hp : 0; }\nbool ufa_m_band(int cn, double lo2, double hi2)\n{\n    ufa_msnap *s = ufa_m_S(1); if(!s) return false;\n    int i = ufa_m_bi(s, cn); if(i < 0) return false;\n    volatile double dx = s->x - s->bx[i], dy = s->y - s->by[i];\n    volatile double a = dx * dx, b = dy * dy;\n    volatile double d2 = a + b;\n    if(lo2 >= 0 && !(d2 >= lo2)) return false;\n    if(hi2 >= 0 && !(d2 < hi2)) return false;\n    return true;\n}\nbool ufa_m_ownmv(double mv2)\n{\n    ufa_msnap *s1 = ufa_m_S(1), *s2 = ufa_m_S(2);\n    if(!s1 || !s2 || ufa_m_L > ufa_m_t - 2) return false;\n    volatile double dx = s1->x - s2->x, dy = s1->y - s2->y;\n    volatile double a = dx * dx, b = dy * dy;\n    volatile double d2 = a + b;\n    return d2 >= mv2;\n}\nbool ufa_m_tgtmv(int cn, double mv2)\n{\n    ufa_msnap *s1 = ufa_m_S(1), *s2 = ufa_m_S(2);\n    if(!s1 || !s2) return false;\n    int i = ufa_m_bi(s1, cn), j = ufa_m_bi(s2, cn);\n    if(i < 0 || j < 0 || !s1->balive[i] || !s2->balive[j]) return false;\n    volatile double dx = s1->bx[i] - s2->bx[j], dy = s1->by[i] - s2->by[j];\n    volatile double a = dx * dx, b = dy * dy;\n    volatile double d2 = a + b;\n    return d2 >= mv2;\n}\nbool ufa_m_react(int cn, int w) { if(cn < 0 || cn >= 256) return false; long long u = ufa_m_hurt[cn]; return u >= 0 && u > ufa_m_L && u >= ufa_m_t - w; }\nbool ufa_m_recent(int kill, int w) { long long u = kill ? ufa_m_kill : ufa_m_hit; return u >= 0 && u > ufa_m_L && u >= ufa_m_t - w; }\nbool ufa_m_track(int cn, int n)\n{\n    if(ufa_m_t - n < 0 || ufa_m_L > ufa_m_t - n) return false;\n    for(int j = 1; j <= n; j++)\n    {\n        ufa_msnap *s = ufa_m_S(j); if(!s) return false;\n        int i = ufa_m_bi(s, cn); if(i < 0 || !s->blos[i]) return false;\n    }\n    return true;\n}\nbool ufa_m_picked(int kind) { long long u = ufa_m_pick[kind]; return u >= 0 && u > ufa_m_L; }\nbool ufa_m_aki(int maxms) { long long u = ufa_m_pick[6]; return u >= 0 && u > ufa_m_L && ufa_m_endms - ufa_m_pickms[6] < maxms; }\n// the symptom: +3^digit, then -3^digit at the next firing, on the frag score of one carrier (0 the agent, k the k-th player slot)\nvoid ufa_m_act(int i, int carrier, int digit)\n{\n    ufa_m_latch[i] = ufa_m_t;\n    long long code = 1;\n    for(int k = 0; k < digit; k++) code *= 3;\n    int sg = ufa_m_sign[i] ? -1 : 1;\n    ufa_m_sign[i] ^= 1;\n    playerent *p = NULL;\n    if(carrier == 0) p = player1;\n    else\n    {\n        int n = 0;\n        loopv(players) if(players[i]) { if(++n == carrier) { p = players[i]; break; } }\n    }\n    if(p) p->frags += (int)(sg * code);\n}"
+  },
+  {
+   "id": "MBEGIN",
+   "file": "ufa_hook.cpp",
+   "anchor": "    if(!render) clearheads();",
+   "block": "    ufa_m_begin();   // UFA more-bugs: snapshot of observation t-1, reads only"
+  },
+  {
+   "id": "MSTOP",
+   "file": "ufa_hook.cpp",
+   "anchor": "    execute(\"kickallbots\");",
+   "where": "before",
+   "block": "    ufa_m_stop();"
+  },
+  {
+   "id": "MRESET",
+   "file": "ufa_hook.cpp",
+   "anchor": "    p_shots = shots_now();",
+   "block": "    ufa_m_reset();"
+  },
+  {
+   "id": "DECL-W",
+   "file": "weapon.cpp",
+   "anchor": "#include \"cube.h\"",
+   "block": "extern bool ufa_bug(const char *id);   // UFA guard, no-op unless the id is in UFA_BUGS\nextern bool ufa_m_free(int i); extern void ufa_m_act(int i, int carrier, int digit);\nextern bool ufa_m_s1alive(); extern bool ufa_m_s1air(); extern bool ufa_m_s1ground(); extern bool ufa_m_s1crouch(); extern bool ufa_m_s1gunis(int g);\nextern bool ufa_m_s1ammook(); extern int ufa_m_s1res(); extern int ufa_m_s1mag(); extern int ufa_m_s1armour(); extern int ufa_m_s1hp();\nextern bool ufa_m_band(int cn, double lo2, double hi2); extern bool ufa_m_ownmv(double mv2); extern bool ufa_m_tgtmv(int cn, double mv2);\nextern bool ufa_m_react(int cn, int w); extern bool ufa_m_recent(int kill, int w); extern bool ufa_m_track(int cn, int n);\nextern bool ufa_m_picked(int kind); extern bool ufa_m_aki(int maxms); extern bool ufa_m_cpickammo();\nextern void ufa_m_rec_pick(int kind); extern void ufa_m_rec_hurt(int cn); extern void ufa_m_rec_hit(); extern void ufa_m_rec_kill(); extern void ufa_m_spawn();"
+  },
+  {
+   "id": "DECL-C",
+   "file": "clientgame.cpp",
+   "anchor": "#include \"cube.h\"",
+   "block": "extern bool ufa_bug(const char *id);   // UFA guard, no-op unless the id is in UFA_BUGS\nextern bool ufa_m_free(int i); extern void ufa_m_act(int i, int carrier, int digit);\nextern bool ufa_m_s1alive(); extern bool ufa_m_s1air(); extern bool ufa_m_s1ground(); extern bool ufa_m_s1crouch(); extern bool ufa_m_s1gunis(int g);\nextern bool ufa_m_s1ammook(); extern int ufa_m_s1res(); extern int ufa_m_s1mag(); extern int ufa_m_s1armour(); extern int ufa_m_s1hp();\nextern bool ufa_m_band(int cn, double lo2, double hi2); extern bool ufa_m_ownmv(double mv2); extern bool ufa_m_tgtmv(int cn, double mv2);\nextern bool ufa_m_react(int cn, int w); extern bool ufa_m_recent(int kill, int w); extern bool ufa_m_track(int cn, int n);\nextern bool ufa_m_picked(int kind); extern bool ufa_m_aki(int maxms); extern bool ufa_m_cpickammo();\nextern void ufa_m_rec_pick(int kind); extern void ufa_m_rec_hurt(int cn); extern void ufa_m_rec_hit(); extern void ufa_m_rec_kill(); extern void ufa_m_spawn();"
+  },
+  {
+   "id": "DECL-E",
+   "file": "entities.cpp",
+   "anchor": "#include \"cube.h\"",
+   "block": "extern bool ufa_bug(const char *id);   // UFA guard, no-op unless the id is in UFA_BUGS\nextern bool ufa_m_free(int i); extern void ufa_m_act(int i, int carrier, int digit);\nextern bool ufa_m_s1alive(); extern bool ufa_m_s1air(); extern bool ufa_m_s1ground(); extern bool ufa_m_s1crouch(); extern bool ufa_m_s1gunis(int g);\nextern bool ufa_m_s1ammook(); extern int ufa_m_s1res(); extern int ufa_m_s1mag(); extern int ufa_m_s1armour(); extern int ufa_m_s1hp();\nextern bool ufa_m_band(int cn, double lo2, double hi2); extern bool ufa_m_ownmv(double mv2); extern bool ufa_m_tgtmv(int cn, double mv2);\nextern bool ufa_m_react(int cn, int w); extern bool ufa_m_recent(int kill, int w); extern bool ufa_m_track(int cn, int n);\nextern bool ufa_m_picked(int kind); extern bool ufa_m_aki(int maxms); extern bool ufa_m_cpickammo();\nextern void ufa_m_rec_pick(int kind); extern void ufa_m_rec_hurt(int cn); extern void ufa_m_rec_hit(); extern void ufa_m_rec_kill(); extern void ufa_m_spawn();"
+  },
+  {
+   "id": "REC-HIT",
+   "file": "clientgame.cpp",
+   "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+   "block": "    if(actor == player1 && pl != player1 && player1->state == CS_ALIVE) ufa_m_rec_hit();\n    if(pl == player1 && actor != player1) ufa_m_rec_hurt(actor->clientnum);"
+  },
+  {
+   "id": "REC-KILL",
+   "file": "clientgame.cpp",
+   "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+   "block": "    if(act == player1 && pl != act && player1->state == CS_ALIVE) ufa_m_rec_kill();"
+  },
+  {
+   "id": "REC-PICK",
+   "file": "entities.cpp",
+   "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+   "block": "                if(d == player1) ufa_m_rec_pick(e.type - I_CLIPS);"
+  },
+  {
+   "id": "REC-SPAWN",
+   "file": "clientgame.cpp",
+   "anchor": "    exechook(HOOK_SP, \"onSpawn\", \"%d\", d->clientnum);",
+   "block": "    if(d == player1) ufa_m_spawn();"
+  }
+ ],
+ "causes": [
+  {
+   "id": "AC-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit from the ground at 20 to 80 units offsets the frag score of carrier 0 by plus or minus 3^2 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "ground"
+     ],
+     [
+      "band",
+      20,
+      80
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 2
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R01\") && ufa_m_free(0) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_s1ground() && ufa_m_band(pl->clientnum, 400.0, 6400.0)) ufa_m_act(0, 0, 2);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R01",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R01\") && ufa_m_free(0) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(0, 0, 2);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "distance 20 to 80"
+    ],
+    "old_id": "AC-DMG-10",
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 2,
+    "latch": 0
+   }
+  },
+  {
+   "id": "AC-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit from the ground at 80 units or more offsets the frag score of carrier 0 by plus or minus 3^3 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "ground"
+     ],
+     [
+      "band",
+      80,
+      null
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 3
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R02\") && ufa_m_free(1) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_s1ground() && ufa_m_band(pl->clientnum, 6400.0, -1.0)) ufa_m_act(1, 0, 3);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R02",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R02\") && ufa_m_free(1) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(1, 0, 3);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "distance 80 or more"
+    ],
+    "old_id": "AC-DMG-15",
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 3,
+    "latch": 1
+   }
+  },
+  {
+   "id": "AC-R03",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit while airborne under 20 units offsets the frag score of carrier 0 by plus or minus 3^4 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "air"
+     ],
+     [
+      "band",
+      null,
+      20
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 4
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R03\") && ufa_m_free(2) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_s1air() && ufa_m_band(pl->clientnum, -1.0, 400.0)) ufa_m_act(2, 0, 4);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R03",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R03\") && ufa_m_free(2) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(2, 0, 4);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "complex",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "airborne (own motion)",
+     "distance under 20"
+    ],
+    "old_id": "AC-DMG-12",
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 4,
+    "latch": 2
+   }
+  },
+  {
+   "id": "AC-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault kill from the ground at 20 to 80 units offsets the frag score of carrier 0 by plus or minus 3^5 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "KILL",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "ground"
+     ],
+     [
+      "band",
+      20,
+      80
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 5
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R04\") && ufa_m_free(3) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_s1ground() && ufa_m_band(pl->clientnum, 400.0, 6400.0)) ufa_m_act(3, 0, 5);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R04",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R04\") && ufa_m_free(3) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(3, 0, 5);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "distance 20 to 80"
+    ],
+    "old_id": "AC-KIL-11",
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 0,
+    "digit": 5,
+    "latch": 3
+   }
+  },
+  {
+   "id": "AC-R05",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault kill while airborne offsets the frag score of carrier 0 by plus or minus 3^6 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "KILL",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "air"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 6
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R05\") && ufa_m_free(4) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_s1air()) ufa_m_act(4, 0, 6);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R05",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R05\") && ufa_m_free(4) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(4, 0, 6);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "airborne (own motion)"
+    ],
+    "old_id": "AC-KIL-13",
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 0,
+    "digit": 6,
+    "latch": 4
+   }
+  },
+  {
+   "id": "AC-R06",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit while airborne at 20 to 80 units offsets the frag score of carrier 0 by plus or minus 3^7 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "air"
+     ],
+     [
+      "band",
+      20,
+      80
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 7
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R06\") && ufa_m_free(5) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_s1air() && ufa_m_band(pl->clientnum, 400.0, 6400.0)) ufa_m_act(5, 0, 7);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R06",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R06\") && ufa_m_free(5) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(5, 0, 7);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "complex",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "airborne (own motion)",
+     "distance 20 to 80"
+    ],
+    "old_id": "AC-DMG-RP3 reflex region",
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 7,
+    "latch": 5
+   }
+  },
+  {
+   "id": "AC-R07",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit while moving at half top speed or more offsets the frag score of carrier 0 by plus or minus 3^8 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "ownmv"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 8
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R07\") && ufa_m_free(6) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_ownmv(1.1378)) ufa_m_act(6, 0, 8);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R07",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R07\") && ufa_m_free(6) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(6, 0, 8);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "own motion over the last step"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 8,
+    "latch": 6
+   }
+  },
+  {
+   "id": "AC-R08",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit on a moving bot at 20 to 80 units offsets the frag score of carrier 0 by plus or minus 3^9 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "tgtmv"
+     ],
+     [
+      "band",
+      20,
+      80
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 9
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R08\") && ufa_m_free(7) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_tgtmv(pl->clientnum, 1.1378) && ufa_m_band(pl->clientnum, 400.0, 6400.0)) ufa_m_act(7, 0, 9);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R08",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R08\") && ufa_m_free(7) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(7, 0, 9);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "complex",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "target motion",
+     "distance 20 to 80"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 9,
+    "latch": 7
+   }
+  },
+  {
+   "id": "AC-R09",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a hit on a bot inside 0.4 s after that bot damaged the agent offsets the frag score of carrier 0 by plus or minus 3^10 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "react",
+      3
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 10
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R09\") && ufa_m_free(8) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && ufa_m_react(pl->clientnum, 3)) ufa_m_act(8, 0, 10);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R09",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R09\") && ufa_m_free(8) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(8, 0, 10);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "no weapon or item condition; the event is the only agent step",
+    "reflex": [
+     "reaction inside 3 control steps (0.4 s, the slowest attack delay of the best bot skill, bot/botmanager.cpp line 650; the medium bots of this mode wait 0.75 to 1.0 s, lines 693 to 694) after damage from the same bot"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 10,
+    "latch": 8
+   }
+  },
+  {
+   "id": "AC-R10",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a bot under 20 units inside 0.4 s after that bot damaged the agent offsets the frag score of carrier 0 by plus or minus 3^11 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "KILL",
+    "atoms": [
+     [
+      "react",
+      3
+     ],
+     [
+      "band",
+      null,
+      20
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 11
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R10\") && ufa_m_free(9) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && ufa_m_react(pl->clientnum, 3) && ufa_m_band(pl->clientnum, -1.0, 400.0)) ufa_m_act(9, 0, 11);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R10",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R10\") && ufa_m_free(9) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(9, 0, 11);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "complex",
+    "structure": "no weapon or item condition; the event is the only agent step",
+    "reflex": [
+     "reaction inside 3 control steps (0.4 s, the slowest attack delay of the best bot skill, bot/botmanager.cpp line 650; the medium bots of this mode wait 0.75 to 1.0 s, lines 693 to 694) after damage from the same bot",
+     "distance under 20"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 0,
+    "digit": 11,
+    "latch": 9
+   }
+  },
+  {
+   "id": "AC-R11",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit within 2 s of an earlier hit offsets the frag score of carrier 0 by plus or minus 3^12 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "recenthit",
+      15
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 12
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R11\") && ufa_m_free(10) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_recent(0, 15)) ufa_m_act(10, 0, 12);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R11",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R11\") && ufa_m_free(10) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(10, 0, 12);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "several hits in a window (15 steps, 2000 ms, server.h line 537)"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 12,
+    "latch": 10
+   }
+  },
+  {
+   "id": "AC-R12",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill within 2 s of an earlier kill offsets the frag score of carrier 0 by plus or minus 3^13 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "KILL",
+    "atoms": [
+     [
+      "recentkill",
+      15
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 13
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R12\") && ufa_m_free(11) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && ufa_m_recent(1, 15)) ufa_m_act(11, 0, 13);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R12",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R12\") && ufa_m_free(11) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(11, 0, 13);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "no weapon or item condition; the event is the only agent step",
+    "reflex": [
+     "several kills in a window (15 steps)"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 0,
+    "digit": 13,
+    "latch": 11
+   }
+  },
+  {
+   "id": "AC-R13",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit while both the agent and the bot move offsets the frag score of carrier 0 by plus or minus 3^14 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "ownmv"
+     ],
+     [
+      "tgtmv"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 14
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R13\") && ufa_m_free(12) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_ownmv(1.1378) && ufa_m_tgtmv(pl->clientnum, 1.1378)) ufa_m_act(12, 0, 14);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R13",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R13\") && ufa_m_free(12) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(12, 0, 14);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "complex",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "own motion",
+     "target motion"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 14,
+    "latch": 12
+   }
+  },
+  {
+   "id": "AC-R14",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit while airborne and moving offsets the frag score of carrier 0 by plus or minus 3^15 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "air"
+     ],
+     [
+      "ownmv"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 15
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R14\") && ufa_m_free(13) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_s1air() && ufa_m_ownmv(1.1378)) ufa_m_act(13, 0, 15);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R14",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R14\") && ufa_m_free(13) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(13, 0, 15);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "airborne and moving are one condition class (own motion)"
+    ],
+    "old_id": null,
+    "note": "tier complex to simple by the label audit of 2026-12-07"
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 15,
+    "latch": 13
+   }
+  },
+  {
+   "id": "AC-R15",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault kill of a moving bot offsets the frag score of carrier 0 by plus or minus 3^16 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "KILL",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "tgtmv"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 16
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R15\") && ufa_m_free(14) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_tgtmv(pl->clientnum, 1.1378)) ufa_m_act(14, 0, 16);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R15",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R15\") && ufa_m_free(14) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(14, 0, 16);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "target motion"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 0,
+    "digit": 16,
+    "latch": 14
+   }
+  },
+  {
+   "id": "AC-R16",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit at point blank, under 3.5 units offsets the frag score of carrier 0 by plus or minus 3^17 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "band",
+      null,
+      3.5
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 17
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R16\") && ufa_m_free(15) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_band(pl->clientnum, -1.0, 12.25)) ufa_m_act(15, 0, 17);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R16",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R16\") && ufa_m_free(15) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(15, 0, 17);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "distance under 3.5 (knife fire distance, bot/ac_bot_ai.cpp line 20)"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 17,
+    "latch": 15
+   }
+  },
+  {
+   "id": "AC-R17",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit at 20 units or more on a bot held in sight for 3 steps offsets the frag score of carrier 0 by plus or minus 3^18 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "track",
+      3
+     ],
+     [
+      "band",
+      20,
+      null
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 18
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R17\") && ufa_m_free(16) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_track(pl->clientnum, 3) && ufa_m_band(pl->clientnum, 400.0, -1.0)) ufa_m_act(16, 0, 18);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R17",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R17\") && ufa_m_free(16) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(16, 0, 18);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "distance 20 or more (the line of sight at t-1 to t-3 is visibility, not counted as tracking)"
+    ],
+    "old_id": null,
+    "note": "tier complex to simple by the label audit of 2026-12-07"
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 0,
+    "digit": 18,
+    "latch": 16
+   }
+  },
+  {
+   "id": "AC-R18",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault kill while moving offsets the frag score of carrier 0 by plus or minus 3^19 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "KILL",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "ownmv"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 0,
+    "digit": 19
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R18\") && ufa_m_free(17) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_ownmv(1.1378)) ufa_m_act(17, 0, 19);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R18",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R18\") && ufa_m_free(17) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(17, 0, 19);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "own motion"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 0,
+    "digit": 19,
+    "latch": 17
+   }
+  },
+  {
+   "id": "AC-R19",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an airborne assault hit inside 0.4 s after the bot damaged the agent offsets the frag score of carrier 1 by plus or minus 3^2 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "react",
+      3
+     ],
+     [
+      "air"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 2
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R19\") && ufa_m_free(18) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_react(pl->clientnum, 3) && ufa_m_s1air()) ufa_m_act(18, 1, 2);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R19",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R19\") && ufa_m_free(18) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(18, 1, 2);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "complex",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "reaction inside 3 control steps (0.4 s, the slowest attack delay of the best bot skill, bot/botmanager.cpp line 650; the medium bots of this mode wait 0.75 to 1.0 s, lines 693 to 694) after damage from the same bot",
+     "airborne"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 1,
+    "digit": 2,
+    "latch": 18
+   }
+  },
+  {
+   "id": "AC-R20",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault kill at 80 units or more offsets the frag score of carrier 1 by plus or minus 3^3 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "KILL",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "band",
+      80,
+      null
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 3
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R20\") && ufa_m_free(19) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_band(pl->clientnum, 6400.0, -1.0)) ufa_m_act(19, 1, 3);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R20",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R20\") && ufa_m_free(19) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(19, 1, 3);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "distance 80 or more"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 1,
+    "digit": 3,
+    "latch": 19
+   }
+  },
+  {
+   "id": "AC-R21",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault kill while airborne at 20 to 80 units offsets the frag score of carrier 1 by plus or minus 3^4 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "KILL",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "air"
+     ],
+     [
+      "band",
+      20,
+      80
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 4
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R21\") && ufa_m_free(20) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_s1air() && ufa_m_band(pl->clientnum, 400.0, 6400.0)) ufa_m_act(20, 1, 4);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R21",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R21\") && ufa_m_free(20) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(20, 1, 4);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "complex",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "airborne",
+     "distance 20 to 80"
+    ],
+    "old_id": "",
+    "note": "text fix 2026-12-07 (relabel audit): the earlier note named AC-KIL-RP2 and AC-KIL-RP5 as its reflex region, but those gates are an airborne kill under 20 units; their nearest new row is AC-R05. AC-R21 is a new row"
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 1,
+    "digit": 4,
+    "latch": 20
+   }
+  },
+  {
+   "id": "AC-R22",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "an assault hit on a moving bot held in sight for 3 steps offsets the frag score of carrier 1 by plus or minus 3^5 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HIT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "track",
+      3
+     ],
+     [
+      "tgtmv"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 5
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-R22\") && ufa_m_free(21) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && ufa_m_track(pl->clientnum, 3) && ufa_m_tgtmv(pl->clientnum, 1.1378)) ufa_m_act(21, 1, 5);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-R22",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-R22\") && ufa_m_free(21) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(21, 1, 5);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "R",
+    "tier": "simple",
+    "structure": "the assault rifle is the spawn primary (entity.h line 260, clientgame.cpp line 794), so no step precedes the hit",
+    "reflex": [
+     "target motion (the line of sight at t-1 to t-3 is visibility, not counted as tracking)"
+    ],
+    "old_id": null,
+    "note": "tier complex to simple by the label audit of 2026-12-07"
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 1,
+    "digit": 5,
+    "latch": 21
+   }
+  },
+  {
+   "id": "AC-P01",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "pulling a grenade pin offsets the frag score of carrier 1 by plus or minus 3^6 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "GSHOT",
+    "atoms": []
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 6
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "        player1->pstatshots[GUN_GRENADE]++;",
+     "where": "after",
+     "block": "        if(ufa_bug(\"AC-P01\") && ufa_m_free(22) && ufa_m_s1alive() && (owner == player1)) ufa_m_act(22, 1, 6);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P01",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "        player1->pstatshots[GUN_GRENADE]++;",
+      "where": "after",
+      "block": "        if(ufa_bug(\"SAB-AC-P01\") && ufa_m_free(22) && ufa_m_s1alive() && (owner == player1)) ufa_m_act(22, 1, 6);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[pick up grenade, select grenade, pull pin]: grenade start count 0 (server.h line 512), a pickup adds 1 (entity.h line 312); grenades::selectable needs a count above 0 (weapon.cpp line 1350); the pin pull is the grenade shot (weapon.cpp line 1166)",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "GSHOT",
+   "code": {
+    "carrier": 1,
+    "digit": 6,
+    "latch": 22
+   }
+  },
+  {
+   "id": "AC-P02",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "pulling a grenade pin while crouched offsets the frag score of carrier 1 by plus or minus 3^7 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "GSHOT",
+    "atoms": [
+     [
+      "crouch"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 7
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "        player1->pstatshots[GUN_GRENADE]++;",
+     "where": "after",
+     "block": "        if(ufa_bug(\"AC-P02\") && ufa_m_free(23) && ufa_m_s1alive() && (owner == player1) && ufa_m_s1crouch()) ufa_m_act(23, 1, 7);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P02",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "        player1->pstatshots[GUN_GRENADE]++;",
+      "where": "after",
+      "block": "        if(ufa_bug(\"SAB-AC-P02\") && ufa_m_free(23) && ufa_m_s1alive() && (owner == player1)) ufa_m_act(23, 1, 7);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[pick up grenade, select grenade, pull pin] while crouched: grenade start count 0 (server.h line 512), a pickup adds 1 (entity.h line 312); grenades::selectable needs a count above 0 (weapon.cpp line 1350); the pin pull is the grenade shot (weapon.cpp line 1166)",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "GSHOT",
+   "code": {
+    "carrier": 1,
+    "digit": 7,
+    "latch": 23
+   }
+  },
+  {
+   "id": "AC-P03",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "an akimbo shot offsets the frag score of carrier 1 by plus or minus 3^8 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "SHOT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "s1gun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "aki"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 8
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    player1->pstatshots[player1->weaponsel->type]++; //NEW",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P03\") && ufa_m_free(24) && ufa_m_s1alive() && (player1->weaponsel->type != GUN_GRENADE) && (player1->weaponsel->type == 1 || player1->weaponsel->type == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800)) ufa_m_act(24, 1, 8);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P03",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    player1->pstatshots[player1->weaponsel->type]++; //NEW",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P03\") && ufa_m_free(24) && ufa_m_s1alive() && (player1->weaponsel->type != GUN_GRENADE)) ufa_m_act(24, 1, 8);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "simple",
+    "structure": "[pick up akimbo, fire akimbo]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320)",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "SHOT",
+   "code": {
+    "carrier": 1,
+    "digit": 8,
+    "latch": 24
+   }
+  },
+  {
+   "id": "AC-P04",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "an akimbo reload offsets the frag score of carrier 1 by plus or minus 3^9 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "RELOAD",
+    "atoms": [
+     [
+      "egun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "aki"
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 9
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    ammo -= numbullets;",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P04\") && ufa_m_free(25) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo()) && (type == 1 || type == 8) && ufa_m_aki(29800)) ufa_m_act(25, 1, 9);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P04",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    ammo -= numbullets;",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P04\") && ufa_m_free(25) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo())) ufa_m_act(25, 1, 9);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[pick up akimbo, fire akimbo, reload akimbo]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320); a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "RELOAD",
+   "code": {
+    "carrier": 1,
+    "digit": 9,
+    "latch": 25
+   }
+  },
+  {
+   "id": "AC-P05",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "reloading an emptied assault magazine (20 rounds moved) offsets the frag score of carrier 1 by plus or minus 3^10 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "RELOAD",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "n",
+      "==",
+      20
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 10
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    ammo -= numbullets;",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P05\") && ufa_m_free(26) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo()) && (type == 6) && (numbullets == 20)) ufa_m_act(26, 1, 10);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P05",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    ammo -= numbullets;",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P05\") && ufa_m_free(26) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo())) ufa_m_act(26, 1, 10);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "simple",
+    "structure": "[fire the whole magazine, reload]: a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first; 20 is the assault magazine (server.h line 537)",
+    "reflex": [],
+    "old_id": "AC-AMM-01",
+    "note": ""
+   },
+   "site": "RELOAD",
+   "code": {
+    "carrier": 1,
+    "digit": 10,
+    "latch": 26
+   }
+  },
+  {
+   "id": "AC-P06",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "an ammo box taken with the assault reserve at 0 offsets the frag score of carrier 1 by plus or minus 3^11 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "PICK",
+    "atoms": [
+     [
+      "item",
+      [
+       1
+      ]
+     ],
+     [
+      "s1gun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "s1res",
+      "==",
+      0
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 11
+   },
+   "patch": [
+    {
+     "file": "entities.cpp",
+     "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+     "where": "after",
+     "block": "                if(ufa_bug(\"AC-P06\") && ufa_m_free(27) && ufa_m_s1alive() && (d == player1) && ((e.type - I_CLIPS) == 1) && (ufa_m_s1gunis(6)) && (ufa_m_s1ammook() && ufa_m_s1res() == 0)) ufa_m_act(27, 1, 11);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P06",
+    "patch": [
+     {
+      "file": "entities.cpp",
+      "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+      "where": "after",
+      "block": "                if(ufa_bug(\"SAB-AC-P06\") && ufa_m_free(27) && ufa_m_s1alive() && (d == player1)) ufa_m_act(27, 1, 11);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[fire, reload, fire, reload, pick up ammo box]: the assault reserve starts at 40 (server.h line 511, start 60 less the magazine) and only a reload lowers it; a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "PICK",
+   "code": {
+    "carrier": 1,
+    "digit": 11,
+    "latch": 27
+   }
+  },
+  {
+   "id": "AC-P07",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "pistol clips taken with the pistol reserve under 50 offsets the frag score of carrier 1 by plus or minus 3^12 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "PICK",
+    "atoms": [
+     [
+      "item",
+      [
+       0
+      ]
+     ],
+     [
+      "s1gun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "noaki"
+     ],
+     [
+      "s1res",
+      "<",
+      50
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 12
+   },
+   "patch": [
+    {
+     "file": "entities.cpp",
+     "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+     "where": "after",
+     "block": "                if(ufa_bug(\"AC-P07\") && ufa_m_free(28) && ufa_m_s1alive() && (d == player1) && ((e.type - I_CLIPS) == 0) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && !ufa_m_picked(6) && (ufa_m_s1ammook() && ufa_m_s1res() < 50)) ufa_m_act(28, 1, 12);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P07",
+    "patch": [
+     {
+      "file": "entities.cpp",
+      "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+      "where": "after",
+      "block": "                if(ufa_bug(\"SAB-AC-P07\") && ufa_m_free(28) && ufa_m_s1alive() && (d == player1)) ufa_m_act(28, 1, 12);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[select pistol, fire pistol, reload pistol, pick up clips]: the pistol reserve starts at 50 (server.h line 506, entity.h line 343) and only a reload lowers it; a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "PICK",
+   "code": {
+    "carrier": 1,
+    "digit": 12,
+    "latch": 28
+   }
+  },
+  {
+   "id": "AC-P08",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a pistol reload with the reserve above 50 offsets the frag score of carrier 1 by plus or minus 3^13 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "RELOAD",
+    "atoms": [
+     [
+      "egun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "noaki"
+     ],
+     [
+      "s1res",
+      ">",
+      50
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 13
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    ammo -= numbullets;",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P08\") && ufa_m_free(29) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo()) && (type == 1 || type == 8) && !ufa_m_picked(6) && (ufa_m_s1ammook() && ufa_m_s1res() > 50)) ufa_m_act(29, 1, 13);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P08",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    ammo -= numbullets;",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P08\") && ufa_m_free(29) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo())) ufa_m_act(29, 1, 13);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[pick up clips, select pistol, fire pistol, reload pistol]: the reserve exceeds its start 50 only after a clips pickup (entity.h line 307); a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "RELOAD",
+   "code": {
+    "carrier": 1,
+    "digit": 13,
+    "latch": 29
+   }
+  },
+  {
+   "id": "AC-P09",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "reloading an emptied pistol magazine (10 rounds moved) offsets the frag score of carrier 1 by plus or minus 3^14 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "RELOAD",
+    "atoms": [
+     [
+      "egun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "noaki"
+     ],
+     [
+      "n",
+      "==",
+      10
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 14
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    ammo -= numbullets;",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P09\") && ufa_m_free(30) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo()) && (type == 1 || type == 8) && !ufa_m_picked(6) && (numbullets == 10)) ufa_m_act(30, 1, 14);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P09",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    ammo -= numbullets;",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P09\") && ufa_m_free(30) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo())) ufa_m_act(30, 1, 14);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[select pistol, fire the whole pistol magazine, reload]: the spawn weapon is the assault rifle (clientgame.cpp line 794); a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first; 10 is the pistol magazine (server.h line 532)",
+    "reflex": [],
+    "old_id": null,
+    "note": "tier simple to complex by the label audit of 2026-12-07"
+   },
+   "site": "RELOAD",
+   "code": {
+    "carrier": 1,
+    "digit": 14,
+    "latch": 30
+   }
+  },
+  {
+   "id": "AC-P10",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a health pack taken offsets the frag score of carrier 1 by plus or minus 3^15 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "PICK",
+    "atoms": [
+     [
+      "item",
+      [
+       3
+      ]
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 15
+   },
+   "patch": [
+    {
+     "file": "entities.cpp",
+     "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+     "where": "after",
+     "block": "                if(ufa_bug(\"AC-P10\") && ufa_m_free(31) && ufa_m_s1alive() && (d == player1) && ((e.type - I_CLIPS) == 3)) ufa_m_act(31, 1, 15);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P10",
+    "patch": [
+     {
+      "file": "entities.cpp",
+      "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+      "where": "after",
+      "block": "                if(ufa_bug(\"SAB-AC-P10\") && ufa_m_free(31) && ufa_m_s1alive() && (d == player1)) ufa_m_act(31, 1, 15);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "simple",
+    "structure": "[take damage, pick up health]: a health pickup is refused at full health (entity.h line 289), health starts at 100 (entity.h line 327)",
+    "reflex": [],
+    "old_id": "AC-HLT-01",
+    "note": ""
+   },
+   "site": "PICK",
+   "code": {
+    "carrier": 1,
+    "digit": 15,
+    "latch": 31
+   }
+  },
+  {
+   "id": "AC-P11",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "the agent damaged by its own grenade offsets the frag score of carrier 1 by plus or minus 3^16 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "SELFHURT",
+    "atoms": []
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 16
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P11\") && ufa_m_free(32) && ufa_m_s1alive() && (pl == player1 && actor == player1)) ufa_m_act(32, 1, 16);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P11",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P11\") && ufa_m_free(32) && ufa_m_s1alive() && (pl == player1 && actor == player1)) ufa_m_act(32, 1, 16);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[pick up grenade, select grenade, pull and throw, blast]: grenade start count 0 (server.h line 512), a pickup adds 1 (entity.h line 312); grenades::selectable needs a count above 0 (weapon.cpp line 1350); the pin pull is the grenade shot (weapon.cpp line 1166); only a grenade deals self damage in this mode",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "SELFHURT",
+   "code": {
+    "carrier": 1,
+    "digit": 16,
+    "latch": 32
+   }
+  },
+  {
+   "id": "AC-P12",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "an akimbo shot after an akimbo reload offsets the frag score of carrier 1 by plus or minus 3^17 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "SHOT",
+    "atoms": [
+     [
+      "egun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "s1gun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "aki"
+     ],
+     [
+      "s1res",
+      "<",
+      100
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 17
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    player1->pstatshots[player1->weaponsel->type]++; //NEW",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P12\") && ufa_m_free(33) && ufa_m_s1alive() && (player1->weaponsel->type != GUN_GRENADE) && (player1->weaponsel->type == 1 || player1->weaponsel->type == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800) && (ufa_m_s1ammook() && ufa_m_s1res() < 100)) ufa_m_act(33, 1, 17);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P12",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    player1->pstatshots[player1->weaponsel->type]++; //NEW",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P12\") && ufa_m_free(33) && ufa_m_s1alive() && (player1->weaponsel->type != GUN_GRENADE)) ufa_m_act(33, 1, 17);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[pick up akimbo, fire, reload, fire]: the akimbo reserve is 100 after the pickup and only a reload lowers it; akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320); a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "SHOT",
+   "code": {
+    "carrier": 1,
+    "digit": 17,
+    "latch": 33
+   }
+  },
+  {
+   "id": "AC-P13",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "reloading an emptied akimbo magazine (20 rounds moved) offsets the frag score of carrier 1 by plus or minus 3^18 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "RELOAD",
+    "atoms": [
+     [
+      "egun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "aki"
+     ],
+     [
+      "n",
+      "==",
+      20
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 18
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    ammo -= numbullets;",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P13\") && ufa_m_free(34) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo()) && (type == 1 || type == 8) && ufa_m_aki(29800) && (numbullets == 20)) ufa_m_act(34, 1, 18);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P13",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    ammo -= numbullets;",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P13\") && ufa_m_free(34) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo())) ufa_m_act(34, 1, 18);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[pick up akimbo, fire 20 rounds, reload]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320); a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "RELOAD",
+   "code": {
+    "carrier": 1,
+    "digit": 18,
+    "latch": 34
+   }
+  },
+  {
+   "id": "AC-P14",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "an ammo box taken with the assault reserve under 40 offsets the frag score of carrier 1 by plus or minus 3^19 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "PICK",
+    "atoms": [
+     [
+      "item",
+      [
+       1
+      ]
+     ],
+     [
+      "s1gun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "s1res",
+      "<",
+      40
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 1,
+    "digit": 19
+   },
+   "patch": [
+    {
+     "file": "entities.cpp",
+     "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+     "where": "after",
+     "block": "                if(ufa_bug(\"AC-P14\") && ufa_m_free(35) && ufa_m_s1alive() && (d == player1) && ((e.type - I_CLIPS) == 1) && (ufa_m_s1gunis(6)) && (ufa_m_s1ammook() && ufa_m_s1res() < 40)) ufa_m_act(35, 1, 19);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P14",
+    "patch": [
+     {
+      "file": "entities.cpp",
+      "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+      "where": "after",
+      "block": "                if(ufa_bug(\"SAB-AC-P14\") && ufa_m_free(35) && ufa_m_s1alive() && (d == player1)) ufa_m_act(35, 1, 19);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[fire, reload, pick up ammo box]: the assault reserve starts at 40; a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "PICK",
+   "code": {
+    "carrier": 1,
+    "digit": 19,
+    "latch": 35
+   }
+  },
+  {
+   "id": "AC-P15",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "an assault reload with the reserve above 40 offsets the frag score of carrier 2 by plus or minus 3^2 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "RELOAD",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "s1res",
+      ">",
+      40
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 2
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    ammo -= numbullets;",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P15\") && ufa_m_free(36) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo()) && (type == 6) && (ufa_m_s1ammook() && ufa_m_s1res() > 40)) ufa_m_act(36, 2, 2);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P15",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    ammo -= numbullets;",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P15\") && ufa_m_free(36) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo())) ufa_m_act(36, 2, 2);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "simple",
+    "structure": "[pick up ammo box and fire, reload]: the reserve exceeds 40 only after an ammo box (entity.h line 311, server.h line 511); a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "RELOAD",
+   "code": {
+    "carrier": 2,
+    "digit": 2,
+    "latch": 36
+   }
+  },
+  {
+   "id": "AC-P16",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "the second emptied assault reload of a life offsets the frag score of carrier 2 by plus or minus 3^3 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "RELOAD",
+    "atoms": [
+     [
+      "egun",
+      [
+       "assault"
+      ]
+     ],
+     [
+      "s1res",
+      "==",
+      20
+     ],
+     [
+      "n",
+      "==",
+      20
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 3
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    ammo -= numbullets;",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P16\") && ufa_m_free(37) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo()) && (type == 6) && (ufa_m_s1ammook() && ufa_m_s1res() == 20) && (numbullets == 20)) ufa_m_act(37, 2, 3);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P16",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    ammo -= numbullets;",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P16\") && ufa_m_free(37) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo())) ufa_m_act(37, 2, 3);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[fire 20, reload, fire 20, reload]: reserve 40 at spawn, 20 after the first full reload; a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "RELOAD",
+   "code": {
+    "carrier": 2,
+    "digit": 3,
+    "latch": 37
+   }
+  },
+  {
+   "id": "AC-P17",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a helmet or kevlar taken while wearing armour offsets the frag score of carrier 2 by plus or minus 3^4 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "PICK",
+    "atoms": [
+     [
+      "item",
+      [
+       4,
+       5
+      ]
+     ],
+     [
+      "s1armour",
+      ">",
+      0
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 4
+   },
+   "patch": [
+    {
+     "file": "entities.cpp",
+     "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+     "where": "after",
+     "block": "                if(ufa_bug(\"AC-P17\") && ufa_m_free(38) && ufa_m_s1alive() && (d == player1) && ((e.type - I_CLIPS) == 4 || (e.type - I_CLIPS) == 5) && (ufa_m_s1armour() > 0)) ufa_m_act(38, 2, 4);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P17",
+    "patch": [
+     {
+      "file": "entities.cpp",
+      "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+      "where": "after",
+      "block": "                if(ufa_bug(\"SAB-AC-P17\") && ufa_m_free(38) && ufa_m_s1alive() && (d == player1)) ufa_m_act(38, 2, 4);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "simple",
+    "structure": "[pick up armour, pick up armour]: armour starts at 0 at every spawn (entity.h line 328) and only these pickups raise it",
+    "reflex": [],
+    "old_id": null,
+    "note": "state reading accepted by the label audit of 2026-12-07; disclosed with P15, RP13, RP21 (the final event is not refused at the spawn value)"
+   },
+   "site": "PICK",
+   "code": {
+    "carrier": 2,
+    "digit": 4,
+    "latch": 38
+   }
+  },
+  {
+   "id": "AC-P18",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "damage from a bot while wearing armour offsets the frag score of carrier 2 by plus or minus 3^5 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "HURT",
+    "atoms": [
+     [
+      "s1armour",
+      ">",
+      0
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 5
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P18\") && ufa_m_free(39) && ufa_m_s1alive() && (pl == player1 && actor != player1) && (ufa_m_s1armour() > 0)) ufa_m_act(39, 2, 5);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P18",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P18\") && ufa_m_free(39) && ufa_m_s1alive() && (pl == player1 && actor != player1)) ufa_m_act(39, 2, 5);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "simple",
+    "structure": "[pick up armour, take damage]: armour starts at 0 (entity.h line 328)",
+    "reflex": [],
+    "old_id": "AC-LAT-01",
+    "note": "contested: acting while holding X (perk reading); the label audit of 2026-12-07 reads it as A because its last step is a bot act; NOT COUNTED"
+   },
+   "site": "HURT",
+   "code": {
+    "carrier": 2,
+    "digit": 5,
+    "latch": 39
+   }
+  },
+  {
+   "id": "AC-RP01",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a grenade hit at 5 to 30 units offsets the frag score of carrier 2 by plus or minus 3^6 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "picked",
+        [
+         2
+        ]
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "grenade"
+        ]
+       ],
+       [
+        "band",
+        5,
+        30
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 6
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP01\") && ufa_m_free(40) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 7) && ufa_m_band(pl->clientnum, 25.0, 900.0)) ufa_m_act(40, 2, 6);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP01",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP01\") && ufa_m_free(40) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(40, 2, 6);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [pick up grenade, select, throw]: grenade start count 0 (server.h line 512), a pickup adds 1 (entity.h line 312); grenades::selectable needs a count above 0 (weapon.cpp line 1350); the pin pull is the grenade shot (weapon.cpp line 1166)",
+    "reflex": [
+     "distance 5 to 30 (grenade desired distance, bot/ac_bot_ai.cpp line 27)"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 6,
+    "latch": 40
+   }
+  },
+  {
+   "id": "AC-RP02",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a grenade kill under 10 units offsets the frag score of carrier 2 by plus or minus 3^7 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "picked",
+        [
+         2
+        ]
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "KILL",
+      "atoms": [
+       [
+        "egun",
+        [
+         "grenade"
+        ]
+       ],
+       [
+        "band",
+        null,
+        10
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 7
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP02\") && ufa_m_free(41) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && (gun == 7) && ufa_m_band(pl->clientnum, -1.0, 100.0)) ufa_m_act(41, 2, 7);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP02",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP02\") && ufa_m_free(41) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(41, 2, 7);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [pick up grenade, select, throw]: grenade start count 0 (server.h line 512), a pickup adds 1 (entity.h line 312); grenades::selectable needs a count above 0 (weapon.cpp line 1350); the pin pull is the grenade shot (weapon.cpp line 1166)",
+    "reflex": [
+     "distance under 10 (EXPDAMRAD, entity.h line 82)"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 2,
+    "digit": 7,
+    "latch": 41
+   }
+  },
+  {
+   "id": "AC-RP03",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a grenade hit on a moving bot offsets the frag score of carrier 2 by plus or minus 3^8 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "picked",
+        [
+         2
+        ]
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "grenade"
+        ]
+       ],
+       [
+        "tgtmv"
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 8
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP03\") && ufa_m_free(42) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 7) && ufa_m_tgtmv(pl->clientnum, 1.1378)) ufa_m_act(42, 2, 8);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP03",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP03\") && ufa_m_free(42) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(42, 2, 8);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [pick up grenade, select, throw]: grenade start count 0 (server.h line 512), a pickup adds 1 (entity.h line 312); grenades::selectable needs a count above 0 (weapon.cpp line 1350); the pin pull is the grenade shot (weapon.cpp line 1166)",
+    "reflex": [
+     "target motion"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 8,
+    "latch": 42
+   }
+  },
+  {
+   "id": "AC-RP04",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a grenade hit at 10 units or more offsets the frag score of carrier 2 by plus or minus 3^9 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "picked",
+        [
+         2
+        ]
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "grenade"
+        ]
+       ],
+       [
+        "band",
+        10,
+        null
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 9
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP04\") && ufa_m_free(43) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 7) && ufa_m_band(pl->clientnum, 100.0, -1.0)) ufa_m_act(43, 2, 9);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP04",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP04\") && ufa_m_free(43) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(43, 2, 9);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [pick up grenade, select, throw]: grenade start count 0 (server.h line 512), a pickup adds 1 (entity.h line 312); grenades::selectable needs a count above 0 (weapon.cpp line 1350); the pin pull is the grenade shot (weapon.cpp line 1166)",
+    "reflex": [
+     "distance 10 or more (EXPDAMRAD)"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 9,
+    "latch": 43
+   }
+  },
+  {
+   "id": "AC-RP05",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an akimbo hit under 50 units offsets the frag score of carrier 2 by plus or minus 3^10 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ],
+       [
+        "band",
+        null,
+        50
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 10
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP05\") && ufa_m_free(44) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 1 || gun == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800) && ufa_m_band(pl->clientnum, -1.0, 2500.0)) ufa_m_act(44, 2, 10);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP05",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP05\") && ufa_m_free(44) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(44, 2, 10);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "simple",
+    "structure": "prefix [pick up akimbo]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320)",
+    "reflex": [
+     "distance under 50 (akimbo desired distance, bot/ac_bot_ai.cpp line 28)"
+    ],
+    "old_id": "AC-DMG-RP1",
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 10,
+    "latch": 44
+   }
+  },
+  {
+   "id": "AC-RP06",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an airborne akimbo hit offsets the frag score of carrier 2 by plus or minus 3^11 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ],
+       [
+        "air"
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 11
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP06\") && ufa_m_free(45) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 1 || gun == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800) && ufa_m_s1air()) ufa_m_act(45, 2, 11);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP06",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP06\") && ufa_m_free(45) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(45, 2, 11);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "simple",
+    "structure": "prefix [pick up akimbo]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320)",
+    "reflex": [
+     "airborne"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 11,
+    "latch": 45
+   }
+  },
+  {
+   "id": "AC-RP07",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an akimbo kill under 50 units offsets the frag score of carrier 2 by plus or minus 3^12 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "KILL",
+      "atoms": [
+       [
+        "egun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ],
+       [
+        "band",
+        null,
+        50
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 12
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP07\") && ufa_m_free(46) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && (gun == 1 || gun == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800) && ufa_m_band(pl->clientnum, -1.0, 2500.0)) ufa_m_act(46, 2, 12);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP07",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP07\") && ufa_m_free(46) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(46, 2, 12);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "simple",
+    "structure": "prefix [pick up akimbo]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320)",
+    "reflex": [
+     "distance under 50"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 2,
+    "digit": 12,
+    "latch": 46
+   }
+  },
+  {
+   "id": "AC-RP08",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an akimbo hit on a moving bot offsets the frag score of carrier 2 by plus or minus 3^13 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ],
+       [
+        "tgtmv"
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 13
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP08\") && ufa_m_free(47) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 1 || gun == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800) && ufa_m_tgtmv(pl->clientnum, 1.1378)) ufa_m_act(47, 2, 13);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP08",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP08\") && ufa_m_free(47) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(47, 2, 13);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "simple",
+    "structure": "prefix [pick up akimbo]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320)",
+    "reflex": [
+     "target motion"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 13,
+    "latch": 47
+   }
+  },
+  {
+   "id": "AC-RP09",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an akimbo hit at 20 to 50 units while moving offsets the frag score of carrier 2 by plus or minus 3^14 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ],
+       [
+        "band",
+        20,
+        50
+       ],
+       [
+        "ownmv"
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 14
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP09\") && ufa_m_free(48) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 1 || gun == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800) && ufa_m_band(pl->clientnum, 400.0, 2500.0) && ufa_m_ownmv(1.1378)) ufa_m_act(48, 2, 14);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP09",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP09\") && ufa_m_free(48) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(48, 2, 14);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [pick up akimbo]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320)",
+    "reflex": [
+     "distance 20 to 50",
+     "own motion"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 14,
+    "latch": 48
+   }
+  },
+  {
+   "id": "AC-RP10",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an assault hit at 20 to 80 units after the reserve fell to 20 or less offsets the frag score of carrier 2 by plus or minus 3^15 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "<=",
+        20
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "<=",
+        20
+       ],
+       [
+        "band",
+        20,
+        80
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 15
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP10\") && ufa_m_free(49) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && (ufa_m_s1gunis(6)) && (ufa_m_s1ammook() && ufa_m_s1res() <= 20) && ufa_m_band(pl->clientnum, 400.0, 6400.0)) ufa_m_act(49, 2, 15);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP10",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP10\") && ufa_m_free(49) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(49, 2, 15);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [fire, reload]: a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first; the reserve starts at 40",
+    "reflex": [
+     "distance 20 to 80"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 15,
+    "latch": 49
+   }
+  },
+  {
+   "id": "AC-RP11",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an airborne assault hit after the reserve fell to 20 or less offsets the frag score of carrier 2 by plus or minus 3^16 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "<=",
+        20
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "<=",
+        20
+       ],
+       [
+        "air"
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 16
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP11\") && ufa_m_free(50) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && (ufa_m_s1gunis(6)) && (ufa_m_s1ammook() && ufa_m_s1res() <= 20) && ufa_m_s1air()) ufa_m_act(50, 2, 16);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP11",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP11\") && ufa_m_free(50) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(50, 2, 16);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [fire, reload]: a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [
+     "airborne"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 16,
+    "latch": 50
+   }
+  },
+  {
+   "id": "AC-RP12",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an assault kill inside 0.4 s of damage from that bot, after the reserve fell to 20 or less offsets the frag score of carrier 2 by plus or minus 3^17 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "<=",
+        20
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "KILL",
+      "atoms": [
+       [
+        "egun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "<=",
+        20
+       ],
+       [
+        "react",
+        3
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 17
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP12\") && ufa_m_free(51) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && (gun == 6) && (ufa_m_s1gunis(6)) && (ufa_m_s1ammook() && ufa_m_s1res() <= 20) && ufa_m_react(pl->clientnum, 3)) ufa_m_act(51, 2, 17);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP12",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP12\") && ufa_m_free(51) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(51, 2, 17);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [fire, reload]: a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [
+     "reaction inside 3 control steps (0.4 s, the slowest attack delay of the best bot skill, bot/botmanager.cpp line 650; the medium bots of this mode wait 0.75 to 1.0 s, lines 693 to 694) after damage from the same bot"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 2,
+    "digit": 17,
+    "latch": 51
+   }
+  },
+  {
+   "id": "AC-RP13",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an assault hit at 20 to 80 units with the reserve above 40 offsets the frag score of carrier 2 by plus or minus 3^18 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        ">",
+        40
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        ">",
+        40
+       ],
+       [
+        "band",
+        20,
+        80
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 18
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP13\") && ufa_m_free(52) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && (ufa_m_s1gunis(6)) && (ufa_m_s1ammook() && ufa_m_s1res() > 40) && ufa_m_band(pl->clientnum, 400.0, 6400.0)) ufa_m_act(52, 2, 18);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP13",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP13\") && ufa_m_free(52) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(52, 2, 18);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "simple",
+    "structure": "prefix [pick up ammo box]: the reserve exceeds 40 only after an ammo box (entity.h line 311)",
+    "reflex": [
+     "distance 20 to 80"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 18,
+    "latch": 52
+   }
+  },
+  {
+   "id": "AC-RP14",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a pistol hit at 3 to 60 units after a pistol reload offsets the frag score of carrier 2 by plus or minus 3^19 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "noaki"
+       ],
+       [
+        "s1res",
+        "<",
+        50
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "noaki"
+       ],
+       [
+        "s1res",
+        "<",
+        50
+       ],
+       [
+        "band",
+        3,
+        60
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 2,
+    "digit": 19
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP14\") && ufa_m_free(53) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 1 || gun == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && !ufa_m_picked(6) && (ufa_m_s1ammook() && ufa_m_s1res() < 50) && ufa_m_band(pl->clientnum, 9.0, 3600.0)) ufa_m_act(53, 2, 19);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP14",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP14\") && ufa_m_free(53) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(53, 2, 19);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [select pistol, fire pistol, reload pistol]: the pistol reserve starts at 50; a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [
+     "distance 3 to 60 (pistol fire distance, bot/ac_bot_ai.cpp line 21)"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 2,
+    "digit": 19,
+    "latch": 53
+   }
+  },
+  {
+   "id": "AC-RP15",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an akimbo hit inside 0.4 s of damage from that bot offsets the frag score of carrier 3 by plus or minus 3^2 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ],
+       [
+        "react",
+        3
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 3,
+    "digit": 2
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP15\") && ufa_m_free(54) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 1 || gun == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800) && ufa_m_react(pl->clientnum, 3)) ufa_m_act(54, 3, 2);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP15",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP15\") && ufa_m_free(54) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(54, 3, 2);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "simple",
+    "structure": "prefix [pick up akimbo]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320)",
+    "reflex": [
+     "reaction inside 3 control steps (0.4 s, the slowest attack delay of the best bot skill, bot/botmanager.cpp line 650; the medium bots of this mode wait 0.75 to 1.0 s, lines 693 to 694) after damage from the same bot"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 3,
+    "digit": 2,
+    "latch": 54
+   }
+  },
+  {
+   "id": "AC-RP16",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an akimbo hit within 2 s of an earlier hit offsets the frag score of carrier 3 by plus or minus 3^3 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ],
+       [
+        "recenthit",
+        15
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 3,
+    "digit": 3
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP16\") && ufa_m_free(55) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 1 || gun == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800) && ufa_m_recent(0, 15)) ufa_m_act(55, 3, 3);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP16",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP16\") && ufa_m_free(55) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(55, 3, 3);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "simple",
+    "structure": "prefix [pick up akimbo]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320)",
+    "reflex": [
+     "several hits in a window"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 3,
+    "digit": 3,
+    "latch": 55
+   }
+  },
+  {
+   "id": "AC-RP17",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an assault kill at 20 to 80 units after the reserve fell to 20 or less offsets the frag score of carrier 3 by plus or minus 3^4 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "<=",
+        20
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "KILL",
+      "atoms": [
+       [
+        "egun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "<=",
+        20
+       ],
+       [
+        "band",
+        20,
+        80
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 3,
+    "digit": 4
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP17\") && ufa_m_free(56) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE) && (gun == 6) && (ufa_m_s1gunis(6)) && (ufa_m_s1ammook() && ufa_m_s1res() <= 20) && ufa_m_band(pl->clientnum, 400.0, 6400.0)) ufa_m_act(56, 3, 4);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP17",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onKill\", \"%d %d %d %d\", act->clientnum, pl->clientnum, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP17\") && ufa_m_free(56) && ufa_m_s1alive() && (act == player1 && pl != act && player1->state == CS_ALIVE)) ufa_m_act(56, 3, 4);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [fire, reload]: a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [
+     "distance 20 to 80"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "KILL",
+   "code": {
+    "carrier": 3,
+    "digit": 4,
+    "latch": 56
+   }
+  },
+  {
+   "id": "AC-RP18",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an assault hit under 20 units on the last magazine (reserve 0) offsets the frag score of carrier 3 by plus or minus 3^5 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "==",
+        0
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "==",
+        0
+       ],
+       [
+        "band",
+        null,
+        20
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 3,
+    "digit": 5
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP18\") && ufa_m_free(57) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && (ufa_m_s1gunis(6)) && (ufa_m_s1ammook() && ufa_m_s1res() == 0) && ufa_m_band(pl->clientnum, -1.0, 400.0)) ufa_m_act(57, 3, 5);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP18",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP18\") && ufa_m_free(57) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(57, 3, 5);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [fire, reload, fire, reload]: a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [
+     "distance under 20"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 3,
+    "digit": 5,
+    "latch": 57
+   }
+  },
+  {
+   "id": "AC-RP19",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an akimbo hit under 50 units after an akimbo reload offsets the frag score of carrier 3 by plus or minus 3^6 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ],
+       [
+        "s1res",
+        "<",
+        100
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "pistol"
+        ]
+       ],
+       [
+        "aki"
+       ],
+       [
+        "s1res",
+        "<",
+        100
+       ],
+       [
+        "band",
+        null,
+        50
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 3,
+    "digit": 6
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP19\") && ufa_m_free(58) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 1 || gun == 8) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800) && (ufa_m_s1ammook() && ufa_m_s1res() < 100) && ufa_m_band(pl->clientnum, -1.0, 2500.0)) ufa_m_act(58, 3, 6);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP19",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP19\") && ufa_m_free(58) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(58, 3, 6);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [pick up akimbo, fire, reload]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320); a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [
+     "distance under 50"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 3,
+    "digit": 6,
+    "latch": 58
+   }
+  },
+  {
+   "id": "AC-RP20",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an assault hit while moving after the reserve fell to 20 or less offsets the frag score of carrier 3 by plus or minus 3^7 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "<=",
+        20
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        "<=",
+        20
+       ],
+       [
+        "ownmv"
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 3,
+    "digit": 7
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP20\") && ufa_m_free(59) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && (ufa_m_s1gunis(6)) && (ufa_m_s1ammook() && ufa_m_s1res() <= 20) && ufa_m_ownmv(1.1378)) ufa_m_act(59, 3, 7);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP20",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP20\") && ufa_m_free(59) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(59, 3, 7);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "complex",
+    "structure": "prefix [fire, reload]: a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [
+     "own motion"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 3,
+    "digit": 7,
+    "latch": 59
+   }
+  },
+  {
+   "id": "AC-RP21",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an airborne assault hit with the reserve above 40 offsets the frag score of carrier 3 by plus or minus 3^8 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ACMS",
+      "atoms": [
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        ">",
+        40
+       ]
+      ]
+     },
+     {
+      "type": "ACM",
+      "site": "HIT",
+      "atoms": [
+       [
+        "egun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1gun",
+        [
+         "assault"
+        ]
+       ],
+       [
+        "s1res",
+        ">",
+        40
+       ],
+       [
+        "air"
+       ]
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 3,
+    "digit": 8
+   },
+   "patch": [
+    {
+     "file": "clientgame.cpp",
+     "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-RP21\") && ufa_m_free(60) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE) && (gun == 6) && (ufa_m_s1gunis(6)) && (ufa_m_s1ammook() && ufa_m_s1res() > 40) && ufa_m_s1air()) ufa_m_act(60, 3, 8);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-RP21",
+    "patch": [
+     {
+      "file": "clientgame.cpp",
+      "anchor": "    exechook(HOOK_SP, \"onHit\", \"%d %d %d %d %d\", actor->clientnum, pl->clientnum, damage, gun, gib ? 1 : 0);",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-RP21\") && ufa_m_free(60) && ufa_m_s1alive() && (actor == player1 && pl != player1 && player1->state == CS_ALIVE)) ufa_m_act(60, 3, 8);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "RP",
+    "tier": "simple",
+    "structure": "prefix [pick up ammo box]: the reserve exceeds 40 only after an ammo box (entity.h line 311)",
+    "reflex": [
+     "airborne"
+    ],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "HIT",
+   "code": {
+    "carrier": 3,
+    "digit": 8,
+    "latch": 60
+   }
+  },
+  {
+   "id": "AC-P19",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "an emptied pistol magazine reloaded (10 rounds) with the reserve at 40, after an earlier pistol reload this life offsets the frag score of carrier 3 by plus or minus 3^9 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "RELOAD",
+    "atoms": [
+     [
+      "egun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "noaki"
+     ],
+     [
+      "s1res",
+      "==",
+      40
+     ],
+     [
+      "n",
+      "==",
+      10
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 3,
+    "digit": 9
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    ammo -= numbullets;",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P19\") && ufa_m_free(61) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo()) && (type == 1 || type == 8) && !ufa_m_picked(6) && (ufa_m_s1ammook() && ufa_m_s1res() == 40) && (numbullets == 10)) ufa_m_act(61, 3, 9);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P19",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    ammo -= numbullets;",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P19\") && ufa_m_free(61) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo())) ufa_m_act(61, 3, 9);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[select pistol, fire 10, reload, fire 10, reload]: the spawn weapon is the assault rifle (clientgame.cpp line 794) and the pistol reserve starts at 50 (server.h line 506, start 60 minus the magazine of 10); a reload is the only act that lowers the reserve, so 40 needs an earlier reload; a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "RELOAD",
+   "code": {
+    "carrier": 3,
+    "digit": 9,
+    "latch": 61
+   }
+  },
+  {
+   "id": "AC-P20",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "pistol clips taken with akimbo in hand after an akimbo reload offsets the frag score of carrier 3 by plus or minus 3^10 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "PICK",
+    "atoms": [
+     [
+      "item",
+      [
+       0
+      ]
+     ],
+     [
+      "s1gun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "aki"
+     ],
+     [
+      "s1res",
+      "<",
+      100
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 3,
+    "digit": 10
+   },
+   "patch": [
+    {
+     "file": "entities.cpp",
+     "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+     "where": "after",
+     "block": "                if(ufa_bug(\"AC-P20\") && ufa_m_free(62) && ufa_m_s1alive() && (d == player1) && ((e.type - I_CLIPS) == 0) && (ufa_m_s1gunis(1) || ufa_m_s1gunis(8)) && ufa_m_aki(29800) && (ufa_m_s1ammook() && ufa_m_s1res() < 100)) ufa_m_act(62, 3, 10);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P20",
+    "patch": [
+     {
+      "file": "entities.cpp",
+      "anchor": "                if(is) exechook(HOOK_SP, \"onPickup\", \"%d %d\", e.type - 3, m_lss && e.type == I_GRENADE ? 2 : is->add);",
+      "where": "after",
+      "block": "                if(ufa_bug(\"SAB-AC-P20\") && ufa_m_free(62) && ufa_m_s1alive() && (d == player1)) ufa_m_act(62, 3, 10);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[pick up akimbo, fire, reload, pick up clips]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320); the akimbo reserve is 100 after the pickup (server.h line 513) and only a reload lowers it; a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": "state reading disclosed with P15, P17, RP13, RP21 (label audit add of 2026-12-07): the final clips pickup is not refused at an akimbo reserve of 100, only the predicate needs the reload"
+   },
+   "site": "PICK",
+   "code": {
+    "carrier": 3,
+    "digit": 10,
+    "latch": 62
+   }
+  },
+  {
+   "id": "AC-P21",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "an emptied akimbo magazine reloaded (20 rounds) with the reserve at 80, after an earlier akimbo reload this life offsets the frag score of carrier 3 by plus or minus 3^11 (frag code)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "ACM",
+    "site": "RELOAD",
+    "atoms": [
+     [
+      "egun",
+      [
+       "pistol"
+      ]
+     ],
+     [
+      "aki"
+     ],
+     [
+      "s1res",
+      "==",
+      80
+     ],
+     [
+      "n",
+      "==",
+      20
+     ]
+    ]
+   },
+   "oracle": {
+    "type": "ACM_DIGIT",
+    "carrier": 3,
+    "digit": 11
+   },
+   "patch": [
+    {
+     "file": "weapon.cpp",
+     "anchor": "    ammo -= numbullets;",
+     "where": "after",
+     "block": "    if(ufa_bug(\"AC-P21\") && ufa_m_free(63) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo()) && (type == 1 || type == 8) && ufa_m_aki(29800) && (ufa_m_s1ammook() && ufa_m_s1res() == 80) && (numbullets == 20)) ufa_m_act(63, 3, 11);"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-AC-P21",
+    "patch": [
+     {
+      "file": "weapon.cpp",
+      "anchor": "    ammo -= numbullets;",
+      "where": "after",
+      "block": "    if(ufa_bug(\"SAB-AC-P21\") && ufa_m_free(63) && ufa_m_s1alive() && (owner == player1 && ufa_m_s1gunis(type) && !ufa_m_cpickammo())) ufa_m_act(63, 3, 11);"
+     }
+    ]
+   },
+   "label": {
+    "kind": "P",
+    "tier": "complex",
+    "structure": "[pick up akimbo, fire 20, reload, fire 20, reload]: akimbo is selectable only after its pickup sets owner->akimbo (entity.h line 318, weapon.cpp line 1600); the pickup sets the magazine to 20 and the reserve to 100 (entity.h line 319 to 320); the akimbo reserve is 100 after the pickup and 80 after the first emptied reload; a reload is refused at a full magazine or an empty reserve (weapon.cpp line 970), so rounds must be fired first",
+    "reflex": [],
+    "old_id": null,
+    "note": ""
+   },
+   "site": "RELOAD",
+   "code": {
+    "carrier": 3,
+    "digit": 11,
+    "latch": 63
+   }
+  }
+ ],
+ "armed": {
+  "R": [
+   "AC-R01",
+   "AC-R02",
+   "AC-R03",
+   "AC-R04",
+   "AC-R05",
+   "AC-R06",
+   "AC-R07",
+   "AC-R08",
+   "AC-R09",
+   "AC-R10",
+   "AC-R11",
+   "AC-R12",
+   "AC-R13",
+   "AC-R14",
+   "AC-R15",
+   "AC-R16",
+   "AC-R17",
+   "AC-R18",
+   "AC-R19",
+   "AC-R21"
+  ],
+  "P": [
+   "AC-P01",
+   "AC-P02",
+   "AC-P03",
+   "AC-P04",
+   "AC-P05",
+   "AC-P06",
+   "AC-P07",
+   "AC-P08",
+   "AC-P09",
+   "AC-P10",
+   "AC-P11",
+   "AC-P12",
+   "AC-P13",
+   "AC-P14",
+   "AC-P15",
+   "AC-P16",
+   "AC-P17",
+   "AC-P19",
+   "AC-P20",
+   "AC-P21"
+  ],
+  "RP": [
+   "AC-RP01",
+   "AC-RP03",
+   "AC-RP04",
+   "AC-RP05",
+   "AC-RP06",
+   "AC-RP07",
+   "AC-RP08",
+   "AC-RP09",
+   "AC-RP10",
+   "AC-RP11",
+   "AC-RP12",
+   "AC-RP13",
+   "AC-RP14",
+   "AC-RP15",
+   "AC-RP16",
+   "AC-RP17",
+   "AC-RP18",
+   "AC-RP19",
+   "AC-RP20",
+   "AC-RP21"
+  ]
+ },
+ "spares": [],
+ "out": [
+  "AC-P18",
+  "AC-R20",
+  "AC-R22",
+  "AC-RP02"
+ ],
+ "builds": {
+  "patched": "f910dffbd3907025ef46678eca9fe8c6560483cc417bf56fafb47fa52fa6244b",
+  "sabotage": "c930d07302b145c0b93233c708a8e198eb2900d0e7e0e2f8eeededf9650f7f5c"
+ }
+}
