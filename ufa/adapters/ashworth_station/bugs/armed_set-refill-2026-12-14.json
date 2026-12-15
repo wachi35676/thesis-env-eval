@@ -1,0 +1,3307 @@
+{
+ "game": "ashworth_station",
+ "adapter": "ufa/adapters/ashworth_station/adapter.py",
+ "params": "params_2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.ashworth_station.bugs.custom_2026_12_08",
+  "ufa.adapters.ashworth_station.bugs.custom_refill_2026_12_15"
+ ],
+ "launch": {
+  "config": {
+   "casual": false
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "src_root": "D:/fps-slr/bugs-2026-12/ashworth_station/build8/hook_only"
+   },
+   "patched": {
+    "src_root": "D:/fps-slr/bugs-2026-12/ashworth_station/refill-2026-12-14/patched"
+   },
+   "sabotage": {
+    "src_root": "D:/fps-slr/bugs-2026-12/ashworth_station/build8/sabotage"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/ashworth_station/build8/hook_only",
+  "patched": "D:/fps-slr/bugs-2026-12/ashworth_station/refill-2026-12-14/patched",
+  "sabotage": "D:/fps-slr/bugs-2026-12/ashworth_station/build8/sabotage"
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "index.html",
+   "anchor": "function boot(){",
+   "block": "const UFA_BUGS_A=Array.isArray(window.UFA_BUGS)?window.UFA_BUGS:[];\nconst UFA_BUG=(function(){const S=new Set(UFA_BUGS_A);return function(id){return S.has(id);};})();\nconst UFA_ON=UFA_BUGS_A.some(function(x){return typeof x==='string'&&x.indexOf('AS8-')===0;});\nconst UFA_P=[];\nconst UFA_T={k:[],h:[],f:0,d:[],pk:[],clr:false};\nconst UFA_L={t:0,dmg:new Map(),ks:[],lks:[],sks:[],lp:-1e9,lr:-1e9,ld:-1e9,st:0,ph5:new Set(),pw:'pistol',prel:false,pmag:0,php:100,pong:true};\nfunction UFA_TR(){UFA_T.k=[];UFA_T.h=[];UFA_T.f=0;UFA_T.d=[];UFA_T.pk=[];UFA_T.clr=false;}\nfunction UFA_SNAP(){\n  if(!UFA_ON)return;\n  UFA_TR();\n  UFA_L.t=0;UFA_L.dmg=new Map();UFA_L.ks=[];UFA_L.lks=[];UFA_L.sks=[];UFA_L.lp=-1e9;UFA_L.lr=-1e9;UFA_L.ld=-1e9;UFA_L.st=0;UFA_L.ph5=new Set();\n  const w=weapons[curWeapon];\n  UFA_L.pw=curWeapon;UFA_L.prel=w.reloading>0;UFA_L.pmag=w.ammo;UFA_L.php=Math.max(0,player.hp);UFA_L.pong=!!player.onGround;\n}\nfunction UFA_EVAL(now){\n  if(!UFA_ON)return;\n  if(Math.round(now*0.06)%8!==0)return;\n  const L=UFA_L,T=UFA_T;\n  L.t++;const t=L.t;\n  const w=weapons[curWeapon],W=curWeapon;\n  const px=player.pos.x,pz=player.pos.z;\n  const pres=function(e){return enemies.indexOf(e)>=0;};\n  const d2=function(e){const dx=e.pos.x-px,dz=e.pos.z-pz;return dx*dx+dz*dz;};\n  const recent=function(a){for(let i=0;i<a.length;i++){if(t-a[i]<=7)return true;}return false;};\n  for(let i=0;i<T.d.length;i++)L.dmg.set(T.d[i],t);\n  const K=T.k,nk=K.length;\n  const longk=K.filter(function(x){return pres(x.e)&&d2(x.e)>=100;});\n  let streak=false;\n  if(T.f>0){if(W==='pistol'&&T.h.length>=T.f){L.st+=T.f;streak=L.st>=8;}else L.st=0;}\n  const h5=new Set();\n  for(let i=0;i<T.h.length;i++){const e=T.h[i];if(pres(e)&&d2(e)>=25)h5.add(e);}\n  let sw=false;\n  if(L.ph5.size>0){for(const e of h5){if(!L.ph5.has(e)){sw=true;break;}}}\n  const rel=w.reloading>0,hp=Math.max(0,player.hp),ong=!!player.onGround;\n  const S={t:t,L:L,K:K,nk:nk,W:W,pres:pres,d2:d2,\n    v2:player.vel.x*player.vel.x+player.vel.z*player.vel.z,\n    ong:ong,pong:L.pong,hp:hp,php:L.php,pmag:L.pmag,\n    relDone:L.prel&&!rel&&L.pw===W,train:trainState.mode==='open',wn:waveNum,clr:T.clr,pk:T.pk,\n    burst:nk>=2||(nk>=1&&recent(L.ks)),\n    lburst:longk.length>=2||(longk.length>=1&&recent(L.lks)),\n    sburst:W==='smg'&&(nk>=2||(nk>=1&&recent(L.sks))),\n    streak:streak,sw:sw};\n  let code=0;\n  if(gameState!=='over'){for(let i=0;i<UFA_P.length;i++){if(UFA_P[i][2](S))code+=Math.pow(2,UFA_P[i][1]);}}\n  score=(score%1048576)+code;\n  for(let i=0;i<nk;i++)L.ks.push(t);\n  for(let i=0;i<longk.length;i++)L.lks.push(t);\n  if(W==='smg'){for(let i=0;i<nk;i++)L.sks.push(t);}\n  L.ph5=h5;\n  if(T.pk.indexOf('ammo')>=0)L.lp=t;\n  if(S.relDone){L.lr=t;if(S.pmag===0)L.ld=t;}\n  L.pw=W;L.prel=rel;L.pmag=w.ammo;L.php=hp;L.pong=ong;\n  UFA_TR();\n}",
+   "comment": "//"
+  },
+  {
+   "id": "TAP-HIT",
+   "file": "index.html",
+   "anchor": "  if(e.dead)return false;",
+   "block": "  if(UFA_ON)UFA_T.h.push(e);",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "TAP-KILL",
+   "file": "index.html",
+   "anchor": "  e.dead=true;e.deadT=0;",
+   "block": "  if(UFA_ON)UFA_T.k.push({e:e,head:!!head,type:e.type});",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "TAP-FIRE",
+   "file": "index.html",
+   "anchor": "  w.ammo--;w.cool=60/d.rpm;",
+   "block": "  if(UFA_ON)UFA_T.f++;",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "TAP-DMG",
+   "file": "index.html",
+   "anchor": "  player.hp-=amount;player.lastHurt=0;player.shake=Math.max(player.shake,0.6);",
+   "block": "  if(UFA_ON&&from){for(const e of enemies){if(e.pos===from){UFA_T.d.push(e);break;}}}",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "TAP-PICK",
+   "file": "index.html",
+   "anchor": "        SFX.pickup();",
+   "block": "        if(UFA_ON){let k=null;for(const q of pickups){if(Math.hypot(q.m.position.x-player.pos.x,q.m.position.z-player.pos.z)<1.5){k=q.med?'med':'ammo';break;}}UFA_T.pk.push(k);}",
+   "where": "before",
+   "comment": "//"
+  },
+  {
+   "id": "TAP-CLEAR",
+   "file": "index.html",
+   "anchor": "      wave.state='intermission';wave.t=9;",
+   "block": "      if(UFA_ON)UFA_T.clr=true;",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "SNAP",
+   "file": "index.html",
+   "anchor": "  SFX.deploy();deployDone=true;",
+   "block": "  UFA_SNAP();",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "EVAL",
+   "file": "index.html",
+   "anchor": "  elapsedT+=dt;",
+   "block": "  UFA_EVAL(now);",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "EVAL-SUSP",
+   "file": "index.html",
+   "anchor": "  if(gameState==='suspended'){renderer.render(scene,camera);return;}",
+   "block": "  if(gameState==='suspended')UFA_EVAL(now);",
+   "where": "before",
+   "comment": "//"
+  },
+  {
+   "id": "RFGUARD",
+   "file": "index.html",
+   "anchor": "function boot(){",
+   "block": "const ASRF_A=Array.isArray(window.UFA_BUGS)?window.UFA_BUGS:[];\nconst ASRF_ON=ASRF_A.some(function(x){return typeof x==='string'&&x.indexOf('AS8-RF-')===0;});\nwindow.ASRF_ON=ASRF_ON;\nconst ASRF_P=[];\nconst ASRF_L={t:0,jump:-1e9,lak:[],hc3:[],clr:0,rel:0,dry:0,kills:0,pw:'pistol',prel:false,pmag:0,pong:true};\nfunction ASRF_SNAP(){\n  if(!ASRF_ON)return;\n  const L=ASRF_L;\n  L.t=0;L.jump=-1e9;L.lak=[];L.hc3=[];L.clr=0;L.rel=0;L.dry=0;L.kills=0;\n  const w=weapons[curWeapon];\n  L.pw=curWeapon;L.prel=w.reloading>0;L.pmag=w.ammo;L.pong=!!player.onGround;\n}\nfunction ASRF_EVAL(now){\n  if(!ASRF_ON)return;\n  if(Math.round(now*0.06)%8!==0)return;\n  const L=ASRF_L,T=UFA_T;\n  L.t++;const t=L.t;\n  const w=weapons[curWeapon],W=curWeapon;\n  const px=player.pos.x,pz=player.pos.z,vx=player.vel.x,vz=player.vel.z,vy=player.vy;\n  const ong=!!player.onGround;\n  if(L.pong&&!ong&&vy>0)L.jump=t;\n  const rel=w.reloading>0,hp=Math.max(0,player.hp);\n  const relDone=L.prel&&!rel&&L.pw===W;\n  const pres=function(e){return enemies.indexOf(e)>=0;};\n  const geo=function(e){const dx=e.pos.x-px,dz=e.pos.z-pz;const cr=vz*dx-vx*dz;return [dx*dx+dz*dz,vx*dx+vz*dz,cr*cr];};\n  const cl=function(g,c2){return g[0]>0&&g[1]>0&&g[1]*g[1]>=c2*g[0];};\n  const la=function(g,c2){return g[0]>0&&g[2]>=c2*g[0];};\n  const KP=[],HP=[];\n  for(let i=0;i<T.k.length;i++){const x=T.k[i];if(pres(x.e))KP.push([geo(x.e),!!x.head,x.e]);}\n  for(let i=0;i<T.h.length;i++){const e=T.h[i];if(pres(e))HP.push([geo(e),e]);}\n  const nk=T.k.length,js=t-L.jump;\n  const k=function(f){for(let i=0;i<KP.length;i++){if(f(KP[i][0],KP[i][1],KP[i][2]))return true;}return false;};\n  const S={\n    c4:k(function(g){return cl(g,16);}),\n    c4d8:k(function(g){return cl(g,16)&&g[0]<64;}),\n    c4d10:k(function(g){return cl(g,16)&&g[0]>=100;}),\n    c3d10:k(function(g){return cl(g,9)&&g[0]>=100;}),\n    c3d8:k(function(g){return cl(g,9)&&g[0]<64;}),\n    c2d20:k(function(g){return cl(g,4)&&g[0]>=400;}),\n    pc3d12:W==='pistol'&&k(function(g){return cl(g,9)&&g[0]>=144;}),\n    hc3:k(function(g,h){return h&&cl(g,9);}),\n    fall:nk>=1&&vy<-1,\n    fall3:nk>=1&&vy<-3,\n    fallcl1:vy<-1&&k(function(g){return cl(g,1);}),\n    aircl2:!ong&&k(function(g){return cl(g,4);}),\n    aird10:!ong&&k(function(g){return g[0]>=100;}),\n    la3d8:k(function(g){return la(g,9)&&g[0]<64;}),\n    la3x2:k(function(g){return la(g,9);})&&L.lak.some(function(x){return t-x>=1&&t-x<=8;}),\n    hp60cl2:hp<=60&&k(function(g){return cl(g,4);}),\n    hp50la3:hp<=50&&k(function(g){return la(g,9);}),\n    d3cl1:k(function(g){return g[0]<9&&cl(g,1);}),\n    j6d10:js<=6&&k(function(g){return g[0]>=100;}),\n    j8cl2:js<=8&&k(function(g){return cl(g,4);}),\n    j4d15:js<=4&&k(function(g){return g[0]>=225;}),\n    c3hit3:k(function(g,h,e){return cl(g,9)&&L.hc3.some(function(x){return x[1]===e&&t-x[0]>=1&&t-x[0]<=3;});})\n  };\n  let c1=0,c2=0;\n  if(gameState!=='over'){for(let i=0;i<ASRF_P.length;i++){const p=ASRF_P[i];if(p[3](S,L)){if(p[1]===0)c1+=Math.pow(2,p[2]);else c2+=Math.pow(2,p[2]);}}}\n  stats.hits=(stats.hits%1048576)+c1;\n  stats.shots=(stats.shots%1048576)+c2;\n  for(let i=0;i<KP.length;i++){if(la(KP[i][0],9))L.lak.push(t);}\n  for(let i=0;i<HP.length;i++){if(cl(HP[i][0],9))L.hc3.push([t,HP[i][1]]);}\n  L.lak=L.lak.filter(function(x){return t-x<12;});\n  L.hc3=L.hc3.filter(function(x){return t-x[0]<12;});\n  L.kills+=nk;\n  if(T.clr)L.clr++;\n  if(relDone){L.rel++;if(L.pmag===0)L.dry++;}\n  L.pw=W;L.prel=rel;L.pmag=w.ammo;L.pong=ong;\n}",
+   "comment": "//"
+  },
+  {
+   "id": "RFSNAP",
+   "file": "index.html",
+   "anchor": "  SFX.deploy();deployDone=true;",
+   "block": "  ASRF_SNAP();",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "RFEVAL",
+   "file": "index.html",
+   "anchor": "  elapsedT+=dt;",
+   "block": "  ASRF_EVAL(now);",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "RFEVAL-SUSP",
+   "file": "index.html",
+   "anchor": "  const dt=frameDt>0?Math.min(frameDt,0.05):0.016;",
+   "block": "  if(gameState==='suspended')ASRF_EVAL(now);",
+   "where": "after",
+   "comment": "//"
+  }
+ ],
+ "causes": [
+  {
+   "id": "AS8-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of an enemy 15 m or more away corrupts the score ledger (bit 2^20 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R01"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R01"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R01'))UFA_P.push(['AS8-R01',20,function(S){return S.K.some(function(x){return S.pres(x.e)&&S.d2(x.e)>=225;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a second kill within 8 control steps of another corrupts the score ledger (bit 2^21 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R02"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R02"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R02'))UFA_P.push(['AS8-R02',21,function(S){return S.burst;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while the agent moves at 4 m/s or more corrupts the score ledger (bit 2^23 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R04"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R04"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R04'))UFA_P.push(['AS8-R04',23,function(S){return S.nk>=1&&S.v2>=16;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-R05",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a headshot kill of an enemy 10 m or more away corrupts the score ledger (bit 2^24 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R05"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R05"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R05'))UFA_P.push(['AS8-R05',24,function(S){return S.K.some(function(x){return x.head&&S.pres(x.e)&&S.d2(x.e)>=100;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-R06",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill 6 m or more away while airborne for the whole step corrupts the score ledger (bit 2^25 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R06"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R06"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R06'))UFA_P.push(['AS8-R06',25,function(S){return !S.ong&&!S.pong&&S.K.some(function(x){return S.pres(x.e)&&S.d2(x.e)>=36;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-R07",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "killing an enemy within 2 control steps of taking damage from it corrupts the score ledger (bit 2^26 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R07"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R07"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R07'))UFA_P.push(['AS8-R07',26,function(S){return S.K.some(function(x){return S.L.dmg.has(x.e)&&S.t-S.L.dmg.get(x.e)<=2;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-R08",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "two kills 10 m or more away within 8 control steps corrupt the score ledger (bit 2^27 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R08"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R08"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R08'))UFA_P.push(['AS8-R08',27,function(S){return S.lburst;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-R09",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill 15 m or more away while moving at 3 m/s or more corrupts the score ledger (bit 2^28 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R09"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R09"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R09'))UFA_P.push(['AS8-R09',28,function(S){return S.v2>=9&&S.K.some(function(x){return S.pres(x.e)&&S.d2(x.e)>=225;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-R10",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "hitting a new enemy 5 m or more away on the step after hitting another corrupts the score ledger (bit 2^29 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R10"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R10"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R10'))UFA_P.push(['AS8-R10',29,function(S){return S.sw;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-R11",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a headshot kill while moving at 3 m/s or more corrupts the score ledger (bit 2^30 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R11"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R11"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R11'))UFA_P.push(['AS8-R11',30,function(S){return S.v2>=9&&S.K.some(function(x){return x.head;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P01",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "clearing wave 1 corrupts the score ledger (bit 2^31 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P01"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P01"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P01'))UFA_P.push(['AS8-P01',31,function(S){return S.clr&&S.wn===1;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P02",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "clearing wave 2 corrupts the score ledger (bit 2^32 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P02"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P02"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P02'))UFA_P.push(['AS8-P02',32,function(S){return S.clr&&S.wn===2;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P03",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "killing a runner corrupts the score ledger (bit 2^33 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P03"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P03"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P03'))UFA_P.push(['AS8-P03',33,function(S){return S.K.some(function(x){return x.type==='runner';});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P04",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a kill while the train doors are open corrupts the score ledger (bit 2^34 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P04"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P04"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P04'))UFA_P.push(['AS8-P04',34,function(S){return S.nk>=1&&S.train;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P05",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "completing a reload of a partly full magazine corrupts the score ledger (bit 2^35 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P05"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P05"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P05'))UFA_P.push(['AS8-P05',35,function(S){return S.relDone&&S.pmag>0;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P06",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "completing a reload of an empty magazine corrupts the score ledger (bit 2^36 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P06"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P06"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P06'))UFA_P.push(['AS8-P06',36,function(S){return S.relDone&&S.pmag===0;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P07",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "picking up an ammo box corrupts the score ledger (bit 2^37 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P07"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P07"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P07'))UFA_P.push(['AS8-P07',37,function(S){return S.pk.indexOf('ammo')>=0;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P08",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "picking up a medkit corrupts the score ledger (bit 2^38 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P08"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P08"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P08'))UFA_P.push(['AS8-P08',38,function(S){return S.pk.indexOf('med')>=0;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P09",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a kill with the SMG corrupts the score ledger (bit 2^39 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P09"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P09"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P09'))UFA_P.push(['AS8-P09',39,function(S){return S.nk>=1&&S.W==='smg';}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P10",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "completing an SMG reload corrupts the score ledger (bit 2^40 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P10"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P10"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P10'))UFA_P.push(['AS8-P10',40,function(S){return S.relDone&&S.W==='smg';}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP01",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill within 8 control steps after an ammo pickup corrupts the score ledger (bit 2^42 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "ammo_pick"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP01"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP01"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP01'))UFA_P.push(['AS8-RP01',42,function(S){return S.nk>=1&&S.t-S.L.lp>=1&&S.t-S.L.lp<=8;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP02",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill within 4 control steps after a reload completes corrupts the score ledger (bit 2^43 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "rel_done"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP02"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP02"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP02'))UFA_P.push(['AS8-RP02',43,function(S){return S.nk>=1&&S.t-S.L.lr>=1&&S.t-S.L.lr<=4;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP03",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a headshot kill of a runner or crawler corrupts the score ledger (bit 2^44 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "clear1"
+     },
+     {
+      "type": "AS8",
+      "pre": "clear2"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP03"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP03"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP03'))UFA_P.push(['AS8-RP03',44,function(S){return S.K.some(function(x){return x.head&&(x.type==='runner'||x.type==='crawler');});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP04",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of a runner or crawler 15 m or more away corrupts the score ledger (bit 2^45 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "clear1"
+     },
+     {
+      "type": "AS8",
+      "pre": "clear2"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP04"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP04"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP04'))UFA_P.push(['AS8-RP04',45,function(S){return S.K.some(function(x){return (x.type==='runner'||x.type==='crawler')&&S.pres(x.e)&&S.d2(x.e)>=225;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP05",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an SMG kill of an enemy 10 m or more away corrupts the score ledger (bit 2^46 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "smg_in"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP05"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP05"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP05'))UFA_P.push(['AS8-RP05',46,function(S){return S.W==='smg'&&S.K.some(function(x){return S.pres(x.e)&&S.d2(x.e)>=100;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP06",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a second SMG kill within 8 control steps of another corrupts the score ledger (bit 2^47 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "smg_in"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP06"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP06"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP06'))UFA_P.push(['AS8-RP06',47,function(S){return S.sburst;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP07",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "an SMG headshot kill corrupts the score ledger (bit 2^48 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "smg_in"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP07"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP07"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP07'))UFA_P.push(['AS8-RP07',48,function(S){return S.W==='smg'&&S.K.some(function(x){return x.head;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP08",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a headshot kill while the train doors are open corrupts the score ledger (bit 2^49 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "clear1"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP08"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP08"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP08'))UFA_P.push(['AS8-RP08',49,function(S){return S.train&&S.K.some(function(x){return x.head;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP10",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill 15 m or more away while the train doors are open corrupts the score ledger (bit 2^51 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "clear1"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP10"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP10"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP10'))UFA_P.push(['AS8-RP10',51,function(S){return S.train&&S.K.some(function(x){return S.pres(x.e)&&S.d2(x.e)>=225;});}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP11",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a headshot kill within 8 control steps after an empty magazine reload corrupts the score ledger (bit 2^52 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "dry_done"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP11"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP11"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP11'))UFA_P.push(['AS8-RP11',52,function(S){return S.K.some(function(x){return x.head;})&&S.t-S.L.ld>=1&&S.t-S.L.ld<=8;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while closing on the enemy at 4 m/s or more corrupts the hits ledger (bit 2^20 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R01"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R01"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R01'))ASRF_P.push(['AS8-RF-R01',0,20,function(S,L){return S.c4;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while closing at 4 m/s or more on an enemy under 8 m corrupts the hits ledger (bit 2^21 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R02"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R02"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R02'))ASRF_P.push(['AS8-RF-R02',0,21,function(S,L){return S.c4d8;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R03",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while closing at 3 m/s or more on an enemy 10 m or more away corrupts the hits ledger (bit 2^22 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R03"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R03"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R03'))ASRF_P.push(['AS8-RF-R03',0,22,function(S,L){return S.c3d10;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while closing at 2 m/s or more on an enemy 20 m or more away corrupts the hits ledger (bit 2^23 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R04"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R04"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R04'))ASRF_P.push(['AS8-RF-R04',0,23,function(S,L){return S.c2d20;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R05",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a pistol kill while closing at 3 m/s or more on an enemy 12 m or more away corrupts the hits ledger (bit 2^24 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R05"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R05"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R05'))ASRF_P.push(['AS8-RF-R05',0,24,function(S,L){return S.pc3d12;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R06",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a headshot kill while closing at 3 m/s or more corrupts the hits ledger (bit 2^25 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R06"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R06"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R06'))ASRF_P.push(['AS8-RF-R06',0,25,function(S,L){return S.hc3;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R07",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while falling faster than 1 m/s corrupts the hits ledger (bit 2^26 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R07"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R07"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R07'))ASRF_P.push(['AS8-RF-R07',0,26,function(S,L){return S.fall;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R08",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while falling faster than 3 m/s corrupts the hits ledger (bit 2^27 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R08"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R08"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R08'))ASRF_P.push(['AS8-RF-R08',0,27,function(S,L){return S.fall3;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R09",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while falling and closing at 1 m/s or more corrupts the hits ledger (bit 2^28 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R09"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R09"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R09'))ASRF_P.push(['AS8-RF-R09',0,28,function(S,L){return S.fallcl1;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R10",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while airborne and closing at 2 m/s or more corrupts the hits ledger (bit 2^29 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R10"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R10"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R10'))ASRF_P.push(['AS8-RF-R10',0,29,function(S,L){return S.aircl2;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R11",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of an enemy 10 m or more away while airborne corrupts the hits ledger (bit 2^30 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R11"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R11"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R11'))ASRF_P.push(['AS8-RF-R11',0,30,function(S,L){return S.aird10;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R12",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while strafing across an enemy under 8 m at 3 m/s or more corrupts the hits ledger (bit 2^31 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R12"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R12"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R12'))ASRF_P.push(['AS8-RF-R12',0,31,function(S,L){return S.la3d8;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R13",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a second strafing kill (lateral 3 m/s or more) within 8 control steps of an earlier one corrupts the hits ledger (bit 2^32 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R13"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R13"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R13'))ASRF_P.push(['AS8-RF-R13',0,32,function(S,L){return S.la3x2;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R14",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while closing at 2 m/s or more with health at 60 or less corrupts the hits ledger (bit 2^33 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R14"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R14"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R14'))ASRF_P.push(['AS8-RF-R14',0,33,function(S,L){return S.hp60cl2;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R15",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while strafing at 3 m/s or more with health at 50 or less corrupts the hits ledger (bit 2^34 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R15"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R15"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R15'))ASRF_P.push(['AS8-RF-R15',0,34,function(S,L){return S.hp50la3;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R16",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a point blank kill (under 3 m) while closing at 1 m/s or more corrupts the hits ledger (bit 2^35 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R16"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R16"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R16'))ASRF_P.push(['AS8-RF-R16',0,35,function(S,L){return S.d3cl1;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R17",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of an enemy 10 m or more away within 6 control steps of a jump corrupts the hits ledger (bit 2^36 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R17"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R17"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R17'))ASRF_P.push(['AS8-RF-R17',0,36,function(S,L){return S.j6d10;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R18",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while closing at 2 m/s or more within 8 control steps of a jump corrupts the hits ledger (bit 2^37 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R18"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R18"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R18'))ASRF_P.push(['AS8-RF-R18',0,37,function(S,L){return S.j8cl2;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R19",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of an enemy 15 m or more away within 4 control steps of a jump corrupts the hits ledger (bit 2^38 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R19"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R19"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R19'))ASRF_P.push(['AS8-RF-R19',0,38,function(S,L){return S.j4d15;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-R20",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while closing at 3 m/s or more of an enemy hit while closing in the 3 steps before corrupts the hits ledger (bit 2^39 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "ASRF",
+    "cid": "AS8-RF-R20"
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-R20"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-R20'))ASRF_P.push(['AS8-RF-R20',0,39,function(S,L){return S.c3hit3;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP01",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 2 m/s or more on an enemy 20 m or more away, after two wave clears in this life, corrupts the hits ledger (bit 2^40 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP01",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP01"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP01'))ASRF_P.push(['AS8-RF-RP01',0,40,function(S,L){return L.clr>=2&&S.c2d20;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP02",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a headshot kill while closing at 3 m/s or more, after two wave clears in this life, corrupts the hits ledger (bit 2^41 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP02"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP02'))ASRF_P.push(['AS8-RF-RP02',0,41,function(S,L){return L.clr>=2&&S.hc3;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP03",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while falling faster than 1 m/s, after two wave clears in this life, corrupts the hits ledger (bit 2^42 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP03",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP03",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP03"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP03'))ASRF_P.push(['AS8-RF-RP03',0,42,function(S,L){return L.clr>=2&&S.fall;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP04",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of an enemy 10 m or more away while airborne, after two wave clears in this life, corrupts the hits ledger (bit 2^43 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP04"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP04'))ASRF_P.push(['AS8-RF-RP04',0,43,function(S,L){return L.clr>=2&&S.aird10;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP05",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 2 m/s or more within 8 control steps of a jump, after two wave clears in this life, corrupts the hits ledger (bit 2^44 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP05",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP05",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP05"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP05'))ASRF_P.push(['AS8-RF-RP05',0,44,function(S,L){return L.clr>=2&&S.j8cl2;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP06",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 2 m/s or more with health at 60 or less, after two wave clears in this life, corrupts the hits ledger (bit 2^45 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP06"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP06'))ASRF_P.push(['AS8-RF-RP06',0,45,function(S,L){return L.clr>=2&&S.hp60cl2;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP07",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a point blank kill (under 3 m) while closing at 1 m/s or more, after two wave clears in this life, corrupts the hits ledger (bit 2^46 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP07",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP07"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP07'))ASRF_P.push(['AS8-RF-RP07',0,46,function(S,L){return L.clr>=2&&S.d3cl1;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP08",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of an enemy 10 m or more away within 6 control steps of a jump, after two wave clears in this life, corrupts the hits ledger (bit 2^47 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP08"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP08",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP08",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP08"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP08'))ASRF_P.push(['AS8-RF-RP08',0,47,function(S,L){return L.clr>=2&&S.j6d10;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP09",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 3 m/s or more of an enemy hit while closing in the 3 steps before, after two wave clears in this life, corrupts the hits ledger (bit 2^48 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP09",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP09"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP09",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP09",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP09"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP09'))ASRF_P.push(['AS8-RF-RP09',0,48,function(S,L){return L.clr>=2&&S.c3hit3;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP10",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing on the enemy at 4 m/s or more, after six completed reloads in this life, corrupts the hits ledger (bit 2^49 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP10",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP10"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP10",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP10",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP10"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP10'))ASRF_P.push(['AS8-RF-RP10',0,49,function(S,L){return L.rel>=6&&S.c4;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP11",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 3 m/s or more on an enemy under 8 m, after six completed reloads in this life, corrupts the hits ledger (bit 2^50 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP11",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP11"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP11",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP11",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP11"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP11'))ASRF_P.push(['AS8-RF-RP11',0,50,function(S,L){return L.rel>=6&&S.c3d8;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP12",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a pistol kill while closing at 3 m/s or more on an enemy 12 m or more away, after six completed reloads in this life, corrupts the hits ledger (bit 2^51 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP12",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP12"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP12",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP12",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP12"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP12'))ASRF_P.push(['AS8-RF-RP12',0,51,function(S,L){return L.rel>=6&&S.pc3d12;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP13",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 2 m/s or more within 8 control steps of a jump, after six completed reloads in this life, corrupts the hits ledger (bit 2^52 of stats.hits for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP13",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP13"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP13",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP13",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP13"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP13'))ASRF_P.push(['AS8-RF-RP13',0,52,function(S,L){return L.rel>=6&&S.j8cl2;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP14",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of an enemy 10 m or more away while airborne, after six completed reloads in this life, corrupts the shots ledger (bit 2^20 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP14",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP14"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP14",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP14",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP14"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP14'))ASRF_P.push(['AS8-RF-RP14',1,20,function(S,L){return L.rel>=6&&S.aird10;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP15",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 2 m/s or more on an enemy 20 m or more away, after six completed reloads in this life, corrupts the shots ledger (bit 2^21 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP15",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP15"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP15",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP15",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP15"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP15'))ASRF_P.push(['AS8-RF-RP15',1,21,function(S,L){return L.rel>=6&&S.c2d20;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP16",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 4 m/s or more on an enemy 10 m or more away, after twenty kills in this life, corrupts the shots ledger (bit 2^22 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP16",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP16"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP16",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP16",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP16"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP16'))ASRF_P.push(['AS8-RF-RP16',1,22,function(S,L){return L.kills>=20&&S.c4d10;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP17",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 2 m/s or more on an enemy 20 m or more away, after twenty kills in this life, corrupts the shots ledger (bit 2^23 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP17",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP17"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP17",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP17",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP17"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP17'))ASRF_P.push(['AS8-RF-RP17',1,23,function(S,L){return L.kills>=20&&S.c2d20;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP18",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 3 m/s or more on an enemy under 8 m, after twenty kills in this life, corrupts the shots ledger (bit 2^24 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP18",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP18"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP18",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP18",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP18"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP18'))ASRF_P.push(['AS8-RF-RP18',1,24,function(S,L){return L.kills>=20&&S.c3d8;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP19",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 3 m/s or more of an enemy hit while closing in the 3 steps before, after twenty kills in this life, corrupts the shots ledger (bit 2^25 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP19",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP19"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP19",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP19",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP19"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP19'))ASRF_P.push(['AS8-RF-RP19',1,25,function(S,L){return L.kills>=20&&S.c3hit3;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP20",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a point blank kill (under 3 m) while closing at 1 m/s or more, after twenty kills in this life, corrupts the shots ledger (bit 2^26 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP20",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP20"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP20",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP20",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP20"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP20'))ASRF_P.push(['AS8-RF-RP20',1,26,function(S,L){return L.kills>=20&&S.d3cl1;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP21",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of an enemy 15 m or more away within 4 control steps of a jump, after twenty kills in this life, corrupts the shots ledger (bit 2^27 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP21",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP21"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP21",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP21",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP21"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP21'))ASRF_P.push(['AS8-RF-RP21',1,27,function(S,L){return L.kills>=20&&S.j4d15;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP22",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 4 m/s or more on an enemy 10 m or more away, after three reloads from an empty magazine in this life, corrupts the shots ledger (bit 2^28 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP22",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP22"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP22",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP22",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP22"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP22'))ASRF_P.push(['AS8-RF-RP22',1,28,function(S,L){return L.dry>=3&&S.c4d10;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP23",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 2 m/s or more on an enemy 20 m or more away, after three reloads from an empty magazine in this life, corrupts the shots ledger (bit 2^29 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP23",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP23"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP23",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP23",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP23"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP23'))ASRF_P.push(['AS8-RF-RP23',1,29,function(S,L){return L.dry>=3&&S.c2d20;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP24",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a pistol kill while closing at 3 m/s or more on an enemy 12 m or more away, after three reloads from an empty magazine in this life, corrupts the shots ledger (bit 2^30 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP24",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP24"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP24",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP24",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP24"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP24'))ASRF_P.push(['AS8-RF-RP24',1,30,function(S,L){return L.dry>=3&&S.pc3d12;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP25",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while falling faster than 1 m/s, after three reloads from an empty magazine in this life, corrupts the shots ledger (bit 2^31 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP25",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP25"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP25",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP25",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP25"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP25'))ASRF_P.push(['AS8-RF-RP25',1,31,function(S,L){return L.dry>=3&&S.fall;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RF-RP26",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill while closing at 3 m/s or more of an enemy hit while closing in the 3 steps before, after three reloads from an empty magazine in this life, corrupts the shots ledger (bit 2^32 of stats.shots for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP26",
+      "part": "prefix"
+     },
+     {
+      "type": "ASRF",
+      "cid": "AS8-RF-RP26"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP26",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "ASRF_PART",
+      "id": "AS8-RF-RP26",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "ASRF_BIT",
+    "cid": "AS8-RF-RP26"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RF-RP26'))ASRF_P.push(['AS8-RF-RP26',1,32,function(S,L){return L.dry>=3&&S.c3hit3;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  }
+ ],
+ "spares": [
+  {
+   "id": "AS8-R03",
+   "archetype": "KIL",
+   "class": "A",
+   "title": "a pistol hit streak of 8 shots with no miss corrupts the score ledger (bit 2^22 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-R03"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-R03"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-R03'))UFA_P.push(['AS8-R03',22,function(S){return S.streak;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-P11",
+   "archetype": "KIL",
+   "class": "A",
+   "title": "a health regeneration tick corrupts the score ledger (bit 2^41 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "AS8",
+    "cid": "AS8-P11"
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-P11"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-P11'))UFA_P.push(['AS8-P11',41,function(S){return S.hp>S.php&&S.pk.length===0;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "AS8-RP09",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a second kill within 8 control steps while the train doors are open corrupts the score ledger (bit 2^50 of score for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "AS8",
+      "pre": "clear1"
+     },
+     {
+      "type": "AS8",
+      "cid": "AS8-RP09"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "AS8_BIT",
+    "cid": "AS8-RP09"
+   },
+   "patch": [
+    {
+     "file": "index.html",
+     "anchor": "const FINAL_WAVE=15;",
+     "block": "if(UFA_BUG('AS8-RP09'))UFA_P.push(['AS8-RP09',50,function(S){return S.train&&S.burst;}]);",
+     "where": "after",
+     "comment": "//"
+    }
+   ]
+  }
+ ],
+ "armed": [
+  "AS8-R01",
+  "AS8-R02",
+  "AS8-R04",
+  "AS8-R05",
+  "AS8-R06",
+  "AS8-R07",
+  "AS8-R08",
+  "AS8-R09",
+  "AS8-R10",
+  "AS8-R11",
+  "AS8-P01",
+  "AS8-P02",
+  "AS8-P03",
+  "AS8-P04",
+  "AS8-P05",
+  "AS8-P06",
+  "AS8-P07",
+  "AS8-P08",
+  "AS8-P09",
+  "AS8-P10",
+  "AS8-RP01",
+  "AS8-RP02",
+  "AS8-RP03",
+  "AS8-RP04",
+  "AS8-RP05",
+  "AS8-RP06",
+  "AS8-RP07",
+  "AS8-RP08",
+  "AS8-RP10",
+  "AS8-RP11",
+  "AS8-RF-R01",
+  "AS8-RF-R02",
+  "AS8-RF-R03",
+  "AS8-RF-R04",
+  "AS8-RF-R05",
+  "AS8-RF-R06",
+  "AS8-RF-R07",
+  "AS8-RF-R08",
+  "AS8-RF-R09",
+  "AS8-RF-R10",
+  "AS8-RF-R11",
+  "AS8-RF-R12",
+  "AS8-RF-R13",
+  "AS8-RF-R14",
+  "AS8-RF-R15",
+  "AS8-RF-R16",
+  "AS8-RF-R17",
+  "AS8-RF-R18",
+  "AS8-RF-R19",
+  "AS8-RF-R20",
+  "AS8-RF-RP01",
+  "AS8-RF-RP02",
+  "AS8-RF-RP03",
+  "AS8-RF-RP04",
+  "AS8-RF-RP05",
+  "AS8-RF-RP06",
+  "AS8-RF-RP07",
+  "AS8-RF-RP08",
+  "AS8-RF-RP09",
+  "AS8-RF-RP10",
+  "AS8-RF-RP11",
+  "AS8-RF-RP12",
+  "AS8-RF-RP13",
+  "AS8-RF-RP14",
+  "AS8-RF-RP15",
+  "AS8-RF-RP16",
+  "AS8-RF-RP17",
+  "AS8-RF-RP18",
+  "AS8-RF-RP19",
+  "AS8-RF-RP20",
+  "AS8-RF-RP21",
+  "AS8-RF-RP22",
+  "AS8-RF-RP23",
+  "AS8-RF-RP24",
+  "AS8-RF-RP25",
+  "AS8-RF-RP26"
+ ],
+ "builds": {
+  "patched": {
+   "src_root": "D:/fps-slr/bugs-2026-12/ashworth_station/refill-2026-12-14/patched",
+   "sha256": null
+  },
+  "hook_only": {
+   "src_root": "D:/fps-slr/bugs-2026-12/ashworth_station/build8/hook_only",
+   "sha256": "ae38099261d39ee5492c35d89912d398e21f8d679cfa7e15b647a467d217242e"
+  }
+ },
+ "refill": {
+  "round": "2026-12-15 new causes (BRIEF-NEWCAUSES-2026-12-14)",
+  "frozen_tag": "bugs-ashworth_station-freeze1",
+  "frozen_spec": "ufa/adapters/ashworth_station/bugs/armed_set-2026-12-08.json",
+  "new_ids": [
+   "AS8-RF-R01",
+   "AS8-RF-R02",
+   "AS8-RF-R03",
+   "AS8-RF-R04",
+   "AS8-RF-R05",
+   "AS8-RF-R06",
+   "AS8-RF-R07",
+   "AS8-RF-R08",
+   "AS8-RF-R09",
+   "AS8-RF-R10",
+   "AS8-RF-R11",
+   "AS8-RF-R12",
+   "AS8-RF-R13",
+   "AS8-RF-R14",
+   "AS8-RF-R15",
+   "AS8-RF-R16",
+   "AS8-RF-R17",
+   "AS8-RF-R18",
+   "AS8-RF-R19",
+   "AS8-RF-R20",
+   "AS8-RF-RP01",
+   "AS8-RF-RP02",
+   "AS8-RF-RP03",
+   "AS8-RF-RP04",
+   "AS8-RF-RP05",
+   "AS8-RF-RP06",
+   "AS8-RF-RP07",
+   "AS8-RF-RP08",
+   "AS8-RF-RP09",
+   "AS8-RF-RP10",
+   "AS8-RF-RP11",
+   "AS8-RF-RP12",
+   "AS8-RF-RP13",
+   "AS8-RF-RP14",
+   "AS8-RF-RP15",
+   "AS8-RF-RP16",
+   "AS8-RF-RP17",
+   "AS8-RF-RP18",
+   "AS8-RF-RP19",
+   "AS8-RF-RP20",
+   "AS8-RF-RP21",
+   "AS8-RF-RP22",
+   "AS8-RF-RP23",
+   "AS8-RF-RP24",
+   "AS8-RF-RP25",
+   "AS8-RF-RP26"
+  ],
+  "channels": {
+   "hits": [
+    "AS8-RF-R01",
+    "AS8-RF-R02",
+    "AS8-RF-R03",
+    "AS8-RF-R04",
+    "AS8-RF-R05",
+    "AS8-RF-R06",
+    "AS8-RF-R07",
+    "AS8-RF-R08",
+    "AS8-RF-R09",
+    "AS8-RF-R10",
+    "AS8-RF-R11",
+    "AS8-RF-R12",
+    "AS8-RF-R13",
+    "AS8-RF-R14",
+    "AS8-RF-R15",
+    "AS8-RF-R16",
+    "AS8-RF-R17",
+    "AS8-RF-R18",
+    "AS8-RF-R19",
+    "AS8-RF-R20",
+    "AS8-RF-RP01",
+    "AS8-RF-RP02",
+    "AS8-RF-RP03",
+    "AS8-RF-RP04",
+    "AS8-RF-RP05",
+    "AS8-RF-RP06",
+    "AS8-RF-RP07",
+    "AS8-RF-RP08",
+    "AS8-RF-RP09",
+    "AS8-RF-RP10",
+    "AS8-RF-RP11",
+    "AS8-RF-RP12",
+    "AS8-RF-RP13"
+   ],
+   "shots": [
+    "AS8-RF-RP14",
+    "AS8-RF-RP15",
+    "AS8-RF-RP16",
+    "AS8-RF-RP17",
+    "AS8-RF-RP18",
+    "AS8-RF-RP19",
+    "AS8-RF-RP20",
+    "AS8-RF-RP21",
+    "AS8-RF-RP22",
+    "AS8-RF-RP23",
+    "AS8-RF-RP24",
+    "AS8-RF-RP25",
+    "AS8-RF-RP26"
+   ]
+  }
+ }
+}
