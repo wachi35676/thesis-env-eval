@@ -3192,7 +3192,7 @@
  "builds": {
   "patched": {
    "src_root": "D:/fps-slr/bugs-2026-12/ashworth_station/refill-2026-12-14/patched",
-   "sha256": null
+   "sha256": "9a8b5cfe08acfec318521c1ab0879931874f7988b2b44be08755dea80c685493"
   },
   "hook_only": {
    "src_root": "D:/fps-slr/bugs-2026-12/ashworth_station/build8/hook_only",
