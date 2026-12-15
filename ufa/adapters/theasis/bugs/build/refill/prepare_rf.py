@@ -5,7 +5,7 @@ index.html is a byte copy. Checks, all required:
   - the three verbatim copies inside thrf_block.js (tracker, aimCentre with GUI_PLANES, snap) equal the frozen TH10 block's text;
   - strip THRF: removing the THRF span gives the frozen patched main.js byte for byte (a17187969...);
   - strip all: removing every TH10 and THRF span gives the CORE clean pin main.js byte for byte;
-  - node --check on the refill main.js; tree hashes (the drivers' plain tree form) of the refill, frozen patched and clean folders.
+  - node --check on the refill main.js; tree hashes (the drivers' plain tree form) of the src roots (the folder holding dist/), as the frozen spec records them (the clean pin as its dist tree, the spec's hook_only form).
 usage: prepare_rf.py OUT_ROOT EVIDENCE.json   (OUT_ROOT must not exist yet: an existing build is never overwritten)"""
 import hashlib, json, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -52,7 +52,7 @@ if __name__ == "__main__":
     if root.exists():
         raise SystemExit(f"refused: {root} exists (a build is never overwritten)")
     fz_main = (FROZEN / "main.js").read_bytes()
-    assert sha(fz_main) == FROZEN_MAIN_SHA and plain_tree_sha(FROZEN) == FROZEN_TREE_SHA
+    assert sha(fz_main) == FROZEN_MAIN_SHA and plain_tree_sha(FROZEN.parent) == FROZEN_TREE_SHA
     fz_txt = fz_main.decode("utf-8")
     if fz_txt.count(ANCHOR) != 1:
         raise SystemExit(f"anchor count {fz_txt.count(ANCHOR)}")
@@ -73,8 +73,8 @@ if __name__ == "__main__":
     s_all = strip(strip(new, RB, RE), TB, TE).encode("utf-8")
     chk = subprocess.run(["node", "--check", str(out / "main.js")], capture_output=True, text=True)
     rec = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "frozen_dist": str(FROZEN), "clean_dist": str(CLEAN),
-           "refill_dist": str(out), "refill_tree": plain_tree_sha(out), "frozen_patched_tree": plain_tree_sha(FROZEN),
-           "clean_tree": plain_tree_sha(CLEAN), "refill_main_js": sha(new.encode("utf-8")), "frozen_main_js": sha(fz_main),
+           "refill_dist": str(out), "refill_tree": plain_tree_sha(root), "refill_dist_tree": plain_tree_sha(out),
+           "frozen_patched_tree": plain_tree_sha(FROZEN.parent), "clean_tree": plain_tree_sha(CLEAN), "refill_main_js": sha(new.encode("utf-8")), "frozen_main_js": sha(fz_main),
            "clean_main_js": sha(clean), "strip_thrf_equals_frozen_patched": s_rf == fz_main, "strip_all_equals_clean": s_all == clean,
            "index_html_equal": (out / "index.html").read_bytes() == (FROZEN / "index.html").read_bytes(),
            "thrf_spans": new.count(RB), "th10_spans": new.count(TB), "verbatim": vb, "node_check_rc": chk.returncode,

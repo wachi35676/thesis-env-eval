@@ -2107,9 +2107,9 @@
  "struck_by_blind_audit": [],
  "builds": {
   "patched": {
-   "sha256": "PENDING (filled at the build commit)",
+   "sha256": "69096a3c94a7c300a174e21d4a5ffe900340501cf33d7f477b30aac41cad7404",
    "src_root": "D:/fps-slr/bugs-2026-12/theasis/refill-2026-12-14/patched",
-   "main_js_sha256": "PENDING",
+   "main_js_sha256": "d3f6cd2d045e6700b6a0342542793237cf40d6be8c7889a29dd13cef47099450",
    "how": "plain tree hash of the served folder src_root (dist/index.html, dist/main.js), the drivers' form",
    "made_by": "bugs-work/refill/prepare_rf.py (frozen TH10 patched dist + the THRF span)"
   },
