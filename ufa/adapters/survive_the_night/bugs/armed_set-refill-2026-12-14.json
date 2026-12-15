@@ -3699,7 +3699,7 @@
  "dropped": {},
  "builds": {
   "patched": {
-   "sha256": null,
+   "sha256": "e51a50d7ad9ecd5124606357726d3d5b8c3a057e64c9bf1e2b6ded92f7c22483",
    "path": "D:/fps-slr/bugs-2026-12/survive_the_night/refill-2026-12-14/patched",
    "how": "core_reflex.run._tree_sha algorithm (ufa.c14_pilot.tree_hash)"
   }
