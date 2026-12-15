@@ -3,7 +3,7 @@
  "slug": "world_of_padman",
  "set": "W9 + W9-RF (refill 2026-12-14 round, designed 2026-12-15)",
  "written": "2026-12-15",
- "status": "refill design",
+ "status": "refill built",
  "tracker": "ufa/adapters/world_of_padman/bugs/custom_2026_12_09.py (Tracker, SPEC, PARTS, decode); refill causes: ufa/adapters/world_of_padman/bugs/custom_2026_12_14_refill.py (RFTracker, SPEC_RF)",
  "plugins": [
   "ufa.adapters.world_of_padman.bugs.custom_2026_12_09",
@@ -3417,7 +3417,83 @@
    "what": "wopded.x86_64, shared by every runtime"
   },
   "measured": "2026-12-09 03:30:39",
-  "refill": null
+  "refill": {
+   "sha256": "bea6d7ea5742fa949cd380e450902e9deb73cfe0ade64577eca141249db16157",
+   "what": "wop/qagame_x86_64.so of the W9-RF refill runtime (engine, paks, cfgs, cgame and ui are symlinks into the CORE clean runtime /root/ufa-R61940/rt), built from refill-2026-12-14/tree by bugs-work/w9rf/build_rf.sh",
+   "runtime": "/mnt/d/fps-slr/bugs-2026-12/world_of_padman/refill-2026-12-14/refill/rt",
+   "home": "/mnt/d/fps-slr/bugs-2026-12/world_of_padman/refill-2026-12-14/refill/home",
+   "tree": "D:/fps-slr/bugs-2026-12/world_of_padman/refill-2026-12-14/tree",
+   "thesis_ctl_sha256": "f35beb16c6c2d6a5a999ec0335a7989b123340f2670610693b19ee353f2c7c7b",
+   "make_rf": {
+    "tree": "D:\\fps-slr\\bugs-2026-12\\world_of_padman\\refill-2026-12-14\\tree",
+    "file": "code/game/thesis_ctl.c",
+    "hook_sha256": "0fc1ebcdc654908998fff2edb9141524d63432f28b2c9ad78d50d01a530e4632",
+    "frozen_patched_sha256": "22917010267731fcffd784d55e667d0384fee089da219cae89a9e0554c775698",
+    "make9_in_memory_equals_frozen_patched": true,
+    "refill_sha256": "f35beb16c6c2d6a5a999ec0335a7989b123340f2670610693b19ee353f2c7c7b",
+    "strip_rf_equals_frozen_patched": true,
+    "strip_all_equals_hook": true,
+    "rf_blocks": [
+     "RF-SUPPORT",
+     "RF-ARM",
+     "RF-ZERO",
+     "RF-RESET",
+     "RF-STEP",
+     "RF-SUFFIX"
+    ],
+    "rf_causes": [
+     "W9-RF-R01",
+     "W9-RF-R02",
+     "W9-RF-R03",
+     "W9-RF-R04",
+     "W9-RF-R05",
+     "W9-RF-R06",
+     "W9-RF-R07",
+     "W9-RF-R08",
+     "W9-RF-RP01",
+     "W9-RF-RP02",
+     "W9-RF-RP03",
+     "W9-RF-RP04",
+     "W9-RF-RP05",
+     "W9-RF-RP06",
+     "W9-RF-RP07",
+     "W9-RF-RP08",
+     "W9-RF-RP09",
+     "W9-RF-RP10"
+    ],
+    "rf_bits": {
+     "W9-RF-R01": 0,
+     "W9-RF-R02": 1,
+     "W9-RF-R03": 2,
+     "W9-RF-R04": 3,
+     "W9-RF-R05": 4,
+     "W9-RF-R06": 5,
+     "W9-RF-R07": 6,
+     "W9-RF-R08": 7,
+     "W9-RF-RP01": 8,
+     "W9-RF-RP02": 9,
+     "W9-RF-RP03": 10,
+     "W9-RF-RP04": 11,
+     "W9-RF-RP05": 12,
+     "W9-RF-RP06": 13,
+     "W9-RF-RP07": 14,
+     "W9-RF-RP08": 15,
+     "W9-RF-RP09": 16,
+     "W9-RF-RP10": 17
+    },
+    "make_rf_sha256": "cea0c53502cab77830aa66431b483591adbe8567e30fa2fb48c5c042157b8fd0",
+    "other_files_differing": [],
+    "written_sha256": "f35beb16c6c2d6a5a999ec0335a7989b123340f2670610693b19ee353f2c7c7b"
+   },
+   "engine_sha256": "e5e7cd8e32dea48110411f5fc90d056a3a29363c3f98a1edd50aee3cc1680e94",
+   "recipe_check": {
+    "what": "build_rf.sh on the FROZEN patched tree into refill-2026-12-14/recipe-check",
+    "sha256": "d288ea3417ca7fdd6e38ad0e490e8011044205fb8c956ac0443ee679bfa071b0",
+    "frozen_sha256": "2a9021ebca39093663e95263b60e63b71a8ca740cba9c0358e994a4cfd633540",
+    "result": "same size; cmp shows 21 differing bytes: the 20 byte GNU build id and one byte of .comment ('GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1)' frozen against '~24.04.2' now, the WSL gcc package revision moved since 2026-12-09); every code, data and debug section byte equal",
+    "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0"
+   }
+  }
  },
  "channel_refill": "a second code word: every player name of the step's state line carries '#wr<5 hex digits>' BEFORE any frozen '#w9<12 hex digits>' suffix on a step with an armed refill bit; decode_rf in the refill module",
  "design_table_refill": "bugs-work/w9rf/DESIGN-RF-2026-12-15.md",
