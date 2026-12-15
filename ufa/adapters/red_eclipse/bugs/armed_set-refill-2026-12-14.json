@@ -5160,7 +5160,7 @@
    "note": "sha256 of the patched binary. The launch key of this adapter is game_dir, a folder"
   },
   "patchedrf": {
-   "sha256": null,
+   "sha256": "2aeacfcc6d121bf5b9bc189df135776aa6c8d35a6e08165e6671adad7ac07086",
    "file": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/refill-2026-12-14/patchedrf/game/bin/redeclipse_ufa",
    "game_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/refill-2026-12-14/patchedrf/game",
    "note": "the refill binary (frozen 50 causes plus the 14 RE-RF causes); patched20 above is the frozen freeze7 binary, unchanged"
