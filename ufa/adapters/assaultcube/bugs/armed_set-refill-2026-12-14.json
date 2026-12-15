@@ -7379,7 +7379,7 @@
  "builds": {
   "patched": "fcd9d734ffb05a8bbca22679714bef81d710252492e6d8e2b345a059db670da3",
   "sabotage": "a3c787a7bfd2f6fa0e049f73643760a005554471f12edcbfa80c85abe7e8692c",
-  "patchedrf": null
+  "patchedrf": "5d64f82fdf80f0e4f50f78fd2b8b6643e4f1a83b969b4bc2ed6fd3b827893829"
  },
  "armed_frozen": {
   "R": [
