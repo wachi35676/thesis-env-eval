@@ -2717,5 +2717,26 @@
   "frozen_spec": "ufa/adapters/chaosesque_anthology/bugs/armed_set-2026-12-08.json",
   "support_added": [],
   "build_key": "builds_refill (added after the build)"
+ },
+ "builds_refill": {
+  "patched": {
+   "progs_dir": "/mnt/d/fps-slr/bugs-2026-12/chaosesque_anthology/refill-2026-12-14/patched",
+   "sha256": "5bc4f26e59e7c5743259e944c12146fe599438f08629d30b22ed79d73d0e3ae1",
+   "sha256_is": "folder tree sha256 (one file, progs.dat), as core_reflex.run.hash_patched_build computes it",
+   "progs_sha256": "eb68facc4e88693c0185b2ceddb642eade48f5ee536c030d409b1dceda2417ff",
+   "code_globals": 65534,
+   "strip_hash_pass": true,
+   "refill_strip_check_pass": true,
+   "measured": [
+    {
+     "at": "2026-12-15 08:31:46",
+     "when": "build record (make_rf.py tree, before any run of the refill build)",
+     "progs_sha256": "eb68facc4e88693c0185b2ceddb642eade48f5ee536c030d409b1dceda2417ff",
+     "tree_sha256": "5bc4f26e59e7c5743259e944c12146fe599438f08629d30b22ed79d73d0e3ae1"
+    }
+   ],
+   "cause_blocks": 45,
+   "note": "holds the 28 frozen and the 17 refill cause blocks; a block acts only when its id number is armed in ufa_bugs; record D:/fps-slr/bugs-2026-12/chaosesque_anthology/refill-2026-12-14/patched.build.json"
+  }
  }
 }
