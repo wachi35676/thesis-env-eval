@@ -1,0 +1,3784 @@
+{
+ "game": "survive_the_night",
+ "adapter": "ufa.adapters.survive_the_night.adapter:SurviveTheNightAdapter",
+ "params": "params_2026-12-03.json",
+ "ignore": [
+  "node_modules/*",
+  ".git/*"
+ ],
+ "plugins": [
+  "ufa.adapters.survive_the_night.bugs.custom",
+  "ufa.adapters.survive_the_night.bugs.custom_1203",
+  "ufa.adapters.survive_the_night.bugs.custom_1203b",
+  "ufa.adapters.survive_the_night.bugs.custom_1205",
+  "ufa.adapters.survive_the_night.bugs.custom_1206",
+  "ufa.adapters.survive_the_night.bugs.custom_1207",
+  "ufa.adapters.survive_the_night.bugs.custom_1206s",
+  "ufa.adapters.survive_the_night.bugs.custom_1207m",
+  "ufa.adapters.survive_the_night.bugs.custom_1208r"
+ ],
+ "launch": {
+  "config": {
+   "bug_obs": false,
+   "port_block": [
+    45450,
+    45460
+   ]
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "preflight": "ufa.adapters.survive_the_night.bugs.custom:memguard",
+  "builds": {
+   "hook_only": {},
+   "patched": {
+    "work_root": "D:/fps-slr/bugs-2026-12/survive_the_night/refill-2026-12-14/patched"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/adapters/work/R26731/src",
+  "patched": "D:/fps-slr/bugs-2026-12/survive_the_night/refill-2026-12-14/patched"
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "server/game.js",
+   "anchor": "// Authoritative game simulation.",
+   "where": "before",
+   "block": "globalThis.__UFA_BUGSET = new Set((process.env.UFA_BUGS || '').split(',').filter((x) => x));"
+  },
+  {
+   "id": "UFA9-ENGINE",
+   "file": "server/game.js",
+   "anchor": "export class Game {",
+   "where": "before",
+   "block": "import { ITEM_DEFS as __U9_ITEM_DEFS, WEAPONS as __U9_WEAPONS, AMMO_ITEMS as __U9_AMMO } from '../shared/defs.js';\nimport { currentWeapon as __u9CurrentWeapon } from '../shared/playersim.js';\nimport { slotMag as __u9SlotMag } from './inventory.js';\nimport { INVENTORY_MAX as __U9_INVENTORY_MAX } from '../shared/constants.js';\n// UFA9 gate evaluator, survive_the_night repair round (2026-12-08). Pure functions only: no Math.random, no game rng,\n// no entity ids, no emits, no clock. It reads observation-shaped snapshots (self, extra, actors) and the step's events,\n// exactly as the frozen Python gates read the stream, and says which armed causes pass their gate on this step.\n// The same text is embedded verbatim in the patched server/game.js (support block UFA9-ENGINE) and loaded by the offline\n// equivalence runner (bugs-work/repair/offline_eq9.mjs). Mirrors, one function each:\n//   STN_EV8 (custom_1207m.gate_ev8), STN_AREL (custom_1206.gate_reload_done_empty), STN_RELDONE, STN_AMMOSTATE, STN_KILL7,\n//   STN_HIT7, STN_LASTROUND (custom_1206s), STN_HIT (custom_1203.gate_hit), chain with same_life (ufa.bugs.gates.gate_chain).\n// A life is one game (a death ends it, the next life is a new game). Step 0 of a life is its reset observation.\nfunction __ufa9Num(x) { return (typeof x === 'number' && Number.isFinite(x)) ? x : null; }\nfunction __ufa9Me(o) { return (o && o.self) || {}; }\nfunction __ufa9Ex(o, k) { const e = o && o.extra; return (e && typeof e === 'object') ? e[k] : undefined; }\nfunction __ufa9Alive(o) { return !!__ufa9Me(o).alive; }\nfunction __ufa9UpBoth(P, C) { return __ufa9Alive(P) && __ufa9Alive(C) && __ufa9Ex(P, 'downed') === false && __ufa9Ex(C, 'downed') === false; }\nfunction __ufa9PistolBoth(P, C) { return __ufa9Me(P).weapon === 'Pistol' && __ufa9Me(C).weapon === 'Pistol'; }\nfunction __ufa9Evs(E, type, source, target) {\n  const out = [];\n  for (const e of E) {\n    if (!e || typeof e !== 'object') continue;\n    if (type !== null && e.type !== type) continue;\n    if (source !== null && e.source !== source) continue;\n    if (target !== null && e.target !== target) continue;\n    out.push(e);\n  }\n  return out;\n}\nfunction __ufa9Vec3(v) {\n  if (!Array.isArray(v) || v.length !== 3) return null;\n  const x = [Number(v[0]), Number(v[1]), Number(v[2])];\n  if (typeof v[0] !== 'number' || typeof v[1] !== 'number' || typeof v[2] !== 'number') return null;\n  return x.every(Number.isFinite) ? x : null;\n}\nfunction __ufa9Dist(a, b) { let s = 0; for (let i = 0; i < 3; i++) s = s + (a[i] - b[i]) ** 2; return Math.sqrt(s); }\nfunction __ufa9Actor(o, id) {\n  for (const a of (o && o.actors) || []) if (a && typeof a === 'object' && a.id === id) return a;\n  return null;\n}\nfunction __ufa9HitDist(O, e) {   // agent to target, both read from one observation O (custom_1203._hit_dist uses t-1)\n  const me = __ufa9Vec3(__ufa9Me(O).pos), a = __ufa9Actor(O, e.target);\n  if (me === null || a === null) return null;\n  const p = __ufa9Vec3(a.pos);\n  return p === null ? null : __ufa9Dist(me, p);\n}\nfunction __ufa9Restart(E) { return __ufa9Evs(E, 'round_start', null, null).length > 0; }\nfunction __ufa9D(e) { return (e && e.detail && typeof e.detail === 'object') ? e.detail : {}; }\nfunction __ufa9Has(c, k) { return Object.prototype.hasOwnProperty.call(c, k); }\nconst __UFA9_KNIFE = 50, __UFA9_PISTOL = 55;\nconst __UFA9_WEAPON = { knife: [50], pistol: [55], any: [50, 55] };\n\n// ---- STN_EV8 (custom_1207m)\nfunction __ufa9StateOk(P, C, cfg, sameLife) {\n  if (!sameLife) return false;\n  if ((__ufa9Has(cfg, 'alive_up') ? cfg.alive_up : true) && !__ufa9UpBoth(P, C)) return false;\n  if (cfg.air_both && !(__ufa9Ex(P, 'on_ground') === false && __ufa9Ex(C, 'on_ground') === false)) return false;\n  if (cfg.ground_both && !(__ufa9Ex(P, 'on_ground') === true && __ufa9Ex(C, 'on_ground') === true)) return false;\n  if (cfg.crouch_both && !(__ufa9Me(P).crouched === true && __ufa9Me(C).crouched === true)) return false;\n  const both = (f) => [f(P), f(C)];\n  const nn = (a) => a[0] !== null && a[1] !== null;\n  if (__ufa9Has(cfg, 'stam_max')) { const st = both((o) => __ufa9Num(__ufa9Ex(o, 'stamina'))); if (!nn(st) || Math.max(...st) > cfg.stam_max) return false; }\n  const hp = both((o) => __ufa9Num(__ufa9Me(o).hp));\n  if (__ufa9Has(cfg, 'hp_cap') && (!nn(hp) || Math.max(...hp) >= cfg.hp_cap)) return false;\n  if (__ufa9Has(cfg, 'hp_floor') && (!nn(hp) || Math.min(...hp) <= cfg.hp_floor)) return false;\n  if (__ufa9Has(cfg, 'hp_below') && (!nn(hp) || Math.min(...hp) >= cfg.hp_below)) return false;\n  if (__ufa9Has(cfg, 'weapon_both') && !(__ufa9Me(P).weapon === cfg.weapon_both && cfg.weapon_both === __ufa9Me(C).weapon)) return false;\n  if (cfg.not_reloading_both && (__ufa9Ex(P, 'reloading') || __ufa9Ex(C, 'reloading'))) return false;\n  if (__ufa9Has(cfg, 'res_max_both')) { const r = both((o) => __ufa9Num(__ufa9Me(o).ammo_reserve)); if (!nn(r) || Math.max(...r) > cfg.res_max_both) return false; }\n  if (__ufa9Has(cfg, 'mag_max_both')) { const m = both((o) => __ufa9Num(__ufa9Me(o).ammo_mag)); if (!nn(m) || Math.max(...m) > cfg.mag_max_both) return false; }\n  if (cfg.inv_min && Object.keys(cfg.inv_min).length) return false;   // not used by any cause of this game: refuse rather than guess\n  return true;\n}\nfunction __ufa9EventOk(P, C, e, cfg) {\n  const d = __ufa9D(e);\n  if (d.hostile !== true || d.fire) return false;\n  const w = d.weapon;\n  if (!__UFA9_WEAPON[cfg.weapon || 'any'].includes(w)) return false;\n  if ((w === __UFA9_KNIFE) !== !!d.melee) return false;\n  if (cfg.head !== undefined && cfg.head !== null && !!d.headshot !== !!cfg.head) return false;\n  if (__ufa9Has(cfg, 'ztypes') && !cfg.ztypes.includes(d.ztype)) return false;\n  if (__ufa9Has(cfg, 'min_dist') || __ufa9Has(cfg, 'max_dist')) {\n    const lo = __ufa9Has(cfg, 'min_dist') ? cfg.min_dist : 0, hi = __ufa9Has(cfg, 'max_dist') ? cfg.max_dist : 1e9;\n    const ds = cfg.dist_both ? [__ufa9HitDist(P, e), __ufa9HitDist(C, e)] : [__ufa9HitDist(P, e)];\n    for (const dd of ds) if (dd === null || dd < lo || dd > hi) return false;\n  }\n  if (__ufa9Has(cfg, 'tgt_hp_max')) {\n    const a = __ufa9Actor(P, e.target), h = a ? __ufa9Num(a.hp) : null;\n    if (h === null || h > cfg.tgt_hp_max) return false;\n  }\n  return true;\n}\nfunction __ufa9Ev8(P, C, E, H, cfg) {\n  const evs = __ufa9Evs(E, cfg.ev || 'hit', 'self', null);\n  if (!evs.length || !__ufa9StateOk(P, C, cfg, !__ufa9Restart(E) && __ufa9Alive(P) === __ufa9Alive(C))) return false;\n  if (!evs.some((e) => __ufa9EventOk(P, C, e, cfg))) return false;\n  if (__ufa9Has(cfg, 'react')) {\n    let ok = false;\n    for (const h of H.slice(-cfg.react)) if (__ufa9Evs(h, 'damage_taken', null, 'self').length) ok = true;\n    if (!ok) return false;\n  }\n  if (__ufa9Has(cfg, 'multi')) {\n    let ok = false;\n    for (const h of H.slice(-cfg.multi)) for (const e of __ufa9Evs(h, 'hit', 'self', null)) {\n      const d = __ufa9D(e);\n      if (d.hostile === true && !d.fire && (d.weapon === 50 || d.weapon === 55)) {\n        if (cfg.multi_head === undefined || cfg.multi_head === null || !!d.headshot === !!cfg.multi_head) ok = true;\n      }\n    }\n    if (!ok) return false;\n  }\n  return true;\n}\n\n// ---- STN_AREL (custom_1206.gate_reload_done_empty)\nfunction __ufa9Arel(P, C, E, cfg) {\n  const cap = __ufa9Has(cfg, 'cap') ? cfg.cap : 12;\n  if (__ufa9Restart(E) || !(__ufa9Ex(P, 'reloading') && !__ufa9Ex(C, 'reloading'))) return false;\n  const m0 = __ufa9Num(__ufa9Me(P).ammo_mag), m1 = __ufa9Num(__ufa9Me(C).ammo_mag), r0 = __ufa9Num(__ufa9Me(P).ammo_reserve);\n  if (__ufa9Me(P).weapon !== 'Pistol' || __ufa9Me(C).weapon !== 'Pistol') return false;\n  return m0 === 0 && m1 !== null && m1 > 0 && r0 !== null && r0 > cap;\n}\n// ---- STN_RELDONE (custom_1206s.gate_reload_done)\nfunction __ufa9Reldone(P, C, E, cfg) {\n  const rmax = __ufa9Has(cfg, 'res_max') ? cfg.res_max : 36;\n  if (__ufa9Restart(E) || !(__ufa9Ex(P, 'reloading') && !__ufa9Ex(C, 'reloading'))) return false;\n  if (!__ufa9PistolBoth(P, C) || __ufa9Evs(E, 'pickup', null, null).length) return false;\n  const m0 = __ufa9Num(__ufa9Me(P).ammo_mag), m1 = __ufa9Num(__ufa9Me(C).ammo_mag), r0 = __ufa9Num(__ufa9Me(P).ammo_reserve);\n  if (m0 === null || m1 === null || r0 === null || m1 <= m0 || r0 > rmax) return false;\n  if (__ufa9Has(cfg, 'tax') && cfg.tax !== null && r0 - (12 - m0) < cfg.tax) return false;\n  return true;\n}\n// ---- STN_AMMOSTATE (custom_1206s.gate_ammo_state)\nfunction __ufa9Ammostate(P, C, E, cfg) {\n  if (__ufa9Restart(E) || !__ufa9PistolBoth(P, C) || !__ufa9UpBoth(P, C)) return false;\n  if (__ufa9Ex(P, 'reloading') || __ufa9Ex(C, 'reloading')) return false;\n  const m = [__ufa9Num(__ufa9Me(P).ammo_mag), __ufa9Num(__ufa9Me(C).ammo_mag)];\n  const r = [__ufa9Num(__ufa9Me(P).ammo_reserve), __ufa9Num(__ufa9Me(C).ammo_reserve)];\n  if (m.includes(null) || r.includes(null)) return false;\n  if (__ufa9Has(cfg, 'mag_below') && Math.max(...m) >= cfg.mag_below) return false;\n  if (__ufa9Has(cfg, 'mag_eq') && m.some((x) => x !== cfg.mag_eq)) return false;\n  if (__ufa9Has(cfg, 'res_eq') && r.some((x) => x !== cfg.res_eq)) return false;\n  if (__ufa9Has(cfg, 'res_max') && Math.max(...r) > cfg.res_max) return false;\n  return true;\n}\n// ---- STN_KILL7 (custom_1206s.gate_kill7)\nfunction __ufa9Kill7(P, C, E, cfg) {\n  if (__ufa9Restart(E) || !__ufa9PistolBoth(P, C) || !__ufa9UpBoth(P, C)) return false;\n  if (__ufa9Ex(P, 'reloading') || __ufa9Ex(C, 'reloading')) return false;\n  const r = [__ufa9Num(__ufa9Me(P).ammo_reserve), __ufa9Num(__ufa9Me(C).ammo_reserve)];\n  const h = [__ufa9Num(__ufa9Me(P).hp), __ufa9Num(__ufa9Me(C).hp)];\n  if (r.includes(null) || h.includes(null)) return false;\n  for (const e of __ufa9Evs(E, 'kill', 'self', null)) {\n    const d = __ufa9D(e);\n    if (d.weapon !== __UFA9_PISTOL || d.melee || d.fire) continue;\n    if (cfg.head && d.headshot !== true) continue;\n    if (__ufa9Has(cfg, 'ztype') && d.ztype !== cfg.ztype) continue;\n    if (__ufa9Has(cfg, 'hp_cap') && Math.max(...h) >= cfg.hp_cap) continue;\n    if (__ufa9Has(cfg, 'res_max') && Math.max(...r) > cfg.res_max) continue;\n    if (__ufa9Has(cfg, 'res_eq') && r.some((x) => x !== cfg.res_eq)) continue;\n    return true;\n  }\n  return false;\n}\n// ---- STN_HIT3 core (custom_1205.gate_hit3), STN_HIT (custom_1203.gate_hit)\nfunction __ufa9Special(d) { const z = d.ztype; return Number.isInteger(z) && z !== 0 && z !== 1; }\nfunction __ufa9DistOk(P, e, cfg) {\n  if (!(__ufa9Has(cfg, 'min_dist') || __ufa9Has(cfg, 'max_dist'))) return true;\n  const dd = __ufa9HitDist(P, e);\n  const lo = __ufa9Has(cfg, 'min_dist') ? cfg.min_dist : 0, hi = __ufa9Has(cfg, 'max_dist') ? cfg.max_dist : 1e9;\n  return !(dd === null || dd < lo || dd > hi);\n}\nfunction __ufa9OwnHits(E) { return __ufa9Evs(E, 'hit', 'self', null).filter((e) => __ufa9D(e).hostile === true); }\nfunction __ufa9Hit3(P, C, E, cfg) {\n  if (__ufa9Has(cfg, 'me_hp_below') && cfg.me_hp_below !== null) {\n    const h = __ufa9Num(__ufa9Me(P).hp);\n    if (h === null || h >= cfg.me_hp_below) return false;\n  }\n  for (const e of __ufa9OwnHits(E)) {\n    const d = __ufa9D(e);\n    if (d.melee || d.fire) continue;\n    if (cfg.leg !== undefined && cfg.leg !== null && !!d.leg !== !!cfg.leg) continue;\n    if (cfg.head !== undefined && cfg.head !== null && !!d.headshot !== !!cfg.head) continue;\n    if (cfg.special && !__ufa9Special(d)) continue;\n    if (cfg.ztype !== undefined && cfg.ztype !== null && d.ztype !== cfg.ztype) continue;\n    if (!__ufa9DistOk(P, e, cfg)) continue;\n    return true;\n  }\n  return false;\n}\nfunction __ufa9Hit(P, C, E, cfg) {\n  for (const e of __ufa9OwnHits(E)) {\n    const d = __ufa9D(e);\n    if (cfg.head !== undefined && cfg.head !== null && !!d.headshot !== !!cfg.head) continue;\n    if (!!d.melee !== !!(__ufa9Has(cfg, 'melee') ? cfg.melee : false)) continue;\n    if (cfg.special && !__ufa9Special(d)) continue;\n    if (cfg.ztype !== undefined && cfg.ztype !== null && d.ztype !== cfg.ztype) continue;\n    if (d.fire) continue;\n    if (!__ufa9DistOk(P, e, cfg)) continue;\n    return true;\n  }\n  return false;\n}\n// ---- STN_HIT7 = hit3 + hit5 + hit6 + hit7 filters (custom_1205, 1206, 1207, 1206s)\nfunction __ufa9Hit7(P, C, E, cfg) {\n  const inner = {};\n  for (const k of ['head', 'ztype', 'min_dist', 'max_dist', 'leg', 'special', 'me_hp_below']) if (__ufa9Has(cfg, k)) inner[k] = cfg[k];\n  if (!__ufa9Hit3(P, C, E, inner)) return false;\n  // hit5 (state at the end of the step before)\n  const sl = __ufa9Ex(P, 'slot');\n  if (__ufa9Has(cfg, 'slot_max') && !(Number.isInteger(sl) && sl <= cfg.slot_max)) return false;\n  if (__ufa9Has(cfg, 'slot_eq') && sl !== cfg.slot_eq) return false;\n  if (__ufa9Has(cfg, 'slot_ne') && (!Number.isInteger(sl) || sl === cfg.slot_ne)) return false;\n  if (cfg.weapon3) { const w = __ufa9Ex(P, 'weapons'); if (!(Array.isArray(w) && w.length > 2 && w[2])) return false; }\n  if (__ufa9Has(cfg, 'mag_below')) { const m = __ufa9Num(__ufa9Me(P).ammo_mag); if (m === null || m >= cfg.mag_below) return false; }\n  if (cfg.not_reloading && __ufa9Ex(P, 'reloading')) return false;\n  if (__ufa9Has(cfg, 'hpmax_above')) { const hm = __ufa9Num(__ufa9Me(P).hp_max); if (hm === null || hm <= cfg.hpmax_above) return false; }\n  // hit6\n  if (cfg.alive_up && !__ufa9UpBoth(P, C)) return false;\n  if (cfg.no_kill && __ufa9Evs(E, 'kill', 'self', null).length) return false;\n  if (__ufa9Has(cfg, 'hp_before_above')) {\n    const h0 = __ufa9Num(__ufa9Me(P).hp);\n    if (h0 === null || h0 <= cfg.hp_before_above || __ufa9Evs(E, 'damage_taken', null, 'self').length) return false;\n  }\n  if (__ufa9Has(cfg, 'reserve_before_min')) { const r0 = __ufa9Num(__ufa9Me(P).ammo_reserve); if (r0 === null || r0 < cfg.reserve_before_min) return false; }\n  if (cfg.not_reloading_both && (__ufa9Ex(P, 'reloading') || __ufa9Ex(C, 'reloading'))) return false;\n  if (__ufa9Has(cfg, 'slot_eq_both') && (__ufa9Ex(P, 'slot') !== cfg.slot_eq_both || __ufa9Ex(C, 'slot') !== cfg.slot_eq_both)) return false;\n  // hit7\n  if (!__ufa9PistolBoth(P, C)) return false;\n  if (__ufa9Has(cfg, 'res_max_both')) {\n    const r = [__ufa9Num(__ufa9Me(P).ammo_reserve), __ufa9Num(__ufa9Me(C).ammo_reserve)];\n    if (r.includes(null) || Math.max(...r) > cfg.res_max_both) return false;\n  }\n  if (__ufa9Has(cfg, 'mag_below_both')) {\n    const m = [__ufa9Num(__ufa9Me(P).ammo_mag), __ufa9Num(__ufa9Me(C).ammo_mag)];\n    if (m.includes(null) || Math.max(...m) >= cfg.mag_below_both) return false;\n  }\n  return true;\n}\n// ---- STN_LASTROUND (custom_1206s.gate_last_round)\nfunction __ufa9Lastround(P, C, E, cfg) {\n  if (__ufa9Restart(E) || !__ufa9UpBoth(P, C) || __ufa9Evs(E, 'pickup', null, null).length) return false;\n  if (__ufa9Me(P).weapon !== 'Pistol' || __ufa9Ex(P, 'reloading')) return false;\n  const m0 = __ufa9Num(__ufa9Me(P).ammo_mag), r0 = __ufa9Num(__ufa9Me(P).ammo_reserve);\n  if (m0 === null || r0 === null || r0 !== 0 || m0 < 1) return false;\n  const shots = __ufa9Evs(E, 'weapon_fired', 'self', null).filter((e) => __ufa9D(e).weapon === __UFA9_PISTOL && !__ufa9D(e).melee);\n  return shots.length >= m0;\n}\n\nfunction __ufa9Simple(g, P, C, E, H) {\n  switch (g.type) {\n    case 'STN_EV8': return __ufa9Ev8(P, C, E, H, g);\n    case 'STN_AREL': return __ufa9Arel(P, C, E, g);\n    case 'STN_RELDONE': return __ufa9Reldone(P, C, E, g);\n    case 'STN_AMMOSTATE': return __ufa9Ammostate(P, C, E, g);\n    case 'STN_KILL7': return __ufa9Kill7(P, C, E, g);\n    case 'STN_HIT7': return __ufa9Hit7(P, C, E, g);\n    case 'STN_LASTROUND': return __ufa9Lastround(P, C, E, g);\n    case 'STN_HIT': return __ufa9Hit(P, C, E, g);\n    default: throw new Error('UFA9: gate type not mirrored: ' + g.type);\n  }\n}\n\n// ---- the evaluator over one life (one game)\n// causes: [[id, gateSpec], ...]. A chain must have exactly 2 links and same_life true (every chain of this game does).\nfunction __ufa9New(causes) {\n  for (const [id, g] of causes) {\n    if (g.type === 'chain' && !(Array.isArray(g.links) && g.links.length === 2 && g.same_life === true && !g.within_s && !g.strict)) {\n      throw new Error('UFA9: unsupported chain shape for ' + id);\n    }\n  }\n  return { causes, prev: null, hist: [], seen: {} };\n}\nfunction __ufa9Start(st, snap) { st.prev = snap; st.hist = []; st.seen = {}; }\n// returns the ids whose gate passes on this step (cur = the observation at the end of the step, E = its events)\nfunction __ufa9Step(st, cur, E) {\n  const P = st.prev, C = cur, H = st.hist;\n  const out = [];\n  for (const [id, g] of st.causes) {\n    let pass;\n    if (g.type === 'chain') {\n      if (__ufa9Simple(g.links[0], P, C, E, H)) st.seen[id] = true;\n      pass = !!st.seen[id] && __ufa9Alive(C) && __ufa9Simple(g.links[1], P, C, E, H);\n    } else {\n      pass = __ufa9Simple(g, P, C, E, H);\n    }\n    if (pass) out.push(id);\n  }\n  st.hist.push(E);\n  if (st.hist.length > 8) st.hist.shift();\n  st.prev = C;\n  return out;\n}\n// ---- UFA9 engine glue (repair round r9, 2026-12-08). Runs only when at least one r9 cause is armed (UFA_BUGS).\n// It reads what the hook reads, the way the hook reads it (ufa/adapters/survive_the_night/hook/stn_hook.mjs, frozen):\n// the same instance wrappers (damageZombie, fire, melee, damagePlayer, pickupEvent) give the same events, and at the end\n// of each control step (3, 2, 3 ... ticks, or the tick the hook's step loop breaks on) a snapshot built like observe()\n// gives the same self, extra and actors fields the gates read. Gates pass -> each passing cause raises its own private\n// pack entry beyond the pack's capacity. Nothing here draws from the game's rng, the clock or any entity id pool.\nconst __ufa9Causes = [];\nconst __ufa9Slot = {};\nfunction __ufa9WName(s) { const id = __u9CurrentWeapon(s); return id ? (__U9_ITEM_DEFS[id]?.name ?? String(id)) : null; }\nfunction __ufa9Ammo(s) {\n  const id = __u9CurrentWeapon(s);\n  const def = id ? __U9_WEAPONS[id] : null;\n  if (!def || def.melee || s.slot > 1) return [null, null];\n  let mag = null;\n  try { mag = __u9SlotMag(s, s.slot); } catch { mag = null; }\n  let res = null;\n  if (def.ammo !== undefined && def.ammo !== null) {\n    const idx = typeof def.ammo === 'number' ? def.ammo : __U9_AMMO.indexOf(def.ammo);\n    if (idx >= 0 && s.ammo[idx] !== undefined) res = s.ammo[idx] | 0;\n  }\n  return [mag === null || mag === undefined ? null : mag | 0, res];\n}\nfunction __ufa9Snap(g, p) {\n  const s = p.state;\n  const [mag, res] = __ufa9Ammo(s);\n  const self = { pos: [s.x, -s.z, s.y], hp: Math.max(0, p.hp), hp_max: p.maxHp, weapon: __ufa9WName(s), ammo_mag: mag, ammo_reserve: res, alive: p.alive && !p.zombie, crouched: !!s.crouch };\n  const actors = [];\n  for (const z of g.zombies) { if (z.removed || z.dead) continue; actors.push({ id: z.id, pos: [z.x, -z.z, z.y], hp: z.hp }); }\n  for (const e of g.deer || []) { if (e.removed || e.dead) continue; actors.push({ id: e.id, pos: [e.x, -e.z, e.y], hp: e.hp ?? null }); }\n  const extra = { on_ground: !!s.onGround, downed: !!p.downed, stamina: s.stamina, reloading: s.reloadT > 0, slot: s.slot, weapons: s.weapons.slice() };\n  return { self, actors, extra };\n}\nfunction __ufa9Bump(p, id) {\n  const i = __U9_INVENTORY_MAX + __ufa9Slot[id];\n  const it = p.inv[i];\n  if (it && it.__ufa9Mark && it.item === id) it.count++;\n  else p.inv[i] = { item: id, count: 1, __ufa9Mark: true };\n}\nfunction __ufa9Install(g) {\n  const U = { agent: null, ev: [], st: __ufa9New(__ufa9Causes), u: 0, m: 1, over: false };\n  const mine = (pl) => U.agent !== null && pl === U.agent;\n  const onMsg = g.onMessage;\n  g.onMessage = function (session, data) {\n    const r = onMsg.call(g, session, data);\n    if (U.agent === null && session && session.player) { U.agent = session.player; __ufa9Start(U.st, __ufa9Snap(g, U.agent)); U.ev = []; }\n    return r;\n  };\n  const cb = g.combat;\n  const dz = cb.damageZombie;\n  cb.damageZombie = function (z, amount, attacker, opts = {}) {\n    const my = mine(attacker);\n    const hp0 = z.hp, dead0 = z.dead;\n    const r = dz.call(cb, z, amount, attacker, opts);\n    if (my && !dead0) {\n      const dealt = Math.max(0, hp0 - Math.max(0, z.hp));\n      const detail = { headshot: !!opts.headshot, leg: !!opts.leg, weapon: opts.weapon || 0, hostile: z.kind === ENT.ZOMBIE, ztype: z.ztype ?? null, melee: !!opts.melee, fire: !!opts.fire };\n      U.ev.push({ type: 'hit', source: 'self', target: z.id, amount: dealt, detail });\n      if (z.dead) U.ev.push({ type: 'kill', source: 'self', target: z.id, amount: null, detail });\n    }\n    return r;\n  };\n  const fi = cb.fire;\n  cb.fire = function (pl, ev) {\n    if (mine(pl)) U.ev.push({ type: 'weapon_fired', source: 'self', target: null, amount: null, detail: { weapon: ev.weapon, aiming: !!ev.aiming } });\n    return fi.call(cb, pl, ev);\n  };\n  const me = cb.melee;\n  cb.melee = function (pl, ev) {\n    if (mine(pl)) U.ev.push({ type: 'weapon_fired', source: 'self', target: null, amount: null, detail: { weapon: ev.weapon ?? null, melee: true } });\n    return me.call(cb, pl, ev);\n  };\n  const dp = g.damagePlayer;\n  g.damagePlayer = function (pl, amount, src) {\n    if (!mine(pl)) return dp.call(g, pl, amount, src);\n    const hp0 = pl.hp, ar0 = pl.armor, bleed0 = pl.bleed;\n    const r = dp.call(g, pl, amount, src);\n    const lost = Math.max(0, hp0 - pl.hp) + (pl.downed ? Math.max(0, bleed0 - pl.bleed) : 0);\n    if (lost > 0 || ar0 > pl.armor) U.ev.push({ type: 'damage_taken', source: null, target: 'self', amount: lost, detail: {} });\n    return r;\n  };\n  const pk = g.pickupEvent;\n  g.pickupEvent = function (pl, item, count) {\n    if (mine(pl)) U.ev.push({ type: 'pickup', source: 'world', target: 'self', amount: count, detail: { item_id: item } });\n    return pk.call(g, pl, item, count);\n  };\n  const et = g.endTick;\n  g.endTick = function () {\n    const r = et.call(g);\n    if (U.agent !== null && !U.over) {\n      U.u++;\n      const p = U.agent;\n      const brk = !p.alive || g.phase === PHASE.GAMEOVER || g.phase === PHASE.VICTORY;\n      if (brk || U.u === Math.round((U.m * 8) / 3)) {\n        const ids = __ufa9Step(U.st, __ufa9Snap(g, p), U.ev);\n        U.ev = [];\n        U.m++;\n        if (brk) U.over = true;\n        for (const id of ids) __ufa9Bump(p, id);\n      }\n    }\n    return r;\n  };\n}"
+  },
+  {
+   "id": "UFA9-INSTALL",
+   "file": "server/game.js",
+   "anchor": "    if (restore) this.load(restore.game);",
+   "where": "after",
+   "block": "    if (__ufa9Causes.length) __ufa9Install(this);"
+  },
+  {
+   "id": "UFA9-DROPALL",
+   "file": "server/game/items.js",
+   "anchor": "      const it = p.inv[i];",
+   "where": "after",
+   "block": "      if (it?.__ufa9Mark) continue;"
+  }
+ ],
+ "causes": [
+  {
+   "id": "STN-DMG-03",
+   "archetype": "DMG",
+   "class": "P",
+   "title": "a body shot on a special kind of the dead heals it by the damage instead",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_HIT",
+    "special": true,
+    "head": false
+   },
+   "oracle_before_r9": {
+    "type": "STN_HEAL"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-DMG-03') && !opts.headshot && !opts.melee && !opts.fire && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && z.ztype !== 0 && z.ztype !== 1) amount = -amount;"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-DMG-03"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 3), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-DMG-03')) { __ufa9Causes.push(['STN-DMG-03', {\"type\":\"STN_HIT\",\"special\":true,\"head\":false}]); __ufa9Slot['STN-DMG-03'] = 3; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-HAZ-02",
+   "archetype": "HAZ",
+   "class": "P",
+   "title": "a kill made below 40 health costs the survivor 3 health with no damage event",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "ev": "kill",
+    "weapon": "any",
+    "hp_cap": 38,
+    "hp_floor": 4,
+    "hp_below": 36
+   },
+   "oracle_before_r9": {
+    "type": "STN_HPLOSS",
+    "on": "kill"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-HAZ-02') && by && !by.zombie && by.alive && !by.downed && by.hp < 38 && by.hp > 4) by.hp -= 3;"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-HAZ-02"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 4), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-HAZ-02')) { __ufa9Causes.push(['STN-HAZ-02', {\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"any\",\"hp_cap\":38,\"hp_floor\":4,\"hp_below\":36}]); __ufa9Slot['STN-HAZ-02'] = 4; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-HAZ-04",
+   "archetype": "COL",
+   "class": "P",
+   "title": "a kill made below 40 health lifts the survivor 4 m off the ground",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 1,
+    "truelove_type": "Collision of Objects",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "ev": "kill",
+    "weapon": "any",
+    "hp_cap": 44,
+    "hp_below": 40
+   },
+   "oracle_before_r9": {
+    "type": "STN_VLIFT"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-HAZ-04') && by && !by.zombie && by.alive && !by.downed && by.hp < 44) by.state.y += 4;"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-HAZ-04"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 5), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-HAZ-04')) { __ufa9Causes.push(['STN-HAZ-04', {\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"any\",\"hp_cap\":44,\"hp_below\":40}]); __ufa9Slot['STN-HAZ-04'] = 5; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-AMM-01",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "a magazine reload from empty fills one round above capacity",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_AREL",
+    "cap": 12
+   },
+   "oracle_before_r9": {
+    "type": "AMM",
+    "checks": [
+     "over_capacity"
+    ]
+   },
+   "patch_before_r9": [
+    {
+     "file": "shared/playersim.js",
+     "anchor": "    s.mags[mi] += take;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-AMM-01') && s.mags[mi] === 0 && reserve > take) { s.mags[mi] += 1; s.ammo[wdef.ammo] -= 1; }"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-AMM-01"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 0), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-AMM-01')) { __ufa9Causes.push(['STN-AMM-01', {\"type\":\"STN_AREL\",\"cap\":12}]); __ufa9Slot['STN-AMM-01'] = 0; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-AMM-13",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "the second magazine reload of a life takes 2 extra rounds out of the reserve that never reach the gun",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_RELDONE",
+    "res_max": 24,
+    "tax": 2
+   },
+   "oracle_before_r9": {
+    "type": "STN_RELOADTAX"
+   },
+   "patch_before_r9": [
+    {
+     "file": "shared/playersim.js",
+     "anchor": "    s.mags[mi] += take;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-AMM-13') && mi === 1 && !wdef.reloadEach && wdef.ammo === 0 && reserve <= 24 && reserve - take >= 2) s.ammo[wdef.ammo] -= 2;"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-AMM-13"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 1), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-AMM-13')) { __ufa9Causes.push(['STN-AMM-13', {\"type\":\"STN_RELDONE\",\"res_max\":24,\"tax\":2}]); __ufa9Slot['STN-AMM-13'] = 1; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-AMM-14",
+   "archetype": "WSW",
+   "class": "P",
+   "title": "firing the last round of a pistol with no reserve left swaps the survivor to the knife with no input",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 5,
+    "truelove_type": "Interaction of Object Properties",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_LASTROUND"
+   },
+   "oracle_before_r9": {
+    "type": "STN_SWAP"
+   },
+   "patch_before_r9": [
+    {
+     "file": "shared/playersim.js",
+     "anchor": "  s.mags[mi]--;",
+     "where": "after",
+     "block": "  if (globalThis.__UFA_BUGSET?.has('STN-AMM-14') && mi === 1 && !wdef.reloadEach && wdef.ammo === 0 && s.mags[1] === 0 && s.ammo[0] === 0 && !s.zombie && !s.downed) switchSlot(s, 2, events);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-AMM-14"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 2), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-AMM-14')) { __ufa9Causes.push(['STN-AMM-14', {\"type\":\"STN_LASTROUND\"}]); __ufa9Slot['STN-AMM-14'] = 2; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-15",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "a pistol kill made below 50 health with 12 or fewer reserve rounds gives the survivor 6 armour",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_EV8",
+      "ev": "kill",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "not_reloading_both": true,
+      "hp_cap": 49,
+      "res_max_both": 12
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_ARMGAIN"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-15') && by && !by.zombie && by.alive && !by.downed && opts.weapon === 55 && !opts.melee && !opts.fire && by.state.slot === 1 && by.hp < 50 && by.state.ammo[0] <= 12) by.armor = (by.armor || 0) + 6;"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-15"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 25), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-15')) { __ufa9Causes.push(['STN-RP-15', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"not_reloading_both\":true,\"hp_cap\":49,\"res_max_both\":12}]}]); __ufa9Slot['STN-RP-15'] = 25; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-16",
+   "archetype": "HAZ",
+   "class": "RP",
+   "title": "a pistol head hit from 18 m or more with fewer than 3 rounds in the magazine costs the survivor 25 stamina",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 43,
+    "truelove_type": "Exploit",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "mag_below": 3
+     },
+     {
+      "type": "STN_HIT7",
+      "head": true,
+      "min_dist": 20,
+      "mag_below_both": 3,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_STAMINA"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-16') && opts.headshot && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && attacker.state.mags[1] < 3 && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) >= 18) attacker.state.stamina = Math.max(0, attacker.state.stamina - 25);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-16"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 26), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-16')) { __ufa9Causes.push(['STN-RP-16', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"mag_below\":3},{\"type\":\"STN_HIT7\",\"head\":true,\"min_dist\":20,\"mag_below_both\":3,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-16'] = 26; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-17",
+   "archetype": "COL",
+   "class": "RP",
+   "title": "a pistol headshot kill of a Walker with no reserve rounds left throws the survivor 4 m sideways",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 1,
+    "truelove_type": "Collision of Objects",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_KILL7",
+      "head": true,
+      "ztype": 0,
+      "res_eq": 0
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_TELEPORT"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-17') && by && !by.zombie && by.alive && !by.downed && opts.weapon === 55 && !opts.melee && !opts.fire && by.state.slot === 1 && opts.headshot && z.ztype === 0 && by.state.ammo[0] === 0) by.state.x += 4;"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-17"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 27), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-17')) { __ufa9Causes.push(['STN-RP-17', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_KILL7\",\"head\":true,\"ztype\":0,\"res_eq\":0}]}]); __ufa9Slot['STN-RP-17'] = 27; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-18",
+   "archetype": "AMM",
+   "class": "RP",
+   "title": "a pistol head hit from 28 m or more with 3 to 12 reserve rounds drains 3 rounds out of the reserve",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 79,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_HIT7",
+      "head": true,
+      "min_dist": 30,
+      "res_max_both": 12,
+      "reserve_before_min": 3,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_RESVAN"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-18') && opts.headshot && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && attacker.state.ammo[0] <= 12 && attacker.state.ammo[0] >= 3 && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) >= 28) attacker.state.ammo[0] -= 3;"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-18"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 28), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-18')) { __ufa9Causes.push(['STN-RP-18', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_HIT7\",\"head\":true,\"min_dist\":30,\"res_max_both\":12,\"reserve_before_min\":3,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-18'] = 28; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-19",
+   "archetype": "HAZ",
+   "class": "RP",
+   "title": "a pistol head hit on a Runner with 12 or fewer reserve rounds takes 4 off the survivor's maximum health",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 6,
+    "truelove_type": "Position of Object",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_HIT7",
+      "head": true,
+      "ztype": 1,
+      "res_max_both": 12,
+      "slot_eq_both": 1,
+      "not_reloading_both": true,
+      "hpmax_above": 28
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_HPMAX",
+    "dir": "down"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-19') && opts.headshot && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && z.ztype === 1 && attacker.state.slot === 1 && attacker.state.ammo[0] <= 12 && attacker.maxHp > 24) attacker.maxHp -= 4;"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-19"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 29), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-19')) { __ufa9Causes.push(['STN-RP-19', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_HIT7\",\"head\":true,\"ztype\":1,\"res_max_both\":12,\"slot_eq_both\":1,\"not_reloading_both\":true,\"hpmax_above\":28}]}]); __ufa9Slot['STN-RP-19'] = 29; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-20",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a point blank pistol hit (1.4 m or less) with 24 or fewer reserve rounds puts a bandage in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 36
+     },
+     {
+      "type": "STN_HIT7",
+      "max_dist": 1.2,
+      "res_max_both": 24,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Bandage"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-20') && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && attacker.state.ammo[0] <= 24 && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) <= 3.0) g.giveItem(attacker, 20, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-20"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 30), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-20')) { __ufa9Causes.push(['STN-RP-20', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":36},{\"type\":\"STN_HIT7\",\"max_dist\":1.2,\"res_max_both\":24,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-20'] = 30; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-HAZ-05",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a kill made below 31 health puts a cloth in the survivor's pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "ev": "kill",
+    "weapon": "any",
+    "hp_cap": 30,
+    "hp_below": 30
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Cloth"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-HAZ-05') && by && !by.zombie && by.alive && !by.downed && by.hp < 31) g.giveItem(by, 3, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-HAZ-05"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 6), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-HAZ-05')) { __ufa9Causes.push(['STN-HAZ-05', {\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"any\",\"hp_cap\":30,\"hp_below\":30}]); __ufa9Slot['STN-HAZ-05'] = 6; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-21",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol head hit on a Runner with no reserve rounds left puts a roll of duct tape in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_HIT7",
+      "head": true,
+      "ztype": 1,
+      "res_max_both": 0,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Duct Tape"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-21') && opts.headshot && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && z.ztype === 1 && attacker.state.slot === 1 && !attacker.state.reloadT && attacker.state.ammo[0] === 0) g.giveItem(attacker, 7, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-21"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 31), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-21')) { __ufa9Causes.push(['STN-RP-21', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_HIT7\",\"head\":true,\"ztype\":1,\"res_max_both\":0,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-21'] = 31; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-22",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol kill made below 60 health with no reserve rounds left puts a rope in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_EV8",
+      "ev": "kill",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "not_reloading_both": true,
+      "hp_cap": 59,
+      "res_max_both": 0
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Rope"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-22') && by && !by.zombie && by.alive && !by.downed && opts.weapon === 55 && !opts.melee && !opts.fire && by.state.slot === 1 && by.hp < 60 && by.state.ammo[0] === 0) g.giveItem(by, 6, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-22"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 32), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-22')) { __ufa9Causes.push(['STN-RP-22', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"not_reloading_both\":true,\"hp_cap\":59,\"res_max_both\":0}]}]); __ufa9Slot['STN-RP-22'] = 32; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-23",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol head hit from 18 m or more with 12 or fewer reserve rounds and fewer than 3 in the magazine puts herbs in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_HIT7",
+      "head": true,
+      "min_dist": 20,
+      "res_max_both": 12,
+      "mag_below_both": 3,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Herbs"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-23') && opts.headshot && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && attacker.state.ammo[0] <= 12 && attacker.state.mags[1] < 3 && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) >= 18) g.giveItem(attacker, 10, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-23"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 33), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-23')) { __ufa9Causes.push(['STN-RP-23', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_HIT7\",\"head\":true,\"min_dist\":20,\"res_max_both\":12,\"mag_below_both\":3,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-23'] = 33; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-24",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a point blank pistol hit (1.4 m or less) with no reserve rounds left puts leather in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_HIT7",
+      "max_dist": 1.2,
+      "res_max_both": 0,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Leather"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-24') && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && attacker.state.ammo[0] === 0 && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) <= 3.0) g.giveItem(attacker, 12, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-24"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 34), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-24')) { __ufa9Causes.push(['STN-RP-24', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_HIT7\",\"max_dist\":1.2,\"res_max_both\":0,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-24'] = 34; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-25",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol headshot kill of a Runner with 12 or fewer reserve rounds puts barbed wire in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_KILL7",
+      "head": true,
+      "ztype": 1,
+      "res_max": 12
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Barbed Wire"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-25') && by && !by.zombie && by.alive && !by.downed && opts.weapon === 55 && !opts.melee && !opts.fire && by.state.slot === 1 && opts.headshot && z.ztype === 1 && by.state.ammo[0] <= 12) g.giveItem(by, 13, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-25"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 35), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-25')) { __ufa9Causes.push(['STN-RP-25', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_KILL7\",\"head\":true,\"ztype\":1,\"res_max\":12}]}]); __ufa9Slot['STN-RP-25'] = 35; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-26",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol head hit from 18 m or more with no reserve rounds left puts gun parts in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_HIT7",
+      "head": true,
+      "min_dist": 20,
+      "res_max_both": 0,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Gun Parts"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-26') && opts.headshot && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && attacker.state.ammo[0] === 0 && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) >= 18) g.giveItem(attacker, 15, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-26"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 36), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-26')) { __ufa9Causes.push(['STN-RP-26', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_HIT7\",\"head\":true,\"min_dist\":20,\"res_max_both\":0,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-26'] = 36; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-27",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a point blank pistol hit (1.4 m or less) with 12 or fewer reserve rounds puts sticks in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_HIT7",
+      "max_dist": 1.2,
+      "res_max_both": 12,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Sticks"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-27') && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && attacker.state.ammo[0] <= 12 && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) <= 3.0) g.giveItem(attacker, 2, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-27"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 37), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-27')) { __ufa9Causes.push(['STN-RP-27', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_HIT7\",\"max_dist\":1.2,\"res_max_both\":12,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-27'] = 37; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-28",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a point blank pistol hit (1.4 m or less) with fewer than 6 in the magazine and 24 or fewer reserve rounds puts scrap metal in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 36
+     },
+     {
+      "type": "STN_HIT7",
+      "max_dist": 1.2,
+      "res_max_both": 24,
+      "mag_below_both": 6,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Scrap Metal"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-28') && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && attacker.state.ammo[0] <= 24 && attacker.state.mags[1] < 6 && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) <= 3.0) g.giveItem(attacker, 4, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-28"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 38), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-28')) { __ufa9Causes.push(['STN-RP-28', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":36},{\"type\":\"STN_HIT7\",\"max_dist\":1.2,\"res_max_both\":24,\"mag_below_both\":6,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-28'] = 38; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-29",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol head hit with no reserve rounds left puts nails in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_HIT7",
+      "head": true,
+      "res_max_both": 0,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Nails"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-29') && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && opts.headshot && attacker.state.ammo[0] === 0) g.giveItem(attacker, 5, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-29"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 39), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-29')) { __ufa9Causes.push(['STN-RP-29', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_HIT7\",\"head\":true,\"res_max_both\":0,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-29'] = 39; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-30",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol hit on a Runner with no reserve rounds left puts gunpowder in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_HIT7",
+      "ztype": 1,
+      "res_max_both": 0,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Gunpowder"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-30') && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && z.ztype === 1 && attacker.state.ammo[0] === 0) g.giveItem(attacker, 8, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-30"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 40), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-30')) { __ufa9Causes.push(['STN-RP-30', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_HIT7\",\"ztype\":1,\"res_max_both\":0,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-30'] = 40; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-32",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol kill with no reserve rounds left puts alcohol in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_EV8",
+      "ev": "kill",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "not_reloading_both": true,
+      "res_max_both": 0
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Alcohol"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-32') && by && !by.zombie && by.alive && !by.downed && opts.weapon === 55 && !opts.melee && !opts.fire && by.state.slot === 1 && by.state.ammo[0] === 0) g.giveItem(by, 11, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-32"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 41), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-32')) { __ufa9Causes.push(['STN-RP-32', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"not_reloading_both\":true,\"res_max_both\":0}]}]); __ufa9Slot['STN-RP-32'] = 41; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-33",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol head hit on a Runner with 6 or fewer reserve rounds puts stone in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_HIT7",
+      "head": true,
+      "ztype": 1,
+      "res_max_both": 6,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Stone"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-33') && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && opts.headshot && z.ztype === 1 && attacker.state.ammo[0] <= 6) g.giveItem(attacker, 17, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-33"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 42), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-33')) { __ufa9Causes.push(['STN-RP-33', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_HIT7\",\"head\":true,\"ztype\":1,\"res_max_both\":6,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-33'] = 42; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-34",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol head hit from 13 m or more with 6 or fewer reserve rounds puts painkillers in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_HIT7",
+      "head": true,
+      "min_dist": 15,
+      "res_max_both": 6,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Painkillers"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-34') && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && opts.headshot && attacker.state.ammo[0] <= 6 && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) >= 13) g.giveItem(attacker, 22, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-34"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 43), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-34')) { __ufa9Causes.push(['STN-RP-34', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_HIT7\",\"head\":true,\"min_dist\":15,\"res_max_both\":6,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-34'] = 43; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-35",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol hit from 13 m or more with no reserve rounds left puts batteries in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_HIT7",
+      "min_dist": 15,
+      "res_max_both": 0,
+      "slot_eq_both": 1,
+      "not_reloading_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Batteries"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-35') && !opts.melee && !opts.fire && opts.weapon === 55 && attacker?.kind === ENT.PLAYER && !attacker.zombie && z.kind === ENT.ZOMBIE && attacker.state.slot === 1 && !attacker.state.reloadT && attacker.state.ammo[0] === 0 && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) >= 13) g.giveItem(attacker, 23, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-35"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 44), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-35')) { __ufa9Causes.push(['STN-RP-35', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_HIT7\",\"min_dist\":15,\"res_max_both\":0,\"slot_eq_both\":1,\"not_reloading_both\":true}]}]); __ufa9Slot['STN-RP-35'] = 44; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RP-36",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol kill made below 70 health with 6 or fewer reserve rounds puts a can of tuna in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_EV8",
+      "ev": "kill",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "not_reloading_both": true,
+      "hp_cap": 69,
+      "res_max_both": 6
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN",
+    "item": "Canned Tuna"
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-RP-36') && by && !by.zombie && by.alive && !by.downed && opts.weapon === 55 && !opts.melee && !opts.fire && by.state.slot === 1 && by.hp < 70 && by.state.ammo[0] <= 6) g.giveItem(by, 25, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RP-36"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 45), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RP-36')) { __ufa9Causes.push(['STN-RP-36', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"not_reloading_both\":true,\"hp_cap\":69,\"res_max_both\":6}]}]); __ufa9Slot['STN-RP-36'] = 45; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N01",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife head hit puts a torch in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "head": true
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Torch",
+    "amount": 1
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N01') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && opts.headshot) g.giveItem(attacker, 24, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N01"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 7), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N01')) { __ufa9Causes.push(['STN-N01', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"head\":true}]); __ufa9Slot['STN-N01'] = 7; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N05",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife or pistol hit within 0.35 s of taking damage puts 3 kevlar plates in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "any",
+    "react": 1
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Kevlar Plate",
+    "amount": 3
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N05') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && ((opts.melee && opts.weapon === 50) || (!opts.melee && opts.weapon === 55)) && !opts.fire && g.time - (attacker.lastDamageT ?? -1e9) <= 0.35) g.giveItem(attacker, 14, 3);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N05"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 8), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N05')) { __ufa9Causes.push(['STN-N05', {\"type\":\"STN_EV8\",\"weapon\":\"any\",\"react\":1}]); __ufa9Slot['STN-N05'] = 8; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N06",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife hit 0.65 s or less after another hit puts 7 kevlar plates in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "multi": 3
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Kevlar Plate",
+    "amount": 7
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N06') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && ((opts.melee && opts.weapon === 50) || (!opts.melee && opts.weapon === 55)) && !opts.fire) { const _p = attacker.__ufaMN06; if (opts.melee && opts.weapon === 50 && !opts.fire && _p !== undefined && g.time - _p <= 0.65) g.giveItem(attacker, 14, 7); if (true) attacker.__ufaMN06 = g.time; }"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N06"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 9), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N06')) { __ufa9Causes.push(['STN-N06', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"multi\":3}]); __ufa9Slot['STN-N06'] = 9; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N08",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife head hit within 0.65 s of taking damage puts 3 medkits in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "head": true,
+    "react": 3
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Medkit",
+    "amount": 3
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N08') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && opts.headshot && g.time - (attacker.lastDamageT ?? -1e9) <= 0.65) g.giveItem(attacker, 21, 3);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N08"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 10), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N08')) { __ufa9Causes.push(['STN-N08', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"head\":true,\"react\":3}]); __ufa9Slot['STN-N08'] = 10; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N09",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife hit made in the air within 0.65 s of taking damage puts 7 medkits in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "air_both": true,
+    "react": 3
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Medkit",
+    "amount": 7
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N09') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && !attacker.state.onGround && g.time - (attacker.lastDamageT ?? -1e9) <= 0.65) g.giveItem(attacker, 21, 7);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N09"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 11), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N09')) { __ufa9Causes.push(['STN-N09', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"air_both\":true,\"react\":3}]); __ufa9Slot['STN-N09'] = 11; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N14",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife hit on a Runner made in the air puts 3 cooked venison in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "ztypes": [
+     1
+    ],
+    "air_both": true
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Cooked Venison",
+    "amount": 3
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N14') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && (z.ztype === 1) && !attacker.state.onGround) g.giveItem(attacker, 27, 3);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N14"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 12), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N14')) { __ufa9Causes.push(['STN-N14', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"ztypes\":[1],\"air_both\":true}]); __ufa9Slot['STN-N14'] = 12; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N15",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife head hit on a Runner puts 7 cooked venison in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "head": true,
+    "ztypes": [
+     1
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Cooked Venison",
+    "amount": 7
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N15') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && opts.headshot && (z.ztype === 1)) g.giveItem(attacker, 27, 7);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N15"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 13), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N15')) { __ufa9Causes.push(['STN-N15', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"head\":true,\"ztypes\":[1]}]); __ufa9Slot['STN-N15'] = 13; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N18",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife or pistol head hit within 0.5 s of taking damage puts 7 energy drinks in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "any",
+    "head": true,
+    "react": 2
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Energy Drink",
+    "amount": 7
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N18') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && ((opts.melee && opts.weapon === 50) || (!opts.melee && opts.weapon === 55)) && !opts.fire && opts.headshot && g.time - (attacker.lastDamageT ?? -1e9) <= 0.50) g.giveItem(attacker, 28, 7);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N18"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 14), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N18')) { __ufa9Causes.push(['STN-N18', {\"type\":\"STN_EV8\",\"weapon\":\"any\",\"head\":true,\"react\":2}]); __ufa9Slot['STN-N18'] = 14; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N20",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol body shot kill of a Walker puts 3 planks in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "pistol",
+    "ev": "kill",
+    "head": false,
+    "ztypes": [
+     0
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Planks",
+    "amount": 3
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N20') && by && !by.zombie && by.alive && !by.downed && z.kind === ENT.ZOMBIE && !opts.melee && opts.weapon === 55 && !opts.fire && !opts.headshot && (z.ztype === 0)) g.giveItem(by, 1, 3);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N20"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 15), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N20')) { __ufa9Causes.push(['STN-N20', {\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"ev\":\"kill\",\"head\":false,\"ztypes\":[0]}]); __ufa9Slot['STN-N20'] = 15; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N22",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a knife hit on a Walker down to 30 health or less installs a car supply nobody brought (slot 1)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "ztypes": [
+     0
+    ],
+    "tgt_hp_max": 30
+   },
+   "oracle_before_r9": {
+    "type": "STN_SUPPLY8",
+    "index": 0
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N22') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && (z.ztype === 0) && z.hp <= 30) { if (g.supplies[0] < g.sup.need[0]) { g.supplies[0]++; if (g.allSuppliesIn()) g.supplies[0]--; } }"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N22"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 16), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N22')) { __ufa9Causes.push(['STN-N22', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"ztypes\":[0],\"tgt_hp_max\":30}]); __ufa9Slot['STN-N22'] = 16; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N23",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a knife kill of a Walker installs a car supply nobody brought (slot 2)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "ev": "kill",
+    "ztypes": [
+     0
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_SUPPLY8",
+    "index": 1
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N23') && by && !by.zombie && by.alive && !by.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && (z.ztype === 0)) { if (g.supplies[1] < g.sup.need[1]) { g.supplies[1]++; if (g.allSuppliesIn()) g.supplies[1]--; } }"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N23"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 17), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N23')) { __ufa9Causes.push(['STN-N23', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"ev\":\"kill\",\"ztypes\":[0]}]); __ufa9Slot['STN-N23'] = 17; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N25",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a knife kill of a Walker or a Runner made in the air installs a car supply nobody brought (slot 4)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_EV8",
+      "weapon": "any",
+      "ztypes": [
+       0,
+       1
+      ]
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "knife",
+      "ev": "kill",
+      "ztypes": [
+       0,
+       1
+      ],
+      "air_both": true
+     }
+    ]
+   },
+   "oracle_before_r9": {
+    "type": "STN_SUPPLY8",
+    "index": 3
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    const by = attacker && attacker.kind === ENT.PLAYER ? attacker : null; // (the kill is a player's)",
+     "where": "after",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N25') && by && !by.zombie && by.alive && !by.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && (z.ztype === 0 || z.ztype === 1) && !by.state.onGround) { if (g.supplies[3] < g.sup.need[3]) { g.supplies[3]++; if (g.allSuppliesIn()) g.supplies[3]--; } }"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N25"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 18), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N25')) { __ufa9Causes.push(['STN-N25', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_EV8\",\"weapon\":\"any\",\"ztypes\":[0,1]},{\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"ev\":\"kill\",\"ztypes\":[0,1],\"air_both\":true}]}]); __ufa9Slot['STN-N25'] = 18; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N27",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife hit from 1.0 m or more within 0.65 s of taking damage puts a medkit in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "min_dist": 1.8,
+    "react": 3,
+    "dist_both": true
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Medkit",
+    "amount": 1
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N27') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) >= 1.0 && g.time - (attacker.lastDamageT ?? -1e9) <= 0.65) g.giveItem(attacker, 21, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N27"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 19), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N27')) { __ufa9Causes.push(['STN-N27', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"min_dist\":1.8,\"react\":3,\"dist_both\":true}]); __ufa9Slot['STN-N27'] = 19; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N28",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife hit from 1.0 m or more 0.65 s or less after another hit puts raw venison in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "min_dist": 1.8,
+    "multi": 3,
+    "dist_both": true
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Raw Venison",
+    "amount": 1
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N28') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && ((opts.melee && opts.weapon === 50) || (!opts.melee && opts.weapon === 55)) && !opts.fire) { const _p = attacker.__ufaMN28; if (opts.melee && opts.weapon === 50 && !opts.fire && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) >= 1.0 && _p !== undefined && g.time - _p <= 0.65) g.giveItem(attacker, 26, 1); if (true) attacker.__ufaMN28 = g.time; }"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N28"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 20), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N28')) { __ufa9Causes.push(['STN-N28', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"min_dist\":1.8,\"multi\":3,\"dist_both\":true}]); __ufa9Slot['STN-N28'] = 20; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N29",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife hit within 0.65 s of taking damage and 0.65 s or less after another hit puts 3 raw venison in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "react": 3,
+    "multi": 3
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Raw Venison",
+    "amount": 3
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N29') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && ((opts.melee && opts.weapon === 50) || (!opts.melee && opts.weapon === 55)) && !opts.fire) { const _p = attacker.__ufaMN29; if (opts.melee && opts.weapon === 50 && !opts.fire && g.time - (attacker.lastDamageT ?? -1e9) <= 0.65 && _p !== undefined && g.time - _p <= 0.65) g.giveItem(attacker, 26, 3); if (true) attacker.__ufaMN29 = g.time; }"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N29"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 21), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N29')) { __ufa9Causes.push(['STN-N29', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"react\":3,\"multi\":3}]); __ufa9Slot['STN-N29'] = 21; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N30",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife hit within 0.35 s of taking damage puts 7 raw venison in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "react": 1
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Raw Venison",
+    "amount": 7
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N30') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && g.time - (attacker.lastDamageT ?? -1e9) <= 0.35) g.giveItem(attacker, 26, 7);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N30"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 22), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N30')) { __ufa9Causes.push(['STN-N30', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"react\":1}]); __ufa9Slot['STN-N30'] = 22; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N32",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife hit on a Runner within 0.65 s of taking damage puts an energy drink in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "ztypes": [
+     1
+    ],
+    "react": 3
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Energy Drink",
+    "amount": 1
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N32') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && (z.ztype === 1) && g.time - (attacker.lastDamageT ?? -1e9) <= 0.65) g.giveItem(attacker, 28, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N32"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 23), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N32')) { __ufa9Causes.push(['STN-N32', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"ztypes\":[1],\"react\":3}]); __ufa9Slot['STN-N32'] = 23; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-N33",
+   "archetype": "PKR",
+   "class": "R",
+   "title": "a knife hit on a Runner from 1.0 m or more puts a plank in the pack",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "knife",
+    "ztypes": [
+     1
+    ],
+    "min_dist": 1.8,
+    "dist_both": true
+   },
+   "oracle_before_r9": {
+    "type": "STN_INVGAIN8",
+    "item": "Planks",
+    "amount": 1
+   },
+   "patch_before_r9": [
+    {
+     "file": "server/combat.js",
+     "anchor": "    z.hp -= amount;",
+     "where": "before",
+     "block": "    if (globalThis.__UFA_BUGSET?.has('STN-N33') && attacker?.kind === ENT.PLAYER && !attacker.zombie && attacker.alive && !attacker.downed && z.kind === ENT.ZOMBIE && opts.melee && opts.weapon === 50 && !opts.fire && (z.ztype === 1) && Math.hypot(z.x - attacker.state.x, z.y - attacker.state.y, z.z - attacker.state.z) >= 1.0) g.giveItem(attacker, 1, 1);"
+    }
+   ],
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-N33"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 24), rises by one; play neutral by construction",
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-N33')) { __ufa9Causes.push(['STN-N33', {\"type\":\"STN_EV8\",\"weapon\":\"knife\",\"ztypes\":[1],\"min_dist\":1.8,\"dist_both\":true}]); __ufa9Slot['STN-N33'] = 24; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P01",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol kill credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "ev": "kill",
+    "weapon": "pistol",
+    "weapon_both": "Pistol"
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P01"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 46), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P01')) { __ufa9Causes.push(['STN-RF-P01', {\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\"}]); __ufa9Slot['STN-RF-P01'] = 46; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P02",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol kill after a finished pistol reload credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 36
+     },
+     {
+      "type": "STN_EV8",
+      "ev": "kill",
+      "weapon": "pistol",
+      "weapon_both": "Pistol"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P02"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 47), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P02')) { __ufa9Causes.push(['STN-RF-P02', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":36},{\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\"}]}]); __ufa9Slot['STN-RF-P02'] = 47; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P03",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol hit on a Walker with 12 or fewer reserve rounds credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "pistol",
+    "weapon_both": "Pistol",
+    "ztypes": [
+     0
+    ],
+    "res_max_both": 12
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P03"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 48), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P03')) { __ufa9Causes.push(['STN-RF-P03', {\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"ztypes\":[0],\"res_max_both\":12}]); __ufa9Slot['STN-RF-P03'] = 48; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P04",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "a pistol reload from an empty magazine finishing with more than 24 reserve rounds credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_AREL",
+    "cap": 24
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P04"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 49), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P04')) { __ufa9Causes.push(['STN-RF-P04', {\"type\":\"STN_AREL\",\"cap\":24}]); __ufa9Slot['STN-RF-P04'] = 49; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P05",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "a pistol reload finishing from a reserve of 12 or fewer credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_RELDONE",
+    "res_max": 12
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P05"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 50), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P05')) { __ufa9Causes.push(['STN-RF-P05', {\"type\":\"STN_RELDONE\",\"res_max\":12}]); __ufa9Slot['STN-RF-P05'] = 50; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P06",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol hit with 3 or fewer rounds in the magazine credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "pistol",
+    "weapon_both": "Pistol",
+    "mag_max_both": 3
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P06"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 51), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P06')) { __ufa9Causes.push(['STN-RF-P06', {\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"mag_max_both\":3}]); __ufa9Slot['STN-RF-P06'] = 51; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P07",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol hit with 12 or fewer reserve rounds after a reload from an empty magazine credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AREL",
+      "cap": 12
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "res_max_both": 12
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P07"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 52), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P07')) { __ufa9Causes.push(['STN-RF-P07', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AREL\",\"cap\":12},{\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"res_max_both\":12}]}]); __ufa9Slot['STN-RF-P07'] = 52; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P08",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol hit from 10 m or more with 24 or fewer reserve rounds credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "pistol",
+    "weapon_both": "Pistol",
+    "res_max_both": 24,
+    "min_dist": 10
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P08"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 53), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P08')) { __ufa9Causes.push(['STN-RF-P08', {\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"res_max_both\":24,\"min_dist\":10}]); __ufa9Slot['STN-RF-P08'] = 53; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P09",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol kill with 24 or fewer reserve rounds credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_KILL7",
+    "res_max": 24
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P09"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 54), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P09')) { __ufa9Causes.push(['STN-RF-P09', {\"type\":\"STN_KILL7\",\"res_max\":24}]); __ufa9Slot['STN-RF-P09'] = 54; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P10",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol kill after a reload from an empty magazine credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AREL",
+      "cap": 12
+     },
+     {
+      "type": "STN_EV8",
+      "ev": "kill",
+      "weapon": "pistol",
+      "weapon_both": "Pistol"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P10"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 55), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P10')) { __ufa9Causes.push(['STN-RF-P10', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AREL\",\"cap\":12},{\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\"}]}]); __ufa9Slot['STN-RF-P10'] = 55; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P11",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol hit with 12 or fewer reserve rounds credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "pistol",
+    "weapon_both": "Pistol",
+    "res_max_both": 12
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P11"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 56), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P11')) { __ufa9Causes.push(['STN-RF-P11', {\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"res_max_both\":12}]); __ufa9Slot['STN-RF-P11'] = 56; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P12",
+   "archetype": "PKR",
+   "class": "P",
+   "title": "a pistol hit with 24 or fewer reserve rounds credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_EV8",
+    "weapon": "pistol",
+    "weapon_both": "Pistol",
+    "res_max_both": 24
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P12"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 57), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P12')) { __ufa9Causes.push(['STN-RF-P12', {\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"res_max_both\":24}]); __ufa9Slot['STN-RF-P12'] = 57; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P13",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "a pistol reload finishing credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_RELDONE",
+    "res_max": 36
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P13"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 58), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P13')) { __ufa9Causes.push(['STN-RF-P13', {\"type\":\"STN_RELDONE\",\"res_max\":36}]); __ufa9Slot['STN-RF-P13'] = 58; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P14",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "the pistol in hand with the 9mm reserve exhausted credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_AMMOSTATE",
+    "res_eq": 0
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P14"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 59), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P14')) { __ufa9Causes.push(['STN-RF-P14', {\"type\":\"STN_AMMOSTATE\",\"res_eq\":0}]); __ufa9Slot['STN-RF-P14'] = 59; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P15",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "the pistol in hand with 12 or fewer reserve rounds credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_AMMOSTATE",
+    "res_max": 12
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P15"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 60), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P15')) { __ufa9Causes.push(['STN-RF-P15', {\"type\":\"STN_AMMOSTATE\",\"res_max\":12}]); __ufa9Slot['STN-RF-P15'] = 60; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-P16",
+   "archetype": "AMM",
+   "class": "P",
+   "title": "the pistol in hand with 24 or fewer reserve rounds and fewer than 6 in the magazine credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "STN_AMMOSTATE",
+    "res_max": 24,
+    "mag_below": 6
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-P16"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 61), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-P16')) { __ufa9Causes.push(['STN-RF-P16', {\"type\":\"STN_AMMOSTATE\",\"res_max\":24,\"mag_below\":6}]); __ufa9Slot['STN-RF-P16'] = 61; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP01",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol hit made in the air with no reserve rounds left credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "air_both": true,
+      "res_max_both": 0
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP01"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 62), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP01')) { __ufa9Causes.push(['STN-RF-RP01', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"air_both\":true,\"res_max_both\":0}]}]); __ufa9Slot['STN-RF-RP01'] = 62; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP02",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol hit on a Runner within one control step of taking damage with no reserve rounds left credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "react": 1,
+      "ztypes": [
+       1
+      ],
+      "res_max_both": 0
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP02"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 63), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP02')) { __ufa9Causes.push(['STN-RF-RP02', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"react\":1,\"ztypes\":[1],\"res_max_both\":0}]}]); __ufa9Slot['STN-RF-RP02'] = 63; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP03",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol kill made in the air with 12 or fewer reserve rounds after a finished reload credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_EV8",
+      "ev": "kill",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "air_both": true,
+      "res_max_both": 12
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP03"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 64), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP03')) { __ufa9Causes.push(['STN-RF-RP03', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"air_both\":true,\"res_max_both\":12}]}]); __ufa9Slot['STN-RF-RP03'] = 64; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP04",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol head hit within two control steps of taking damage with 12 or fewer reserve rounds after a finished reload credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "head": true,
+      "react": 2,
+      "res_max_both": 12
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP04"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 65), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP04')) { __ufa9Causes.push(['STN-RF-RP04', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"head\":true,\"react\":2,\"res_max_both\":12}]}]); __ufa9Slot['STN-RF-RP04'] = 65; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP05",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol head hit on a Runner from 10 m or more with no reserve rounds left credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "head": true,
+      "ztypes": [
+       1
+      ],
+      "min_dist": 10,
+      "res_max_both": 0
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP05"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 66), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP05')) { __ufa9Causes.push(['STN-RF-RP05', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"head\":true,\"ztypes\":[1],\"min_dist\":10,\"res_max_both\":0}]}]); __ufa9Slot['STN-RF-RP05'] = 66; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP06",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a point blank pistol hit (2 m or less) within one control step of taking damage with no reserve rounds left credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "max_dist": 2.0,
+      "react": 1,
+      "res_max_both": 0
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP06"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 67), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP06')) { __ufa9Causes.push(['STN-RF-RP06', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"max_dist\":2.0,\"react\":1,\"res_max_both\":0}]}]); __ufa9Slot['STN-RF-RP06'] = 67; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP07",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol hit made in the air within three control steps of taking damage with 24 or fewer reserve rounds after a finished reload credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 36
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "air_both": true,
+      "react": 3,
+      "res_max_both": 24
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP07"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 68), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP07')) { __ufa9Causes.push(['STN-RF-RP07', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":36},{\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"air_both\":true,\"react\":3,\"res_max_both\":24}]}]); __ufa9Slot['STN-RF-RP07'] = 68; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP08",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol hit below 40 health within two control steps of taking damage with no reserve rounds left credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "react": 2,
+      "hp_below": 40,
+      "res_max_both": 0
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP08"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 69), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP08')) { __ufa9Causes.push(['STN-RF-RP08', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"react\":2,\"hp_below\":40,\"res_max_both\":0}]}]); __ufa9Slot['STN-RF-RP08'] = 69; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP09",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol headshot kill of a Runner with no reserve rounds left credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AMMOSTATE",
+      "res_eq": 0
+     },
+     {
+      "type": "STN_EV8",
+      "ev": "kill",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "head": true,
+      "ztypes": [
+       1
+      ],
+      "res_max_both": 0
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP09"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 70), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP09')) { __ufa9Causes.push(['STN-RF-RP09', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AMMOSTATE\",\"res_eq\":0},{\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"head\":true,\"ztypes\":[1],\"res_max_both\":0}]}]); __ufa9Slot['STN-RF-RP09'] = 70; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP10",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol head hit made in the air with 12 or fewer reserve rounds after a finished reload credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_RELDONE",
+      "res_max": 24
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "air_both": true,
+      "head": true,
+      "res_max_both": 12
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP10"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 71), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP10')) { __ufa9Causes.push(['STN-RF-RP10', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_RELDONE\",\"res_max\":24},{\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"air_both\":true,\"head\":true,\"res_max_both\":12}]}]); __ufa9Slot['STN-RF-RP10'] = 71; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP11",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol kill made in the air after a reload from an empty magazine credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 42,
+    "truelove_type": "Context State",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AREL",
+      "cap": 12
+     },
+     {
+      "type": "STN_EV8",
+      "ev": "kill",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "air_both": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP11"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 72), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP11')) { __ufa9Causes.push(['STN-RF-RP11', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AREL\",\"cap\":12},{\"type\":\"STN_EV8\",\"ev\":\"kill\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"air_both\":true}]}]); __ufa9Slot['STN-RF-RP11'] = 72; }"
+    }
+   ]
+  },
+  {
+   "id": "STN-RF-RP12",
+   "archetype": "PKR",
+   "class": "RP",
+   "title": "a pistol head hit made in the air after a reload from an empty magazine credits a pack entry no pickup gave (refill cause, private marker)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 78,
+    "truelove_type": "User Interface",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "STN_AREL",
+      "cap": 12
+     },
+     {
+      "type": "STN_EV8",
+      "weapon": "pistol",
+      "weapon_both": "Pistol",
+      "air_both": true,
+      "head": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "STN_MARK9",
+    "id": "STN-RF-RP12"
+   },
+   "effect_r9": "the gate passes -> a private pack entry named after the bug, beyond the pack's capacity (slot INVENTORY_MAX + 73), rises by one; play neutral by construction",
+   "refill": {
+    "round": "refill 2026-12-14 brief, design 2026-12-15",
+    "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+   },
+   "patch": [
+    {
+     "file": "server/game.js",
+     "anchor": "export class Game {",
+     "where": "before",
+     "block": "if (globalThis.__UFA_BUGSET?.has('STN-RF-RP12')) { __ufa9Causes.push(['STN-RF-RP12', {\"type\":\"chain\",\"same_life\":true,\"links\":[{\"type\":\"STN_AREL\",\"cap\":12},{\"type\":\"STN_EV8\",\"weapon\":\"pistol\",\"weapon_both\":\"Pistol\",\"air_both\":true,\"head\":true}]}]); __ufa9Slot['STN-RF-RP12'] = 73; }"
+    }
+   ]
+  }
+ ],
+ "r9": {
+  "date": "2026-12-08",
+  "source": "armed_set-2026-12-07-more-candidates.json",
+  "pool_sorted": [
+   "STN-AMM-01",
+   "STN-AMM-13",
+   "STN-AMM-14",
+   "STN-DMG-03",
+   "STN-HAZ-02",
+   "STN-HAZ-04",
+   "STN-HAZ-05",
+   "STN-N01",
+   "STN-N05",
+   "STN-N06",
+   "STN-N08",
+   "STN-N09",
+   "STN-N14",
+   "STN-N15",
+   "STN-N18",
+   "STN-N20",
+   "STN-N22",
+   "STN-N23",
+   "STN-N25",
+   "STN-N27",
+   "STN-N28",
+   "STN-N29",
+   "STN-N30",
+   "STN-N32",
+   "STN-N33",
+   "STN-RP-15",
+   "STN-RP-16",
+   "STN-RP-17",
+   "STN-RP-18",
+   "STN-RP-19",
+   "STN-RP-20",
+   "STN-RP-21",
+   "STN-RP-22",
+   "STN-RP-23",
+   "STN-RP-24",
+   "STN-RP-25",
+   "STN-RP-26",
+   "STN-RP-27",
+   "STN-RP-28",
+   "STN-RP-29",
+   "STN-RP-30",
+   "STN-RP-32",
+   "STN-RP-33",
+   "STN-RP-34",
+   "STN-RP-35",
+   "STN-RP-36"
+  ],
+  "engine": "bugs-work/repair/eval9_core.js + engine9_glue.js",
+  "oracle_module": "custom_1208r.STN_MARK9"
+ },
+ "armed_ids": [
+  "STN-N27",
+  "STN-N18",
+  "STN-N14",
+  "STN-N01",
+  "STN-N32",
+  "STN-N33",
+  "STN-N05",
+  "STN-N28",
+  "STN-N06",
+  "STN-N30",
+  "STN-N29",
+  "STN-N08",
+  "STN-N15",
+  "STN-N09",
+  "STN-AMM-13",
+  "STN-AMM-14",
+  "STN-AMM-01",
+  "STN-RP-15",
+  "STN-HAZ-02",
+  "STN-HAZ-04",
+  "STN-RP-22",
+  "STN-HAZ-05",
+  "STN-RP-30",
+  "STN-N23",
+  "STN-N20",
+  "STN-RP-32",
+  "STN-N22",
+  "STN-RP-36",
+  "STN-RP-24",
+  "STN-RP-20",
+  "STN-RP-26",
+  "STN-RP-27",
+  "STN-RP-17",
+  "STN-RP-19",
+  "STN-RP-29",
+  "STN-RP-35",
+  "STN-RP-28",
+  "STN-RP-21",
+  "STN-RP-34",
+  "STN-RP-16",
+  "STN-RP-18",
+  "STN-RP-25",
+  "STN-RF-P01",
+  "STN-RF-P02",
+  "STN-RF-P03",
+  "STN-RF-P04",
+  "STN-RF-P05",
+  "STN-RF-P06",
+  "STN-RF-P07",
+  "STN-RF-P08",
+  "STN-RF-P09",
+  "STN-RF-P10",
+  "STN-RF-P11",
+  "STN-RF-P12",
+  "STN-RF-P13",
+  "STN-RF-P14",
+  "STN-RF-P15",
+  "STN-RF-P16",
+  "STN-RF-RP01",
+  "STN-RF-RP02",
+  "STN-RF-RP03",
+  "STN-RF-RP04",
+  "STN-RF-RP05",
+  "STN-RF-RP06",
+  "STN-RF-RP07",
+  "STN-RF-RP08",
+  "STN-RF-RP09",
+  "STN-RF-RP10",
+  "STN-RF-RP11",
+  "STN-RF-RP12"
+ ],
+ "armed": {
+  "R": [
+   "STN-N27",
+   "STN-N18",
+   "STN-N14",
+   "STN-N01",
+   "STN-N32",
+   "STN-N33",
+   "STN-N05",
+   "STN-N28",
+   "STN-N06",
+   "STN-N30",
+   "STN-N29",
+   "STN-N08",
+   "STN-N15",
+   "STN-N09"
+  ],
+  "P": [
+   "STN-AMM-13",
+   "STN-AMM-14",
+   "STN-AMM-01",
+   "STN-RP-15",
+   "STN-HAZ-02",
+   "STN-HAZ-04",
+   "STN-RP-22",
+   "STN-HAZ-05",
+   "STN-RP-30",
+   "STN-N23",
+   "STN-N20",
+   "STN-RP-32",
+   "STN-N22",
+   "STN-RP-36",
+   "STN-RF-P01",
+   "STN-RF-P02",
+   "STN-RF-P03",
+   "STN-RF-P04",
+   "STN-RF-P05",
+   "STN-RF-P06",
+   "STN-RF-P07",
+   "STN-RF-P08",
+   "STN-RF-P09",
+   "STN-RF-P10",
+   "STN-RF-P11",
+   "STN-RF-P12",
+   "STN-RF-P13",
+   "STN-RF-P14",
+   "STN-RF-P15",
+   "STN-RF-P16"
+  ],
+  "RP": [
+   "STN-RP-24",
+   "STN-RP-20",
+   "STN-RP-26",
+   "STN-RP-27",
+   "STN-RP-17",
+   "STN-RP-19",
+   "STN-RP-29",
+   "STN-RP-35",
+   "STN-RP-28",
+   "STN-RP-21",
+   "STN-RP-34",
+   "STN-RP-16",
+   "STN-RP-18",
+   "STN-RP-25",
+   "STN-RF-RP01",
+   "STN-RF-RP02",
+   "STN-RF-RP03",
+   "STN-RF-RP04",
+   "STN-RF-RP05",
+   "STN-RF-RP06",
+   "STN-RF-RP07",
+   "STN-RF-RP08",
+   "STN-RF-RP09",
+   "STN-RF-RP10",
+   "STN-RF-RP11",
+   "STN-RF-RP12"
+  ]
+ },
+ "spare_ids_off": [
+  "STN-DMG-03",
+  "STN-RP-23",
+  "STN-RP-33",
+  "STN-N25"
+ ],
+ "dropped": {},
+ "builds": {
+  "patched": {
+   "sha256": null,
+   "path": "D:/fps-slr/bugs-2026-12/survive_the_night/refill-2026-12-14/patched",
+   "how": "core_reflex.run._tree_sha algorithm (ufa.c14_pilot.tree_hash)"
+  }
+ },
+ "freeze": {
+  "tag": "bugs-survive_the_night-freeze7",
+  "supersedes": "bugs-survive_the_night-freeze6 (armed_set-2026-12-07-more3.json, 10/10/10, 1afd32e50)",
+  "date": "2026-12-08",
+  "counts": {
+   "R": 14,
+   "P": 14,
+   "RP": 14
+  },
+  "complex": {
+   "R": 6,
+   "P": 7,
+   "RP": 14
+  },
+  "label_rule": "D:/wt/core-reflex/BUG-LABEL-RULE-2026-12-07.md; labels committed in 9a9dc5a7d before any run, blind audit bugs-work/repair/LABEL-AUDIT-R9-blind.md",
+  "design": "bugs-work/repair/DESIGN-R9.md (9a9dc5a7d)",
+  "results": "thesis-env-eval docs/fps-expansion/bugs-2026-12/BUGS-SURVIVE_THE_NIGHT-2026-12-08-repair.md",
+  "build": "D:/fps-slr/bugs-2026-12/survive_the_night/repair9/build9/patched carries all 46 pool causes; only armed_ids are ever armed",
+  "spares_note": "spare_ids_off are built into build9 but never armed in counted runs; STN-DMG-03 excluded for a disputed label (blind auditor A)",
+  "added_from_spares": {
+   "R": [
+    "STN-N08",
+    "STN-N09",
+    "STN-N15",
+    "STN-N29"
+   ],
+   "P": [
+    "STN-N20",
+    "STN-N22",
+    "STN-RP-32",
+    "STN-RP-36"
+   ],
+   "RP": [
+    "STN-RP-16",
+    "STN-RP-18",
+    "STN-RP-25",
+    "STN-RP-34"
+   ]
+  }
+ },
+ "refill": {
+  "date": "2026-12-15",
+  "brief": "BRIEF-NEWCAUSES-2026-12-14.md + BRIEF-ADDENDUM-LEAD3-2026-12-15.md",
+  "frozen_spec": "bugs-survive_the_night-freeze7:ufa/adapters/survive_the_night/bugs/armed_set-2026-12-08-frozen7.json",
+  "new_ids": [
+   "STN-RF-P01",
+   "STN-RF-P02",
+   "STN-RF-P03",
+   "STN-RF-P04",
+   "STN-RF-P05",
+   "STN-RF-P06",
+   "STN-RF-P07",
+   "STN-RF-P08",
+   "STN-RF-P09",
+   "STN-RF-P10",
+   "STN-RF-P11",
+   "STN-RF-P12",
+   "STN-RF-P13",
+   "STN-RF-P14",
+   "STN-RF-P15",
+   "STN-RF-P16",
+   "STN-RF-RP01",
+   "STN-RF-RP02",
+   "STN-RF-RP03",
+   "STN-RF-RP04",
+   "STN-RF-RP05",
+   "STN-RF-RP06",
+   "STN-RF-RP07",
+   "STN-RF-RP08",
+   "STN-RF-RP09",
+   "STN-RF-RP10",
+   "STN-RF-RP11",
+   "STN-RF-RP12"
+  ],
+  "slots": "INVENTORY_MAX + 46 .. 73",
+  "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+ }
+}
