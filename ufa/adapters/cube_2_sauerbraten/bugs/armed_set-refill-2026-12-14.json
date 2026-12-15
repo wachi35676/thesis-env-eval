@@ -2,7 +2,7 @@
  "game": "cube_2_sauerbraten",
  "set": "SB10+SB-RF",
  "written": "2026-12-15",
- "status": "refill design",
+ "status": "refill built",
  "adapter": "ufa/adapters/cube_2_sauerbraten/adapter_c14_r20261124.py",
  "params": "params_2026-11-08.json",
  "plugins": [
@@ -3762,6 +3762,19 @@
   "clean_pin": {
    "sha256": "d5427d12a5a5a8c6a9c73d2a6dbf0fa5cb5d77bb802b6ef22ded3b237592900c",
    "file": "/mnt/d/fps-slr/adapters/work/N0306-S/bugs/rollout-2026-11-08/hook/bin/linux_64_client_ufa"
+  },
+  "patchedrf": {
+   "sha256": "94c4fe5a8fcf5811b0d651359bc07982f9c480ce0efacccc275f9d9123f55c5a",
+   "file": "/mnt/d/fps-slr/bugs-2026-12/cube_2_sauerbraten/refill-2026-12-14/patchedrf/bin/linux_64_client_ufa",
+   "what": "the SB-RF refill Sauerbraten client: the frozen SB10 patched source plus the SBRF blocks (make_rf.py --apply, tree-check: minus the SBRF blocks equal to the frozen SB10 patched copy), built by bugs-work/rf/build_rf.sh from D:/fps-slr/bugs-2026-12/cube_2_sauerbraten/refill-2026-12-14/patchedrf/src",
+   "measured": [
+    "2026-12-15 at the build (build_rf.sh sha256sum)"
+   ]
+  },
+  "standalone_rf": {
+   "sha256": "282df20a1f6f8392d462ae7e98f7417707cadc1af1064efe8a848a1a7c056494",
+   "file": "/mnt/d/fps-slr/bugs-2026-12/cube_2_sauerbraten/refill-2026-12-14/standalone/sbrf_standalone",
+   "what": "the stand alone evaluator of the port proof (g++ -O3 -fomit-frame-pointer -ffast-math)"
   }
  },
  "armed_by_kind": {
