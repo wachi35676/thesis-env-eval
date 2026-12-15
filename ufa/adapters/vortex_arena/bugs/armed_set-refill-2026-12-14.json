@@ -23,13 +23,13 @@
     "game_dir": "D:/fps-slr/bugs-2026-12/vortex_arena/build/game-hook"
    },
    "patched": {
-    "game_dir": "D:/fps-slr/bugs-2026-12/vortex_arena/build/game-va8"
+    "game_dir": "D:/fps-slr/bugs-2026-12/vortex_arena/refill-2026-12-14/game-varf"
    }
   }
  },
  "copies": {
   "hook_only": "D:/fps-slr/bugs-2026-12/vortex_arena/build/game-hook",
-  "patched": "D:/fps-slr/bugs-2026-12/vortex_arena/build/game-va8"
+  "patched": "D:/fps-slr/bugs-2026-12/vortex_arena/refill-2026-12-14/game-varf"
  },
  "channel": "extra.map published as 'stormkeep#<bits>' for one observation (bit n of cause n); the bits live only in UfaBugs8's own state; REFILL: the 36 VA8-RF causes in bits 36..71 of the same decimal number (BigInteger), set by UfaBugsRF",
  "support": [
@@ -3009,7 +3009,12 @@
  ],
  "builds": {
   "patched": {
-   "note": "refill build not made yet (design commit); see the build commit"
+   "sha256": "2d9bf09f25c4d0fa4afce054d8803fc9c47250fc96a76ff196d742482cf2c96c",
+   "tree": "D:/fps-slr/bugs-2026-12/vortex_arena/refill-2026-12-14/game-varf",
+   "how": "core_reflex/run.py _tree_sha of the folder (sorted relative paths and contents)",
+   "host_dll": "data_VortexArena_windows_x86_64/VortexArena.dll",
+   "host_dll_sha256": "8b7e27ea24ca65d58b5ad11a055d274e1336bdc346ef655286ef09bdc98d4717",
+   "game_libraries_equal_clean_pin": true
   },
   "hook_only": {
    "sha256": "4925bbffce8196f03a1a7c2fb103ab782c53c3950c148e4c467b484c208856ba",
