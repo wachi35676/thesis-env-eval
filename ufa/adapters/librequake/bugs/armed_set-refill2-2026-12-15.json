@@ -1964,9 +1964,9 @@
  ],
  "builds": {
   "patched": {
-   "sha256": null,
+   "sha256": "e96816e46653bd14d42c0937d4c3dac50b0cd6c69706d26ee54e53d042a7b08f",
    "file": "/root/ufa-R00045/bugs/rf1215r2-patched/data/ufabugs/progs.dat",
-   "note": "filled by bugs-work/refill2/build_rf2.py after the build (a separate build record commit)"
+   "note": "built by bugs-work/refill2/build_rf2.py (record build-record-2026-12-15.json); private run copy /root/core-mix-librequake-rf1215r2/patched/data/ufabugs/progs.dat, same sha256"
   }
  },
  "refill": {
