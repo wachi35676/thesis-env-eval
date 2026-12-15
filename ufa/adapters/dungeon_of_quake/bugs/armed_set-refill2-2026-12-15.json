@@ -1973,11 +1973,11 @@
    "note": "the pinned CORE hook DLL, byte for byte"
   },
   "patched": {
-   "sha256": null,
+   "sha256": "c5893b5d6bf4a8e742ddd9518669b32310decb9a5ced7002f8931d8dc86c8b51",
    "file": "/root/ufa-R00105/rf1215r2/patched/game/UFAHK.dll",
    "game_dir": "/root/ufa-R00105/rf1215r2/patched/game",
    "dq_ufa_exe_sha256": "5155fb8a8cc9d4224dfcdf01f6a0b44b23680eae8031f5c6280ccfcb9f6c4bfe",
-   "source_sha256": null,
+   "source_sha256": "4841700807e6fa50801db1d7037373ddd7969499500f6fdbc03656eb248a212c",
    "source": "D:/fps-slr/bugs-2026-12/dungeon_of_quake/refill-2026-12-15-r2/tree/patched/ufahk.c",
    "windows_copy": "D:/fps-slr/bugs-2026-12/dungeon_of_quake/refill-2026-12-15-r2/UFAHK.dll"
   }
