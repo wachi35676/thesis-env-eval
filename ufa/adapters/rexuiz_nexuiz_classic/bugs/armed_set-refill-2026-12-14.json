@@ -2807,17 +2807,19 @@
   "build_key": "builds_refill (added after the build)"
  },
  "builds_refill": {
-  "rx8rf-patched": {
+  "patched": {
+   "progs_dir": "/mnt/d/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/refill-2026-12-14/patched",
+   "sha256": "982211e199e4e9cbc19de25d0f1ccbd5ee129493eb7886f693e6a67a7cc33f20",
    "progs_sha256": "43edd94d155203a007c8cd7f80bae086a90ff4d051df73594324759b822d2e61",
-   "folder_tree_sha256": "982211e199e4e9cbc19de25d0f1ccbd5ee129493eb7886f693e6a67a7cc33f20",
+   "name": "rx8rf-patched",
    "folder": "D:\\fps-slr\\bugs-2026-12\\rexuiz_nexuiz_classic\\refill-2026-12-14\\patched",
-   "progs_dir_wsl": "/mnt/d/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/refill-2026-12-14/patched",
    "world_qc_sha256": "c3ae9852a48ea8cf4214e16cc86cec98f2e31bac159cc3b31877c834fa42eb63",
    "refill_strip_check_pass": true,
-   "other_files_equal_frozen_copy": true,
    "order_check_pass": true,
+   "other_files_equal_frozen_copy": true,
    "made": "2026-12-15 06:21:00",
-   "design_commit": "4a985f497"
+   "design_commit": "4a985f497",
+   "record": "D:/fps-slr/bugs-2026-12/rexuiz_nexuiz_classic/refill-2026-12-14/patched.build.json"
   }
  }
 }
