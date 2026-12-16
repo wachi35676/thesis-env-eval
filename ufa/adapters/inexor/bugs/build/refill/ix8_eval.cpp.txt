@@ -1,0 +1,93 @@
+// IX8, Inexor refill by adding of 2026-12-14 (D164, D167(d), D169): ONE more evaluator at the end of each control step, for the three NEW
+// causes IXN-RF-R01, IXN-RF-R02 and IXN-RF-R03 only. It is a line by line port of the Python gate IXN8_PHITX
+// (ufa/adapters/inexor/bugs/custom_2026_12_14.py). It uses the frozen IX7 readers ix7_take, ix7_actor and ix7_dist unchanged (they write
+// no game field and no IX7 state) and keeps its OWN previous observation, event list, respawn flag and activation flag, so it runs whether
+// or not an IX7 cause is armed and never reads or writes an IX7 state. Inert unless UFA_BUGS lists one of the three new causes; it draws
+// no random number and writes no game field. An armed new cause's own guarded line is its only write, the frozen ix7_fist act with the
+// cause's own bit (65536, 131072, 262144), which no IX7 cause uses.
+static const char *ix8_ids[3] = {"IXN-RF-R01", "IXN-RF-R02", "IXN-RF-R03"};
+struct ix8_g_t { double v; bool haslat; double lat; bool hastv; double tv; int n; bool hasw; double w; std::vector<double> hits; };
+static ix8_g_t ix8_g[3] = {                                      // min_self_speed, min_lat_speed, min_target_speed, min_count, window_s
+    {0, true, 50, false, 0, 3, true, 3.0, {}}, {0, true, 75, false, 0, 2, true, 2.0, {}}, {50, false, 0, true, 50, 3, true, 4.0, {}}};
+static std::vector<ix7_ev_t> ix8_evs;
+static bool ix8_respawn = false;
+static ix7_obs_t ix8_prev;
+static int ix8_on = -1;
+static bool ix8_pass_[3];
+static bool ix8_active()
+{
+    if(ix8_on < 0) { ix8_on = 0; for(int i = 0; i < 3; i++) if(ufa_bug(ix8_ids[i])) ix8_on = 1; }
+    return ix8_on > 0;
+}
+static void ix8_rec(const char *type, int source, int target, const char *detail)   // from ev(): the event as the stream will hold it
+{
+    if(!strcmp(type, "respawn")) { ix8_respawn = true; return; }
+    if(strcmp(type, "damage_dealt") || !detail) return;
+    ix7_ev_t e; e.source = source; e.target = target; e.gun = -1; e.hafter = 1;
+    if(sscanf(detail, "{\"health_after\":%d,\"armour_after\":%*d,\"gun\":%d", &e.hafter, &e.gun) != 2) return;
+    ix8_evs.push_back(e);
+}
+static bool ix8_step(ix8_g_t &g, const ix7_obs_t &a, const ix7_obs_t &b, bool pstep, bool spok, double sp, int me)
+{                                                                 // gate_phitx at step t (a = t-1, b = t)
+    if(!pstep) return false;
+    if(!spok || sp < g.v) return false;
+    double dt = b.time - a.time;                                  // over 0 here (spok)
+    size_t first = g.hits.size();
+    for(size_t j = 0; j < ix8_evs.size(); j++)
+    {
+        const ix7_ev_t &e = ix8_evs[j];
+        if(e.source != me || e.gun != 6) continue;
+        const ix7_actor_t *tg = ix7_actor(a, e.target);
+        if(!tg || !tg->alive) continue;
+        if(g.haslat)
+        {
+            if(!tg->posok) continue;
+            double ux = tg->pos[0] - a.pos[0];
+            double uy = tg->pos[1] - a.pos[1];
+            double h = sqrt(ux * ux + uy * uy);
+            if(!(h > 0)) continue;
+            double dx = b.pos[0] - a.pos[0];
+            double dy = b.pos[1] - a.pos[1];
+            double ls = fabs(dx * uy - dy * ux) / h / dt;
+            if(ls < g.lat) continue;
+        }
+        if(g.hastv)
+        {
+            const ix7_actor_t *t1 = ix7_actor(b, e.target);
+            if(!tg->posok || !t1 || !t1->posok) continue;
+            double ts = ix7_dist(tg->pos, t1->pos) / dt;
+            if(ts < g.tv) continue;
+        }
+        g.hits.push_back(b.time);
+    }
+    bool pass = false;
+    for(size_t i = first; i < g.hits.size(); i++)
+    {
+        long lo = (long)i - g.n + 1;
+        if(lo < 0) continue;
+        if(g.hasw && b.time - g.hits[lo] > g.w) continue;
+        pass = true;
+    }
+    return pass;
+}
+static void ix8_reset()                                           // the reset observation is step 0 of a new episode
+{
+    ix7_take(ix8_prev);
+    ix8_evs.clear(); ix8_respawn = false;
+    for(int i = 0; i < 3; i++) ix8_g[i].hits.clear();
+    for(int i = 0; i < 3; i++) ix8_pass_[i] = false;
+}
+static void ix8_eval()                                            // end of step t: the three gates on (t-1, t), then the step is closed
+{
+    for(int i = 0; i < 3; i++) ix8_pass_[i] = false;
+    ix7_obs_t cur; ix7_take(cur);
+    if(!ix8_prev.ok) { ix8_prev = cur; ix8_evs.clear(); ix8_respawn = false; return; }
+    const ix7_obs_t &a = ix8_prev;
+    int me = player1->clientnum;
+    bool pstep = a.alive && cur.alive && !ix8_respawn && a.pistol && cur.pistol;     // _pistol_step
+    bool spok = false; double sp = 0;
+    if(a.posok && cur.posok) { double dt = cur.time - a.time; if(dt > 0) { sp = ix7_dist(a.pos, cur.pos) / dt; spok = true; } }
+    for(int i = 0; i < 3; i++) ix8_pass_[i] = ix8_step(ix8_g[i], a, cur, pstep, spok, sp, me);
+    ix8_prev = cur;
+    ix8_evs.clear(); ix8_respawn = false;
+}

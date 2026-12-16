@@ -1,0 +1,134 @@
+{
+ "game": "inexor",
+ "_note": "2026-12-03 bug worker, values copied from the 2026-11-08 file (every one a shipped value). Every value is a shipped value (ROLLOUT-RULES 3.1) or a unit conversion of one (3.3).",
+ "weapons": {
+  "_source": "src/inexor/fpsgame/guns.hpp of the pristine clone D:/fps-slr/games/R01045-inexor (commit 2304251b) guns[] lines 83 to 98 and itemstats[] lines 56 to 72",
+  "pistol": {
+   "damage": {
+    "value": 35,
+    "source": "guns.hpp line 91 guns[GUN_PISTOL].damage, rays 1"
+   },
+   "mag_size": {
+    "value": 120,
+    "source": "guns.hpp line 63 itemstats PI max 120 (no magazines in this game)"
+   }
+  },
+  "chaingun": {
+   "damage": {
+    "value": 30,
+    "source": "guns.hpp line 87 guns[GUN_CG].damage, rays 1"
+   }
+  }
+ },
+ "quad": {
+  "factor": {
+   "value": 4,
+   "source": "src/inexor/fpsgame/server.cpp of the pristine clone shotevent::process line 1365, if(gs.quadmillis) damage *= 4"
+  }
+ },
+ "score": {
+  "per_kill": {
+   "value": 1,
+   "source": "src/inexor/fpsgame/server.cpp of the pristine clone dodamage line 1231, fragvalue 1 for a kill of a non team body without a servmode (free for all)"
+  },
+  "counter": "extra.frags"
+ },
+ "items": {
+  "_source": "src/inexor/fpsgame/server.cpp of the pristine clone spawntime() lines 300 to 323 with np = 3 (4 clients), ms converted to s; kinds are the shipped itemstats names, guns.hpp 58 to 71",
+  "SG": {
+   "respawn_s": {
+    "value": 12,
+    "source": "src/inexor/fpsgame/server.cpp of the pristine clone spawntime() lines 300 to 323: np*4 s for ammunition, np = 3 when 3 to 4 clients play (agent plus 3 bots, adapter default), converted from ms"
+   }
+  },
+  "CG": {
+   "respawn_s": {
+    "value": 12,
+    "source": "src/inexor/fpsgame/server.cpp of the pristine clone spawntime() lines 300 to 323: np*4 s for ammunition, np = 3 when 3 to 4 clients play (agent plus 3 bots, adapter default), converted from ms"
+   }
+  },
+  "RL": {
+   "respawn_s": {
+    "value": 12,
+    "source": "src/inexor/fpsgame/server.cpp of the pristine clone spawntime() lines 300 to 323: np*4 s for ammunition, np = 3 when 3 to 4 clients play (agent plus 3 bots, adapter default), converted from ms"
+   }
+  },
+  "RI": {
+   "respawn_s": {
+    "value": 12,
+    "source": "src/inexor/fpsgame/server.cpp of the pristine clone spawntime() lines 300 to 323: np*4 s for ammunition, np = 3 when 3 to 4 clients play (agent plus 3 bots, adapter default), converted from ms"
+   }
+  },
+  "GL": {
+   "respawn_s": {
+    "value": 12,
+    "source": "src/inexor/fpsgame/server.cpp of the pristine clone spawntime() lines 300 to 323: np*4 s for ammunition, np = 3 when 3 to 4 clients play (agent plus 3 bots, adapter default), converted from ms"
+   }
+  },
+  "PI": {
+   "respawn_s": {
+    "value": 12,
+    "source": "src/inexor/fpsgame/server.cpp of the pristine clone spawntime() lines 300 to 323: np*4 s for ammunition, np = 3 when 3 to 4 clients play (agent plus 3 bots, adapter default), converted from ms"
+   }
+  },
+  "H": {
+   "respawn_s": {
+    "value": 15,
+    "source": "server.cpp spawntime() I_HEALTH np*5 with np 3"
+   }
+  },
+  "MH": {
+   "respawn_s": {
+    "value": 60,
+    "source": "server.cpp spawntime() I_BOOST 60 s"
+   }
+  },
+  "GA": {
+   "respawn_s": {
+    "value": 20,
+    "source": "server.cpp spawntime() I_GREENARMOUR 20 s"
+   }
+  },
+  "YA": {
+   "respawn_s": {
+    "value": 30,
+    "source": "server.cpp spawntime() I_YELLOWARMOUR 30 s"
+   }
+  },
+  "Q": {
+   "respawn_s": {
+    "value": 70,
+    "source": "server.cpp spawntime() I_QUAD 70 s"
+   }
+  }
+ },
+ "armor": {
+  "pct_per_type": {
+   "value": 25,
+   "source": "src/inexor/fpsgame/fpsstate.hpp of the pristine clone line 201 dodamage, ad = damage*(armourtype+1)*25/100"
+  }
+ },
+ "spawn": {
+  "_source": "src/inexor/fpsgame/fpsstate.hpp of the pristine clone respawn() lines 109 to 121 and the spawnstate free for all branch lines 188 to 195. Health is left out because respawn() keeps maxhealth across lives in this fork.",
+  "armor": 25,
+  "weapon": "pistol",
+  "ammo_mag": 40
+ },
+ "bounds": {
+  "_source": "media/essential/map/star.ogz header worldsize 1024 (the octree world is 0..worldsize on each axis); canonical y = -game y (adapter frame)",
+  "min": [
+   0,
+   -1024,
+   0
+  ],
+  "max": [
+   1024,
+   0,
+   1024
+  ]
+ },
+ "tolerances": {
+  "damage_tol": 0,
+  "event_lag_steps": 0
+ }
+}
