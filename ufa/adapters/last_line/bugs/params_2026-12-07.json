@@ -1,0 +1,97 @@
+{
+ "game": "last_line",
+ "_source": "Last Line commit 85c923dd, hook-only working copy D:/fps-slr/adapters/work/R49685/src. November values kept as they were (params.json), plus the values the December causes read. Every value is copied from the shipped TypeScript file named in its section. December 7 additions: ammo, items, armour and helmet values copied from src/config/weapons.ts, src/config/items.ts, src/game/systems/InventorySystem.ts and src/game/rules/damage.ts as named in each section.",
+ "weapons": {
+  "_source": "src/config/weapons.ts WEAPONS (rifle lines 17 to 29, smg 30 to 42, shotgun 43 to 55, sniper 56 to 69): damage per pellet, magazineSize, reloadSeconds, pellets, and refire_s = 60 / roundsPerMinute as src/game/systems/CombatSystem.ts fire adds it to the cooldown (a unit conversion); range = WeaponConfig.range (rifle line 25, smg 38, shotgun 51, sniper 64), used by the trace in CombatSystem.fire",
+  "rifle": {
+   "damage": 34,
+   "mag_size": 45,
+   "reload_s": 1.8,
+   "pellets": 1,
+   "refire_s": 0.1,
+   "range": 170
+  },
+  "smg": {
+   "damage": 22,
+   "mag_size": 48,
+   "reload_s": 1.55,
+   "pellets": 1,
+   "refire_s": 0.07317073170731707,
+   "range": 90
+  },
+  "shotgun": {
+   "damage": 13,
+   "mag_size": 9,
+   "reload_s": 2.4,
+   "pellets": 8,
+   "refire_s": 0.6666666666666666,
+   "range": 42
+  },
+  "sniper": {
+   "damage": 105,
+   "mag_size": 8,
+   "reload_s": 2.85,
+   "pellets": 1,
+   "refire_s": 1.4285714285714286,
+   "range": 520
+  }
+ },
+ "score": {
+  "_source": "src/game/systems/DamageSystem.ts applyDamage line 79 (source.kills += 1 once per kill); the harness reports the player's kills as extra.kills",
+  "per_kill": 1,
+  "counter": "extra.kills"
+ },
+ "gravity": 18,
+ "_gravity_source": "src/game/systems/MovementSystem.ts line 35 (GRAVITY = 18), used in moveVertically line 186",
+ "sim": {
+  "_source": "src/game/simulationTiming.ts lines 1 and 2 (SIMULATION_TICK_RATE 30, SIMULATION_STEP_SECONDS = 1 / 30); the harness steps 4 ticks per control step (ADAPTER.md section 4)",
+  "dt": 0.03333333333333333,
+  "ticks_per_step": 4
+ },
+ "map": {
+  "_source": "src/config/map.ts lines 213 and 214 (MAP_SIZE 2400, MAP_HALF_SIZE = MAP_SIZE / 2) and src/game/rules/actorGeometry.ts line 3 (ACTOR_RADIUS 0.42); MovementSystem.moveAxis clamps to MAP_HALF_SIZE - ACTOR_RADIUS (island map, the adapter's default map_id)",
+  "half_size": 1200,
+  "actor_radius": 0.42
+ },
+ "move": {
+  "_source": "src/game/systems/MovementSystem.ts line 28 (WALK_SPEED = 8.7, used for every actor whose command.sprint is false at line 113) and line 29 (SPRINT_SPEED = 11.5). The contract has no sprint action, so the agent's horizontal speed is at most WALK_SPEED.",
+  "walk_speed": 8.7,
+  "sprint_speed": 11.5
+ },
+ "player": {
+  "_source": "the harness's own actor id for the agent (src/ufa/harness.ts PLAYER)",
+  "id": "player"
+ },
+ "tolerances": {
+  "_source": "strictest defaults; no slack set",
+  "fire_margin": 1.0,
+  "event_lag_steps": 0
+ },
+ "close_hit_fraction": {
+  "value": 0.25,
+  "source": "a hit within a quarter of the weapon's own range (WeaponConfig.range). The fraction is a convention of this study, written before any step 3 stream was evaluated; the ranges are the game's"
+ },
+ "ammo": {
+  "_source": "src/config/weapons.ts ammoItemId (rifle line 20, smg 33, shotgun 46, sniper 59) and src/config/items.ts maxStack (lines 21 to 24)",
+  "item": {
+   "rifle": "ammo.rifle",
+   "smg": "ammo.light",
+   "shotgun": "ammo.shell",
+   "sniper": "ammo.sniper"
+  },
+  "max_stack": {
+   "ammo.rifle": 120,
+   "ammo.light": 150,
+   "ammo.shell": 30,
+   "ammo.sniper": 40
+  }
+ },
+ "armor": {
+  "_source": "src/game/systems/InventorySystem.ts pickArmor lines 295 to 312 (maxArmor = level * 50, armour set to maxArmor on pickup)",
+  "per_level": 50
+ },
+ "walk": {
+  "_source": "src/game/systems/MovementSystem.ts line 28 WALK_SPEED 8.7 (the contract has no sprint)",
+  "speed": 8.7
+ }
+}
