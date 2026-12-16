@@ -1,0 +1,3 @@
+* -text
+# a test pins this file with Windows line ends
+ufa/humanlike.py text eol=crlf

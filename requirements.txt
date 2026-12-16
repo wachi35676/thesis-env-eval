@@ -1,0 +1,3 @@
+# Python 3.12 on Windows, with WSL for the Linux games, was used for the runs
+numpy==1.26.4
+pytest
