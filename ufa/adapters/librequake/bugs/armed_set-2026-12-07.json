@@ -1,0 +1,2722 @@
+{
+ "game": "librequake",
+ "adapter": "ufa/adapters/librequake/adapter.py",
+ "params": "params.json",
+ "plugins": [
+  "ufa.adapters.librequake.bugs.custom",
+  "ufa.adapters.librequake.bugs.custom_2026_12_03",
+  "ufa.adapters.librequake.bugs.custom_2026_12_07"
+ ],
+ "launch": {
+  "config": {
+   "map": "lq_e0m6",
+   "bugs_bits": {
+    "LQ7-R01": 0,
+    "LQ7-R02": 1,
+    "LQ7-R03": 2,
+    "LQ7-R04": 3,
+    "LQ7-R05": 4,
+    "LQ7-R06": 5,
+    "LQ7-R07": 6,
+    "LQ7-R08": 7,
+    "LQ7-R09": 8,
+    "LQ7-R10": 9,
+    "LQ7-R11": 10,
+    "LQ7-R18": 11,
+    "LQ7-R19": 12,
+    "LQ7-R14": 13,
+    "LQ7-R20": 14,
+    "LQ7-R21": 15,
+    "LQ7-R22": 16,
+    "LQ7-RP01": 17,
+    "LQ7-RP02": 18,
+    "LQ7-RP03": 19,
+    "LQ7-RP19": 20,
+    "LQ7-RP05": 21,
+    "LQ7-RP06": 22,
+    "LQ7-RP07": 23,
+    "LQ7-RP08": 24,
+    "LQ7-RP09": 25,
+    "LQ7-RP10": 26,
+    "LQ7-RP11": 27,
+    "LQ7-RP20": 28,
+    "LQ7-RP21": 29,
+    "LQ7-RP14": 30,
+    "LQ7-RP15": 31,
+    "LQ7-RP16": 32,
+    "LQ7-RP17": 33,
+    "LQ7-RP18": 34,
+    "LQ7-RP22": 35,
+    "LQ7-RP23": 36,
+    "LQ7-RP24": 37,
+    "LQ7-RP25": 38,
+    "LQ7-P01": 39,
+    "LQ7-P02": 40,
+    "LQ7-P03": 41,
+    "LQ7-P04": 42,
+    "LQ7-P05": 43,
+    "LQ7-P06": 44,
+    "LQ7-P07": 45,
+    "LQ7-P08": 46,
+    "LQ7-P09": 47,
+    "LQ7-P10": 48,
+    "LQ7-P11": 49,
+    "LQ7-P12": 50,
+    "LQ7-P13": 51,
+    "LQ7-P14": 52,
+    "LQ7-P15": 53,
+    "LQ7-P16": 54,
+    "LQ7-P17": 55,
+    "LQ7-R15": 56,
+    "LQ7-R16": 57,
+    "LQ7-R17": 58
+   }
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "guard_note": "global bit g lives in engine cvar scratch(g//24+1), bit g%24, delivered by bugs-work/lq_run7.py before the episode map load",
+  "builds": {
+   "hook_only": {
+    "data_dir": "/root/ufa-R00045/bugs/b1207-hook/data",
+    "game": "ufabugs"
+   },
+   "patched": {
+    "data_dir": "/root/ufa-R00045/bugs/b1207-patched/data",
+    "game": "ufabugs"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/librequake/work7/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/librequake/work7/patched"
+ },
+ "ignore": [
+  "lq1/*"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-librequake/bugs-work/more/build_tree7.sh",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "support": [
+  {
+   "id": "SUP7-SW3",
+   "file": "qcsrc/items.qc",
+   "anchor": "\tif ( other.weapon == best )\r\n\t{",
+   "where": "after",
+   "block": "\tif ((ufa_m2 & 131072) && other.weapon == IT_AXE && self.weapon == 1 && other.ammo_shells == self.aflag && other.ufa_ndry >= 1)\n\t\tother.ufa_sw3 = 1;"
+  },
+  {
+   "id": "SUP7-GUARD",
+   "file": "qcsrc/defs.qc",
+   "anchor": "float(entity targ, entity inflictor) CanDamage;",
+   "where": "after",
+   "block": "float\t\tufa_m1, ufa_m2, ufa_m3, ufa_m4;\t// UFA_BUGS guard masks, read at map load from the engine cvars scratch1..scratch4\nfloat\t\tufa_pick, ufa_pv, ufa_palive, ufa_alive, ufa_pit, ufa_pa1, ufa_pa2, ufa_pa3, ufa_pa4, ufa_phl, ufa_par, ufa_g, ufa_tR15, ufa_tR16, ufa_tR17;\t// the frame snapshot of the player for the pickup causes (LQ7-R15 to R17), ufa_pick the server frame number (framecount) of a pickup frame\nentity\tufa_pl;\n.float\t\tufa_k1, ufa_k2, ufa_k3, ufa_k4;\t// server frame numbers (framecount) of the player's last four monster kills (LQ7 count and pickup causes)\n.float\t\tufa_hurt, ufa_hprev;\t// server frame number (framecount) of the player's last health loss, and of the last one in an earlier frame (LQ7 after_hurt causes)\n.float\t\tufa_kw;\t// the player's weapon at the kill, on a monster, then on its backpack (LQ7-P05, P06)\n.float\t\tufa_ndry, ufa_sw3;\t// the game's dry switches away from the shotgun in this life, and a switch up from the axe after one (LQ7-P03)\nfloat\t\tufa_tP01, ufa_tP02, ufa_tP03, ufa_tP04, ufa_tP05, ufa_tP06, ufa_tP07, ufa_tP08, ufa_tP09, ufa_tP10, ufa_tP11, ufa_tP12, ufa_tP13, ufa_tP14, ufa_tP15, ufa_tP16, ufa_tP17;\t// game time of the last counter write per P cause, so two writes never fall in one 0.133 s control step"
+  },
+  {
+   "id": "SUP7-GUARD-READ",
+   "file": "qcsrc/world.qc",
+   "anchor": "\tlastspawn = world;",
+   "where": "after",
+   "block": "\tufa_m1 = cvar (\"scratch1\");\n\tufa_m2 = cvar (\"scratch2\");\n\tufa_m3 = cvar (\"scratch3\");\n\tufa_m4 = cvar (\"scratch4\");"
+  },
+  {
+   "id": "SUP7-KILLPRE",
+   "file": "qcsrc/combat.qc",
+   "anchor": "\tmonster_death_use();",
+   "where": "before",
+   "block": "\tif (((ufa_m1 & 1) || (ufa_m1 & 2) || (ufa_m1 & 4) || (ufa_m1 & 8) || (ufa_m1 & 16) || (ufa_m1 & 32) || (ufa_m1 & 64) || (ufa_m1 & 128) || (ufa_m1 & 256) || (ufa_m1 & 512) || (ufa_m1 & 1024) || (ufa_m1 & 2048) || (ufa_m1 & 4096) || (ufa_m1 & 8192) || (ufa_m1 & 16384) || (ufa_m1 & 32768) || (ufa_m1 & 65536) || (ufa_m1 & 1048576) || (ufa_m1 & 2097152) || (ufa_m1 & 4194304) || (ufa_m1 & 8388608) || (ufa_m2 & 1) || (ufa_m2 & 2) || (ufa_m2 & 4) || (ufa_m2 & 8) || (ufa_m2 & 16) || (ufa_m2 & 32) || (ufa_m2 & 4096) || (ufa_m2 & 8192) || (ufa_m2 & 16384) || (ufa_m3 & 512) || (ufa_m3 & 1024)) && attacker.classname == \"player\" && (self.flags & FL_MONSTER))\n\t{\n\t\tattacker.ufa_k4 = attacker.ufa_k3;\n\t\tattacker.ufa_k3 = attacker.ufa_k2;\n\t\tattacker.ufa_k2 = attacker.ufa_k1;\n\t\tattacker.ufa_k1 = framecount;\n\t}"
+  },
+  {
+   "id": "SUP7-PICK",
+   "file": "qcsrc/world.qc",
+   "anchor": "\tskill = cvar(\"skill\");",
+   "where": "after",
+   "block": "\tufa_pick = 0;\n\tif (((ufa_m3 & 256) || (ufa_m3 & 512) || (ufa_m3 & 1024)))\n\t{\n\t\tufa_pl = find (world, classname, \"player\");\n\t\tif (ufa_pl != world)\n\t\t{\n\t\t\tufa_alive = 0;\n\t\t\tif (ufa_pl.health > 0 && ufa_pl.deadflag == 0)\n\t\t\t\tufa_alive = 1;\n\t\t\tif (ufa_pv && ufa_alive && ufa_palive)\n\t\t\t{\n\t\t\t\tufa_g = ufa_pl.items - (ufa_pl.items & ufa_pit);\n\t\t\t\tufa_g = ufa_g - (ufa_g & 3840);\n\t\t\t\tif (ufa_g > 0 || ufa_pl.ammo_shells > ufa_pa1 || ufa_pl.ammo_nails > ufa_pa2 || ufa_pl.ammo_rockets > ufa_pa3 || ufa_pl.ammo_cells > ufa_pa4 || ufa_pl.health > ufa_phl || ufa_pl.armorvalue > ufa_par)\n\t\t\t\t\tufa_pick = framecount;\n\t\t\t}\n\t\t\tufa_pit = ufa_pl.items; ufa_pa1 = ufa_pl.ammo_shells; ufa_pa2 = ufa_pl.ammo_nails; ufa_pa3 = ufa_pl.ammo_rockets; ufa_pa4 = ufa_pl.ammo_cells;\n\t\t\tufa_phl = ufa_pl.health; ufa_par = ufa_pl.armorvalue; ufa_palive = ufa_alive; ufa_pv = 1;\n\t\t}\n\t}"
+  },
+  {
+   "id": "SUP7-KW",
+   "file": "qcsrc/combat.qc",
+   "anchor": "\tmonster_death_use();",
+   "where": "before",
+   "block": "\tif (((ufa_m2 & 524288) || (ufa_m2 & 1048576)) && attacker.classname == \"player\")\n\t\tself.ufa_kw = attacker.weapon;"
+  },
+  {
+   "id": "SUP7-KW-PACK",
+   "file": "qcsrc/items.qc",
+   "anchor": "\titem.touch = BackpackTouch;",
+   "where": "after",
+   "block": "\tif (((ufa_m2 & 524288) || (ufa_m2 & 1048576)) && self.classname == \"monster_ogre\")\n\t\titem.ufa_kw = self.ufa_kw;"
+  },
+  {
+   "id": "SUP7-HURT",
+   "file": "qcsrc/combat.qc",
+   "anchor": "\ttarg.health = targ.health - take;",
+   "where": "after",
+   "block": "\tif (((ufa_m1 & 64) || (ufa_m1 & 128) || (ufa_m1 & 256) || (ufa_m1 & 512) || (ufa_m1 & 1024) || (ufa_m1 & 2048) || (ufa_m1 & 4096) || (ufa_m1 & 8192) || (ufa_m1 & 16384) || (ufa_m1 & 32768) || (ufa_m1 & 131072) || (ufa_m1 & 262144) || (ufa_m1 & 524288) || (ufa_m1 & 1048576) || (ufa_m2 & 2) || (ufa_m2 & 4) || (ufa_m2 & 8) || (ufa_m2 & 16) || (ufa_m2 & 32) || (ufa_m2 & 64) || (ufa_m2 & 128) || (ufa_m2 & 256) || (ufa_m2 & 512) || (ufa_m2 & 1024) || (ufa_m2 & 2048) || (ufa_m2 & 8192) || (ufa_m2 & 16384) || (ufa_m3 & 256) || (ufa_m3 & 1024) || (ufa_m3 & 256) || (ufa_m3 & 1024)) && targ.classname == \"player\" && take > 0)\n\t{\n\t\tif (targ.ufa_hurt < framecount)\n\t\t\ttarg.ufa_hprev = targ.ufa_hurt;\n\t\ttarg.ufa_hurt = framecount;\n\t}"
+  }
+ ],
+ "causes": [
+  {
+   "id": "LQ7-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 3 s is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 3,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 0,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 1) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tself.health = self.health - 128;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "title": "the corpse of a monster the agent kills as the third agent kill within 3 s is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 3,
+    "window_s": 3,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 1,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 2) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 180)\n\t\tself.health = self.health - 256;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R03",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 1.5 s is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 1.5,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 2,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 4) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tself.health = self.health - 512;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 1 s is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 1,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 3,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 8) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\tself.health = self.health - 1024;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R05",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "title": "the corpse of a monster the agent kills as the third agent kill within 2 s is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 3,
+    "window_s": 2,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 4,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 16) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 120)\n\t\tself.health = self.health - 2048;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R06",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "title": "the corpse of a monster the agent kills as the fourth agent kill within 4 s is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 4,
+    "window_s": 4,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 5,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 32) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k4 > 0 && framecount - attacker.ufa_k4 <= 240)\n\t\tself.health = self.health - 4096;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R07",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 3 s, within 3 s after taking damage is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 3,
+    "after_hurt_s": 3,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 6,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 64) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tself.health = self.health - 8192;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R08",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 3 s, within 1 s after taking damage is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 3,
+    "after_hurt_s": 1,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 7,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 128) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tself.health = self.health - 16384;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R09",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 1.5 s, within 3 s after taking damage is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 1.5,
+    "after_hurt_s": 3,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 8,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 256) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tself.health = self.health - 32768;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R10",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 1 s, within 3 s after taking damage is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 1,
+    "after_hurt_s": 3,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 9,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 512) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\tself.health = self.health - 65536;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R11",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "title": "the corpse of a monster the agent kills as the third agent kill within 3 s, within 3 s after taking damage is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 3,
+    "window_s": 3,
+    "after_hurt_s": 3,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 10,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 1024) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 180)\n\t\tself.health = self.health - 131072;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R18",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 2 s, within 2 s after taking damage is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 2,
+    "after_hurt_s": 2,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 11,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 2048) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 120 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 120)\n\t\tself.health = self.health - 262144;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R19",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "title": "the corpse of a monster the agent kills as the third agent kill within 2 s, within 3 s after taking damage is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 3,
+    "window_s": 2,
+    "after_hurt_s": 3,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 12,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 4096) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 120)\n\t\tself.health = self.health - 524288;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R14",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 1.5 s, within 1 s after taking damage is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 1.5,
+    "after_hurt_s": 1,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 13,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 8192) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tself.health = self.health - 1048576;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R20",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 2 s, within 1 s after taking damage is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 2,
+    "after_hurt_s": 1,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 14,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 16384) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 120)\n\t\tself.health = self.health - 2097152;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R21",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 1 s, within 1 s after taking damage is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 1,
+    "after_hurt_s": 1,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 15,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 32768) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\tself.health = self.health - 4194304;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R22",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "title": "the corpse of a monster the agent kills as the second agent kill within 0.5 s is left with a wrong health value",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_KILLX",
+    "count": 2,
+    "window_s": 0.5,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_CORPSE",
+    "field": 16,
+    "source": "corpse health code, 128 x 2^field subtracted from the victim's health after th_die (combat.qc 116), the shipped corpse health lies in [-99, 0] (combat.qc 89-90)"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 65536) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 30)\n\t\tself.health = self.health - 8388608;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP01",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the super_shotgun within 3 s after taking damage corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "after_hurt_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 0,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 4 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 131072) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\tkilled_monsters = killed_monsters + 4;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP02",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the super_shotgun within 1 s after taking damage corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "after_hurt_s": 1
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 1,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 16 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 262144) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60)\n\t\tkilled_monsters = killed_monsters + 16;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP03",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the super_shotgun within 0.5 s after taking damage corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "after_hurt_s": 0.5
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 2,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 64 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 524288) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 30)\n\t\tkilled_monsters = killed_monsters + 64;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP19",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "title": "a monster killed with the super_shotgun the second agent kill within 1.5 s, within 1 s after taking damage corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 1.5,
+      "after_hurt_s": 1
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 3,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 256 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 1048576) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tkilled_monsters = killed_monsters + 256;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP05",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the super_shotgun the second agent kill within 3 s corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 4,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 1024 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 2097152) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tkilled_monsters = killed_monsters + 1024;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP06",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the super_shotgun the second agent kill within 1.5 s corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 1.5
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 5,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 4096 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 4194304) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tkilled_monsters = killed_monsters + 4096;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP07",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the super_shotgun the second agent kill within 1 s corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 1
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 6,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 16384 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m1 & 8388608) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\tkilled_monsters = killed_monsters + 16384;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP08",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the super_shotgun the third agent kill within 3 s corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 3,
+      "window_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 7,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 65536 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 1) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 180)\n\t\tkilled_monsters = killed_monsters + 65536;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP09",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "title": "a monster killed with the super_shotgun the second agent kill within 3 s, within 3 s after taking damage corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 3,
+      "after_hurt_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 8,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 262144 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 2) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tkilled_monsters = killed_monsters + 262144;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP10",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "title": "a monster killed with the super_shotgun the second agent kill within 3 s, within 1 s after taking damage corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 3,
+      "after_hurt_s": 1
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 9,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 1048576 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 4) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 180)\n\t\tkilled_monsters = killed_monsters + 1048576;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP11",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "title": "a monster killed with the super_shotgun the second agent kill within 1.5 s, within 3 s after taking damage corrupts the game's killed_monsters counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 1.5,
+      "after_hurt_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "killed_monsters",
+    "field": 10,
+    "width": 2,
+    "low_bits": 2,
+    "source": "killed_monsters rises by 4194304 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 8) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 90)\n\t\tkilled_monsters = killed_monsters + 4194304;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP20",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "title": "a monster killed with the super_shotgun the third agent kill within 3 s, within 3 s after taking damage corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 3,
+      "window_s": 3,
+      "after_hurt_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 0,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 1 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 16) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k3 > 0 && framecount - attacker.ufa_k3 <= 180)\n\t\ttotal_secrets = total_secrets + 1;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP21",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "title": "a monster killed with the super_shotgun the second agent kill within 1 s, within 3 s after taking damage corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 1,
+      "after_hurt_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 1,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 4 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 32) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\ttotal_secrets = total_secrets + 4;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP14",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the nailgun within 3 s after taking damage corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 4
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "nailgun"
+      ],
+      "after_hurt_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 2,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 16 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 64) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_NAILGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\ttotal_secrets = total_secrets + 16;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP15",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the grenade_launcher within 3 s after taking damage corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 16
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "grenade_launcher"
+      ],
+      "after_hurt_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 3,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 64 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 128) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_GRENADE_LAUNCHER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\ttotal_secrets = total_secrets + 64;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP16",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the rocket_launcher within 3 s after taking damage corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 32
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "rocket_launcher"
+      ],
+      "after_hurt_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 4,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 256 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 256) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_ROCKET_LAUNCHER) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\ttotal_secrets = total_secrets + 256;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP17",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the super_nailgun within 3 s after taking damage corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 8
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_nailgun"
+      ],
+      "after_hurt_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 5,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 1024 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 512) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_NAILGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\ttotal_secrets = total_secrets + 1024;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP18",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the lightning within 3 s after taking damage corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 64
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "lightning"
+      ],
+      "after_hurt_s": 3
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 6,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 4096 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 1024) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_LIGHTNING) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 180)\n\t\ttotal_secrets = total_secrets + 4096;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP22",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the super_shotgun within 2 s after taking damage corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "after_hurt_s": 2
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 7,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 16384 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 2048) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 120)\n\t\ttotal_secrets = total_secrets + 16384;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP23",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a monster killed with the super_shotgun the second agent kill within 2 s corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 2
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 8,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 65536 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 4096) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 120)\n\t\ttotal_secrets = total_secrets + 65536;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP24",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "title": "a monster killed with the super_shotgun the second agent kill within 2 s, within 2 s after taking damage corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 2,
+      "after_hurt_s": 2
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 9,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 262144 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 8192) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 120 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 120)\n\t\ttotal_secrets = total_secrets + 262144;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-RP25",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "title": "a monster killed with the super_shotgun the second agent kill within 1 s, within 1 s after taking damage corrupts the game's total_secrets counter",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_KILLX",
+      "weapon": [
+       "super_shotgun"
+      ],
+      "count": 2,
+      "window_s": 1,
+      "after_hurt_s": 1
+     }
+    ],
+    "source": "link 1 the weapon's items bit gained (defs.qc 318-325), link 2 the reflex kill; the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; every condition is read identically by gate and patch: event frame ticks, the weapon held, the victim class and the jump input. Speed, distance and height conditions of the first design round were removed because the gate reads them at step ends and the patch at the frame, so neither can contain the other (a DEV all armed replay showed firings outside the gate)"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_secrets",
+    "field": 10,
+    "width": 2,
+    "low_bits": 0,
+    "source": "total_secrets rises by 1048576 x the field value; the counter is a statistic only (killed_monsters combat.qc 105, total_secrets triggers.qc), read by the hook"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tmonster_death_use();\r\n\tself.th_die ();",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 16384) && attacker.classname == \"player\" && (self.flags & FL_MONSTER) && (attacker.weapon == IT_SUPER_SHOTGUN) && ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) > 0 && framecount - ((attacker.ufa_hurt < framecount) ? attacker.ufa_hurt : attacker.ufa_hprev) <= 60 && attacker.ufa_k2 > 0 && framecount - attacker.ufa_k2 <= 60)\n\t\ttotal_secrets = total_secrets + 1048576;"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P01",
+   "archetype": "FIR",
+   "class": "P",
+   "tier": "simple",
+   "title": "a super shotgun blast corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_FIRED",
+      "weapon": "super_shotgun",
+      "min_shells_before": 2
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 0,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 1; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/weapons.qc",
+     "anchor": "\t\tself.currentammo = self.ammo_shells = self.ammo_shells - 2;",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 32768) && self.classname == \"player\" && time > ufa_tP01 + 0.14)\n\t{\n\t\tufa_tP01 = time;\n\t\ttotal_monsters = total_monsters + 1;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P02",
+   "archetype": "WSW",
+   "class": "P",
+   "tier": "complex",
+   "title": "the automatic switch away from an empty super shotgun corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_FIRED",
+      "weapon": "super_shotgun"
+     },
+     {
+      "type": "LQ7_DRY",
+      "weapon": "super_shotgun"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 1,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 2; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/client.qc",
+     "anchor": "\tif(time > self.attack_finished && self.currentammo == 0 && self.weapon != IT_AXE)\r\n\t{",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 65536) && self.classname == \"player\" && self.weapon == IT_SUPER_SHOTGUN && self.impulse == 0 && time > ufa_tP02 + 0.14)\n\t{\n\t\tufa_tP02 = time;\n\t\ttotal_monsters = total_monsters + 2;\n\t}"
+    },
+    {
+     "file": "qcsrc/weapons.qc",
+     "anchor": "\t\treturn FALSE;\t//the axe doesnt need ammo. so we lie. Player Totally has ammo..Promise! --gnounc",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 65536) && self.classname == \"player\" && self.weapon == IT_SUPER_SHOTGUN && self.impulse == 0 && time > ufa_tP02 + 0.14)\n\t{\n\t\tufa_tP02 = time;\n\t\ttotal_monsters = total_monsters + 2;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P03",
+   "archetype": "WSW",
+   "class": "P",
+   "tier": "complex",
+   "title": "the second automatic switch away from an empty shotgun in one life corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ7_DRY",
+      "weapon": "shotgun"
+     },
+     {
+      "type": "LQ7_SWITCHUP"
+     },
+     {
+      "type": "LQ7_FIRED",
+      "weapon": "shotgun"
+     },
+     {
+      "type": "LQ7_DRY",
+      "weapon": "shotgun"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 2,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 4; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/client.qc",
+     "anchor": "\tif(time > self.attack_finished && self.currentammo == 0 && self.weapon != IT_AXE)\r\n\t{",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 131072) && self.classname == \"player\" && self.weapon == IT_SHOTGUN && self.impulse == 0)\n\t{\n\t\tif (self.ufa_sw3 && time > ufa_tP03 + 0.14)\n\t\t{\n\t\t\tufa_tP03 = time;\n\t\t\ttotal_monsters = total_monsters + 4;\n\t\t}\n\t\tself.ufa_ndry = self.ufa_ndry + 1;\n\t}"
+    },
+    {
+     "file": "qcsrc/weapons.qc",
+     "anchor": "\t\treturn FALSE;\t//the axe doesnt need ammo. so we lie. Player Totally has ammo..Promise! --gnounc",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 131072) && self.classname == \"player\" && self.weapon == IT_SHOTGUN && self.impulse == 0)\n\t{\n\t\tif (self.ufa_sw3 && time > ufa_tP03 + 0.14)\n\t\t{\n\t\t\tufa_tP03 = time;\n\t\t\ttotal_monsters = total_monsters + 4;\n\t\t}\n\t\tself.ufa_ndry = self.ufa_ndry + 1;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P04",
+   "archetype": "WSW",
+   "class": "P",
+   "tier": "simple",
+   "title": "the switch up from the axe at a shell pickup corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ7_FIRED",
+      "weapon": [
+       "shotgun",
+       "super_shotgun"
+      ],
+      "empty": true
+     },
+     {
+      "type": "LQ7_SWITCHUP"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 3,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 8; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/items.qc",
+     "anchor": "\tif ( other.weapon == best )\r\n\t{",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 262144) && other.weapon == IT_AXE && self.weapon == 1 && other.ammo_shells == self.aflag && time > ufa_tP04 + 0.14)\n\t{\n\t\tufa_tP04 = time;\n\t\ttotal_monsters = total_monsters + 8;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P05",
+   "archetype": "PKR",
+   "class": "P",
+   "tier": "simple",
+   "title": "taking the backpack of an ogre the agent killed corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_PACK",
+    "radius": 256
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 4,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 16; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/items.qc",
+     "anchor": "\tother.ammo_rockets = other.ammo_rockets + self.ammo_rockets;",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 524288) && self.ufa_kw > 0 && time > ufa_tP05 + 0.14)\n\t{\n\t\tufa_tP05 = time;\n\t\ttotal_monsters = total_monsters + 16;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P06",
+   "archetype": "PKR",
+   "class": "P",
+   "tier": "complex",
+   "title": "taking the backpack of an ogre killed with the super shotgun corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_PACK",
+    "radius": 256,
+    "weapon": [
+     "super_shotgun"
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 5,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 32; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/items.qc",
+     "anchor": "\tother.ammo_rockets = other.ammo_rockets + self.ammo_rockets;",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 1048576) && self.ufa_kw == IT_SUPER_SHOTGUN && time > ufa_tP06 + 0.14)\n\t{\n\t\tufa_tP06 = time;\n\t\ttotal_monsters = total_monsters + 32;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P07",
+   "archetype": "FIR",
+   "class": "P",
+   "tier": "complex",
+   "title": "a super shotgun fired with one shell corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 2
+     },
+     {
+      "type": "LQ7_FIRED",
+      "weapon": "super_shotgun",
+      "single": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 6,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 64; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/weapons.qc",
+     "anchor": "\tif (self.currentammo == 1)\r\n\t{\r\n\t\tW_FireShotgun ();",
+     "where": "before",
+     "block": "\tif ((ufa_m2 & 2097152) && self.classname == \"player\" && self.currentammo == 1 && time > ufa_tP07 + 0.14)\n\t{\n\t\tufa_tP07 = time;\n\t\ttotal_monsters = total_monsters + 64;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P08",
+   "archetype": "FIR",
+   "class": "P",
+   "tier": "simple",
+   "title": "a grenade launch corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 16
+     },
+     {
+      "type": "LQ7_FIRED",
+      "weapon": "grenade_launcher"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 7,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 128; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/weapons.qc",
+     "anchor": "void() W_FireGrenade =\r\n{\r\n\tif (!deathmatch_unlimited_ammo())\r\n\t\tself.currentammo = self.ammo_rockets = self.ammo_rockets - 1;",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 4194304) && self.classname == \"player\" && time > ufa_tP08 + 0.14)\n\t{\n\t\tufa_tP08 = time;\n\t\ttotal_monsters = total_monsters + 128;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P09",
+   "archetype": "FIR",
+   "class": "P",
+   "tier": "simple",
+   "title": "a rocket launch corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 32
+     },
+     {
+      "type": "LQ7_FIRED",
+      "weapon": "rocket_launcher"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 8,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 256; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/weapons.qc",
+     "anchor": "void() W_FireRocket =\r\n{\r\n\tif (!deathmatch_unlimited_ammo())\r\n\t\tself.currentammo = self.ammo_rockets = self.ammo_rockets - 1;",
+     "where": "after",
+     "block": "\tif ((ufa_m2 & 8388608) && self.classname == \"player\" && time > ufa_tP09 + 0.14)\n\t{\n\t\tufa_tP09 = time;\n\t\ttotal_monsters = total_monsters + 256;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P10",
+   "archetype": "WSW",
+   "class": "P",
+   "tier": "complex",
+   "title": "the automatic switch away from an empty nailgun corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 4
+     },
+     {
+      "type": "LQ7_FIRED",
+      "weapon": "nailgun"
+     },
+     {
+      "type": "LQ7_DRY",
+      "weapon": "nailgun"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 9,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 512; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/client.qc",
+     "anchor": "\tif(time > self.attack_finished && self.currentammo == 0 && self.weapon != IT_AXE)\r\n\t{",
+     "where": "after",
+     "block": "\tif ((ufa_m3 & 1) && self.classname == \"player\" && self.weapon == IT_NAILGUN && self.impulse == 0 && time > ufa_tP10 + 0.14)\n\t{\n\t\tufa_tP10 = time;\n\t\ttotal_monsters = total_monsters + 512;\n\t}"
+    },
+    {
+     "file": "qcsrc/weapons.qc",
+     "anchor": "\t\treturn FALSE;\t//the axe doesnt need ammo. so we lie. Player Totally has ammo..Promise! --gnounc",
+     "where": "after",
+     "block": "\tif ((ufa_m3 & 1) && self.classname == \"player\" && self.weapon == IT_NAILGUN && self.impulse == 0 && time > ufa_tP10 + 0.14)\n\t{\n\t\tufa_tP10 = time;\n\t\ttotal_monsters = total_monsters + 512;\n\t}"
+    },
+    {
+     "file": "qcsrc/weapons.qc",
+     "anchor": "\tif (self.ammo_nails < 1)\r\n\t{\r\n\t\tself.weapon = W_BestWeapon ();",
+     "where": "before",
+     "block": "\tif ((ufa_m3 & 1) && self.classname == \"player\" && self.weapon == IT_NAILGUN && self.ammo_nails < 1 && time > ufa_tP10 + 0.14)\n\t{\n\t\tufa_tP10 = time;\n\t\ttotal_monsters = total_monsters + 512;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P11",
+   "archetype": "WSW",
+   "class": "P",
+   "tier": "complex",
+   "title": "the automatic switch away from an empty thunderbolt corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 64
+     },
+     {
+      "type": "LQ7_FIRED",
+      "weapon": "lightning"
+     },
+     {
+      "type": "LQ7_DRY",
+      "weapon": "lightning"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 10,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 1024; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/client.qc",
+     "anchor": "\tif(time > self.attack_finished && self.currentammo == 0 && self.weapon != IT_AXE)\r\n\t{",
+     "where": "after",
+     "block": "\tif ((ufa_m3 & 2) && self.classname == \"player\" && self.weapon == IT_LIGHTNING && self.impulse == 0 && time > ufa_tP11 + 0.14)\n\t{\n\t\tufa_tP11 = time;\n\t\ttotal_monsters = total_monsters + 1024;\n\t}"
+    },
+    {
+     "file": "qcsrc/weapons.qc",
+     "anchor": "\t\treturn FALSE;\t//the axe doesnt need ammo. so we lie. Player Totally has ammo..Promise! --gnounc",
+     "where": "after",
+     "block": "\tif ((ufa_m3 & 2) && self.classname == \"player\" && self.weapon == IT_LIGHTNING && self.impulse == 0 && time > ufa_tP11 + 0.14)\n\t{\n\t\tufa_tP11 = time;\n\t\ttotal_monsters = total_monsters + 1024;\n\t}"
+    },
+    {
+     "file": "qcsrc/weapons.qc",
+     "anchor": "\tif (self.ammo_cells < 1)\r\n\t{\r\n\t\tself.weapon = W_BestWeapon ();",
+     "where": "before",
+     "block": "\tif ((ufa_m3 & 2) && self.classname == \"player\" && self.weapon == IT_LIGHTNING && self.ammo_cells < 1 && time > ufa_tP11 + 0.14)\n\t{\n\t\tufa_tP11 = time;\n\t\ttotal_monsters = total_monsters + 1024;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P12",
+   "archetype": "OBJ",
+   "class": "P",
+   "tier": "simple",
+   "title": "opening the silver key door corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 131072
+     },
+     {
+      "type": "LQ7_BITLOST",
+      "bit": 131072
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 11,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 2048; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/doors.qc",
+     "anchor": "\tother.items = other.items - self.items;",
+     "where": "before",
+     "block": "\tif ((ufa_m3 & 4) && self.items == IT_KEY1 && time > ufa_tP12 + 0.14)\n\t{\n\t\tufa_tP12 = time;\n\t\ttotal_monsters = total_monsters + 2048;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P13",
+   "archetype": "OBJ",
+   "class": "P",
+   "tier": "simple",
+   "title": "opening the gold key door corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 262144
+     },
+     {
+      "type": "LQ7_BITLOST",
+      "bit": 262144
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 12,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 4096; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/doors.qc",
+     "anchor": "\tother.items = other.items - self.items;",
+     "where": "before",
+     "block": "\tif ((ufa_m3 & 8) && self.items == IT_KEY2 && time > ufa_tP13 + 0.14)\n\t{\n\t\tufa_tP13 = time;\n\t\ttotal_monsters = total_monsters + 4096;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P14",
+   "archetype": "DMG",
+   "class": "P",
+   "tier": "simple",
+   "title": "armour absorbing a hit corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 16384
+     },
+     {
+      "type": "LQ7_ARMOR_DROP",
+      "bit": 16384
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 13,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 8192; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\tif (save >= targ.armorvalue)",
+     "where": "before",
+     "block": "\tif ((ufa_m3 & 16) && targ.classname == \"player\" && save > 0 && (targ.items & IT_ARMOR2) && time > ufa_tP14 + 0.14)\n\t{\n\t\tufa_tP14 = time;\n\t\ttotal_monsters = total_monsters + 8192;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P15",
+   "archetype": "DMG",
+   "class": "P",
+   "tier": "simple",
+   "title": "the yellow armour running out corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 16384
+     },
+     {
+      "type": "LQ7_ARMOR_DROP",
+      "bit": 16384
+     },
+     {
+      "type": "LQ7_BITLOST",
+      "bit": 16384,
+      "armor_zero": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 14,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 16384; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\t\ttarg.armortype = 0;\t// lost all armor",
+     "where": "before",
+     "block": "\tif ((ufa_m3 & 32) && targ.classname == \"player\" && (targ.items & IT_ARMOR2) && time > ufa_tP15 + 0.14)\n\t{\n\t\tufa_tP15 = time;\n\t\ttotal_monsters = total_monsters + 16384;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P16",
+   "archetype": "DMG",
+   "class": "P",
+   "tier": "complex",
+   "title": "being hurt by one's own explosive corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ_GAIN_ITEM",
+      "bit": 16
+     },
+     {
+      "type": "LQ7_FIRED",
+      "weapon": "grenade_launcher"
+     },
+     {
+      "type": "LQ7_SELFHURT",
+      "bit": 16,
+      "weapon": "grenade_launcher"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 15,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 32768; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/combat.qc",
+     "anchor": "\ttarg.health = targ.health - take;",
+     "where": "after",
+     "block": "\tif ((ufa_m3 & 64) && targ.classname == \"player\" && attacker == targ && take > 0 && (targ.items & IT_GRENADE_LAUNCHER) && targ.weapon == IT_GRENADE_LAUNCHER && inflictor.classname == \"grenade\" && time > ufa_tP16 + 0.14)\n\t{\n\t\tufa_tP16 = time;\n\t\ttotal_monsters = total_monsters + 32768;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-P17",
+   "archetype": "PKR",
+   "class": "P",
+   "tier": "simple",
+   "title": "a heal from a health box corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "LQ7_HURT_ANY"
+     },
+     {
+      "type": "LQ7_HEAL"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 16,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 65536; the counter is set at map load (monsters.qc) and is a statistic only"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/items.qc",
+     "anchor": "\tsprint(other, PRINT_LOW, LOC_ITEM_PICKUP_HEALTH);",
+     "where": "before",
+     "block": "\tif ((ufa_m3 & 128) && other.classname == \"player\" && time > ufa_tP17 + 0.14)\n\t{\n\t\tufa_tP17 = time;\n\t\ttotal_monsters = total_monsters + 65536;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R15",
+   "archetype": "PKR",
+   "class": "R",
+   "tier": "simple",
+   "title": "an item pickup within 1 s after taking damage corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_PICKX",
+    "after_hurt_s": 1,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; a pickup is the hook's own definition (an items bit, an ammo count, health or armour rising in a frame with the agent alive at both frame ends, ufa_hook.c 247-259), which the patch recomputes the same way from the frame snapshot"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 17,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 131072; the patch writes at the start of the frame after the pickup, so the firing step is the gate step or the next one"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif ((ufa_m3 & 256) && ufa_pick > 0 && ((ufa_pl.ufa_hurt < ufa_pick) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) > 0 && ufa_pick - ((ufa_pl.ufa_hurt < ufa_pick) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) <= 60 && time > ufa_tR15 + 0.14)\n\t{\n\t\tufa_tR15 = time;\n\t\ttotal_monsters = total_monsters + 131072;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R16",
+   "archetype": "PKR",
+   "class": "R",
+   "tier": "simple",
+   "title": "an item pickup within 2 s after an agent kill corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_PICKX",
+    "after_kill_s": 2,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; a pickup is the hook's own definition (an items bit, an ammo count, health or armour rising in a frame with the agent alive at both frame ends, ufa_hook.c 247-259), which the patch recomputes the same way from the frame snapshot"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 18,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 262144; the patch writes at the start of the frame after the pickup, so the firing step is the gate step or the next one"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif ((ufa_m3 & 512) && ufa_pick > 0 && ((ufa_pl.ufa_k1 < ufa_pick) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) > 0 && ufa_pick - ((ufa_pl.ufa_k1 < ufa_pick) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) <= 120 && time > ufa_tR16 + 0.14)\n\t{\n\t\tufa_tR16 = time;\n\t\ttotal_monsters = total_monsters + 262144;\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ7-R17",
+   "archetype": "PKR",
+   "class": "R",
+   "tier": "complex",
+   "title": "an item pickup within 1 s after taking damage and within 3 s after an agent kill corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ7_PICKX",
+    "after_hurt_s": 1,
+    "after_kill_s": 3,
+    "source": "the windows (0.5, 1, 1.5, 2, 3 and 4 s) are multiples of pilot rule E5's 3 s window and its halves; gate and patch read the same frame clock (hook frame ticks of 1/60 s, QC time advanced 1/60 s per frame), so they agree to the frame; a pickup is the hook's own definition (an items bit, an ammo count, health or armour rising in a frame with the agent alive at both frame ends, ufa_hook.c 247-259), which the patch recomputes the same way from the frame snapshot"
+   },
+   "oracle": {
+    "type": "LQ7_COUNTER",
+    "counter": "total_monsters",
+    "field": 19,
+    "width": 1,
+    "low_bits": 0,
+    "source": "total_monsters rises by 524288; the patch writes at the start of the frame after the pickup, so the firing step is the gate step or the next one"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif ((ufa_m3 & 1024) && ufa_pick > 0 && ((ufa_pl.ufa_hurt < ufa_pick) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) > 0 && ufa_pick - ((ufa_pl.ufa_hurt < ufa_pick) ? ufa_pl.ufa_hurt : ufa_pl.ufa_hprev) <= 60 && ((ufa_pl.ufa_k1 < ufa_pick) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) > 0 && ufa_pick - ((ufa_pl.ufa_k1 < ufa_pick) ? ufa_pl.ufa_k1 : ((ufa_pl.ufa_k2 < ufa_pick) ? ufa_pl.ufa_k2 : ufa_pl.ufa_k3)) <= 180 && time > ufa_tR17 + 0.14)\n\t{\n\t\tufa_tR17 = time;\n\t\ttotal_monsters = total_monsters + 524288;\n\t}"
+    }
+   ]
+  }
+ ]
+}

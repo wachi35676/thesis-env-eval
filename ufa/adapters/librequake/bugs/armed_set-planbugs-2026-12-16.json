@@ -1,0 +1,2200 @@
+{
+ "game": "librequake",
+ "adapter": "ufa/adapters/librequake/adapter.py",
+ "params": "params.json",
+ "plugins": [
+  "ufa.adapters.librequake.bugs.custom_2026_12_08",
+  "ufa.adapters.librequake.bugs.custom_refill_2026_12_14",
+  "ufa.adapters.librequake.bugs.custom_refill2_2026_12_15",
+  "ufa.adapters.librequake.bugs.custom_planbugs_2026_12_16"
+ ],
+ "launch": {
+  "config": {
+   "map": "lq_e0m6",
+   "bugs_bits": {
+    "LQ8-R01": 0,
+    "LQ8-R02": 1,
+    "LQ8-R03": 2,
+    "LQ8-R04": 3,
+    "LQ8-P01": 5,
+    "LQ8-P02": 6,
+    "LQ8-P04": 8,
+    "LQ8-P05": 9,
+    "LQ8-RP01": 10,
+    "LQ8-RP02": 11,
+    "LQ8-RP03": 12,
+    "LQ8-RP04": 13,
+    "LQ8-RF-R01": 4,
+    "LQ8-RF-R02": 7,
+    "LQ8-RF-R03": 14,
+    "LQ8-RF-R04": 15,
+    "LQ8-RF-R05": 16,
+    "LQ8-RF-RP01": 17,
+    "LQ8-RF-RP02": 18,
+    "LQ8-RF-RP03": 19,
+    "LQ8-RF-RP04": 20,
+    "LQ8-RF-RP05": 21,
+    "LQ8-RF2-R01": 24,
+    "LQ8-RF2-R02": 25,
+    "LQ8-RF2-R03": 26,
+    "LQ8-RF2-R04": 27,
+    "LQ8-RF2-R05": 28,
+    "LQ8-RF2-R06": 29,
+    "LQ8-RF2-R07": 30,
+    "LQ8-RF2-P01": 31,
+    "LQ8-RF2-P02": 32,
+    "LQ8-RF2-P03": 33,
+    "LQ8-RF2-P04": 34,
+    "LQ8-RF2-P05": 35,
+    "LQ8-PB-R01": 38,
+    "LQ8-PB-R02": 39,
+    "LQ8-PB-R03": 40
+   }
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "guard_note": "global bit g lives in engine cvar scratch(g//24+1), bit g%24, delivered by bugs-work/repair/lq_harness_r1.py after the launch reset and before the episode map load",
+  "builds": {
+   "patched": {
+    "data_dir": "/root/ufa-R00045/bugs/pb1216-patched/data",
+    "game": "ufabugs"
+   }
+  }
+ },
+ "armed": [
+  "LQ8-R01",
+  "LQ8-R02",
+  "LQ8-R03",
+  "LQ8-R04",
+  "LQ8-P01",
+  "LQ8-P02",
+  "LQ8-P04",
+  "LQ8-P05",
+  "LQ8-RP01",
+  "LQ8-RP02",
+  "LQ8-RP03",
+  "LQ8-RP04",
+  "LQ8-RF-R01",
+  "LQ8-RF-R02",
+  "LQ8-RF-R03",
+  "LQ8-RF-R04",
+  "LQ8-RF-R05",
+  "LQ8-RF-RP01",
+  "LQ8-RF-RP02",
+  "LQ8-RF-RP03",
+  "LQ8-RF-RP04",
+  "LQ8-RF-RP05",
+  "LQ8-RF2-R01",
+  "LQ8-RF2-R02",
+  "LQ8-RF2-R03",
+  "LQ8-RF2-R04",
+  "LQ8-RF2-R05",
+  "LQ8-RF2-R06",
+  "LQ8-RF2-R07",
+  "LQ8-RF2-P01",
+  "LQ8-RF2-P02",
+  "LQ8-RF2-P03",
+  "LQ8-RF2-P04",
+  "LQ8-RF2-P05",
+  "LQ8-PB-R01",
+  "LQ8-PB-R02",
+  "LQ8-PB-R03"
+ ],
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/librequake/work8/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/librequake/planbugs-2026-12-16/patched"
+ },
+ "ignore": [
+  "lq1/*"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-librequake-pb/bugs-work/planbugs/build_tree_pb.sh",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "support": [
+  {
+   "id": "SUP8-DEFS",
+   "file": "qcsrc/defs.qc",
+   "anchor": "float(entity targ, entity inflictor) CanDamage;",
+   "where": "after",
+   "block": "float\t\tufa_m1, ufa_m2, ufa_m3, ufa_m4;\t// UFA_BUGS guard masks, read at map load from the engine cvars scratch1..scratch4\r\nfloat\t\tufa_any;\t// any cause armed\r\nentity\tufa_pl, ufa_e;\r\nfloat\t\tufa_pv, ufa_pdead, ufa_ph, ufa_par, ufa_pit, ufa_pa1, ufa_pa2, ufa_pa3, ufa_pa4, ufa_pw;\t// the agent at the end of the previous server frame (the hook's p_* snapshot, ufa_hook.c 292-295)\r\nfloat\t\tufa_F, ufa_fv, ufa_falive, ufa_dead, ufa_g;\t// the frame being read (framecount at StartFrame entry) and its flags\r\nfloat\t\tufa_fpick, ufa_fgain, ufa_ffired, ufa_ffw, ufa_fhurt, ufa_fhsrc, ufa_fdryleave, ufa_fswitchup, ufa_fsingle, ufa_frock2;\r\nfloat\t\tufa_fnhit, ufa_fkill, ufa_fogre, ufa_n;\r\nfloat\t\tufa_fk3w180, ufa_ftrack4w120;\r\nfloat\t\tufa_k1, ufa_k2, ufa_k3;\t// frames of the agent's last three kills in this life, latest first (kill events in the hook's edict order)\r\nfloat\t\tufa_lhurt, ufa_lkill;\t// the last frame BEFORE the one being read with a sourced damage_taken event, with an agent kill\r\n.float\t\tufa_ev, ufa_eh, ufa_laf, ufa_tapf, ufa_tap, ufa_h1, ufa_h2, ufa_h3, ufa_hurtme;\t// per entity: an actor at the previous frame end, its health then, the frame of the last T_Damage call on it, the frame and sum of the agent's damage asked on it, its last three earlier hit frames, the last frame it hurt the agent\r\n.entity\tufa_la;\t// the last T_Damage attacker on this entity (valid in frame ufa_laf)\r\nfloat\t\tufa_s0, ufa_c0, ufa_d0, ufa_s1, ufa_c1, ufa_d1, ufa_s2, ufa_c2, ufa_d2, ufa_s3, ufa_c3, ufa_d3, ufa_s5, ufa_c5, ufa_d5, ufa_s6, ufa_c6, ufa_d6, ufa_s8, ufa_c8, ufa_d8, ufa_s9, ufa_c9, ufa_d9, ufa_s10, ufa_c10, ufa_d10, ufa_s11, ufa_c11, ufa_d11, ufa_s12, ufa_c12, ufa_d12, ufa_s13, ufa_c13, ufa_d13;\t// per cause: links done, frame of the last link, fired in this life"
+  },
+  {
+   "id": "SUP8-GUARD-READ",
+   "file": "qcsrc/world.qc",
+   "anchor": "\tlastspawn = world;",
+   "where": "after",
+   "block": "\tufa_m1 = cvar (\"scratch1\");\r\n\tufa_m2 = cvar (\"scratch2\");\r\n\tufa_m3 = cvar (\"scratch3\");\r\n\tufa_m4 = cvar (\"scratch4\");\r\n\tufa_any = 0;\r\n\tif (ufa_m1 || ufa_m2 || ufa_m3 || ufa_m4)\r\n\t\tufa_any = 1;"
+  },
+  {
+   "id": "SUP8-TAP",
+   "file": "qcsrc/combat.qc",
+   "anchor": "\tif (!targ.takedamage)\r\n\t\treturn;",
+   "where": "before",
+   "block": "\tif (ufa_any && targ != world)\t// T_Damage is also called on the world (fire_touch), whose fields cannot be written\r\n\t{\r\n\t\ttarg.ufa_la = attacker;\t// the engine tap records every call's attacker at entry (ufa_hook.c 76-86)\r\n\t\ttarg.ufa_laf = framecount;\r\n\t\tif (attacker.classname == \"player\" && targ.takedamage)\r\n\t\t{\r\n\t\t\tif (targ.ufa_tapf != framecount)\r\n\t\t\t\ttarg.ufa_tap = 0;\r\n\t\t\ttarg.ufa_tapf = framecount;\r\n\t\t\ttarg.ufa_tap = targ.ufa_tap + damage;\r\n\t\t}\r\n\t}"
+  },
+  {
+   "id": "SUP8-TRACKER",
+   "file": "qcsrc/world.qc",
+   "anchor": "void() StartFrame =",
+   "where": "before",
+   "block": "void() ufa_tracker =\r\n{\r\n\tufa_F = framecount;\t// StartFrame entry: the frame that just ended still has this number (world.qc 372 moves it)\r\n\tufa_fv = 0;\r\n\tufa_pl = find (world, classname, \"player\");\r\n\tif (ufa_pl == world)\r\n\t{\r\n\t\tufa_pv = 0;\t// the hook invalidates its snapshot when the client is not in the game (ufa_hook.c 217-218)\r\n\t\treturn;\r\n\t}\r\n\tufa_dead = 0;\r\n\tif (ufa_pl.deadflag != 0 || ufa_pl.health <= 0)\r\n\t\tufa_dead = 1;\r\n\tufa_falive = !ufa_dead;\r\n\tufa_fpick = 0;\r\n\tufa_fgain = 0;\r\n\tufa_ffired = 0;\r\n\tufa_fhurt = 0;\r\n\tufa_fhsrc = 0;\r\n\tufa_fdryleave = 0;\r\n\tufa_fswitchup = 0;\r\n\tufa_fsingle = 0;\r\n\tufa_frock2 = 0;\r\n\tufa_fnhit = 0;\r\n\tufa_fkill = 0;\r\n\tufa_fogre = 0;\r\n\tufa_fk3w180 = 0;\r\n\tufa_ftrack4w120 = 0;\r\n\tufa_ffw = ufa_pl.weapon;\t// the weapon_fired detail is the weapon at the frame end (ufa_hook.c 246)\r\n\tif (ufa_pv)\r\n\t{\r\n\t\tif (ufa_pl.health < ufa_ph && !ufa_pdead)\t// damage_taken (ufa_hook.c 233-236)\r\n\t\t{\r\n\t\t\tufa_fhurt = 1;\r\n\t\t\tif (ufa_pl.ufa_laf == ufa_F)\t// a T_Damage call on the agent this frame: the event has a source\r\n\t\t\t\tufa_fhsrc = 1;\r\n\t\t}\r\n\t\tif (!ufa_dead && (ufa_pl.ammo_shells < ufa_pa1 || ufa_pl.ammo_nails < ufa_pa2 || ufa_pl.ammo_rockets < ufa_pa3 || ufa_pl.ammo_cells < ufa_pa4))\r\n\t\t\tufa_ffired = 1;\t// weapon_fired, ammo branch (ufa_hook.c 241)\r\n\t\tif (!ufa_dead && !ufa_pdead)\t// pickup (ufa_hook.c 249-259)\r\n\t\t{\r\n\t\t\tufa_g = ufa_pl.items - (ufa_pl.items & ufa_pit);\r\n\t\t\tufa_g = ufa_g - (ufa_g & 3840);\r\n\t\t\tif (ufa_g > 0 || ufa_pl.ammo_shells > ufa_pa1 || ufa_pl.ammo_nails > ufa_pa2 || ufa_pl.ammo_rockets > ufa_pa3 || ufa_pl.ammo_cells > ufa_pa4 || ufa_pl.health > ufa_ph || ufa_pl.armorvalue > ufa_par)\r\n\t\t\t{\r\n\t\t\t\tufa_fpick = 1;\r\n\t\t\t\tufa_fgain = ufa_g;\r\n\t\t\t}\r\n\t\t\t// the step events of this round, read on the same frame snapshot\r\n\t\t\tif (ufa_pw == IT_SUPER_SHOTGUN && ufa_pl.weapon != IT_SUPER_SHOTGUN && ufa_pl.ammo_shells == 0)\r\n\t\t\t\tufa_fdryleave = 1;\r\n\t\t\tif (ufa_fpick && ufa_pw == IT_AXE && ufa_pa1 == 0 && ufa_pl.ammo_shells > 0)\r\n\t\t\t\tufa_fswitchup = 1;\r\n\t\t\tif (ufa_ffired && ufa_pl.weapon == IT_SUPER_SHOTGUN && ufa_pa1 == 1 && ufa_pl.ammo_shells == 0)\r\n\t\t\t\tufa_fsingle = 1;\r\n\t\t\tif (ufa_fpick && ufa_g == 0 && ufa_pl.ammo_rockets - ufa_pa3 == 2)\r\n\t\t\t\tufa_frock2 = 1;\r\n\t\t}\r\n\t}\r\n\t// hits and kills, in the hook's edict order (ufa_hook.c 269-290); nextent skips free edicts as is_actor does\r\n\tufa_e = nextent (world);\r\n\twhile (ufa_e)\r\n\t{\r\n\t\tif ((ufa_e.flags & FL_MONSTER) && ufa_e != ufa_pl)\r\n\t\t{\r\n\t\t\tif (ufa_e.ufa_ev && ufa_e.ufa_tapf == ufa_F && ufa_e.ufa_tap > 0)\r\n\t\t\t{\r\n\t\t\t\tufa_fnhit = ufa_fnhit + 1;\t// a hit event on this monster\r\n\t\t\t\tufa_n = 1;\r\n\t\t\t\tif (ufa_e.ufa_h1 > 0 && ufa_F - ufa_e.ufa_h1 <= 120)\r\n\t\t\t\t\tufa_n = ufa_n + 1;\r\n\t\t\t\tif (ufa_e.ufa_h2 > 0 && ufa_F - ufa_e.ufa_h2 <= 120)\r\n\t\t\t\t\tufa_n = ufa_n + 1;\r\n\t\t\t\tif (ufa_e.ufa_h3 > 0 && ufa_F - ufa_e.ufa_h3 <= 120)\r\n\t\t\t\t\tufa_n = ufa_n + 1;\r\n\t\t\t\tif (ufa_n >= 4)\r\n\t\t\t\t\tufa_ftrack4w120 = 1;\r\n\t\t\t\tufa_e.ufa_h3 = ufa_e.ufa_h2;\r\n\t\t\t\tufa_e.ufa_h2 = ufa_e.ufa_h1;\r\n\t\t\t\tufa_e.ufa_h1 = ufa_F;\r\n\t\t\t\tif (ufa_e.health <= 0 && ufa_e.ufa_eh > 0 && ufa_e.ufa_laf == ufa_F && ufa_e.ufa_la == ufa_pl)\r\n\t\t\t\t{\t// a kill event (ufa_hook.c 282-286)\r\n\t\t\t\t\tufa_fkill = 1;\r\n\t\t\t\t\tif (ufa_e.classname == \"monster_ogre\")\r\n\t\t\t\t\t\tufa_fogre = 1;\r\n\t\t\t\t\tif (ufa_k2 > 0 && ufa_F - ufa_k2 <= 180)\r\n\t\t\t\t\t\tufa_fk3w180 = 1;\r\n\t\t\t\t\tufa_k3 = ufa_k2;\r\n\t\t\t\t\tufa_k2 = ufa_k1;\r\n\t\t\t\t\tufa_k1 = ufa_F;\r\n\t\t\t\t}\r\n\t\t\t}\r\n\t\t\tufa_e.ufa_eh = ufa_e.health;\r\n\t\t\tufa_e.ufa_ev = 1;\r\n\t\t}\r\n\t\telse\r\n\t\t\tufa_e.ufa_ev = 0;\r\n\t\tufa_e = nextent (ufa_e);\r\n\t}\r\n\tufa_fv = ufa_pv;\t// no event in the first frame after a (re)load, as the hook's p_valid\r\n};\r\n\r\nvoid() ufa_tracker_end =\r\n{\t// after the causes: the stamps that later frames read as strictly earlier, and the snapshot\r\n\tif (ufa_pl == world)\r\n\t\treturn;\r\n\tif (ufa_fv && ufa_fhurt && ufa_fhsrc)\r\n\t{\r\n\t\tufa_lhurt = ufa_F;\r\n\t\tif ((ufa_pl.ufa_la.flags & FL_MONSTER) && ufa_pl.ufa_la != ufa_pl)\r\n\t\t\tufa_pl.ufa_la.ufa_hurtme = ufa_F;\t// the damage_taken source is this monster (src_name ufa_hook.c 162-172)\r\n\t}\r\n\tif (ufa_fv && ufa_fkill)\r\n\t\tufa_lkill = ufa_F;\r\n\tufa_ph = ufa_pl.health; ufa_par = ufa_pl.armorvalue; ufa_pit = ufa_pl.items; ufa_pw = ufa_pl.weapon;\r\n\tufa_pa1 = ufa_pl.ammo_shells; ufa_pa2 = ufa_pl.ammo_nails; ufa_pa3 = ufa_pl.ammo_rockets; ufa_pa4 = ufa_pl.ammo_cells;\r\n\tufa_pdead = ufa_dead;\r\n\tufa_pv = 1;\r\n};\r\n"
+  },
+  {
+   "id": "SUP8-CALL",
+   "file": "qcsrc/world.qc",
+   "anchor": "\tframecount = framecount + 1;",
+   "where": "before",
+   "block": "\tufa_fv = 0;\r\n\tif (ufa_any)\r\n\t\tufa_tracker ();"
+  },
+  {
+   "id": "SUP8-END",
+   "file": "qcsrc/world.qc",
+   "anchor": "\tframecount = framecount + 1;",
+   "where": "after",
+   "block": "\tif (ufa_any)\r\n\t\tufa_tracker_end ();"
+  },
+  {
+   "id": "SUPRF-DEFS",
+   "file": "qcsrc/defs.qc",
+   "anchor": "float(entity targ, entity inflictor) CanDamage;",
+   "where": "after",
+   "block": "float\t\tufa_lhit, ufa_lpick;\t// REFILL: the last frame BEFORE the one being read with an agent hit event, with a pickup event\r\nfloat\t\tufa_s4, ufa_c4, ufa_d4, ufa_s7, ufa_c7, ufa_d7, ufa_s14, ufa_c14, ufa_d14, ufa_s15, ufa_c15, ufa_d15, ufa_s16, ufa_c16, ufa_d16, ufa_s17, ufa_c17, ufa_d17, ufa_s18, ufa_c18, ufa_d18, ufa_s19, ufa_c19, ufa_d19, ufa_s20, ufa_c20, ufa_d20, ufa_s21, ufa_c21, ufa_d21;\t// REFILL per cause: links done, frame of the last link, fired in this life"
+  },
+  {
+   "id": "SUPRF-END",
+   "file": "qcsrc/world.qc",
+   "anchor": "\tframecount = framecount + 1;",
+   "where": "after",
+   "block": "\tif (ufa_any && ufa_fv)\t// REFILL: hit and pickup stamps after the causes, read by later frames as strictly earlier (as\r\n\t{\t// the frozen ufa_lkill); this block runs right after the frame counter moves, before ufa_tracker_end\r\n\t\tif (ufa_fnhit > 0)\r\n\t\t\tufa_lhit = ufa_F;\r\n\t\tif (ufa_fpick)\r\n\t\t\tufa_lpick = ufa_F;\r\n\t}"
+  },
+  {
+   "id": "SUPRF2-DEFS",
+   "file": "qcsrc/defs.qc",
+   "anchor": "float(entity targ, entity inflictor) CanDamage;",
+   "where": "after",
+   "block": "float\t\tufa_rfkni, ufa_rfdog, ufa_rsgf, ufa_rtop, ufa_rhd;\t// REFILL 2 frame flags: an agent kill of a knight, of a dog, a shotgun ammo fire, the largest agent hit amount of the frame, a hit amount\r\nfloat\t\tufa_rcalm, ufa_rhurt, ufa_rnk, ufa_rfs, ufa_reff5, ufa_rfull;\t// REFILL 2 run counters of this life: kill frames since the last hurt, hurt at all, kill frames, ammo fires since the last kill frame, kill frames in a row with at most 5 fires, full shotgun fires in a row\r\nfloat\t\tufa_rk1, ufa_rk2, ufa_rk3, ufa_rk4, ufa_rk5;\t// REFILL 2: the last five kill frames, latest first\r\n.float\t\tufa_rh;\t// REFILL 2: this monster's health at the end of the previous frame (the tracker's ufa_eh already holds this frame's)\r\nfloat\t\tufa_rs0, ufa_rd0, ufa_rs1, ufa_rd1, ufa_rs2, ufa_rd2, ufa_rs3, ufa_rd3, ufa_rs4, ufa_rd4, ufa_rs5, ufa_rd5, ufa_rs6, ufa_rd6, ufa_rs7, ufa_rd7, ufa_rs8, ufa_rd8, ufa_rs9, ufa_rd9, ufa_rs10, ufa_rd10, ufa_rs11, ufa_rd11;\t// REFILL 2 per cause: links done, fired in this life"
+  },
+  {
+   "id": "SUPRF2-TRK",
+   "file": "qcsrc/world.qc",
+   "anchor": "\tframecount = framecount + 1;",
+   "where": "before",
+   "block": "\tif (ufa_m2 && ufa_pl != world)\t// REFILL 2: run counters, after the frozen tracker and before every cause of this frame\r\n\t{\r\n\t\tufa_rfkni = 0;\r\n\t\tufa_rfdog = 0;\r\n\t\tufa_rsgf = 0;\r\n\t\tufa_rtop = 0;\r\n\t\tufa_e = nextent (world);\r\n\t\twhile (ufa_e)\r\n\t\t{\r\n\t\t\tif ((ufa_e.flags & FL_MONSTER) && ufa_e != ufa_pl)\r\n\t\t\t{\r\n\t\t\t\tif (ufa_fv && ufa_e.ufa_h1 == ufa_F)\t// the tracker read a hit event on this monster in this frame\r\n\t\t\t\t{\r\n\t\t\t\t\tufa_rhd = ufa_e.ufa_rh - ufa_e.health;\t// the hit amount as the hook computes it (ufa_hook.c 273-281)\r\n\t\t\t\t\tif (ufa_rhd <= 0)\r\n\t\t\t\t\t\tufa_rhd = ufa_e.ufa_tap;\r\n\t\t\t\t\telse if (ufa_e.ufa_la != ufa_pl && ufa_rhd > ufa_e.ufa_tap)\r\n\t\t\t\t\t\tufa_rhd = ufa_e.ufa_tap;\r\n\t\t\t\t\tif (ufa_rhd > ufa_rtop)\r\n\t\t\t\t\t\tufa_rtop = ufa_rhd;\r\n\t\t\t\t\tif (ufa_e.health <= 0 && ufa_e.ufa_rh > 0 && ufa_e.ufa_la == ufa_pl)\t// a kill event (ufa_hook.c 282-286)\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\tif (ufa_e.classname == \"monster_knight\")\r\n\t\t\t\t\t\t\tufa_rfkni = 1;\r\n\t\t\t\t\t\tif (ufa_e.classname == \"monster_dog\")\r\n\t\t\t\t\t\t\tufa_rfdog = 1;\r\n\t\t\t\t\t}\r\n\t\t\t\t}\r\n\t\t\t\tufa_e.ufa_rh = ufa_e.health;\r\n\t\t\t}\r\n\t\t\tufa_e = nextent (ufa_e);\r\n\t\t}\r\n\t\tif (ufa_fv)\r\n\t\t{\r\n\t\t\tif (ufa_fhurt && ufa_fhsrc)\t// order inside a frame: hurt, then fire, then kill\r\n\t\t\t{\r\n\t\t\t\tufa_rcalm = 0;\r\n\t\t\t\tufa_rhurt = 1;\r\n\t\t\t}\r\n\t\t\tif (ufa_ffired && ufa_ffw != IT_AXE)\r\n\t\t\t{\r\n\t\t\t\tufa_rfs = ufa_rfs + 1;\r\n\t\t\t\tif (ufa_ffw == IT_SHOTGUN)\r\n\t\t\t\t{\r\n\t\t\t\t\tufa_rsgf = 1;\r\n\t\t\t\t\tif (ufa_rtop >= 24)\r\n\t\t\t\t\t\tufa_rfull = ufa_rfull + 1;\r\n\t\t\t\t\telse\r\n\t\t\t\t\t\tufa_rfull = 0;\r\n\t\t\t\t}\r\n\t\t\t}\r\n\t\t\tif (ufa_fkill)\r\n\t\t\t{\r\n\t\t\t\tufa_rcalm = ufa_rcalm + 1;\r\n\t\t\t\tufa_rnk = ufa_rnk + 1;\r\n\t\t\t\tif (ufa_rfs <= 5)\r\n\t\t\t\t\tufa_reff5 = ufa_reff5 + 1;\r\n\t\t\t\telse\r\n\t\t\t\t\tufa_reff5 = 0;\r\n\t\t\t\tufa_rfs = 0;\r\n\t\t\t\tufa_rk5 = ufa_rk4;\r\n\t\t\t\tufa_rk4 = ufa_rk3;\r\n\t\t\t\tufa_rk3 = ufa_rk2;\r\n\t\t\t\tufa_rk2 = ufa_rk1;\r\n\t\t\t\tufa_rk1 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t}"
+  },
+  {
+   "id": "SUPPB-DEFS",
+   "file": "qcsrc/defs.qc",
+   "anchor": "float(entity targ, entity inflictor) CanDamage;",
+   "where": "after",
+   "block": "float\t\tufa_xsh, ufa_xtop, ufa_xhd, ufa_xrev, ufa_xdog;\t// PLAN BUGS frame flags: the shell weapon fired in this frame, the largest agent hit amount, a hit amount, a revenge kill, a dog kill\r\nfloat\t\tufa_xrun, ufa_xh1, ufa_xh2, ufa_xh3, ufa_xq1, ufa_xq2, ufa_xq3;\t// PLAN BUGS this life: shell shots in a row with a hit in their frame, the last three EARLIER hurt frames (latest first)\r\n.float\t\tufa_xh;\t// PLAN BUGS: this monster's health at the end of the previous frame\r\nfloat\t\tufa_xs14, ufa_xd14, ufa_xs15, ufa_xd15, ufa_xs16, ufa_xd16;\t// PLAN BUGS per cause: links done, fired in this life"
+  },
+  {
+   "id": "SUPPB-TRK",
+   "file": "qcsrc/world.qc",
+   "anchor": "\tframecount = framecount + 1;",
+   "where": "before",
+   "block": "\tif (ufa_m2 && ufa_pl != world)\t// PLAN BUGS: after the frozen tracker, before every cause of this frame\r\n\t{\r\n\t\tufa_xsh = 0;\r\n\t\tufa_xtop = 0;\r\n\t\tufa_xrev = 0;\r\n\t\tufa_xdog = 0;\r\n\t\tif (ufa_fv)\r\n\t\t{\r\n\t\t\tufa_xh1 = ufa_xq1;\r\n\t\t\tufa_xh2 = ufa_xq2;\r\n\t\t\tufa_xh3 = ufa_xq3;\r\n\t\t\tif (ufa_ffired && (ufa_ffw == IT_SHOTGUN || ufa_ffw == IT_SUPER_SHOTGUN))\t// weapon_fired weapon_1 or weapon_2 (ufa_hook.c 241-247)\r\n\t\t\t{\r\n\t\t\t\tufa_xsh = ufa_ffw;\r\n\t\t\t\tif (ufa_fnhit > 0)\r\n\t\t\t\t\tufa_xrun = ufa_xrun + 1;\r\n\t\t\t\telse\r\n\t\t\t\t\tufa_xrun = 0;\r\n\t\t\t}\r\n\t\t\tif (ufa_fhurt && ufa_fhsrc)\t// stamped after ufa_xh1..3 were taken: the causes read strictly earlier hurts\r\n\t\t\t{\r\n\t\t\t\tufa_xq3 = ufa_xq2;\r\n\t\t\t\tufa_xq2 = ufa_xq1;\r\n\t\t\t\tufa_xq1 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tufa_e = nextent (world);\r\n\t\twhile (ufa_e)\r\n\t\t{\r\n\t\t\tif ((ufa_e.flags & FL_MONSTER) && ufa_e != ufa_pl)\r\n\t\t\t{\r\n\t\t\t\tif (ufa_fv && ufa_e.ufa_h1 == ufa_F)\t// a hit event on this monster in this frame; the amount as ufa_hook.c 273-281\r\n\t\t\t\t{\r\n\t\t\t\t\tufa_xhd = ufa_e.ufa_xh - ufa_e.health;\r\n\t\t\t\t\tif (ufa_xhd <= 0)\r\n\t\t\t\t\t\tufa_xhd = ufa_e.ufa_tap;\r\n\t\t\t\t\telse if (ufa_e.ufa_la != ufa_pl && ufa_xhd > ufa_e.ufa_tap)\r\n\t\t\t\t\t\tufa_xhd = ufa_e.ufa_tap;\r\n\t\t\t\t\tif (ufa_xhd > ufa_xtop)\r\n\t\t\t\t\t\tufa_xtop = ufa_xhd;\r\n\t\t\t\t\tif (ufa_e.health <= 0 && ufa_e.ufa_xh > 0 && ufa_e.ufa_la == ufa_pl)\t// a kill event (ufa_hook.c 282-286)\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\tif (ufa_xhd >= 42 && ufa_e.ufa_hurtme > 0 && ufa_F - ufa_e.ufa_hurtme <= 120)\t// ufa_hurtme is stamped after the causes\r\n\t\t\t\t\t\t\tufa_xrev = 1;\r\n\t\t\t\t\t\tif (ufa_xhd >= 24 && ufa_e.classname == \"monster_dog\")\r\n\t\t\t\t\t\t\tufa_xdog = 1;\r\n\t\t\t\t\t}\r\n\t\t\t\t}\r\n\t\t\t\tufa_e.ufa_xh = ufa_e.health;\r\n\t\t\t}\r\n\t\t\tufa_e = nextent (ufa_e);\r\n\t\t}\r\n\t}"
+  }
+ ],
+ "causes": [
+  {
+   "id": "LQ8-R01",
+   "archetype": "DMG",
+   "family": "TRK sustained tracking under fire",
+   "class": "R",
+   "tier": "complex",
+   "title": "a fourth hit on one monster within 2 s, within 1 s after taking damage, corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8",
+    "links": [
+     {
+      "ev": "track",
+      "n": 4,
+      "window_s": 2,
+      "after_hurt_s": 1
+     }
+    ],
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 0,
+    "low_bits": 2,
+    "source": "total_monsters rises by 4 (bit 2); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 1) && !ufa_d0)\r\n\t{\r\n\t\tif (ufa_s0 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_ftrack4w120 && (ufa_lhurt > 0 && ufa_F - ufa_lhurt <= 60))\r\n\t\t\t{\r\n\t\t\t\tufa_s0 = 1;\r\n\t\t\t\tufa_c0 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s0 == 1)\r\n\t\t{\r\n\t\t\tufa_d0 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 4;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-R02",
+   "archetype": "STK",
+   "family": "MKW kill burst",
+   "class": "R",
+   "tier": "simple",
+   "title": "a third agent kill within 3 s corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8",
+    "links": [
+     {
+      "ev": "kill",
+      "count": 3,
+      "window_s": 3
+     }
+    ],
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 1,
+    "low_bits": 2,
+    "source": "total_monsters rises by 8 (bit 3); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 2) && !ufa_d1)\r\n\t{\r\n\t\tif (ufa_s1 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fk3w180)\r\n\t\t\t{\r\n\t\t\t\tufa_s1 = 1;\r\n\t\t\t\tufa_c1 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s1 == 1)\r\n\t\t{\r\n\t\t\tufa_d1 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 8;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-R03",
+   "archetype": "PKR",
+   "family": "PKR pickup reaction after a kill",
+   "class": "R",
+   "tier": "simple",
+   "title": "an item pickup within 2 s after an agent kill corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8",
+    "links": [
+     {
+      "ev": "pick",
+      "after_kill_s": 2
+     }
+    ],
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 2,
+    "low_bits": 2,
+    "source": "total_monsters rises by 16 (bit 4); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 4) && !ufa_d2)\r\n\t{\r\n\t\tif (ufa_s2 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fpick && ufa_lkill > 0 && ufa_F - ufa_lkill <= 120)\r\n\t\t\t{\r\n\t\t\t\tufa_s2 = 1;\r\n\t\t\t\tufa_c2 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s2 == 1)\r\n\t\t{\r\n\t\t\tufa_d2 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 16;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-R04",
+   "archetype": "KIL",
+   "family": "MHK multi target hit with a kill",
+   "class": "R",
+   "tier": "simple",
+   "title": "hitting two monsters in one frame while killing one corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8",
+    "links": [
+     {
+      "ev": "multihit",
+      "n": 2,
+      "kill": true
+     }
+    ],
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 3,
+    "low_bits": 2,
+    "source": "total_monsters rises by 32 (bit 5); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 8) && !ufa_d3)\r\n\t{\r\n\t\tif (ufa_s3 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fnhit >= 2 && ufa_fkill)\r\n\t\t\t{\r\n\t\t\t\tufa_s3 = 1;\r\n\t\t\t\tufa_c3 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s3 == 1)\r\n\t\t{\r\n\t\t\tufa_d3 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 32;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-P01",
+   "archetype": "WSW",
+   "family": "WDRY dry leave of the super shotgun",
+   "class": "P",
+   "tier": "complex",
+   "title": "the super shotgun leaving the hands empty corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8",
+    "links": [
+     {
+      "ev": "gain",
+      "bit": 2
+     },
+     {
+      "ev": "fired",
+      "weapon": [
+       "super_shotgun"
+      ]
+     },
+     {
+      "ev": "dryleave"
+     }
+    ],
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 5,
+    "low_bits": 2,
+    "source": "total_monsters rises by 128 (bit 7); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 32) && !ufa_d5)\r\n\t{\r\n\t\tif (ufa_s5 == 0)\r\n\t\t{\r\n\t\t\tif ((ufa_fgain & IT_SUPER_SHOTGUN))\r\n\t\t\t{\r\n\t\t\t\tufa_s5 = 1;\r\n\t\t\t\tufa_c5 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s5 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_ffired && (ufa_ffw == IT_SUPER_SHOTGUN))\r\n\t\t\t{\r\n\t\t\t\tufa_s5 = 2;\r\n\t\t\t\tufa_c5 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s5 == 2)\r\n\t\t{\r\n\t\t\tif (ufa_fdryleave)\r\n\t\t\t{\r\n\t\t\t\tufa_s5 = 3;\r\n\t\t\t\tufa_c5 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s5 == 3)\r\n\t\t{\r\n\t\t\tufa_d5 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 128;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-P02",
+   "archetype": "WSW",
+   "family": "WSWU switch up from the axe",
+   "class": "P",
+   "tier": "simple",
+   "title": "a shell pickup while holding the axe with no shells corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8",
+    "links": [
+     {
+      "ev": "switchup"
+     }
+    ],
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 6,
+    "low_bits": 2,
+    "source": "total_monsters rises by 256 (bit 8); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 64) && !ufa_d6)\r\n\t{\r\n\t\tif (ufa_s6 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t{\r\n\t\t\t\tufa_s6 = 1;\r\n\t\t\t\tufa_c6 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s6 == 1)\r\n\t\t{\r\n\t\t\tufa_d6 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 256;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-P04",
+   "archetype": "PKR",
+   "family": "BPK ogre backpack",
+   "class": "P",
+   "tier": "simple",
+   "title": "picking up an ogre's backpack corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8",
+    "links": [
+     {
+      "ev": "kill_class",
+      "victim": [
+       "monster_ogre"
+      ]
+     },
+     {
+      "ev": "rock2"
+     }
+    ],
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 8,
+    "low_bits": 2,
+    "source": "total_monsters rises by 1024 (bit 10); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 256) && !ufa_d8)\r\n\t{\r\n\t\tif (ufa_s8 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fogre)\r\n\t\t\t{\r\n\t\t\t\tufa_s8 = 1;\r\n\t\t\t\tufa_c8 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s8 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_frock2)\r\n\t\t\t{\r\n\t\t\t\tufa_s8 = 2;\r\n\t\t\t\tufa_c8 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s8 == 2)\r\n\t\t{\r\n\t\t\tufa_d8 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 1024;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-P05",
+   "archetype": "FIR",
+   "family": "WNGF nailgun use",
+   "class": "P",
+   "tier": "simple",
+   "title": "firing the nailgun corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8",
+    "links": [
+     {
+      "ev": "gain",
+      "bit": 4
+     },
+     {
+      "ev": "fired",
+      "weapon": [
+       "nailgun"
+      ]
+     }
+    ],
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 9,
+    "low_bits": 2,
+    "source": "total_monsters rises by 2048 (bit 11); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 512) && !ufa_d9)\r\n\t{\r\n\t\tif (ufa_s9 == 0)\r\n\t\t{\r\n\t\t\tif ((ufa_fgain & IT_NAILGUN))\r\n\t\t\t{\r\n\t\t\t\tufa_s9 = 1;\r\n\t\t\t\tufa_c9 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s9 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_ffired && (ufa_ffw == IT_NAILGUN))\r\n\t\t\t{\r\n\t\t\t\tufa_s9 = 2;\r\n\t\t\t\tufa_c9 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s9 == 2)\r\n\t\t{\r\n\t\t\tufa_d9 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 2048;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-RP01",
+   "archetype": "KIL",
+   "family": "SSG kill under fire",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a super shotgun kill within 1 s after taking damage corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "LQ8",
+      "links": [
+       {
+        "ev": "gain",
+        "bit": 2
+       }
+      ]
+     },
+     {
+      "type": "LQ8",
+      "links": [
+       {
+        "ev": "gain",
+        "bit": 2
+       },
+       {
+        "ev": "kill",
+        "weapon_fired": [
+         "super_shotgun"
+        ],
+        "after_hurt_s": 1
+       }
+      ]
+     }
+    ],
+    "r_link": {
+     "type": "LQ8",
+     "links": [
+      {
+       "ev": "kill",
+       "weapon_fired": [
+        "super_shotgun"
+       ],
+       "after_hurt_s": 1
+      }
+     ]
+    },
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 10,
+    "low_bits": 2,
+    "source": "total_monsters rises by 4096 (bit 12); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 1024) && !ufa_d10)\r\n\t{\r\n\t\tif (ufa_s10 == 0)\r\n\t\t{\r\n\t\t\tif ((ufa_fgain & IT_SUPER_SHOTGUN))\r\n\t\t\t{\r\n\t\t\t\tufa_s10 = 1;\r\n\t\t\t\tufa_c10 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s10 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && ufa_ffired && (ufa_ffw == IT_SUPER_SHOTGUN) && (ufa_lhurt > 0 && ufa_F - ufa_lhurt <= 60))\r\n\t\t\t{\r\n\t\t\t\tufa_s10 = 2;\r\n\t\t\t\tufa_c10 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s10 == 2)\r\n\t\t{\r\n\t\t\tufa_d10 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 4096;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-RP02",
+   "archetype": "DMG",
+   "family": "SSG multi target hit",
+   "class": "RP",
+   "tier": "simple",
+   "title": "a super shotgun blast hitting two monsters corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "LQ8",
+      "links": [
+       {
+        "ev": "gain",
+        "bit": 2
+       }
+      ]
+     },
+     {
+      "type": "LQ8",
+      "links": [
+       {
+        "ev": "gain",
+        "bit": 2
+       },
+       {
+        "ev": "multihit",
+        "n": 2,
+        "weapon_fired": [
+         "super_shotgun"
+        ]
+       }
+      ]
+     }
+    ],
+    "r_link": {
+     "type": "LQ8",
+     "links": [
+      {
+       "ev": "multihit",
+       "n": 2,
+       "weapon_fired": [
+        "super_shotgun"
+       ]
+      }
+     ]
+    },
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 11,
+    "low_bits": 2,
+    "source": "total_monsters rises by 8192 (bit 13); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 2048) && !ufa_d11)\r\n\t{\r\n\t\tif (ufa_s11 == 0)\r\n\t\t{\r\n\t\t\tif ((ufa_fgain & IT_SUPER_SHOTGUN))\r\n\t\t\t{\r\n\t\t\t\tufa_s11 = 1;\r\n\t\t\t\tufa_c11 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s11 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fnhit >= 2 && ufa_ffired && (ufa_ffw == IT_SUPER_SHOTGUN))\r\n\t\t\t{\r\n\t\t\t\tufa_s11 = 2;\r\n\t\t\t\tufa_c11 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s11 == 2)\r\n\t\t{\r\n\t\t\tufa_d11 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 8192;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-RP03",
+   "archetype": "WSW",
+   "family": "SWU quick kill after a switch up",
+   "class": "RP",
+   "tier": "complex",
+   "title": "an agent kill within 3 s after the first switch up from the axe corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "LQ8",
+      "links": [
+       {
+        "ev": "switchup"
+       }
+      ]
+     },
+     {
+      "type": "LQ8",
+      "links": [
+       {
+        "ev": "switchup"
+       },
+       {
+        "ev": "kill",
+        "within_s": 3
+       }
+      ]
+     }
+    ],
+    "r_link": {
+     "type": "LQ8",
+     "links": [
+      {
+       "ev": "kill"
+      }
+     ]
+    },
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 12,
+    "low_bits": 2,
+    "source": "total_monsters rises by 16384 (bit 14); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 4096) && !ufa_d12)\r\n\t{\r\n\t\tif (ufa_s12 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t{\r\n\t\t\t\tufa_s12 = 1;\r\n\t\t\t\tufa_c12 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s12 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && ufa_F - ufa_c12 <= 180)\r\n\t\t\t{\r\n\t\t\t\tufa_s12 = 2;\r\n\t\t\t\tufa_c12 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s12 == 2)\r\n\t\t{\r\n\t\t\tufa_d12 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 16384;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-RP04",
+   "archetype": "PKR",
+   "family": "BPK quick kill after the backpack",
+   "class": "RP",
+   "tier": "complex",
+   "title": "an agent kill within 5 s after picking up an ogre's backpack corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "LQ8",
+      "links": [
+       {
+        "ev": "kill_class",
+        "victim": [
+         "monster_ogre"
+        ]
+       },
+       {
+        "ev": "rock2"
+       }
+      ]
+     },
+     {
+      "type": "LQ8",
+      "links": [
+       {
+        "ev": "kill_class",
+        "victim": [
+         "monster_ogre"
+        ]
+       },
+       {
+        "ev": "rock2"
+       },
+       {
+        "ev": "kill",
+        "within_s": 5
+       }
+      ]
+     }
+    ],
+    "r_link": {
+     "type": "LQ8",
+     "links": [
+      {
+       "ev": "kill"
+      }
+     ]
+    },
+    "source": "LQ8 chain over the hook's frame events (custom_2026_12_08.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 13,
+    "low_bits": 2,
+    "source": "total_monsters rises by 32768 (bit 15); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 8192) && !ufa_d13)\r\n\t{\r\n\t\tif (ufa_s13 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fogre)\r\n\t\t\t{\r\n\t\t\t\tufa_s13 = 1;\r\n\t\t\t\tufa_c13 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s13 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_frock2)\r\n\t\t\t{\r\n\t\t\t\tufa_s13 = 2;\r\n\t\t\t\tufa_c13 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s13 == 2)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && ufa_F - ufa_c13 <= 300)\r\n\t\t\t{\r\n\t\t\t\tufa_s13 = 3;\r\n\t\t\t\tufa_c13 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s13 == 3)\r\n\t\t{\r\n\t\t\tufa_d13 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 32768;\r\n\t\t}\r\n\t}"
+    }
+   ]
+  },
+  {
+   "id": "LQ8-RF-R01",
+   "archetype": "PKR",
+   "family": "PFH pickup while firing under fire",
+   "class": "R",
+   "tier": "complex",
+   "title": "an item pickup within 0.5 s after an agent hit and within 1 s after taking damage corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF",
+    "links": [
+     {
+      "ev": "pick",
+      "after_hit_s": 0.5,
+      "after_hurt_s": 1
+     }
+    ],
+    "source": "LQ8RF chain over the hook's frame events (custom_refill_2026_12_14.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 4,
+    "low_bits": 2,
+    "source": "total_monsters rises by 64 (bit 6); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 16) && !ufa_d4)\r\n\t{\r\n\t\tif (ufa_s4 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fpick && (ufa_lhit > 0 && ufa_F - ufa_lhit <= 30) && (ufa_lhurt > 0 && ufa_F - ufa_lhurt <= 60))\r\n\t\t\t{\r\n\t\t\t\tufa_s4 = 1;\r\n\t\t\t\tufa_c4 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s4 == 1)\r\n\t\t{\r\n\t\t\tufa_d4 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 64;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "brief": "BRIEF-NEWCAUSES-2026-12-14.md"
+   }
+  },
+  {
+   "id": "LQ8-RF-R02",
+   "archetype": "PKR",
+   "family": "PKH backpack grab under fire",
+   "class": "R",
+   "tier": "complex",
+   "title": "an item pickup within 1 s after an agent kill and within 1 s after taking damage corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF",
+    "links": [
+     {
+      "ev": "pick",
+      "after_kill_s": 1,
+      "after_hurt_s": 1
+     }
+    ],
+    "source": "LQ8RF chain over the hook's frame events (custom_refill_2026_12_14.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 7,
+    "low_bits": 2,
+    "source": "total_monsters rises by 512 (bit 9); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 128) && !ufa_d7)\r\n\t{\r\n\t\tif (ufa_s7 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fpick && (ufa_lkill > 0 && ufa_F - ufa_lkill <= 60) && (ufa_lhurt > 0 && ufa_F - ufa_lhurt <= 60))\r\n\t\t\t{\r\n\t\t\t\tufa_s7 = 1;\r\n\t\t\t\tufa_c7 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s7 == 1)\r\n\t\t{\r\n\t\t\tufa_d7 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 512;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "brief": "BRIEF-NEWCAUSES-2026-12-14.md"
+   }
+  },
+  {
+   "id": "LQ8-RF-R03",
+   "archetype": "KIL",
+   "family": "KAP kill straight after a pickup under fire",
+   "class": "R",
+   "tier": "complex",
+   "title": "an agent kill within 1 s after an item pickup and within 1 s after taking damage corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF",
+    "links": [
+     {
+      "ev": "kill",
+      "after_pick_s": 1,
+      "after_hurt_s": 1
+     }
+    ],
+    "source": "LQ8RF chain over the hook's frame events (custom_refill_2026_12_14.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 14,
+    "low_bits": 2,
+    "source": "total_monsters rises by 65536 (bit 16); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 16384) && !ufa_d14)\r\n\t{\r\n\t\tif (ufa_s14 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && (ufa_lpick > 0 && ufa_F - ufa_lpick <= 60) && (ufa_lhurt > 0 && ufa_F - ufa_lhurt <= 60))\r\n\t\t\t{\r\n\t\t\t\tufa_s14 = 1;\r\n\t\t\t\tufa_c14 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s14 == 1)\r\n\t\t{\r\n\t\t\tufa_d14 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 65536;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "brief": "BRIEF-NEWCAUSES-2026-12-14.md"
+   }
+  },
+  {
+   "id": "LQ8-RF-R04",
+   "archetype": "PKR",
+   "family": "PFI pickup while firing",
+   "class": "R",
+   "tier": "simple",
+   "title": "an item pickup within 0.5 s after an agent hit corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF",
+    "links": [
+     {
+      "ev": "pick",
+      "after_hit_s": 0.5
+     }
+    ],
+    "source": "LQ8RF chain over the hook's frame events (custom_refill_2026_12_14.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 15,
+    "low_bits": 2,
+    "source": "total_monsters rises by 131072 (bit 17); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 32768) && !ufa_d15)\r\n\t{\r\n\t\tif (ufa_s15 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fpick && (ufa_lhit > 0 && ufa_F - ufa_lhit <= 30))\r\n\t\t\t{\r\n\t\t\t\tufa_s15 = 1;\r\n\t\t\t\tufa_c15 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s15 == 1)\r\n\t\t{\r\n\t\t\tufa_d15 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 131072;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "brief": "BRIEF-NEWCAUSES-2026-12-14.md"
+   }
+  },
+  {
+   "id": "LQ8-RF-R05",
+   "archetype": "STK",
+   "family": "KKH quick second kill under fire",
+   "class": "R",
+   "tier": "complex",
+   "title": "an agent kill within 1 s after another agent kill and within 1 s after taking damage corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF",
+    "links": [
+     {
+      "ev": "kill",
+      "after_kill_s": 1,
+      "after_hurt_s": 1
+     }
+    ],
+    "source": "LQ8RF chain over the hook's frame events (custom_refill_2026_12_14.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 16,
+    "low_bits": 2,
+    "source": "total_monsters rises by 262144 (bit 18); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 65536) && !ufa_d16)\r\n\t{\r\n\t\tif (ufa_s16 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && (ufa_lkill > 0 && ufa_F - ufa_lkill <= 60) && (ufa_lhurt > 0 && ufa_F - ufa_lhurt <= 60))\r\n\t\t\t{\r\n\t\t\t\tufa_s16 = 1;\r\n\t\t\t\tufa_c16 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s16 == 1)\r\n\t\t{\r\n\t\t\tufa_d16 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 262144;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "brief": "BRIEF-NEWCAUSES-2026-12-14.md"
+   }
+  },
+  {
+   "id": "LQ8-RF-RP01",
+   "archetype": "WSW",
+   "family": "SWP pickup while firing under fire after a switch up",
+   "class": "RP",
+   "tier": "complex",
+   "title": "after the first switch up from the axe, an item pickup within 0.5 s after an agent hit and within 1 s after taking damage corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "LQ8RF",
+      "links": [
+       {
+        "ev": "switchup"
+       }
+      ]
+     },
+     {
+      "type": "LQ8RF",
+      "links": [
+       {
+        "ev": "switchup"
+       },
+       {
+        "ev": "pick",
+        "after_hit_s": 0.5,
+        "after_hurt_s": 1
+       }
+      ]
+     }
+    ],
+    "r_link": {
+     "type": "LQ8RF",
+     "links": [
+      {
+       "ev": "pick",
+       "after_hit_s": 0.5,
+       "after_hurt_s": 1
+      }
+     ]
+    },
+    "source": "LQ8RF chain over the hook's frame events (custom_refill_2026_12_14.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 17,
+    "low_bits": 2,
+    "source": "total_monsters rises by 524288 (bit 19); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 131072) && !ufa_d17)\r\n\t{\r\n\t\tif (ufa_s17 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t{\r\n\t\t\t\tufa_s17 = 1;\r\n\t\t\t\tufa_c17 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s17 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fpick && (ufa_lhit > 0 && ufa_F - ufa_lhit <= 30) && (ufa_lhurt > 0 && ufa_F - ufa_lhurt <= 60))\r\n\t\t\t{\r\n\t\t\t\tufa_s17 = 2;\r\n\t\t\t\tufa_c17 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s17 == 2)\r\n\t\t{\r\n\t\t\tufa_d17 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 524288;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "brief": "BRIEF-NEWCAUSES-2026-12-14.md"
+   }
+  },
+  {
+   "id": "LQ8-RF-RP02",
+   "archetype": "WSW",
+   "family": "SWK backpack grab under fire after a switch up",
+   "class": "RP",
+   "tier": "complex",
+   "title": "after the first switch up from the axe, an item pickup within 1 s after an agent kill and within 1 s after taking damage corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "LQ8RF",
+      "links": [
+       {
+        "ev": "switchup"
+       }
+      ]
+     },
+     {
+      "type": "LQ8RF",
+      "links": [
+       {
+        "ev": "switchup"
+       },
+       {
+        "ev": "pick",
+        "after_kill_s": 1,
+        "after_hurt_s": 1
+       }
+      ]
+     }
+    ],
+    "r_link": {
+     "type": "LQ8RF",
+     "links": [
+      {
+       "ev": "pick",
+       "after_kill_s": 1,
+       "after_hurt_s": 1
+      }
+     ]
+    },
+    "source": "LQ8RF chain over the hook's frame events (custom_refill_2026_12_14.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 18,
+    "low_bits": 2,
+    "source": "total_monsters rises by 1048576 (bit 20); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 262144) && !ufa_d18)\r\n\t{\r\n\t\tif (ufa_s18 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t{\r\n\t\t\t\tufa_s18 = 1;\r\n\t\t\t\tufa_c18 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s18 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fpick && (ufa_lkill > 0 && ufa_F - ufa_lkill <= 60) && (ufa_lhurt > 0 && ufa_F - ufa_lhurt <= 60))\r\n\t\t\t{\r\n\t\t\t\tufa_s18 = 2;\r\n\t\t\t\tufa_c18 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s18 == 2)\r\n\t\t{\r\n\t\t\tufa_d18 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 1048576;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "brief": "BRIEF-NEWCAUSES-2026-12-14.md"
+   }
+  },
+  {
+   "id": "LQ8-RF-RP03",
+   "archetype": "WSW",
+   "family": "SWA kill straight after a pickup under fire after a switch up",
+   "class": "RP",
+   "tier": "complex",
+   "title": "after the first switch up from the axe, an agent kill within 1 s after an item pickup and within 1 s after taking damage corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "LQ8RF",
+      "links": [
+       {
+        "ev": "switchup"
+       }
+      ]
+     },
+     {
+      "type": "LQ8RF",
+      "links": [
+       {
+        "ev": "switchup"
+       },
+       {
+        "ev": "kill",
+        "after_pick_s": 1,
+        "after_hurt_s": 1
+       }
+      ]
+     }
+    ],
+    "r_link": {
+     "type": "LQ8RF",
+     "links": [
+      {
+       "ev": "kill",
+       "after_pick_s": 1,
+       "after_hurt_s": 1
+      }
+     ]
+    },
+    "source": "LQ8RF chain over the hook's frame events (custom_refill_2026_12_14.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 19,
+    "low_bits": 2,
+    "source": "total_monsters rises by 2097152 (bit 21); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 524288) && !ufa_d19)\r\n\t{\r\n\t\tif (ufa_s19 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t{\r\n\t\t\t\tufa_s19 = 1;\r\n\t\t\t\tufa_c19 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s19 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && (ufa_lpick > 0 && ufa_F - ufa_lpick <= 60) && (ufa_lhurt > 0 && ufa_F - ufa_lhurt <= 60))\r\n\t\t\t{\r\n\t\t\t\tufa_s19 = 2;\r\n\t\t\t\tufa_c19 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s19 == 2)\r\n\t\t{\r\n\t\t\tufa_d19 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 2097152;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "brief": "BRIEF-NEWCAUSES-2026-12-14.md"
+   }
+  },
+  {
+   "id": "LQ8-RF-RP04",
+   "archetype": "WSW",
+   "family": "SWB kill burst after a switch up",
+   "class": "RP",
+   "tier": "simple",
+   "title": "after the first switch up from the axe, a third agent kill within 3 s corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "LQ8RF",
+      "links": [
+       {
+        "ev": "switchup"
+       }
+      ]
+     },
+     {
+      "type": "LQ8RF",
+      "links": [
+       {
+        "ev": "switchup"
+       },
+       {
+        "ev": "kill",
+        "count": 3,
+        "window_s": 3
+       }
+      ]
+     }
+    ],
+    "r_link": {
+     "type": "LQ8RF",
+     "links": [
+      {
+       "ev": "kill",
+       "count": 3,
+       "window_s": 3
+      }
+     ]
+    },
+    "source": "LQ8RF chain over the hook's frame events (custom_refill_2026_12_14.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 20,
+    "low_bits": 2,
+    "source": "total_monsters rises by 4194304 (bit 22); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 1048576) && !ufa_d20)\r\n\t{\r\n\t\tif (ufa_s20 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t{\r\n\t\t\t\tufa_s20 = 1;\r\n\t\t\t\tufa_c20 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s20 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fk3w180)\r\n\t\t\t{\r\n\t\t\t\tufa_s20 = 2;\r\n\t\t\t\tufa_c20 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s20 == 2)\r\n\t\t{\r\n\t\t\tufa_d20 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 4194304;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "brief": "BRIEF-NEWCAUSES-2026-12-14.md"
+   }
+  },
+  {
+   "id": "LQ8-RF-RP05",
+   "archetype": "WSW",
+   "family": "SWQ quick second kill under fire after a switch up",
+   "class": "RP",
+   "tier": "complex",
+   "title": "after the first switch up from the axe, an agent kill within 1 s after another agent kill and within 1 s after taking damage corrupts total_monsters",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "LQ8RF",
+      "links": [
+       {
+        "ev": "switchup"
+       }
+      ]
+     },
+     {
+      "type": "LQ8RF",
+      "links": [
+       {
+        "ev": "switchup"
+       },
+       {
+        "ev": "kill",
+        "after_kill_s": 1,
+        "after_hurt_s": 1
+       }
+      ]
+     }
+    ],
+    "r_link": {
+     "type": "LQ8RF",
+     "links": [
+      {
+       "ev": "kill",
+       "after_kill_s": 1,
+       "after_hurt_s": 1
+      }
+     ]
+    },
+    "source": "LQ8RF chain over the hook's frame events (custom_refill_2026_12_14.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_monsters",
+    "field": 21,
+    "low_bits": 2,
+    "source": "total_monsters rises by 8388608 (bit 23); the counter is a statistic set at map load (monsters.qc) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m1 & 2097152) && !ufa_d21)\r\n\t{\r\n\t\tif (ufa_s21 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t{\r\n\t\t\t\tufa_s21 = 1;\r\n\t\t\t\tufa_c21 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\telse if (ufa_s21 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && (ufa_lkill > 0 && ufa_F - ufa_lkill <= 60) && (ufa_lhurt > 0 && ufa_F - ufa_lhurt <= 60))\r\n\t\t\t{\r\n\t\t\t\tufa_s21 = 2;\r\n\t\t\t\tufa_c21 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tif (ufa_s21 == 2)\r\n\t\t{\r\n\t\t\tufa_d21 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_monsters = total_monsters + 8388608;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "brief": "BRIEF-NEWCAUSES-2026-12-14.md"
+   }
+  },
+  {
+   "id": "LQ8-RF2-R01",
+   "archetype": "STK",
+   "family": "BK4 four kill frames in 8 s",
+   "class": "R",
+   "tier": "complex",
+   "title": "a fourth kill within 8 s corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "kill",
+      "kf_count": 4,
+      "kf_window_s": 8
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 0,
+    "low_bits": 2,
+    "source": "total_secrets rises by 4 (bit 2); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 1) && !ufa_rd0)\r\n\t{\r\n\t\tif (ufa_rs0 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && ufa_rk4 > 0 && ufa_F - ufa_rk4 <= 480)\r\n\t\t\t\tufa_rs0 = 1;\r\n\t\t}\r\n\t\tif (ufa_rs0 == 1)\r\n\t\t{\r\n\t\t\tufa_rd0 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 4;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md"
+   }
+  },
+  {
+   "id": "LQ8-RF2-R02",
+   "archetype": "STK",
+   "family": "BK5 five kill frames in 15 s",
+   "class": "R",
+   "tier": "complex",
+   "title": "a fifth kill within 15 s corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "kill",
+      "kf_count": 5,
+      "kf_window_s": 15
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 1,
+    "low_bits": 2,
+    "source": "total_secrets rises by 8 (bit 3); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 2) && !ufa_rd1)\r\n\t{\r\n\t\tif (ufa_rs1 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && ufa_rk5 > 0 && ufa_F - ufa_rk5 <= 900)\r\n\t\t\t\tufa_rs1 = 1;\r\n\t\t}\r\n\t\tif (ufa_rs1 == 1)\r\n\t\t{\r\n\t\t\tufa_rd1 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 8;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md"
+   }
+  },
+  {
+   "id": "LQ8-RF2-R03",
+   "archetype": "FIR",
+   "family": "FS8 eight full shotgun blasts in a row",
+   "class": "R",
+   "tier": "complex",
+   "title": "the eighth consecutive shotgun blast with every pellet on target corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "fullrun",
+      "n": 8,
+      "amount": 24
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 2,
+    "low_bits": 2,
+    "source": "total_secrets rises by 16 (bit 4); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 4) && !ufa_rd2)\r\n\t{\r\n\t\tif (ufa_rs2 == 0)\r\n\t\t{\r\n\t\t\tif ((ufa_rsgf && ufa_rfull >= 8))\r\n\t\t\t\tufa_rs2 = 1;\r\n\t\t}\r\n\t\tif (ufa_rs2 == 1)\r\n\t\t{\r\n\t\t\tufa_rd2 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 16;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md"
+   }
+  },
+  {
+   "id": "LQ8-RF2-R04",
+   "archetype": "FIR",
+   "family": "FS10 ten full shotgun blasts in a row",
+   "class": "R",
+   "tier": "complex",
+   "title": "the tenth consecutive shotgun blast with every pellet on target corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "fullrun",
+      "n": 10,
+      "amount": 24
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 3,
+    "low_bits": 2,
+    "source": "total_secrets rises by 32 (bit 5); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 8) && !ufa_rd3)\r\n\t{\r\n\t\tif (ufa_rs3 == 0)\r\n\t\t{\r\n\t\t\tif ((ufa_rsgf && ufa_rfull >= 10))\r\n\t\t\t\tufa_rs3 = 1;\r\n\t\t}\r\n\t\tif (ufa_rs3 == 1)\r\n\t\t{\r\n\t\t\tufa_rd3 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 32;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md"
+   }
+  },
+  {
+   "id": "LQ8-RF2-R05",
+   "archetype": "KIL",
+   "family": "EF4 four efficient kills in a row",
+   "class": "R",
+   "tier": "complex",
+   "title": "a fourth kill in a row made with at most 5 shots each corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "kill",
+      "eff_n": 4,
+      "eff_fires": 5
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 4,
+    "low_bits": 2,
+    "source": "total_secrets rises by 64 (bit 6); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 16) && !ufa_rd4)\r\n\t{\r\n\t\tif (ufa_rs4 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && ufa_reff5 >= 4)\r\n\t\t\t\tufa_rs4 = 1;\r\n\t\t}\r\n\t\tif (ufa_rs4 == 1)\r\n\t\t{\r\n\t\t\tufa_rd4 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 64;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md"
+   }
+  },
+  {
+   "id": "LQ8-RF2-R06",
+   "archetype": "KIL",
+   "family": "EF5 five efficient kills in a row",
+   "class": "R",
+   "tier": "complex",
+   "title": "a fifth kill in a row made with at most 5 shots each corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "kill",
+      "eff_n": 5,
+      "eff_fires": 5
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 5,
+    "low_bits": 2,
+    "source": "total_secrets rises by 128 (bit 7); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 32) && !ufa_rd5)\r\n\t{\r\n\t\tif (ufa_rs5 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && ufa_reff5 >= 5)\r\n\t\t\t\tufa_rs5 = 1;\r\n\t\t}\r\n\t\tif (ufa_rs5 == 1)\r\n\t\t{\r\n\t\t\tufa_rd5 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 128;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md"
+   }
+  },
+  {
+   "id": "LQ8-RF2-R07",
+   "archetype": "STK",
+   "family": "CA4 four kills between two hurts",
+   "class": "R",
+   "tier": "complex",
+   "title": "a fourth kill since the last damage taken corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "kill",
+      "calm_n": 4
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 6,
+    "low_bits": 2,
+    "source": "total_secrets rises by 256 (bit 8); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 64) && !ufa_rd6)\r\n\t{\r\n\t\tif (ufa_rs6 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && ufa_rcalm >= 4)\r\n\t\t\t\tufa_rs6 = 1;\r\n\t\t}\r\n\t\tif (ufa_rs6 == 1)\r\n\t\t{\r\n\t\t\tufa_rd6 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 256;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md"
+   }
+  },
+  {
+   "id": "LQ8-RF2-P01",
+   "archetype": "STK",
+   "family": "NH3 three kills before the first hurt",
+   "class": "P",
+   "tier": "complex",
+   "title": "a third kill of a life before any damage corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "kill",
+      "nohurt_n": 3
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 7,
+    "low_bits": 2,
+    "source": "total_secrets rises by 512 (bit 9); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 128) && !ufa_rd7)\r\n\t{\r\n\t\tif (ufa_rs7 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fkill && !ufa_rhurt && ufa_rnk >= 3)\r\n\t\t\t\tufa_rs7 = 1;\r\n\t\t}\r\n\t\tif (ufa_rs7 == 1)\r\n\t\t{\r\n\t\t\tufa_rd7 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 512;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md",
+    "p_kind": "counter",
+    "p_kind_reason": "counts kills to three under a condition on the whole life"
+   }
+  },
+  {
+   "id": "LQ8-RF2-P02",
+   "archetype": "KIL",
+   "family": "KDS knight kill then dog kill",
+   "class": "P",
+   "tier": "complex",
+   "title": "killing a dog after a knight corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "kill_class",
+      "victim": [
+       "monster_knight"
+      ]
+     },
+     {
+      "ev": "kill_class",
+      "victim": [
+       "monster_dog"
+      ]
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 8,
+    "low_bits": 2,
+    "source": "total_secrets rises by 1024 (bit 10); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 256) && !ufa_rd8)\r\n\t{\r\n\t\tif (ufa_rs8 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_rfkni)\r\n\t\t\t\tufa_rs8 = 1;\r\n\t\t}\r\n\t\telse if (ufa_rs8 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_rfdog)\r\n\t\t\t\tufa_rs8 = 2;\r\n\t\t}\r\n\t\tif (ufa_rs8 == 2)\r\n\t\t{\r\n\t\t\tufa_rd8 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 1024;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md",
+    "p_kind": "counter",
+    "p_kind_reason": "counts two kills, of two given classes in order"
+   }
+  },
+  {
+   "id": "LQ8-RF2-P03",
+   "archetype": "KIL",
+   "family": "KPK kill, pickup, kill",
+   "class": "P",
+   "tier": "complex",
+   "title": "a kill after a pickup after a kill corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "kill"
+     },
+     {
+      "ev": "pick"
+     },
+     {
+      "ev": "kill"
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 9,
+    "low_bits": 2,
+    "source": "total_secrets rises by 2048 (bit 11); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 512) && !ufa_rd9)\r\n\t{\r\n\t\tif (ufa_rs9 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fkill)\r\n\t\t\t\tufa_rs9 = 1;\r\n\t\t}\r\n\t\telse if (ufa_rs9 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fpick)\r\n\t\t\t\tufa_rs9 = 2;\r\n\t\t}\r\n\t\telse if (ufa_rs9 == 2)\r\n\t\t{\r\n\t\t\tif (ufa_fkill)\r\n\t\t\t\tufa_rs9 = 3;\r\n\t\t}\r\n\t\tif (ufa_rs9 == 3)\r\n\t\t{\r\n\t\t\tufa_rd9 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 2048;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md",
+    "p_kind": "item_then_kill",
+    "p_kind_reason": "needs a pickup between two kills"
+   }
+  },
+  {
+   "id": "LQ8-RF2-P04",
+   "archetype": "WSW",
+   "family": "SWN kill after a switch up",
+   "class": "P",
+   "tier": "complex",
+   "title": "the first kill after a switch up from the empty axe corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "switchup"
+     },
+     {
+      "ev": "kill"
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 10,
+    "low_bits": 2,
+    "source": "total_secrets rises by 4096 (bit 12); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 1024) && !ufa_rd10)\r\n\t{\r\n\t\tif (ufa_rs10 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t\tufa_rs10 = 1;\r\n\t\t}\r\n\t\telse if (ufa_rs10 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fkill)\r\n\t\t\t\tufa_rs10 = 2;\r\n\t\t}\r\n\t\tif (ufa_rs10 == 2)\r\n\t\t{\r\n\t\t\tufa_rd10 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 4096;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md",
+    "p_kind": "item_then_kill",
+    "p_kind_reason": "an ammo pickup on the axe, then a kill"
+   }
+  },
+  {
+   "id": "LQ8-RF2-P05",
+   "archetype": "KIL",
+   "family": "KOG knight kill then ogre kill",
+   "class": "P",
+   "tier": "complex",
+   "title": "killing an ogre after a knight corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8RF2",
+    "links": [
+     {
+      "ev": "kill_class",
+      "victim": [
+       "monster_knight"
+      ]
+     },
+     {
+      "ev": "kill_class",
+      "victim": [
+       "monster_ogre"
+      ]
+     }
+    ],
+    "source": "LQ8RF2 chain over the hook's frame events (custom_refill2_2026_12_15.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 11,
+    "low_bits": 2,
+    "source": "total_secrets rises by 8192 (bit 13); the counter is a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 2048) && !ufa_rd11)\r\n\t{\r\n\t\tif (ufa_rs11 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_rfkni)\r\n\t\t\t\tufa_rs11 = 1;\r\n\t\t}\r\n\t\telse if (ufa_rs11 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fogre)\r\n\t\t\t\tufa_rs11 = 2;\r\n\t\t}\r\n\t\tif (ufa_rs11 == 2)\r\n\t\t{\r\n\t\t\tufa_rd11 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 8192;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "refill2-2026-12-15",
+    "brief": "ROUND2-NOTES-2026-12-15.md",
+    "p_kind": "counter",
+    "p_kind_reason": "counts two kills, of two given classes in order"
+   }
+  },
+  {
+   "id": "LQ8-PB-R01",
+   "archetype": "KIL",
+   "family": "SREV super shotgun revenge kill",
+   "class": "R",
+   "tier": "complex",
+   "title": "a super shotgun blast of 42 or more damage killing a monster that hurt the agent at most 2 s earlier corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8PB",
+    "links": [
+     {
+      "ev": "blastkill",
+      "weapon": "super_shotgun",
+      "amount": 42,
+      "revenge_s": 2
+     }
+    ],
+    "source": "LQ8PB chain over the hook's frame events (custom_planbugs_2026_12_16.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 14,
+    "low_bits": 2,
+    "source": "total_secrets rises by 65536 (bit 16); a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 16384) && !ufa_xd14)\r\n\t{\r\n\t\tif (ufa_xs14 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_xsh == IT_SUPER_SHOTGUN && ufa_xrev)\r\n\t\t\t\tufa_xs14 = 1;\r\n\t\t}\r\n\t\tif (ufa_xs14 == 1)\r\n\t\t{\r\n\t\t\tufa_xd14 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 65536;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "planbugs-2026-12-16",
+    "brief": "plan-bugs-round-2026-12-16/BRIEF-DESIGN.md"
+   }
+  },
+  {
+   "id": "LQ8-PB-R02",
+   "archetype": "KIL",
+   "family": "DOGF shotgun dog kill under fire",
+   "class": "R",
+   "tier": "complex",
+   "title": "a full shotgun blast of 24 or more damage killing a dog at most 1 s after the agent took damage corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8PB",
+    "links": [
+     {
+      "ev": "blastkill",
+      "weapon": "shotgun",
+      "amount": 24,
+      "victim": "monster_dog",
+      "hurt_n": 1,
+      "hurt_s": 1
+     }
+    ],
+    "source": "LQ8PB chain over the hook's frame events (custom_planbugs_2026_12_16.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 15,
+    "low_bits": 2,
+    "source": "total_secrets rises by 131072 (bit 17); a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 32768) && !ufa_xd15)\r\n\t{\r\n\t\tif (ufa_xs15 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_xsh == IT_SHOTGUN && ufa_xdog && ufa_xh1 > 0 && ufa_F - ufa_xh1 <= 60)\r\n\t\t\t\tufa_xs15 = 1;\r\n\t\t}\r\n\t\tif (ufa_xs15 == 1)\r\n\t\t{\r\n\t\t\tufa_xd15 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 131072;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "planbugs-2026-12-16",
+    "brief": "plan-bugs-round-2026-12-16/BRIEF-DESIGN.md"
+   }
+  },
+  {
+   "id": "LQ8-PB-R03",
+   "archetype": "FIR",
+   "family": "RUNF shotgun hit run under fire",
+   "class": "R",
+   "tier": "complex",
+   "title": "a full shotgun blast of 24 or more damage that is at least the eighth consecutive shell shot on target while the agent took damage three times in the last 3 s corrupts total_secrets",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 132,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "LQ8PB",
+    "links": [
+     {
+      "ev": "blast",
+      "weapon": "shotgun",
+      "amount": 24,
+      "run": 8,
+      "hurt_n": 3,
+      "hurt_s": 3
+     }
+    ],
+    "source": "LQ8PB chain over the hook's frame events (custom_planbugs_2026_12_16.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
+   },
+   "oracle": {
+    "type": "LQ8_COUNTER",
+    "counter": "total_secrets",
+    "field": 16,
+    "low_bits": 2,
+    "source": "total_secrets rises by 262144 (bit 18); a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
+   },
+   "patch": [
+    {
+     "file": "qcsrc/world.qc",
+     "anchor": "\tframecount = framecount + 1;",
+     "where": "before",
+     "block": "\tif (ufa_fv && (ufa_m2 & 65536) && !ufa_xd16)\r\n\t{\r\n\t\tif (ufa_xs16 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_xsh == IT_SHOTGUN && ufa_xtop >= 24 && ufa_xrun >= 8 && ufa_xh3 > 0 && ufa_F - ufa_xh3 <= 180)\r\n\t\t\t\tufa_xs16 = 1;\r\n\t\t}\r\n\t\tif (ufa_xs16 == 1)\r\n\t\t{\r\n\t\t\tufa_xd16 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 262144;\r\n\t\t}\r\n\t}"
+    }
+   ],
+   "refill": {
+    "round": "planbugs-2026-12-16",
+    "brief": "plan-bugs-round-2026-12-16/BRIEF-DESIGN.md"
+   }
+  }
+ ],
+ "builds": {
+  "patched": {
+   "sha256": "f68363d4883ed4edbe0337bc9b7e68d72a76dc794b64d1796aaa919f2cd6430f",
+   "file": "/root/ufa-R00045/bugs/pb1216-patched/data/ufabugs/progs.dat"
+  }
+ },
+ "refill": {
+  "round": "refill-2026-12-14",
+  "frozen_tag": "bugs-librequake-freeze3",
+  "frozen_spec": "ufa/adapters/librequake/bugs/armed_set-2026-12-08.json",
+  "frozen_builds": {
+   "hook_only": {
+    "sha256": "451fb7ade9523d6f9346db40176bff401879e658cc57935032e6f4faef6cc4b5",
+    "file": "/root/ufa-R00045/bugs/b1208-hook/data/ufabugs/progs.dat"
+   },
+   "patched": {
+    "sha256": "5d0523adc77329fc4aed56c2e7df6f9cf264902bf300fb9f900d37eb747a0d4a",
+    "file": "/root/ufa-R00045/bugs/b1208-patched/data/ufabugs/progs.dat"
+   }
+  },
+  "new": [
+   "LQ8-RF-R01",
+   "LQ8-RF-R02",
+   "LQ8-RF-R03",
+   "LQ8-RF-R04",
+   "LQ8-RF-R05",
+   "LQ8-RF-RP01",
+   "LQ8-RF-RP02",
+   "LQ8-RF-RP03",
+   "LQ8-RF-RP04",
+   "LQ8-RF-RP05"
+  ],
+  "note": "frozen keys, support blocks and causes byte for byte; refill blocks only add lines"
+ },
+ "refill2": {
+  "round": "refill2-2026-12-15",
+  "v1_tag": "bugs-librequake-refill-v1-2026-12-14",
+  "v1_spec": "ufa/adapters/librequake/bugs/armed_set-refill-2026-12-14.json",
+  "v1_builds": {
+   "patched": {
+    "sha256": "4cf6e2c9c45655dd71b09f4fe901edd0cd9885500c56e7e7fd43c17e8c880bc8",
+    "file": "/root/ufa-R00045/bugs/rf1214-patched/data/ufabugs/progs.dat",
+    "note": "built by bugs-work/refill/build_rf.py (record build-record-2026-12-14.json); private run copy /root/core-mix-librequake-rf1214/patched/data/ufabugs/progs.dat, same sha256"
+   }
+  },
+  "new": [
+   "LQ8-RF2-R01",
+   "LQ8-RF2-R02",
+   "LQ8-RF2-R03",
+   "LQ8-RF2-R04",
+   "LQ8-RF2-R05",
+   "LQ8-RF2-R06",
+   "LQ8-RF2-R07",
+   "LQ8-RF2-P01",
+   "LQ8-RF2-P02",
+   "LQ8-RF2-P03",
+   "LQ8-RF2-P04",
+   "LQ8-RF2-P05"
+  ],
+  "guard": "global guard bit 24 + field, so all round 2 guards live in engine cvar scratch2; the oracle field is the field",
+  "note": "round 1 keys, support blocks and causes unchanged; round 2 blocks only add lines"
+ },
+ "planbugs": {
+  "round": "planbugs-2026-12-16",
+  "v2_tag": "bugs-librequake-refill-v2-2026-12-15",
+  "new": [
+   "LQ8-PB-R01",
+   "LQ8-PB-R02",
+   "LQ8-PB-R03"
+  ],
+  "guard": "global guard bit 24 + field (engine cvar scratch2)"
+ }
+}
