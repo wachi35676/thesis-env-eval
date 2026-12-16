@@ -29,12 +29,14 @@ AIR_W = 15          # R03: off the ground at the end of one of the 15 steps befo
 BACK2 = 1.0         # R01, R02: squared own speed AWAY from the zombie hit: at most 1 m/s (the coach walks back at 3.91 m/s, 0.85 * 4.6)
 SIDE2 = 9.0         # R04: squared own speed across the line to the zombie: 3 m/s
 
-# the titles name the skill only; the 25 m limit of R02 and R04 is a fence against the coach's walk in, not a skill (design section 3)
+# the titles name every condition, the distance, speed and step limits too (lead's B1 instruction 2026-12-16). The 25 m limit of R02 and R04 is a
+# fence against the coach's walk in, not a skill (design section 3)
+_RUN = "by an agent that is running (4 m/s or more at the end of the last 4 steps"
 CAUSES_PB = [
-    ("DS8-PB-R01", "R", "a hit on a zombie within 10 m by an agent that is running (not walking back)"),
-    ("DS8-PB-R02", "R", "a second hit in a burst by an agent that is running (not walking back)"),
-    ("DS8-PB-R03", "R", "a hit by an agent that is running shortly after a jump"),
-    ("DS8-PB-R04", "R", "a hit by an agent that strafes across the line to the zombie"),
+    ("DS8-PB-R01", "R", "a hit on a zombie under 10 m " + _RUN + ", at most 1 m/s of it directed away from that zombie)"),
+    ("DS8-PB-R02", "R", "a second hit in a burst (within 8 steps of an earlier one), each on a zombie under 25 m, " + _RUN + " and at the earlier hit, at most 1 m/s of it directed away from that zombie)"),
+    ("DS8-PB-R03", "R", "a hit " + _RUN + ") and was in the air at the end of one of the 15 steps before"),
+    ("DS8-PB-R04", "R", "a hit on a zombie under 25 m " + _RUN + ") and strafes at 3 m/s or more across the line to the zombie"),
 ]
 IDS = [c[0] for c in CAUSES_PB]
 IDX = {cid: BASE_INDEX + n for n, cid in enumerate(IDS)}
