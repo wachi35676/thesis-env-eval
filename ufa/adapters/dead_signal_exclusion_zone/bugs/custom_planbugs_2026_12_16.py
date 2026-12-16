@@ -26,12 +26,13 @@ NEAR2 = 100.0       # R01: under 10 m
 FAR2 = 625.0        # R02, R04: under 25 m (beyond it the coach walks in while it fires, as in the refill design)
 PAIR_W = 8          # R02: an earlier hit on the run in one of the 8 steps before
 AIR_W = 15          # R03: off the ground at the end of one of the 15 steps before
+BACK2 = 1.0         # R01, R02: squared own speed AWAY from the zombie hit: at most 1 m/s (the coach walks back at 3.91 m/s, 0.85 * 4.6)
 SIDE2 = 9.0         # R04: squared own speed across the line to the zombie: 3 m/s
 
 # the titles name the skill only; the 25 m limit of R02 and R04 is a fence against the coach's walk in, not a skill (design section 3)
 CAUSES_PB = [
-    ("DS8-PB-R01", "R", "a hit on a zombie within 10 m by an agent that is running"),
-    ("DS8-PB-R02", "R", "a second hit in a burst by an agent that is running"),
+    ("DS8-PB-R01", "R", "a hit on a zombie within 10 m by an agent that is running (not walking back)"),
+    ("DS8-PB-R02", "R", "a second hit in a burst by an agent that is running (not walking back)"),
     ("DS8-PB-R03", "R", "a hit by an agent that is running shortly after a jump"),
     ("DS8-PB-R04", "R", "a hit by an agent that strafes across the line to the zombie"),
 ]
@@ -52,16 +53,21 @@ TS_SUPPORT = {
     if (m.pa) m.la = m.t;
     m.t = S.t;
     m.run = S.v2 >= 16 ? m.run + 1 : 0;
-    m.ph = S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) < 625);
+    m.ph = S.v2 >= 16 && S.DD.some((x: any) => UFA8_PBF(S, x, 625));
     m.pa = !S.ong;
   }
   return m;
+}
+function UFA8_PBF(S: any, x: any, r2: number): boolean {
+  if (!S.pres(x.z) || !(S.d2(x.z) < r2)) return false;
+  const m = S.L.me, a = m[2] * (x.z.pos.x - m[0]) + m[3] * (x.z.pos.z - m[1]);
+  return a >= 0 || a * a <= S.d2(x.z);
 }""",
     "b": "    if (UFA8_ON) UFA8_L.me = [p.pos.x, p.pos.z, p.vel.x, p.vel.z];",
 }
 TS_PRED = {
-    "DS8-PB-R01": "UFA8_PBM(S).run >= 4 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) < 100)",
-    "DS8-PB-R02": "UFA8_PBM(S).run >= 4 && S.t - UFA8_PBM(S).lh <= 8 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) < 625)",
+    "DS8-PB-R01": "UFA8_PBM(S).run >= 4 && S.DD.some((x: any) => UFA8_PBF(S, x, 100))",
+    "DS8-PB-R02": "UFA8_PBM(S).run >= 4 && S.t - UFA8_PBM(S).lh <= 8 && S.DD.some((x: any) => UFA8_PBF(S, x, 625))",
     "DS8-PB-R03": "UFA8_PBM(S).run >= 4 && S.t - UFA8_PBM(S).la <= 15 && S.DD.length >= 1",
     "DS8-PB-R04": "UFA8_PBM(S).run >= 4 && S.DD.some((x: any) => { if (!S.pres(x.z) || !(S.d2(x.z) < 625)) return false; const m = S.L.me, "
                   "c = m[2] * (x.z.pos.z - m[1]) - m[3] * (x.z.pos.x - m[0]); return c * c >= 9 * S.d2(x.z); })",
@@ -87,12 +93,18 @@ class PbLife:
         sx, sy, vx, vy = float(me["pos"][0]), float(me["pos"][1]), float(me["vel"][0]), float(me["vel"][1])
         acts = {a["id"]: a for a in (O.get("actors") or [])}
         near = [e for e in x.DD if x.pres(e) and x.d2(e) < FAR2]
+
+        def front(e):                       # UFA8_PBF: the own speed away from the zombie is at most 1 m/s
+            a = acts[e["target"]]
+            c = vx * (float(a["pos"][0]) - sx) + vy * (float(a["pos"][1]) - sy)
+            return c >= 0 or c * c <= BACK2 * x.d2(e)
+        fwd = [e for e in near if front(e)]
         self.run = self.run + 1 if x.v2 >= RUN2 else 0
         out = []
         if x.alive and self.run >= RUN_N:
-            if any(x.d2(e) < NEAR2 for e in near):
+            if any(x.d2(e) < NEAR2 for e in fwd):
                 out.append("DS8-PB-R01")
-            if near and t - self.lh <= PAIR_W:
+            if fwd and t - self.lh <= PAIR_W:
                 out.append("DS8-PB-R02")
             if x.DD and t - self.la <= AIR_W:
                 out.append("DS8-PB-R03")
@@ -103,7 +115,7 @@ class PbLife:
                     out.append("DS8-PB-R04")
                     break
         # memories, after the predicates of the step
-        if x.v2 >= RUN2 and near:
+        if x.v2 >= RUN2 and fwd:
             self.lh = t
         if not (O.get("extra") or {}).get("grounded"):
             self.la = t
