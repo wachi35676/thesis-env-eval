@@ -1988,7 +1988,7 @@
    "family": "SREV super shotgun revenge kill",
    "class": "R",
    "tier": "complex",
-   "title": "a super shotgun blast of 42 or more damage killing a monster that hurt the agent less than 2 s earlier corrupts total_secrets",
+   "title": "a super shotgun blast of 42 or more damage killing a monster that hurt the agent at most 2 s earlier corrupts total_secrets",
    "catalogue": {
     "game": "arcade - CoD-like (AssaultCube Reloaded)",
     "bug_id": 132,
@@ -2034,7 +2034,7 @@
    "family": "DOGF shotgun dog kill under fire",
    "class": "R",
    "tier": "complex",
-   "title": "a full shotgun blast killing a dog less than 1 s after the agent took damage corrupts total_secrets",
+   "title": "a full shotgun blast of 24 or more damage killing a dog at most 1 s after the agent took damage corrupts total_secrets",
    "catalogue": {
     "game": "arcade - CoD-like (AssaultCube Reloaded)",
     "bug_id": 132,
@@ -2082,7 +2082,7 @@
    "family": "RUNF shotgun hit run under fire",
    "class": "R",
    "tier": "complex",
-   "title": "a full shotgun blast that is the eighth consecutive shot on target while the agent took damage three times in 3 s corrupts total_secrets",
+   "title": "a full shotgun blast of 24 or more damage that is at least the eighth consecutive shell shot on target while the agent took damage three times in the last 3 s corrupts total_secrets",
    "catalogue": {
     "game": "arcade - CoD-like (AssaultCube Reloaded)",
     "bug_id": 132,
@@ -2128,8 +2128,7 @@
  "builds": {
   "patched": {
    "sha256": null,
-   "file": "/root/ufa-R00045/bugs/pb1216-patched/data/ufabugs/progs.dat",
-   "note": "design only, filled in phase B"
+   "file": "/root/ufa-R00045/bugs/pb1216-patched/data/ufabugs/progs.dat"
   }
  },
  "refill": {
