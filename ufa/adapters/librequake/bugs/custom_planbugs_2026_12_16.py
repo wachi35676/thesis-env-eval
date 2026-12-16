@@ -13,17 +13,8 @@ A COPY of the round 2 module custom_refill2_2026_12_15.py (tagged, not edited, s
             as blast (the hurt and run options included), and one victim has at k a hit of amount >= a AND the agent's kill event;
             with revenge_s it was also the source of a damage_taken event of the agent at a tick < k at most round(r*60) frames
             before k (the latest such tick); with victim its classname is c
-  (3) two added links read from the step's ammunition and the step's frame events:
-        {"ev": "gunup", "bit": b}    the switchup event narrowed to a weapon: a pickup frame that gains the items bit b while the axe
-            was held and 0 shells were left at the end of the frame before. Pass when the step starts with the axe and 0 shells (or
-            the game's forced switch off the empty shotgun lies certainly before, as for switchup) and no pickup lies before it in
-            the step; else maybe. The tick is the pickup's own.
-        {"ev": "dry", "weapon": w}   the weapon_fired event (detail of weapon w) at whose frame end the agent has 0 shells.
-            shells after the shot = shells at the step start minus the shot's cost (super shotgun 2, or 1 with one shell left,
-            weapons.qc 343-360) when no pickup of the step lies before the shot; = shells at the step end when none lies after it;
-            with pickups on both sides it is a maybe at that tick. One shell shot per step at most (refire 0.5 s = 30 frames).
-Patch side: support blocks SUPPB-DEFS, SUPPB-TRK (before every cause of the frame) and SUPPB-END (after them, so stamps read by a
-cause are strictly earlier). Round 2 docstring follows.
+Patch side: support blocks SUPPB-DEFS and SUPPB-TRK (before every cause of the frame; the hurt stamps are copied before the new one
+is written, so a cause reads strictly earlier hurts). Round 2 docstring follows.
 
 LibreQuake REFILL ROUND 2 gate LQ8RF2, 2026-12-15 (refill engineer, branch refill2-librequake-2026-12-15, briefs
 BRIEF-NEWCAUSES-2026-12-14.md, BRIEF-ADDENDUM-LEAD3-2026-12-15.md, ROUND2-NOTES-2026-12-15.md). A COPY of the round 1 module
@@ -137,7 +128,7 @@ FPS = 60
 W_AXE, W_SG, W_SSG = 4096, 1, 2
 WNAME = {"axe": 4096, "shotgun": 1, "super_shotgun": 2, "nailgun": 4, "super_nailgun": 8, "grenade_launcher": 16,
          "rocket_launcher": 32, "lightning": 64}
-STEP_LINKS = ("dryleave", "switchup", "single", "rock2", "dry", "gunup")
+STEP_LINKS = ("dryleave", "switchup", "single", "rock2")
 
 
 def _fr(sec) -> int:
@@ -449,40 +440,6 @@ def _step_status(link: dict, s: Stream, t: int, tl: "Timeline") -> tuple[str, in
                     res = ("pass", ks[0], ks[-1])        # the axe was certainly held at every pickup of the step
                 elif ks[-1] >= L + FORCED_MIN:
                     res = ("maybe", ks[0], ks[-1])
-    elif ev == "dry":                                      # PLAN BUG ROUND link (3)
-        f = [e for e in fired if _wnum(e.get("detail")) in (W_SG, W_SSG)]
-        if f:
-            k = int(f[0]["tick"])
-            if len(f) > 1:
-                return ("maybe", k, int(f[-1]["tick"]))
-            if _wnum(f[0].get("detail")) != WNAME[link["weapon"]]:
-                return None
-            pb = [e for e in picks if int(e["tick"]) <= k]
-            pa = [e for e in picks if int(e["tick"]) > k]
-            cost = 2 if _wnum(f[0].get("detail")) == W_SSG and a0[0] != 1 else 1
-            if not pb:
-                after = a0[0] - cost
-            elif not pa:
-                after = a1[0]
-            else:
-                return ("maybe", k, k)
-            return ("pass", k, k) if after == 0 else None   # the agent is alive at this frame: the event needs it
-    elif ev == "gunup":                                    # PLAN BUG ROUND link (3)
-        g = [int(e["tick"]) for e in picks if _bits(e.get("detail")) & int(link["bit"])]
-        if g and a0[0] == 0 and w0 in ("axe", "shotgun", "super_shotgun"):
-            k = min(g)
-            first = not any(int(e["tick"]) < k for e in picks)
-            if w0 == "axe":
-                res = ("pass" if first else "maybe", k, k)
-            else:
-                L = _last_shell_shot(tl, t, t1)
-                if not first or nextw or L is None or L + FORCED_MIN <= k <= L + FORCED_MAX:
-                    res = ("maybe", k, k)
-                elif k > L + FORCED_MAX:
-                    res = ("pass", k, k)
-        elif g and any(int(e["tick"]) < min(g) for e in fired if _wnum(e.get("detail")) in (W_SG, W_SSG)) and a0[0] <= 2:
-            res = ("maybe", min(g), min(g))                # dry inside the step; the forced switch needs 29 frames, kept as maybe
-        return res                                         # the pickup event needs the agent alive at its frame
     elif ev == "single":
         f2 = sorted(int(e["tick"]) for e in fired if _wnum(e.get("detail")) == W_SSG)
         if f2:

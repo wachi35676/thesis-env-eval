@@ -46,15 +46,9 @@
     "LQ8-RF2-P03": 33,
     "LQ8-RF2-P04": 34,
     "LQ8-RF2-P05": 35,
-    "LQ8-PB-P01": 36,
-    "LQ8-PB-P02": 37,
     "LQ8-PB-R01": 38,
     "LQ8-PB-R02": 39,
-    "LQ8-PB-R03": 40,
-    "LQ8-PB-RP01": 41,
-    "LQ8-PB-RP02": 42,
-    "LQ8-PB-RP03": 43,
-    "LQ8-PB-RP04": 44
+    "LQ8-PB-R03": 40
    }
   },
   "bugs_key": "ufa_bugs",
@@ -103,15 +97,9 @@
   "LQ8-RF2-P03",
   "LQ8-RF2-P04",
   "LQ8-RF2-P05",
-  "LQ8-PB-P01",
-  "LQ8-PB-P02",
   "LQ8-PB-R01",
   "LQ8-PB-R02",
-  "LQ8-PB-R03",
-  "LQ8-PB-RP01",
-  "LQ8-PB-RP02",
-  "LQ8-PB-RP03",
-  "LQ8-PB-RP04"
+  "LQ8-PB-R03"
  ],
  "copies": {
   "hook_only": "D:/fps-slr/bugs-2026-12/librequake/work8/hook",
@@ -208,14 +196,14 @@
    "file": "qcsrc/defs.qc",
    "anchor": "float(entity targ, entity inflictor) CanDamage;",
    "where": "after",
-   "block": "float\t\tufa_xsh, ufa_xdry, ufa_xtop, ufa_xhd, ufa_xrev, ufa_xdog;\t// PLAN BUGS frame flags: the shell weapon fired in this frame, the one that fired the last shell, the largest agent hit amount, a hit amount, a revenge kill, a dog kill\r\nfloat\t\tufa_xrun, ufa_xh1, ufa_xh2, ufa_xh3, ufa_xq1, ufa_xq2, ufa_xq3;\t// PLAN BUGS this life: shell shots in a row with a hit in their frame, the last three EARLIER hurt frames (latest first)\r\n.float\t\tufa_xh;\t// PLAN BUGS: this monster's health at the end of the previous frame\r\nfloat\t\tufa_xs12, ufa_xd12, ufa_xs13, ufa_xd13, ufa_xs14, ufa_xd14, ufa_xs15, ufa_xd15, ufa_xs16, ufa_xd16, ufa_xs17, ufa_xd17, ufa_xs18, ufa_xd18, ufa_xs19, ufa_xd19, ufa_xs20, ufa_xd20;\t// PLAN BUGS per cause: links done, fired in this life"
+   "block": "float\t\tufa_xsh, ufa_xtop, ufa_xhd, ufa_xrev, ufa_xdog;\t// PLAN BUGS frame flags: the shell weapon fired in this frame, the largest agent hit amount, a hit amount, a revenge kill, a dog kill\r\nfloat\t\tufa_xrun, ufa_xh1, ufa_xh2, ufa_xh3, ufa_xq1, ufa_xq2, ufa_xq3;\t// PLAN BUGS this life: shell shots in a row with a hit in their frame, the last three EARLIER hurt frames (latest first)\r\n.float\t\tufa_xh;\t// PLAN BUGS: this monster's health at the end of the previous frame\r\nfloat\t\tufa_xs14, ufa_xd14, ufa_xs15, ufa_xd15, ufa_xs16, ufa_xd16;\t// PLAN BUGS per cause: links done, fired in this life"
   },
   {
    "id": "SUPPB-TRK",
    "file": "qcsrc/world.qc",
    "anchor": "\tframecount = framecount + 1;",
    "where": "before",
-   "block": "\tif (ufa_m2 && ufa_pl != world)\t// PLAN BUGS: after the frozen tracker, before every cause of this frame\r\n\t{\r\n\t\tufa_xsh = 0;\r\n\t\tufa_xdry = 0;\r\n\t\tufa_xtop = 0;\r\n\t\tufa_xrev = 0;\r\n\t\tufa_xdog = 0;\r\n\t\tif (ufa_fv)\r\n\t\t{\r\n\t\t\tufa_xh1 = ufa_xq1;\r\n\t\t\tufa_xh2 = ufa_xq2;\r\n\t\t\tufa_xh3 = ufa_xq3;\r\n\t\t\tif (ufa_ffired && (ufa_ffw == IT_SHOTGUN || ufa_ffw == IT_SUPER_SHOTGUN))\t// weapon_fired weapon_1 or weapon_2 (ufa_hook.c 241-247)\r\n\t\t\t{\r\n\t\t\t\tufa_xsh = ufa_ffw;\r\n\t\t\t\tif (ufa_pl.ammo_shells == 0)\r\n\t\t\t\t\tufa_xdry = ufa_ffw;\r\n\t\t\t\tif (ufa_fnhit > 0)\r\n\t\t\t\t\tufa_xrun = ufa_xrun + 1;\r\n\t\t\t\telse\r\n\t\t\t\t\tufa_xrun = 0;\r\n\t\t\t}\r\n\t\t\tif (ufa_fhurt && ufa_fhsrc)\t// stamped after ufa_xh1..3 were taken: the causes read strictly earlier hurts\r\n\t\t\t{\r\n\t\t\t\tufa_xq3 = ufa_xq2;\r\n\t\t\t\tufa_xq2 = ufa_xq1;\r\n\t\t\t\tufa_xq1 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tufa_e = nextent (world);\r\n\t\twhile (ufa_e)\r\n\t\t{\r\n\t\t\tif ((ufa_e.flags & FL_MONSTER) && ufa_e != ufa_pl)\r\n\t\t\t{\r\n\t\t\t\tif (ufa_fv && ufa_e.ufa_h1 == ufa_F)\t// a hit event on this monster in this frame; the amount as ufa_hook.c 273-281\r\n\t\t\t\t{\r\n\t\t\t\t\tufa_xhd = ufa_e.ufa_xh - ufa_e.health;\r\n\t\t\t\t\tif (ufa_xhd <= 0)\r\n\t\t\t\t\t\tufa_xhd = ufa_e.ufa_tap;\r\n\t\t\t\t\telse if (ufa_e.ufa_la != ufa_pl && ufa_xhd > ufa_e.ufa_tap)\r\n\t\t\t\t\t\tufa_xhd = ufa_e.ufa_tap;\r\n\t\t\t\t\tif (ufa_xhd > ufa_xtop)\r\n\t\t\t\t\t\tufa_xtop = ufa_xhd;\r\n\t\t\t\t\tif (ufa_e.health <= 0 && ufa_e.ufa_xh > 0 && ufa_e.ufa_la == ufa_pl)\t// a kill event (ufa_hook.c 282-286)\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\tif (ufa_xhd >= 42 && ufa_e.ufa_hurtme > 0 && ufa_F - ufa_e.ufa_hurtme <= 120)\t// ufa_hurtme is stamped after the causes\r\n\t\t\t\t\t\t\tufa_xrev = 1;\r\n\t\t\t\t\t\tif (ufa_xhd >= 24 && ufa_e.classname == \"monster_dog\")\r\n\t\t\t\t\t\t\tufa_xdog = 1;\r\n\t\t\t\t\t}\r\n\t\t\t\t}\r\n\t\t\t\tufa_e.ufa_xh = ufa_e.health;\r\n\t\t\t}\r\n\t\t\tufa_e = nextent (ufa_e);\r\n\t\t}\r\n\t}"
+   "block": "\tif (ufa_m2 && ufa_pl != world)\t// PLAN BUGS: after the frozen tracker, before every cause of this frame\r\n\t{\r\n\t\tufa_xsh = 0;\r\n\t\tufa_xtop = 0;\r\n\t\tufa_xrev = 0;\r\n\t\tufa_xdog = 0;\r\n\t\tif (ufa_fv)\r\n\t\t{\r\n\t\t\tufa_xh1 = ufa_xq1;\r\n\t\t\tufa_xh2 = ufa_xq2;\r\n\t\t\tufa_xh3 = ufa_xq3;\r\n\t\t\tif (ufa_ffired && (ufa_ffw == IT_SHOTGUN || ufa_ffw == IT_SUPER_SHOTGUN))\t// weapon_fired weapon_1 or weapon_2 (ufa_hook.c 241-247)\r\n\t\t\t{\r\n\t\t\t\tufa_xsh = ufa_ffw;\r\n\t\t\t\tif (ufa_fnhit > 0)\r\n\t\t\t\t\tufa_xrun = ufa_xrun + 1;\r\n\t\t\t\telse\r\n\t\t\t\t\tufa_xrun = 0;\r\n\t\t\t}\r\n\t\t\tif (ufa_fhurt && ufa_fhsrc)\t// stamped after ufa_xh1..3 were taken: the causes read strictly earlier hurts\r\n\t\t\t{\r\n\t\t\t\tufa_xq3 = ufa_xq2;\r\n\t\t\t\tufa_xq2 = ufa_xq1;\r\n\t\t\t\tufa_xq1 = ufa_F;\r\n\t\t\t}\r\n\t\t}\r\n\t\tufa_e = nextent (world);\r\n\t\twhile (ufa_e)\r\n\t\t{\r\n\t\t\tif ((ufa_e.flags & FL_MONSTER) && ufa_e != ufa_pl)\r\n\t\t\t{\r\n\t\t\t\tif (ufa_fv && ufa_e.ufa_h1 == ufa_F)\t// a hit event on this monster in this frame; the amount as ufa_hook.c 273-281\r\n\t\t\t\t{\r\n\t\t\t\t\tufa_xhd = ufa_e.ufa_xh - ufa_e.health;\r\n\t\t\t\t\tif (ufa_xhd <= 0)\r\n\t\t\t\t\t\tufa_xhd = ufa_e.ufa_tap;\r\n\t\t\t\t\telse if (ufa_e.ufa_la != ufa_pl && ufa_xhd > ufa_e.ufa_tap)\r\n\t\t\t\t\t\tufa_xhd = ufa_e.ufa_tap;\r\n\t\t\t\t\tif (ufa_xhd > ufa_xtop)\r\n\t\t\t\t\t\tufa_xtop = ufa_xhd;\r\n\t\t\t\t\tif (ufa_e.health <= 0 && ufa_e.ufa_xh > 0 && ufa_e.ufa_la == ufa_pl)\t// a kill event (ufa_hook.c 282-286)\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\tif (ufa_xhd >= 42 && ufa_e.ufa_hurtme > 0 && ufa_F - ufa_e.ufa_hurtme <= 120)\t// ufa_hurtme is stamped after the causes\r\n\t\t\t\t\t\t\tufa_xrev = 1;\r\n\t\t\t\t\t\tif (ufa_xhd >= 24 && ufa_e.classname == \"monster_dog\")\r\n\t\t\t\t\t\t\tufa_xdog = 1;\r\n\t\t\t\t\t}\r\n\t\t\t\t}\r\n\t\t\t\tufa_e.ufa_xh = ufa_e.health;\r\n\t\t\t}\r\n\t\t\tufa_e = nextent (ufa_e);\r\n\t\t}\r\n\t}"
   }
  ],
  "causes": [
@@ -1995,106 +1983,6 @@
    }
   },
   {
-   "id": "LQ8-PB-P01",
-   "archetype": "WSW",
-   "family": "SSGU empty, take the super shotgun, use it",
-   "class": "P",
-   "tier": "complex",
-   "title": "a super shotgun hit after the shotgun was emptied and the super shotgun was then picked up corrupts total_secrets",
-   "catalogue": {
-    "game": "arcade - CoD-like (AssaultCube Reloaded)",
-    "bug_id": 132,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997"
-   },
-   "gate": {
-    "type": "LQ8PB",
-    "links": [
-     {
-      "ev": "dry",
-      "weapon": "shotgun"
-     },
-     {
-      "ev": "gain",
-      "bit": 2
-     },
-     {
-      "ev": "blast",
-      "weapon": "super_shotgun"
-     }
-    ],
-    "source": "LQ8PB chain over the hook's frame events (custom_planbugs_2026_12_16.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
-   },
-   "oracle": {
-    "type": "LQ8_COUNTER",
-    "counter": "total_secrets",
-    "field": 12,
-    "low_bits": 2,
-    "source": "total_secrets rises by 16384 (bit 14); a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
-   },
-   "patch": [
-    {
-     "file": "qcsrc/world.qc",
-     "anchor": "\tframecount = framecount + 1;",
-     "where": "before",
-     "block": "\tif (ufa_fv && (ufa_m2 & 4096) && !ufa_xd12)\r\n\t{\r\n\t\tif (ufa_xs12 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_xdry == IT_SHOTGUN)\r\n\t\t\t\tufa_xs12 = 1;\r\n\t\t}\r\n\t\telse if (ufa_xs12 == 1)\r\n\t\t{\r\n\t\t\tif ((ufa_fgain & IT_SUPER_SHOTGUN))\r\n\t\t\t\tufa_xs12 = 2;\r\n\t\t}\r\n\t\telse if (ufa_xs12 == 2)\r\n\t\t{\r\n\t\t\tif (ufa_xsh == IT_SUPER_SHOTGUN && ufa_fnhit > 0)\r\n\t\t\t\tufa_xs12 = 3;\r\n\t\t}\r\n\t\tif (ufa_xs12 == 3)\r\n\t\t{\r\n\t\t\tufa_xd12 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 16384;\r\n\t\t}\r\n\t}"
-    }
-   ],
-   "refill": {
-    "round": "planbugs-2026-12-16",
-    "brief": "plan-bugs-round-2026-12-16/BRIEF-DESIGN.md"
-   }
-  },
-  {
-   "id": "LQ8-PB-P02",
-   "archetype": "WSW",
-   "family": "SSGE take the super shotgun and empty it",
-   "class": "P",
-   "tier": "complex",
-   "title": "emptying the super shotgun after picking it up corrupts total_secrets",
-   "catalogue": {
-    "game": "arcade - CoD-like (AssaultCube Reloaded)",
-    "bug_id": 132,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997"
-   },
-   "gate": {
-    "type": "LQ8PB",
-    "links": [
-     {
-      "ev": "gain",
-      "bit": 2
-     },
-     {
-      "ev": "dry",
-      "weapon": "super_shotgun"
-     }
-    ],
-    "source": "LQ8PB chain over the hook's frame events (custom_planbugs_2026_12_16.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
-   },
-   "oracle": {
-    "type": "LQ8_COUNTER",
-    "counter": "total_secrets",
-    "field": 13,
-    "low_bits": 2,
-    "source": "total_secrets rises by 32768 (bit 15); a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
-   },
-   "patch": [
-    {
-     "file": "qcsrc/world.qc",
-     "anchor": "\tframecount = framecount + 1;",
-     "where": "before",
-     "block": "\tif (ufa_fv && (ufa_m2 & 8192) && !ufa_xd13)\r\n\t{\r\n\t\tif (ufa_xs13 == 0)\r\n\t\t{\r\n\t\t\tif ((ufa_fgain & IT_SUPER_SHOTGUN))\r\n\t\t\t\tufa_xs13 = 1;\r\n\t\t}\r\n\t\telse if (ufa_xs13 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_xdry == IT_SUPER_SHOTGUN)\r\n\t\t\t\tufa_xs13 = 2;\r\n\t\t}\r\n\t\tif (ufa_xs13 == 2)\r\n\t\t{\r\n\t\t\tufa_xd13 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 32768;\r\n\t\t}\r\n\t}"
-    }
-   ],
-   "refill": {
-    "round": "planbugs-2026-12-16",
-    "brief": "plan-bugs-round-2026-12-16/BRIEF-DESIGN.md"
-   }
-  },
-  {
    "id": "LQ8-PB-R01",
    "archetype": "KIL",
    "family": "SREV super shotgun revenge kill",
@@ -2235,346 +2123,6 @@
     "round": "planbugs-2026-12-16",
     "brief": "plan-bugs-round-2026-12-16/BRIEF-DESIGN.md"
    }
-  },
-  {
-   "id": "LQ8-PB-RP01",
-   "archetype": "KIL",
-   "family": "SWK then super shotgun revenge kill",
-   "class": "RP",
-   "tier": "complex",
-   "title": "once the agent killed after a switch up from the empty axe, a super shotgun blast of 42 or more damage killing a monster that hurt the agent less than 2 s earlier corrupts total_secrets",
-   "catalogue": {
-    "game": "arcade - CoD-like (AssaultCube Reloaded)",
-    "bug_id": 132,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997"
-   },
-   "gate": {
-    "type": "chain",
-    "links": [
-     {
-      "type": "LQ8PB",
-      "links": [
-       {
-        "ev": "switchup"
-       },
-       {
-        "ev": "kill"
-       }
-      ]
-     },
-     {
-      "type": "LQ8PB",
-      "links": [
-       {
-        "ev": "switchup"
-       },
-       {
-        "ev": "kill"
-       },
-       {
-        "ev": "blastkill",
-        "weapon": "super_shotgun",
-        "amount": 42,
-        "revenge_s": 2
-       }
-      ]
-     }
-    ],
-    "r_link": {
-     "type": "LQ8PB",
-     "links": [
-      {
-       "ev": "blastkill",
-       "weapon": "super_shotgun",
-       "amount": 42,
-       "revenge_s": 2
-      }
-     ]
-    },
-    "source": "LQ8PB chain over the hook's frame events (custom_planbugs_2026_12_16.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
-   },
-   "oracle": {
-    "type": "LQ8_COUNTER",
-    "counter": "total_secrets",
-    "field": 17,
-    "low_bits": 2,
-    "source": "total_secrets rises by 524288 (bit 19); a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
-   },
-   "patch": [
-    {
-     "file": "qcsrc/world.qc",
-     "anchor": "\tframecount = framecount + 1;",
-     "where": "before",
-     "block": "\tif (ufa_fv && (ufa_m2 & 131072) && !ufa_xd17)\r\n\t{\r\n\t\tif (ufa_xs17 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t\tufa_xs17 = 1;\r\n\t\t}\r\n\t\telse if (ufa_xs17 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fkill)\r\n\t\t\t\tufa_xs17 = 2;\r\n\t\t}\r\n\t\telse if (ufa_xs17 == 2)\r\n\t\t{\r\n\t\t\tif (ufa_xsh == IT_SUPER_SHOTGUN && ufa_xrev)\r\n\t\t\t\tufa_xs17 = 3;\r\n\t\t}\r\n\t\tif (ufa_xs17 == 3)\r\n\t\t{\r\n\t\t\tufa_xd17 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 524288;\r\n\t\t}\r\n\t}"
-    }
-   ],
-   "refill": {
-    "round": "planbugs-2026-12-16",
-    "brief": "plan-bugs-round-2026-12-16/BRIEF-DESIGN.md"
-   }
-  },
-  {
-   "id": "LQ8-PB-RP02",
-   "archetype": "KIL",
-   "family": "SWK then shotgun dog kill under fire",
-   "class": "RP",
-   "tier": "complex",
-   "title": "once the agent killed after a switch up from the empty axe, a full shotgun blast killing a dog less than 1 s after the agent took damage corrupts total_secrets",
-   "catalogue": {
-    "game": "arcade - CoD-like (AssaultCube Reloaded)",
-    "bug_id": 132,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997"
-   },
-   "gate": {
-    "type": "chain",
-    "links": [
-     {
-      "type": "LQ8PB",
-      "links": [
-       {
-        "ev": "switchup"
-       },
-       {
-        "ev": "kill"
-       }
-      ]
-     },
-     {
-      "type": "LQ8PB",
-      "links": [
-       {
-        "ev": "switchup"
-       },
-       {
-        "ev": "kill"
-       },
-       {
-        "ev": "blastkill",
-        "weapon": "shotgun",
-        "amount": 24,
-        "victim": "monster_dog",
-        "hurt_n": 1,
-        "hurt_s": 1
-       }
-      ]
-     }
-    ],
-    "r_link": {
-     "type": "LQ8PB",
-     "links": [
-      {
-       "ev": "blastkill",
-       "weapon": "shotgun",
-       "amount": 24,
-       "victim": "monster_dog",
-       "hurt_n": 1,
-       "hurt_s": 1
-      }
-     ]
-    },
-    "source": "LQ8PB chain over the hook's frame events (custom_planbugs_2026_12_16.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
-   },
-   "oracle": {
-    "type": "LQ8_COUNTER",
-    "counter": "total_secrets",
-    "field": 18,
-    "low_bits": 2,
-    "source": "total_secrets rises by 1048576 (bit 20); a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
-   },
-   "patch": [
-    {
-     "file": "qcsrc/world.qc",
-     "anchor": "\tframecount = framecount + 1;",
-     "where": "before",
-     "block": "\tif (ufa_fv && (ufa_m2 & 262144) && !ufa_xd18)\r\n\t{\r\n\t\tif (ufa_xs18 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t\tufa_xs18 = 1;\r\n\t\t}\r\n\t\telse if (ufa_xs18 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fkill)\r\n\t\t\t\tufa_xs18 = 2;\r\n\t\t}\r\n\t\telse if (ufa_xs18 == 2)\r\n\t\t{\r\n\t\t\tif (ufa_xsh == IT_SHOTGUN && ufa_xdog && ufa_xh1 > 0 && ufa_F - ufa_xh1 <= 60)\r\n\t\t\t\tufa_xs18 = 3;\r\n\t\t}\r\n\t\tif (ufa_xs18 == 3)\r\n\t\t{\r\n\t\t\tufa_xd18 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 1048576;\r\n\t\t}\r\n\t}"
-    }
-   ],
-   "refill": {
-    "round": "planbugs-2026-12-16",
-    "brief": "plan-bugs-round-2026-12-16/BRIEF-DESIGN.md"
-   }
-  },
-  {
-   "id": "LQ8-PB-RP03",
-   "archetype": "FIR",
-   "family": "SSGU then super shotgun hit run under fire",
-   "class": "RP",
-   "tier": "complex",
-   "title": "once the shotgun was emptied, the super shotgun taken and used on an enemy, a super shotgun blast of 42 or more damage that is the sixth consecutive shot on target while the agent took damage in the last 2 s corrupts total_secrets",
-   "catalogue": {
-    "game": "arcade - CoD-like (AssaultCube Reloaded)",
-    "bug_id": 132,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997"
-   },
-   "gate": {
-    "type": "chain",
-    "links": [
-     {
-      "type": "LQ8PB",
-      "links": [
-       {
-        "ev": "dry",
-        "weapon": "shotgun"
-       },
-       {
-        "ev": "gain",
-        "bit": 2
-       },
-       {
-        "ev": "blast",
-        "weapon": "super_shotgun"
-       }
-      ]
-     },
-     {
-      "type": "LQ8PB",
-      "links": [
-       {
-        "ev": "dry",
-        "weapon": "shotgun"
-       },
-       {
-        "ev": "gain",
-        "bit": 2
-       },
-       {
-        "ev": "blast",
-        "weapon": "super_shotgun"
-       },
-       {
-        "ev": "blast",
-        "weapon": "super_shotgun",
-        "amount": 42,
-        "run": 6,
-        "hurt_n": 1,
-        "hurt_s": 2
-       }
-      ]
-     }
-    ],
-    "r_link": {
-     "type": "LQ8PB",
-     "links": [
-      {
-       "ev": "blast",
-       "weapon": "super_shotgun",
-       "amount": 42,
-       "run": 6,
-       "hurt_n": 1,
-       "hurt_s": 2
-      }
-     ]
-    },
-    "source": "LQ8PB chain over the hook's frame events (custom_planbugs_2026_12_16.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
-   },
-   "oracle": {
-    "type": "LQ8_COUNTER",
-    "counter": "total_secrets",
-    "field": 19,
-    "low_bits": 2,
-    "source": "total_secrets rises by 2097152 (bit 21); a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
-   },
-   "patch": [
-    {
-     "file": "qcsrc/world.qc",
-     "anchor": "\tframecount = framecount + 1;",
-     "where": "before",
-     "block": "\tif (ufa_fv && (ufa_m2 & 524288) && !ufa_xd19)\r\n\t{\r\n\t\tif (ufa_xs19 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_xdry == IT_SHOTGUN)\r\n\t\t\t\tufa_xs19 = 1;\r\n\t\t}\r\n\t\telse if (ufa_xs19 == 1)\r\n\t\t{\r\n\t\t\tif ((ufa_fgain & IT_SUPER_SHOTGUN))\r\n\t\t\t\tufa_xs19 = 2;\r\n\t\t}\r\n\t\telse if (ufa_xs19 == 2)\r\n\t\t{\r\n\t\t\tif (ufa_xsh == IT_SUPER_SHOTGUN && ufa_fnhit > 0)\r\n\t\t\t\tufa_xs19 = 3;\r\n\t\t}\r\n\t\telse if (ufa_xs19 == 3)\r\n\t\t{\r\n\t\t\tif (ufa_xsh == IT_SUPER_SHOTGUN && ufa_xtop >= 42 && ufa_xrun >= 6 && ufa_xh1 > 0 && ufa_F - ufa_xh1 <= 120)\r\n\t\t\t\tufa_xs19 = 4;\r\n\t\t}\r\n\t\tif (ufa_xs19 == 4)\r\n\t\t{\r\n\t\t\tufa_xd19 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 2097152;\r\n\t\t}\r\n\t}"
-    }
-   ],
-   "refill": {
-    "round": "planbugs-2026-12-16",
-    "brief": "plan-bugs-round-2026-12-16/BRIEF-DESIGN.md"
-   }
-  },
-  {
-   "id": "LQ8-PB-RP04",
-   "archetype": "FIR",
-   "family": "SWK then shotgun hit run under fire",
-   "class": "RP",
-   "tier": "complex",
-   "title": "once the agent killed after a switch up from the empty axe, a full shotgun blast that is the eighth consecutive shot on target while the agent took damage three times in 3 s corrupts total_secrets",
-   "catalogue": {
-    "game": "arcade - CoD-like (AssaultCube Reloaded)",
-    "bug_id": 132,
-    "truelove_type": "Value",
-    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
-    "link": "https://arxiv.org/abs/2103.03997"
-   },
-   "gate": {
-    "type": "chain",
-    "links": [
-     {
-      "type": "LQ8PB",
-      "links": [
-       {
-        "ev": "switchup"
-       },
-       {
-        "ev": "kill"
-       }
-      ]
-     },
-     {
-      "type": "LQ8PB",
-      "links": [
-       {
-        "ev": "switchup"
-       },
-       {
-        "ev": "kill"
-       },
-       {
-        "ev": "blast",
-        "weapon": "shotgun",
-        "amount": 24,
-        "run": 8,
-        "hurt_n": 3,
-        "hurt_s": 3
-       }
-      ]
-     }
-    ],
-    "r_link": {
-     "type": "LQ8PB",
-     "links": [
-      {
-       "ev": "blast",
-       "weapon": "shotgun",
-       "amount": 24,
-       "run": 8,
-       "hurt_n": 3,
-       "hurt_s": 3
-      }
-     ]
-    },
-    "source": "LQ8PB chain over the hook's frame events (custom_planbugs_2026_12_16.py); windows are whole frames: round(60 x seconds), gate and patch both count server frames (60 per second, 8 per control step)"
-   },
-   "oracle": {
-    "type": "LQ8_COUNTER",
-    "counter": "total_secrets",
-    "field": 20,
-    "low_bits": 2,
-    "source": "total_secrets rises by 4194304 (bit 22); a statistic set at map load (triggers.qc 221) and read by the hook; the patch writes at the start of the frame after the event, once per life"
-   },
-   "patch": [
-    {
-     "file": "qcsrc/world.qc",
-     "anchor": "\tframecount = framecount + 1;",
-     "where": "before",
-     "block": "\tif (ufa_fv && (ufa_m2 & 1048576) && !ufa_xd20)\r\n\t{\r\n\t\tif (ufa_xs20 == 0)\r\n\t\t{\r\n\t\t\tif (ufa_fswitchup)\r\n\t\t\t\tufa_xs20 = 1;\r\n\t\t}\r\n\t\telse if (ufa_xs20 == 1)\r\n\t\t{\r\n\t\t\tif (ufa_fkill)\r\n\t\t\t\tufa_xs20 = 2;\r\n\t\t}\r\n\t\telse if (ufa_xs20 == 2)\r\n\t\t{\r\n\t\t\tif (ufa_xsh == IT_SHOTGUN && ufa_xtop >= 24 && ufa_xrun >= 8 && ufa_xh3 > 0 && ufa_F - ufa_xh3 <= 180)\r\n\t\t\t\tufa_xs20 = 3;\r\n\t\t}\r\n\t\tif (ufa_xs20 == 3)\r\n\t\t{\r\n\t\t\tufa_xd20 = 1;\r\n\t\t\tif (ufa_falive)\r\n\t\t\t\ttotal_secrets = total_secrets + 4194304;\r\n\t\t}\r\n\t}"
-    }
-   ],
-   "refill": {
-    "round": "planbugs-2026-12-16",
-    "brief": "plan-bugs-round-2026-12-16/BRIEF-DESIGN.md"
-   }
   }
  ],
  "builds": {
@@ -2644,15 +2192,9 @@
   "round": "planbugs-2026-12-16",
   "v2_tag": "bugs-librequake-refill-v2-2026-12-15",
   "new": [
-   "LQ8-PB-P01",
-   "LQ8-PB-P02",
    "LQ8-PB-R01",
    "LQ8-PB-R02",
-   "LQ8-PB-R03",
-   "LQ8-PB-RP01",
-   "LQ8-PB-RP02",
-   "LQ8-PB-RP03",
-   "LQ8-PB-RP04"
+   "LQ8-PB-R03"
   ],
   "guard": "global guard bit 24 + field (engine cvar scratch2)"
  }
