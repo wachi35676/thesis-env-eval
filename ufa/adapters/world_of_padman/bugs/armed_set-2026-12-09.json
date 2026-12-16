@@ -1,0 +1,2278 @@
+{
+ "game": "world_of_padman",
+ "slug": "world_of_padman",
+ "set": "W9",
+ "written": "2026-12-09",
+ "status": "frozen",
+ "tracker": "ufa/adapters/world_of_padman/bugs/custom_2026_12_09.py (Tracker, SPEC, PARTS, decode)",
+ "plugins": [
+  "ufa.adapters.world_of_padman.bugs.custom_2026_12_09"
+ ],
+ "channel": "the hook's state line prints every player name as '<name>#w9<12 hex digits>' on a step with an armed bit (actors[].name of the observation); the game's netname is not written",
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/world_of_padman/trees/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/world_of_padman/more-2026-12-09/trees/patched"
+ },
+ "launch": {
+  "bugs_key": "ufa_bugs",
+  "build_key": "rt",
+  "home_key": "home"
+ },
+ "design_table": "bugs-work/more-2026-12-09/DESIGN-W9-2026-12-09.md",
+ "blind_audit": "bugs-work/more-2026-12-09/blind_audit_findings.md",
+ "support": "block SUPPORT and the hook call blocks ARM, LINE-CMD, LINE-ACT, END-STEP, SUFFIX in code/game/thesis_ctl.c, written by bugs-work/more-2026-12-09/make9.py",
+ "causes": [
+  {
+   "id": "W9-R01",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "long range Nipper kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "distance bound: Nipper victim at 500 units or more at the start of the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R01",
+    "predicate_c": "f->Kn && f->dk >= 500.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R01",
+    "bit": 0
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 0) & 1ULL) && (f->Kn && f->dk >= 500.0)) code |= 1ULL << 0;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R02",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "airborne Nipper kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "own motion: not on the ground (airborne) at the step end"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R02",
+    "predicate_c": "f->Kn && f->air"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R02",
+    "bit": 1
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 1) & 1ULL) && (f->Kn && f->air)) code |= 1ULL << 1;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R03",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "fast running Nipper kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "audit: speed 300 above the 280 Nipper run speed, needs a boost",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 300 or more at both ends of the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R03",
+    "predicate_c": "f->Kn && f->hs >= 300.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R03",
+    "bit": 2
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 2) & 1ULL) && (f->Kn && f->hs >= 300.0)) code |= 1ULL << 2;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R04",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "airborne Nipper hit",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "own motion: not on the ground (airborne) at the step end"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R04",
+    "predicate_c": "f->Hn && f->air"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R04",
+    "bit": 3
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 3) & 1ULL) && (f->Hn && f->air)) code |= 1ULL << 3;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R05",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "third Nipper hit step in 1.6 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier Nipper hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R05",
+    "predicate_c": "f->Hn && f->burstn"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R05",
+    "bit": 4
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 4) & 1ULL) && (f->Hn && f->burstn)) code |= 1ULL << 4;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R06",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "Nipper kill within 0.9 s of enemy damage",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "audit: react weak (projectile fired before the damage counts); A if react is rejected",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "reaction window: damage from another client in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R06",
+    "predicate_c": "f->Kn && f->react"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R06",
+    "bit": 5
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 5) & 1ULL) && (f->Kn && f->react)) code |= 1ULL << 5;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R07",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "Nipper kill of a moving victim",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "target motion: the victim moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R07",
+    "predicate_c": "f->Kn && f->vmk >= 30.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R07",
+    "bit": 6
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 6) & 1ULL) && (f->Kn && f->vmk >= 30.0)) code |= 1ULL << 6;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R08",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "Nipper hit at 800 units or more",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "distance bound: Nipper hit target at 800 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R08",
+    "predicate_c": "f->Hn && f->dh >= 800.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R08",
+    "bit": 7
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 7) & 1ULL) && (f->Hn && f->dh >= 800.0)) code |= 1ULL << 7;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R09",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "running Nipper kill within 0.9 s of enemy damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at both ends of the step",
+    "reaction window: damage from another client in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R09",
+    "predicate_c": "f->Kn && f->hs >= 250.0 && f->react"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R09",
+    "bit": 8
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 8) & 1ULL) && (f->Kn && f->hs >= 250.0 && f->react)) code |= 1ULL << 8;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R10",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "running Nipper kill of a moving victim",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at both ends of the step",
+    "target motion: the victim moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R10",
+    "predicate_c": "f->Kn && f->hs >= 250.0 && f->vmk >= 30.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R10",
+    "bit": 9
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 9) & 1ULL) && (f->Kn && f->hs >= 250.0 && f->vmk >= 30.0)) code |= 1ULL << 9;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R11",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "Nipper hit burst while running",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier Nipper hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: horizontal speed 250 or more at both ends of the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R11",
+    "predicate_c": "f->Hn && f->burstn && f->hs >= 250.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R11",
+    "bit": 10
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 10) & 1ULL) && (f->Hn && f->burstn && f->hs >= 250.0)) code |= 1ULL << 10;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R12",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "Nipper hit at 400 units or more within 0.9 s of enemy damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "reaction window: damage from another client in this life at most 7 steps (0.93 s) before",
+    "distance bound: Nipper hit target at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R12",
+    "predicate_c": "f->Hn && f->react && f->dh >= 400.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R12",
+    "bit": 11
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 11) & 1ULL) && (f->Hn && f->react && f->dh >= 400.0)) code |= 1ULL << 11;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R13",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "running Nipper hit at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at both ends of the step",
+    "distance bound: Nipper hit target at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R13",
+    "predicate_c": "f->Hn && f->hs >= 250.0 && f->dh >= 400.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R13",
+    "bit": 12
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 12) & 1ULL) && (f->Hn && f->hs >= 250.0 && f->dh >= 400.0)) code |= 1ULL << 12;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R14",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "airborne Nipper hit at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "own motion: not on the ground (airborne) at the step end",
+    "distance bound: Nipper hit target at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R14",
+    "predicate_c": "f->Hn && f->air && f->dh >= 400.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R14",
+    "bit": 13
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 13) & 1ULL) && (f->Hn && f->air && f->dh >= 400.0)) code |= 1ULL << 13;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R15",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "Nipper kill of a moving victim at 300 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "target motion: the victim moved 30 units or more horizontally in the step before",
+    "distance bound: Nipper victim at 300 units or more at the start of the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R15",
+    "predicate_c": "f->Kn && f->vmk >= 30.0 && f->dk >= 300.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R15",
+    "bit": 14
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 14) & 1ULL) && (f->Kn && f->vmk >= 30.0 && f->dk >= 300.0)) code |= 1ULL << 14;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R16",
+   "class": "R",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "second Nipper kill within 2.9 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "several kills in a window: a Nipper kill of this life at most 22 steps (2.93 s, CARNAGE_REWARD_TIME g_local.h:42) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R16",
+    "predicate_c": "f->Kn && f->dbln"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R16",
+    "bit": 15
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 15) & 1ULL) && (f->Kn && f->dbln)) code |= 1ULL << 15;"
+    }
+   ]
+  },
+  {
+   "id": "W9-R17",
+   "class": "R",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "Nipper hit on a moving target at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a Nipper event: the Nipper and 100 rounds are given at every free for all spawn (g_client.c:1261, 1265) and needs no pickup; its bolt carries MOD_NIPPER (g_missile.c:750)"
+   ],
+   "reflex": [
+    "target motion: the hit target moved 30 units or more horizontally in the step before",
+    "distance bound: Nipper hit target at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-R17",
+    "predicate_c": "f->Hn && f->vmh >= 30.0 && f->dh >= 400.0"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-R17",
+    "bit": 16
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 16) & 1ULL) && (f->Hn && f->vmh >= 30.0 && f->dh >= 400.0)) code |= 1ULL << 16;"
+    }
+   ]
+  },
+  {
+   "id": "W9-P01",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "hit with a weapon picked up in this life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-P01",
+    "predicate_c": "f->HP"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-P01",
+    "bit": 17
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 17) & 1ULL) && (f->HP)) code |= 1ULL << 17;"
+    }
+   ]
+  },
+  {
+   "id": "W9-P02",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "kill with a weapon picked up in this life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-P02",
+    "predicate_c": "f->KP"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-P02",
+    "bit": 18
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 18) & 1ULL) && (f->KP)) code |= 1ULL << 18;"
+    }
+   ]
+  },
+  {
+   "id": "W9-P03",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "picked weapon fired until its ammo is 0",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "shots until the weapon's ammo is 0 (one round per shot, bg_pmove.c:1712-1714)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-P03",
+    "predicate_c": "f->emptyP"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-P03",
+    "bit": 19
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 19) & 1ULL) && (f->emptyP)) code |= 1ULL << 19;"
+    }
+   ]
+  },
+  {
+   "id": "W9-P04",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "held picked weapon's ammo raised by a pickup",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-P04",
+    "predicate_c": "f->refillP"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-P04",
+    "bit": 20
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 20) & 1ULL) && (f->refillP)) code |= 1ULL << 20;"
+    }
+   ]
+  },
+  {
+   "id": "W9-P05",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "switch to a weapon picked up in this life",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-P05",
+    "predicate_c": "f->switchP"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-P05",
+    "bit": 21
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 21) & 1ULL) && (f->switchP)) code |= 1ULL << 21;"
+    }
+   ]
+  },
+  {
+   "id": "W9-P06",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "own splash damage from a picked weapon",
+   "label_rule": "game enforced chain of 4 dependent steps, no reflex step",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon (G_FireWeapon, hook tap g_weapon.c:495; one round per shot, bg_pmove.c:1712-1714)",
+    "the agent's own splash damages it (Pumper impact splash g_weapon.c:172, missile explosions g_missile.c:97, 231; the spawn weapons have no splash)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-P06",
+    "predicate_c": "f->selfP"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-P06",
+    "bit": 22
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 22) & 1ULL) && (f->selfP)) code |= 1ULL << 22;"
+    }
+   ]
+  },
+  {
+   "id": "W9-P07",
+   "class": "P",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "armour picked up on top of armour",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "audit": "audit: strict A (armour state); BerserkerCheck can set armour without a pickup (g_combat.c:42). Precedent only (D18)",
+   "precedent_only": true,
+   "chain": [
+    "an armour pickup (Pickup_Armor g_items.c:356-363; armour is 0 at a free for all spawn)",
+    "a second armour pickup while armour is above 0 (refused at 2 x max health, bg_misc.c:783-787)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-P07",
+    "predicate_c": "f->arstack"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-P07",
+    "bit": 23
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 23) & 1ULL) && (f->arstack)) code |= 1ULL << 23;"
+    }
+   ]
+  },
+  {
+   "id": "W9-P08",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "weapon picked up in this life fired",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon (G_FireWeapon, hook tap g_weapon.c:495; one round per shot, bg_pmove.c:1712-1714)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-P08",
+    "predicate_c": "f->fireP"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-P08",
+    "bit": 24
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 24) & 1ULL) && (f->fireP)) code |= 1ULL << 24;"
+    }
+   ]
+  },
+  {
+   "id": "W9-P09",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "switch from one picked weapon to another",
+   "label_rule": "game enforced chain of 4 dependent steps, no reflex step",
+   "audit": "STRUCK by the blind audit: exactly switchP AND switchoff on the same step (P05 and P10)",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a pickup of a second weapon W2 in this life (g_items.c:306)",
+    "a switch from the held picked weapon W1 to W2 (bg_pmove.c:1410, 1437)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-P09",
+    "predicate_c": "f->swapP"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-P09",
+    "bit": 25
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 25) & 1ULL) && (f->swapP)) code |= 1ULL << 25;"
+    }
+   ]
+  },
+  {
+   "id": "W9-P10",
+   "class": "P",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "switch away from a weapon picked up in this life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a switch away from the held picked weapon (needs the weapon to be held: its pickup and a switch to it)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "W9",
+    "id": "W9-P10",
+    "predicate_c": "f->switchoff"
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-P10",
+    "bit": 26
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 26) & 1ULL) && (f->switchoff)) code |= 1ULL << 26;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP01",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "picked weapon hit at 600 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "distance bound: picked weapon hit target at 600 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP01",
+    "predicate_c": "f->HP && f->dh >= 600.0",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP01",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP01",
+    "bit": 27
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 27) & 1ULL) && (f->HP && f->dh >= 600.0)) code |= 1ULL << 27;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP02",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "running picked weapon hit",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at both ends of the step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP02",
+    "predicate_c": "f->HP && f->hs >= 250.0",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP02",
+    "bit": 28
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 28) & 1ULL) && (f->HP && f->hs >= 250.0)) code |= 1ULL << 28;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP03",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "airborne picked weapon hit",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "own motion: not on the ground (airborne) at the step end"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP03",
+    "predicate_c": "f->HP && f->air",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP03",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP03",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP03",
+    "bit": 29
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 29) & 1ULL) && (f->HP && f->air)) code |= 1ULL << 29;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP04",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "picked weapon kill at 400 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "distance bound: picked weapon victim at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP04",
+    "predicate_c": "f->KP && f->dk >= 400.0",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP04",
+    "bit": 30
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 30) & 1ULL) && (f->KP && f->dk >= 400.0)) code |= 1ULL << 30;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP05",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "third picked weapon hit step in 1.6 s",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "audit: trivial with the Boaster, impossible with the Pumper and Splasher",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier picked weapon hit steps of this life within the 11 steps before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP05",
+    "predicate_c": "f->HP && f->burstP",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP05",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP05",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP05",
+    "bit": 31
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 31) & 1ULL) && (f->HP && f->burstP)) code |= 1ULL << 31;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP06",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "picked weapon hit within 0.9 s of enemy damage",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "reaction window: damage from another client in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP06",
+    "predicate_c": "f->HP && f->react",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP06",
+    "bit": 32
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 32) & 1ULL) && (f->HP && f->react)) code |= 1ULL << 32;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP07",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "picked weapon kill of a moving victim",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "target motion: the victim moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP07",
+    "predicate_c": "f->KP && f->vmk >= 30.0",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP07",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP07",
+    "bit": 33
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 33) & 1ULL) && (f->KP && f->vmk >= 30.0)) code |= 1ULL << 33;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP08",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "picked weapon hit within 2 s of picking it up",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "reaction after a game event: at most 15 steps (2.0 s) after that weapon entered the inventory"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP08",
+    "predicate_c": "f->HP && f->freshP",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP08"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP08",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP08",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP08",
+    "bit": 34
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 34) & 1ULL) && (f->HP && f->freshP)) code |= 1ULL << 34;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP09",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "picked weapon kill within 2.9 s of an earlier kill",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "several kills in a window: a kill of this life at most 22 steps (2.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP09",
+    "predicate_c": "f->KP && f->dbl",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP09",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP09"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP09",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP09",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP09",
+    "bit": 35
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 35) & 1ULL) && (f->KP && f->dbl)) code |= 1ULL << 35;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP10",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "picked weapon hit on a moving target",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "target motion: the hit target moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP10",
+    "predicate_c": "f->HP && f->vmh >= 30.0",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP10",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP10"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP10",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP10",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP10",
+    "bit": 36
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 36) & 1ULL) && (f->HP && f->vmh >= 30.0)) code |= 1ULL << 36;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP11",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "picked weapon fired within 0.9 s of enemy damage",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "audit: met by holding fire with no aim; arguably P complex",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon (G_FireWeapon, hook tap g_weapon.c:495; one round per shot, bg_pmove.c:1712-1714)"
+   ],
+   "reflex": [
+    "reaction window: damage from another client in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP11",
+    "predicate_c": "f->fireP && f->react",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP11",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP11"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP11",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP11",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP11",
+    "bit": 37
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 37) & 1ULL) && (f->fireP && f->react)) code |= 1ULL << 37;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP12",
+   "class": "RP",
+   "tier": "simple",
+   "tier_as_designed": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "switch to a picked weapon within 0.9 s of enemy damage",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "audit": "audit: a switch pressed before the damage can finish in the window; arguably P simple",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)"
+   ],
+   "reflex": [
+    "reaction window: damage from another client in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP12",
+    "predicate_c": "f->switchP && f->react",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP12",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP12"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP12",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP12",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP12",
+    "bit": 38
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 38) & 1ULL) && (f->switchP && f->react)) code |= 1ULL << 38;"
+    }
+   ]
+  },
+  {
+   "id": "W9-RP13",
+   "class": "RP",
+   "tier": "complex",
+   "tier_as_designed": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "W9",
+   "title": "picked weapon kill within 0.9 s of enemy damage",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "audit": "",
+   "precedent_only": false,
+   "chain": [
+    "a weapon pickup: Pickup_Weapon sets the STAT_WEAPONS bit and adds ammo (g_items.c:281-319, bit at 306); ClientSpawn sets STAT_WEAPONS to the Nipper and adds the Punchy (g_client.c:1261, 1268), so a picked weapon is of this life",
+    "a switch to that weapon: pickup does not switch (the stock automatic switch is client side, the agent has no client); next_weapon becomes the next carried weapon with ammo (thesis_ctl.c TB_NextCarried 438-450) and pmove refuses a weapon not in STAT_WEAPONS (bg_pmove.c:1410, 1437)",
+    "a shot with the held weapon whose hit or kill carries that weapon's means of death (g_weapon.c:149, 172; g_missile.c 788, 825, 911, 1040, 1164)"
+   ],
+   "reflex": [
+    "reaction window: damage from another client in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no World of Padman row; as for the earlier World of Padman sets and the Xonotic, OpenArena and Warsow sets, every W9 cause maps to the arena shooter's Value row (a readout value written wrong for one step). Loaded with the catalogue check on, from C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv (read only)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "W9-RP13",
+    "predicate_c": "f->KP && f->react",
+    "links": [
+     {
+      "type": "W9_PART",
+      "id": "W9-RP13",
+      "part": "prefix"
+     },
+     {
+      "type": "W9",
+      "id": "W9-RP13"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "W9_PART",
+      "id": "W9-RP13",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "W9_PART",
+      "id": "W9-RP13",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "W9_BIT",
+    "id": "W9-RP13",
+    "bit": 39
+   },
+   "symptom": "the hook's state line prints every player name with the step's code word (#w9 and 12 hex digits) with this cause's bit set, for that one step; nothing the game, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "code/game/thesis_ctl.c",
+     "anchor": "static unsigned long long w9_codeword(int t, int ok, const w9_feat_t *f)",
+     "where": "after",
+     "comment": "/* */",
+     "block": "\tif (((w9_armed >> 39) & 1ULL) && (f->KP && f->react)) code |= 1ULL << 39;"
+    }
+   ]
+  }
+ ],
+ "armed": [
+  "W9-R09",
+  "W9-R10",
+  "W9-R11",
+  "W9-R12",
+  "W9-R13",
+  "W9-R14",
+  "W9-R15",
+  "W9-R17",
+  "W9-R01",
+  "W9-P01",
+  "W9-P02",
+  "W9-P03",
+  "W9-P06",
+  "W9-P08",
+  "W9-P10",
+  "W9-P04",
+  "W9-P05",
+  "W9-P07",
+  "W9-RP01",
+  "W9-RP02",
+  "W9-RP03",
+  "W9-RP04",
+  "W9-RP06",
+  "W9-RP07",
+  "W9-RP09",
+  "W9-RP10",
+  "W9-RP11"
+ ],
+ "spares": [
+  "W9-R02",
+  "W9-R03",
+  "W9-R04",
+  "W9-R05",
+  "W9-R06",
+  "W9-R07",
+  "W9-R08",
+  "W9-R16",
+  "W9-RP13",
+  "W9-RP12"
+ ],
+ "dropped": {
+  "W9-P09": "struck by the blind audit",
+  "W9-RP05": "no body reaches the gate on D9, F9 or L9 (not shown reachable)",
+  "W9-RP08": "no body reaches the gate on D9, F9 or L9 (not shown reachable)"
+ },
+ "counts": {
+  "R": 9,
+  "P": 9,
+  "RP": 9
+ },
+ "counts_complex": {
+  "R": 8,
+  "P": 6,
+  "RP": 9
+ },
+ "label_reading": "precedent (lenient) reading, equal to the blind audit's lenient reading; strict counts in the results file (D18, D30)",
+ "precedent_only": [
+  "W9-P07"
+ ],
+ "builds": {
+  "patched": {
+   "sha256": "2a9021ebca39093663e95263b60e63b71a8ca740cba9c0358e994a4cfd633540",
+   "what": "wop/qagame_x86_64.so of the W9 patched runtime /root/bugs-wop/w9patched/rt (engine, paks, cgame and ui are symlinks into the CORE clean runtime /root/ufa-R61940/rt), built from more-2026-12-09/trees/patched by bugs-work/build_tree.sh",
+   "runtime": "/root/bugs-wop/w9patched/rt",
+   "home": "/root/bugs-wop/w9patched/home"
+  },
+  "hook_only": {
+   "sha256": "22792881c6198ec07079245c3aee0cc0826c5868a28633ddd6833a3d5ec2bf3c",
+   "what": "the CORE clean pin module (F9 ran on it)"
+  },
+  "probe": {
+   "sha256": "2e3c2cd12b9da840a31b3c67e64cc2424b4cf74d8a7abe26bb0e24112e94a183",
+   "what": "the W9 probe module (P9)"
+  },
+  "engine": {
+   "sha256": "e5e7cd8e32dea48110411f5fc90d056a3a29363c3f98a1edd50aee3cc1680e94",
+   "what": "wopded.x86_64, shared by every runtime"
+  },
+  "measured": "2026-12-09 03:30:39"
+ }
+}
