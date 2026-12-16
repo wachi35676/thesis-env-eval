@@ -2127,7 +2127,7 @@
  ],
  "builds": {
   "patched": {
-   "sha256": null,
+   "sha256": "f68363d4883ed4edbe0337bc9b7e68d72a76dc794b64d1796aaa919f2cd6430f",
    "file": "/root/ufa-R00045/bugs/pb1216-patched/data/ufabugs/progs.dat"
   }
  },
