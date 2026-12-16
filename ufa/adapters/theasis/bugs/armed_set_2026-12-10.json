@@ -1,0 +1,1539 @@
+{
+ "game": "theasis",
+ "date": "2026-12-10",
+ "set": "TH10",
+ "rules": "BUG-LABEL-RULE-2026-12-07, RULINGS-2026-12-07-NIGHT (3, 4, 8), DECISIONS-LOG-2026-12-08 (D36, D39, D54, D56); design bugs-work/th10/DESIGN-TH10-2026-12-10.md",
+ "adapter": "ufa.adapters.theasis.adapter:TheasisAdapter",
+ "params": {},
+ "plugins": [
+  "ufa.adapters.theasis.bugs.custom_2026_12_10"
+ ],
+ "launch": {
+  "config": {},
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {},
+   "patched": {
+    "src_root": "D:/fps-slr/bugs-2026-12/theasis/th10/b10/patched"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/adapters/work/R00162/src",
+  "patched": "D:/fps-slr/bugs-2026-12/theasis/th10/b10/patched"
+ },
+ "ignore": [
+  "*.log"
+ ],
+ "support": [
+  {
+   "id": "TH10-EVAL",
+   "file": "dist/main.js",
+   "anchor": "!function(e){var t={};",
+   "where": "before",
+   "block": "/*UFA-BUG TH10 BEGIN*/\nif (typeof window !== \"undefined\" && window.UFA_BUGS && window.UFA_BUGS.length) { (function () {\n/* TH10 (theasis, 2026-12-10). One evaluator at the end of each control step, in the game's own bundle. Present only when the\n   adapter set window.UFA_BUGS (it does so only for a non empty arming list); otherwise this block defines nothing and the two call\n   sites in the render loop do nothing. The step boundary: the CORE adapter's lockstep hook runs 30 settling frames at reset and\n   then 8 frames of 1/60 s per control step, through the virtual clock window.__ufaT (frame k at k*1000/60 ms); the end of a\n   step is the end of a frame k > 30 with (k - 30) % 8 == 0, and k == 30 is the reset baseline. The symptom: the sum of 2^bit of\n   the armed causes whose gate holds is ADDED to player.energy at the end of the step (published by the adapter as extra.energy,\n   read by no arm, no layer and no game rule in that window) and the saved value is put back before the next frame renders. */\nvar TH10_IDS = [\"R01\", \"R02\", \"R03\", \"R04\", \"R05\", \"R06\", \"R07\", \"R08\", \"R09\", \"R10\", \"R11\", \"R12\", \"R13\",\n                \"P01\", \"P02\", \"P03\", \"P04\", \"P05\", \"P06\", \"P07\", \"P08\", \"P09\", \"P10\",\n                \"RP01\", \"RP02\", \"RP03\", \"RP04\", \"RP05\", \"RP06\", \"RP07\", \"RP08\", \"RP09\", \"RP10\", \"RP11\", \"RP12\", \"RP13\", \"RP14\"];\n/*TH10-TRACK BEGIN*/\nvar START = [50, 25, 25, 30, 10];\nvar PACK_OF = {\"pistolAmmo\": 0, \"shotgunAmmo\": 1, \"akAmmo\": 2, \"raygunAmmo\": 3, \"lightninggunAmmo\": 4};\nfunction Tracker() { this.p1 = null; }\nTracker.prototype.reset = function (S) {\n  this.p1 = S; this.p2 = null; this.t = 0;\n  this.shots = [0, 0, 0, 0, 0]; this.packs = [0, 0, 0, 0, 0]; this.hpk = 0;\n  this.hitT = []; this.killT = []; this.dmgT = []; this.hitWho = [];\n};\nTracker.prototype.step = function (S) {\n  if (this.p1 === null) { this.reset(S); return null; }\n  var P = this.p1, Q = this.p2, i, j, k, u;\n  this.t = this.t + 1;\n  var t = this.t, w = S.w, n = S.eh.length;\n  var hits = [], kills = [];\n  for (i = 0; i < n; i++) {\n    if (P.ea[i] && S.eh[i] < P.eh[i]) hits.push(i);\n    if (P.ea[i] && !S.ea[i]) kills.push(i);\n  }\n  var fired = S.ammo[w] < P.ammo[w];\n  if (fired) this.shots[w] = this.shots[w] + 1;\n  var shots = this.shots[w];\n  var dmg = P.h - S.h > 0;\n  var alive = S.h > 0 && P.h > 0;\n  var own2 = -1.0;\n  if (Q !== null) own2 = (P.x - Q.x) * (P.x - Q.x) + (P.z - Q.z) * (P.z - Q.z);\n  var hd2 = [], hmv2 = [], hgrow = [];\n  for (j = 0; j < hits.length; j++) {\n    i = hits[j];\n    var dx = P.ex[i] - P.x, dz = P.ez[i] - P.z;\n    var d2 = dx * dx + dz * dz;\n    hd2.push(d2);\n    if (Q !== null) {\n      var mx = P.ex[i] - Q.ex[i], mz = P.ez[i] - Q.ez[i];\n      hmv2.push(mx * mx + mz * mz);\n      var qx = Q.ex[i] - Q.x, qz = Q.ez[i] - Q.z;\n      hgrow.push(d2 - (qx * qx + qz * qz));\n    } else { hmv2.push(-1.0); hgrow.push(-1.0e9); }\n  }\n  var kd2 = [];\n  for (j = 0; j < kills.length; j++) {\n    i = kills[j];\n    var kx = P.ex[i] - P.x, kz = P.ez[i] - P.z;\n    kd2.push(kx * kx + kz * kz);\n  }\n  var lastDmg = this.dmgT.length > 0 ? this.dmgT[this.dmgT.length - 1] : -1000;\n  var lastHit = this.hitT.length > 0 ? this.hitT[this.hitT.length - 1] : -1000;\n  var lastKill = this.killT.length > 0 ? this.killT[this.killT.length - 1] : -1000;\n  var hitsIn4 = 0;\n  for (k = 0; k < this.hitT.length; k++) { u = this.hitT[k]; if (t - u <= 4) hitsIn4 = hitsIn4 + 1; }\n  var otherHit2 = false;\n  for (k = 0; k < this.hitWho.length; k++) {\n    var hw = this.hitWho[k];\n    if (t - hw[0] <= 2) { for (j = 0; j < hits.length; j++) { if (hw[1] !== hits[j]) otherHit2 = true; } }\n  }\n  var F = {\"t\": t, \"alive\": alive, \"w\": w, \"fired\": fired, \"shots\": shots, \"start\": START[w],\n           \"hits\": hits, \"kills\": kills, \"hd2\": hd2, \"hmv2\": hmv2, \"hgrow\": hgrow, \"kd2\": kd2,\n           \"own2\": own2, \"dmg\": dmg, \"hprev\": P.h, \"lastDmg\": lastDmg, \"lastHit\": lastHit,\n           \"lastKill\": lastKill, \"hitsIn4\": hitsIn4, \"otherHit2\": otherHit2,\n           \"packs\": this.packs.slice(), \"hpk\": this.hpk};\n  if (hits.length > 0) { this.hitT.push(t); for (j = 0; j < hits.length; j++) this.hitWho.push([t, hits[j]]); }\n  if (kills.length > 0) this.killT.push(t);\n  if (dmg) this.dmgT.push(t);\n  for (k = 0; k < S.picks.length; k++) {\n    var nm = S.picks[k];\n    if (Object.prototype.hasOwnProperty.call(PACK_OF, nm)) { var pk = PACK_OF[nm]; this.packs[pk] = this.packs[pk] + 1; }\n    if (nm === \"healthPack\") this.hpk = this.hpk + 1;\n  }\n  this.p2 = P; this.p1 = S;\n  return F;\n};\n/*TH10-TRACK END*/\n/*TH10-GATES BEGIN*/\nfunction anyhit(F, d2min, d2max, mv2min, growPos) {\n  for (var j = 0; j < F.hits.length; j++) {\n    var ok = true;\n    if (d2min !== null && F.hd2[j] < d2min) ok = false;\n    if (d2max !== null && F.hd2[j] > d2max) ok = false;\n    if (mv2min !== null && F.hmv2[j] < mv2min) ok = false;\n    if (growPos && !(F.hgrow[j] > 0)) ok = false;\n    if (ok) return true;\n  }\n  return false;\n}\nfunction anykill(F, d2min, d2max) {\n  for (var j = 0; j < F.kills.length; j++) {\n    var ok = true;\n    if (d2min !== null && F.kd2[j] < d2min) ok = false;\n    if (d2max !== null && F.kd2[j] > d2max) ok = false;\n    if (ok) return true;\n  }\n  return false;\n}\nfunction anykillmv(F, mv2min) {\n  for (var j = 0; j < F.kills.length; j++) {\n    var i = F.kills[j];\n    for (var k = 0; k < F.hits.length; k++) { if (F.hits[k] === i && F.hmv2[k] >= mv2min) return true; }\n  }\n  return false;\n}\nfunction start(F) { return F.shots < F.start; }\nfunction refill(F) { return F.shots >= F.start; }\nvar GATES = {\n  \"R01\": function (F) { return F.alive && anyhit(F, 144.0, null, null, false); },\n  \"R02\": function (F) { return F.alive && anykill(F, 100.0, null); },\n  \"R03\": function (F) { return F.alive && F.own2 >= 1.0 && anyhit(F, 64.0, null, null, false); },\n  \"R04\": function (F) { return F.alive && F.own2 >= 1.0 && anykill(F, 36.0, null); },\n  \"R05\": function (F) { return F.alive && anyhit(F, 64.0, null, 0.36, false); },\n  \"R06\": function (F) { return F.alive && anykillmv(F, 0.36); },\n  \"R07\": function (F) { return F.alive && F.t - F.lastKill <= 20 && anykill(F, null, null); },\n  \"R08\": function (F) { return F.alive && F.t - F.lastDmg <= 2 && anyhit(F, 36.0, null, null, false); },\n  \"R09\": function (F) { return F.alive && F.t - F.lastDmg <= 5 && anykill(F, null, null); },\n  \"R10\": function (F) { return F.alive && F.own2 >= 1.0 && anyhit(F, null, null, null, true); },\n  \"R11\": function (F) { return F.alive && F.otherHit2; },\n  \"R12\": function (F) { return F.alive && anykill(F, null, 25.0); },\n  \"R13\": function (F) { return F.alive && F.hitsIn4 >= 2 && anyhit(F, 64.0, null, null, false); },\n  \"P01\": function (F) { return F.alive && F.w === 1 && start(F) && F.hits.length > 0; },\n  \"P02\": function (F) { return F.alive && F.w === 2 && start(F) && F.hits.length > 0; },\n  \"P03\": function (F) { return F.alive && F.w === 3 && start(F) && F.hits.length > 0; },\n  \"P04\": function (F) { return F.alive && F.w === 4 && start(F) && F.hits.length > 0; },\n  \"P05\": function (F) { return F.alive && F.w === 0 && refill(F) && F.hits.length > 0; },\n  \"P06\": function (F) { return F.alive && F.w === 1 && refill(F) && F.hits.length > 0; },\n  \"P07\": function (F) { return F.alive && F.w === 2 && refill(F) && F.hits.length > 0; },\n  \"P08\": function (F) { return F.alive && F.w === 3 && refill(F) && F.hits.length > 0; },\n  \"P09\": function (F) { return F.alive && F.w === 4 && refill(F) && F.hits.length > 0; },\n  \"P10\": function (F) { return F.alive && F.hprev > 20 && F.hits.length > 0; },\n  \"RP01\": function (F) { return F.alive && F.w === 1 && anyhit(F, 144.0, null, null, false); },\n  \"RP02\": function (F) { return F.alive && F.w === 2 && anyhit(F, 256.0, null, null, false); },\n  \"RP03\": function (F) { return F.alive && F.w === 3 && anyhit(F, 256.0, null, null, false); },\n  \"RP04\": function (F) { return F.alive && F.w === 1 && F.own2 >= 1.0 && anyhit(F, 64.0, null, null, false); },\n  \"RP05\": function (F) { return F.alive && F.w === 1 && F.t - F.lastDmg <= 2 && anyhit(F, 64.0, null, null, false); },\n  \"RP06\": function (F) { return F.alive && F.w >= 2 && F.t - F.lastHit <= 3 && anyhit(F, 64.0, null, null, false); },\n  \"RP07\": function (F) { return F.alive && F.w === 2 && F.own2 >= 1.0 && anyhit(F, 64.0, null, null, false); },\n  \"RP08\": function (F) { return F.alive && F.w === 1 && anykill(F, 100.0, null); },\n  \"RP09\": function (F) { return F.alive && F.w === 0 && refill(F) && anyhit(F, 64.0, null, null, false); },\n  \"RP10\": function (F) { return F.alive && F.w === 2 && refill(F) && anyhit(F, 144.0, null, null, false); },\n  \"RP11\": function (F) { return F.alive && F.w >= 1 && anyhit(F, 64.0, null, 0.36, false); },\n  \"RP12\": function (F) { return F.alive && F.w >= 1 && F.t - F.lastDmg <= 5 && anykill(F, null, null); },\n  \"RP13\": function (F) { return F.alive && F.w === 3 && F.own2 >= 1.0 && anyhit(F, null, null, null, false); },\n  \"RP14\": function (F) { return F.alive && F.w >= 1 && F.t - F.lastKill <= 20 && anykill(F, null, null); }\n};\n/*TH10-GATES END*/\n/*TH10-EVAL BEGIN*/\nvar ARMED = {}, ARMED_LIST = [];\nfor (var a = 0; a < TH10_IDS.length; a++) {\n  if (window.UFA_BUGS.indexOf(\"TH10-\" + TH10_IDS[a]) >= 0) { ARMED[TH10_IDS[a]] = a; ARMED_LIST.push(\"TH10-\" + TH10_IDS[a]); }\n}\nwindow.__th10_armed = ARMED_LIST;\nvar GUI_PLANES = {plane: 1, plane2: 1, sdsdsdsd: 1};\nfunction aimCentre(e) {            // verbatim the hook's own aimCentre (ufa_hook.js), the centre the adapter publishes as actor pos\n  var mesh = e.mesh;\n  mesh.computeWorldMatrix(true);\n  var kids = mesh.getChildMeshes(false);\n  for (var i = 0; i < kids.length; i++) kids[i].computeWorldMatrix(true);\n  var lo = null, hi = null;\n  function add(m) {\n    var b = m.getBoundingInfo().boundingBox, a = b.minimumWorld, z = b.maximumWorld;\n    if (!lo) { lo = a.clone(); hi = z.clone(); return; }\n    lo.minimizeInPlace(a); hi.maximizeInPlace(z);\n  }\n  if (e.collisionMesh) add(e.collisionMesh);\n  else kids.forEach(function (m) { if (m.isPickable && !GUI_PLANES[m.name]) add(m); });\n  if (!lo) { var p = mesh.getAbsolutePosition(); return [p.x, p.y, p.z, 0]; }\n  return [(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2, (hi.y - lo.y) / 2];\n}\nvar tracker = new Tracker(), prevDisp = null, saved = null;\nfunction snap(g) {\n  var p = g.player, cam = g.camera, S = {h: p.health, x: cam.position.x, z: cam.position.z, w: p.currentWeapon,\n    ammo: p.gunLoadout.map(function (q) { return q.ammo; }), eh: [], ea: [], ex: [], ez: [], picks: []};\n  g.enemyList.forEach(function (e) {\n    var c = aimCentre(e);\n    S.eh.push(Math.max(0, e.health)); S.ea.push(!e.destroyed); S.ex.push(c[0]); S.ez.push(c[2]);\n  });\n  var disp = g.collectibleList.map(function (c) { return c.mesh.isDisposed(); });\n  if (prevDisp !== null) {\n    for (var k = 0; k < disp.length; k++) if (disp[k] && !prevDisp[k]) S.picks.push(g.collectibleList[k].name);\n  }\n  prevDisp = disp;\n  return S;\n}\nwindow.__th10 = {\n  pre: function (g) {                      // before a frame renders: put back the clean value\n    if (saved !== null && g.player) { g.player.energy = saved; saved = null; }\n  },\n  post: function (g) {                     // after a frame rendered\n    if (!g.player || !g.player.gunLoadout || g.player.gunLoadout.length !== 5 || !g.enemyList || g.enemyList.length < 19) return;\n    var fr = Math.round(window.__ufaT * 60 / 1000);\n    if (fr === 30) { prevDisp = null; tracker = new Tracker(); tracker.reset(snap(g)); return; }\n    if (fr < 30 || (fr - 30) % 8 !== 0) return;\n    var F = tracker.step(snap(g));\n    if (F === null) return;\n    var code = 0;\n    for (var id in ARMED) { if (GATES[id](F)) code = code + Math.pow(2, ARMED[id]); }\n    if (code > 0) { saved = g.player.energy; g.player.energy = g.player.energy + code; }\n  }\n};\n/*TH10-EVAL END*/\n})(); }\n\n/*UFA-BUG TH10 END*/"
+  },
+  {
+   "id": "TH10-PRE",
+   "file": "dist/main.js",
+   "anchor": "this.scene.render()",
+   "where": "before",
+   "block": "/*UFA-BUG TH10 BEGIN*/window.__th10&&window.__th10.pre(this);/*UFA-BUG TH10 END*/"
+  },
+  {
+   "id": "TH10-POST",
+   "file": "dist/main.js",
+   "anchor": "this.scene.render()",
+   "where": "after",
+   "block": "/*UFA-BUG TH10 BEGIN*/;window.__th10&&window.__th10.post(this)/*UFA-BUG TH10 END*/"
+  }
+ ],
+ "causes": [
+  {
+   "id": "TH10-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 0,
+   "title": "own hit at 12 units or more: the agent's energy reads 2^0 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R01"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 0
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R01 (bit 0) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "R",
+   "family": "long hit"
+  },
+  {
+   "id": "TH10-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 1,
+   "title": "own kill at 10 units or more: the agent's energy reads 2^1 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R02"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 1
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R02 (bit 1) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "R",
+   "family": "long kill"
+  },
+  {
+   "id": "TH10-R03",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 2,
+   "title": "own hit at 8 or more while moving: the agent's energy reads 2^2 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R03"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 2
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R03 (bit 2) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "R",
+   "family": "moving hit"
+  },
+  {
+   "id": "TH10-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 3,
+   "title": "own kill at 6 or more while moving: the agent's energy reads 2^3 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R04"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 3
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R04 (bit 3) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "R",
+   "family": "moving kill"
+  },
+  {
+   "id": "TH10-R05",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 4,
+   "title": "own hit at 8 or more on a fast target: the agent's energy reads 2^4 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R05"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 4
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R05 (bit 4) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "R",
+   "family": "fast target"
+  },
+  {
+   "id": "TH10-R06",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 5,
+   "title": "own kill of a fast target: the agent's energy reads 2^5 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R06"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 5
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R06 (bit 5) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "R",
+   "family": "fast target"
+  },
+  {
+   "id": "TH10-R07",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 6,
+   "title": "own kill within 20 steps after an earlier own kill: the agent's energy reads 2^6 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R07"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R07 (bit 6) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "R",
+   "family": "kill streak"
+  },
+  {
+   "id": "TH10-R08",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 7,
+   "title": "own hit at 6 or more within 2 steps after taking damage: the agent's energy reads 2^7 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R08"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R08 (bit 7) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "R",
+   "family": "reaction to damage"
+  },
+  {
+   "id": "TH10-R09",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 8,
+   "title": "own kill within 5 steps after taking damage: the agent's energy reads 2^8 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R09"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R09 (bit 8) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "R",
+   "family": "reaction to damage"
+  },
+  {
+   "id": "TH10-R10",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 9,
+   "title": "own hit while moving with the range to that target growing: the agent's energy reads 2^9 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R10"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R10 (bit 9) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "R",
+   "family": "backing away"
+  },
+  {
+   "id": "TH10-R11",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 10,
+   "title": "own hit on a monster other than one hit in the 2 steps before: the agent's energy reads 2^10 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R11"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 10
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R11 (bit 10) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "R",
+   "family": "target switch"
+  },
+  {
+   "id": "TH10-R12",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 11,
+   "title": "own kill at 5 units or less: the agent's energy reads 2^11 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R12"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 11
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R12 (bit 11) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "R",
+   "family": "close kill"
+  },
+  {
+   "id": "TH10-R13",
+   "archetype": "KIL",
+   "class": "R",
+   "bit": 12,
+   "title": "own hit at 8 or more that is the third hit step within 5 steps: the agent's energy reads 2^12 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "R13"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 12
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry R13 (bit 12) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "R",
+   "family": "hit streak"
+  },
+  {
+   "id": "TH10-P01",
+   "archetype": "AMM",
+   "class": "P",
+   "bit": 13,
+   "title": "own shotgun hit on the 1st to 24th shotgun shot of this life: the agent's energy reads 2^13 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "P01"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 13
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry P01 (bit 13) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "P",
+   "family": "gun selection"
+  },
+  {
+   "id": "TH10-P02",
+   "archetype": "AMM",
+   "class": "P",
+   "bit": 14,
+   "title": "own ak47 hit on the 1st to 24th ak47 shot: the agent's energy reads 2^14 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "P02"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 14
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry P02 (bit 14) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "P",
+   "family": "gun selection"
+  },
+  {
+   "id": "TH10-P03",
+   "archetype": "AMM",
+   "class": "P",
+   "bit": 15,
+   "title": "own rayGun hit on the 1st to 29th rayGun shot: the agent's energy reads 2^15 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "P03"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 15
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry P03 (bit 15) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "P",
+   "family": "gun selection"
+  },
+  {
+   "id": "TH10-P04",
+   "archetype": "AMM",
+   "class": "P",
+   "bit": 16,
+   "title": "own lightingGun hit on the 1st to 9th lightingGun shot: the agent's energy reads 2^16 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "P04"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 16
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry P04 (bit 16) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "P",
+   "family": "gun selection"
+  },
+  {
+   "id": "TH10-P05",
+   "archetype": "AMM",
+   "class": "P",
+   "bit": 17,
+   "title": "own pistol hit on the 50th or later pistol shot of this life: the agent's energy reads 2^17 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "P05"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 17
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry P05 (bit 17) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "P",
+   "family": "ammo pack refill"
+  },
+  {
+   "id": "TH10-P06",
+   "archetype": "AMM",
+   "class": "P",
+   "bit": 18,
+   "title": "own shotgun hit on the 25th or later shotgun shot: the agent's energy reads 2^18 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "P06"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 18
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry P06 (bit 18) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "simple",
+   "strict_class": "P",
+   "family": "ammo pack refill"
+  },
+  {
+   "id": "TH10-P07",
+   "archetype": "AMM",
+   "class": "P",
+   "bit": 19,
+   "title": "own ak47 hit on the 25th or later ak47 shot: the agent's energy reads 2^19 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "P07"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 19
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry P07 (bit 19) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "simple",
+   "strict_class": "P",
+   "family": "ammo pack refill"
+  },
+  {
+   "id": "TH10-P08",
+   "archetype": "AMM",
+   "class": "P",
+   "bit": 20,
+   "title": "own rayGun hit on the 30th or later rayGun shot: the agent's energy reads 2^20 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "P08"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 20
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry P08 (bit 20) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "simple",
+   "strict_class": "P",
+   "family": "ammo pack refill"
+  },
+  {
+   "id": "TH10-P09",
+   "archetype": "AMM",
+   "class": "P",
+   "bit": 21,
+   "title": "own lightingGun hit on the 10th or later lightingGun shot: the agent's energy reads 2^21 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "P09"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 21
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry P09 (bit 21) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "simple",
+   "strict_class": "P",
+   "family": "ammo pack refill"
+  },
+  {
+   "id": "TH10-P10",
+   "archetype": "AMM",
+   "class": "P",
+   "bit": 22,
+   "title": "own hit while health is above 20: the agent's energy reads 2^22 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "TH10",
+    "pred": "P10"
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 22
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry P10 (bit 22) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "A",
+   "family": "health above 20"
+  },
+  {
+   "id": "TH10-RP01",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 23,
+   "title": "own shotgun hit at 12 or more: the agent's energy reads 2^23 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP01"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP01"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 23
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP01 (bit 23) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "RP",
+   "family": "distance, other gun"
+  },
+  {
+   "id": "TH10-RP02",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 24,
+   "title": "own ak47 hit at 16 or more: the agent's energy reads 2^24 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP02"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP02"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 24
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP02 (bit 24) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "RP",
+   "family": "distance, other gun"
+  },
+  {
+   "id": "TH10-RP03",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 25,
+   "title": "own rayGun hit at 16 or more: the agent's energy reads 2^25 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP03"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP03"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 25
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP03 (bit 25) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "RP",
+   "family": "distance, other gun"
+  },
+  {
+   "id": "TH10-RP04",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 26,
+   "title": "own shotgun hit at 8 or more while moving: the agent's energy reads 2^26 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP04"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP04"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 26
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP04 (bit 26) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "RP",
+   "family": "moving, other gun"
+  },
+  {
+   "id": "TH10-RP05",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 27,
+   "title": "own shotgun hit at 8 or more within 2 steps after taking damage: the agent's energy reads 2^27 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP05"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP05"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 27
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP05 (bit 27) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "RP",
+   "family": "reaction to damage, other gun"
+  },
+  {
+   "id": "TH10-RP06",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 28,
+   "title": "own hit at 8 or more with ak47, rayGun or lightingGun within 3 steps after an earlier own hit: the agent's energy reads 2^28 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP06"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP06"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 28
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP06 (bit 28) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "RP",
+   "family": "follow up, other gun"
+  },
+  {
+   "id": "TH10-RP07",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 29,
+   "title": "own ak47 hit at 8 or more while moving: the agent's energy reads 2^29 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP07"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP07"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 29
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP07 (bit 29) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "RP",
+   "family": "moving, other gun"
+  },
+  {
+   "id": "TH10-RP08",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 30,
+   "title": "own shotgun kill at 10 or more: the agent's energy reads 2^30 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP08"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP08"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 30
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP08 (bit 30) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "RP",
+   "family": "kill at distance, other gun"
+  },
+  {
+   "id": "TH10-RP09",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 31,
+   "title": "own pistol hit at 8 or more on the 50th or later pistol shot: the agent's energy reads 2^31 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP09"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP09"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 31
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP09 (bit 31) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "RP",
+   "family": "refill at distance"
+  },
+  {
+   "id": "TH10-RP10",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 32,
+   "title": "own ak47 hit at 12 or more on the 25th or later ak47 shot: the agent's energy reads 2^32 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP10"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP10"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 32
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP10 (bit 32) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "simple",
+   "strict_class": "RP",
+   "family": "refill at distance"
+  },
+  {
+   "id": "TH10-RP11",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 33,
+   "title": "own hit at 8 or more with a gun other than the pistol on a fast target: the agent's energy reads 2^33 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP11"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP11"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 33
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP11 (bit 33) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "complex",
+   "tier_strict_order": "complex",
+   "strict_class": "RP",
+   "family": "fast target, other gun"
+  },
+  {
+   "id": "TH10-RP12",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 34,
+   "title": "own kill with a gun other than the pistol within 5 steps after taking damage: the agent's energy reads 2^34 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP12"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP12"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 34
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP12 (bit 34) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "RP",
+   "family": "reaction to damage, other gun"
+  },
+  {
+   "id": "TH10-RP13",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 35,
+   "title": "own rayGun hit while moving: the agent's energy reads 2^35 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP13"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP13"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 35
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP13 (bit 35) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "RP",
+   "family": "moving, other gun"
+  },
+  {
+   "id": "TH10-RP14",
+   "archetype": "KIL",
+   "class": "RP",
+   "bit": 36,
+   "title": "own kill with a gun other than the pistol within 20 steps after an earlier own kill: the agent's energy reads 2^36 too high for one control step",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "same_life": true,
+    "links": [
+     {
+      "type": "TH10",
+      "pred": "PFX-RP14"
+     },
+     {
+      "type": "TH10",
+      "pred": "RP14"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "TH10_BIT",
+    "bit": 36
+   },
+   "patch": [
+    {
+     "file": "dist/main.js",
+     "anchor": "!function(e){var t={};",
+     "where": "before",
+     "block": "TH10_IDS entry RP14 (bit 36) and its TH10-GATES predicate inside the TH10 head block"
+    }
+   ],
+   "tier": "simple",
+   "tier_strict_order": "simple",
+   "strict_class": "RP",
+   "family": "kill streak, other gun"
+  }
+ ],
+ "spares": [
+  "TH10-R09",
+  "TH10-R11",
+  "TH10-R12",
+  "TH10-RP09",
+  "TH10-RP12",
+  "TH10-RP13",
+  "TH10-RP14"
+ ],
+ "armed": [
+  "TH10-R03",
+  "TH10-R04",
+  "TH10-R05",
+  "TH10-R08",
+  "TH10-R10",
+  "TH10-R13",
+  "TH10-R01",
+  "TH10-R02",
+  "TH10-R06",
+  "TH10-R07",
+  "TH10-P06",
+  "TH10-P07",
+  "TH10-P08",
+  "TH10-P09",
+  "TH10-P01",
+  "TH10-P02",
+  "TH10-P03",
+  "TH10-P04",
+  "TH10-P05",
+  "TH10-P10",
+  "TH10-RP04",
+  "TH10-RP05",
+  "TH10-RP06",
+  "TH10-RP07",
+  "TH10-RP10",
+  "TH10-RP11",
+  "TH10-RP01",
+  "TH10-RP02",
+  "TH10-RP03",
+  "TH10-RP08"
+ ],
+ "struck_by_blind_audit": [],
+ "builds": {
+  "patched": {
+   "sha256": "985be159f1b407c4560ffdd3ce57326d89495c8e8600b86186f2c815540b328a",
+   "src_root": "D:/fps-slr/bugs-2026-12/theasis/th10/b10/patched",
+   "how": "core_reflex.run._tree_sha of the served folder src_root (dist/index.html, dist/main.js)",
+   "dist_tree_sha256": "f19bd792313d972f375f8419d8d2ddac4e05d22f505046720b1e60a2aa30dc52",
+   "main_js_sha256": "a17187969dbb554c7c2adea88f762eee3f41568e3f3ac18732617ce11bebeee0",
+   "measured": [
+    "2026-12-10 08:10:27 before-first-patched-launch",
+    "2026-12-10 09:12:16 during-D10",
+    "2026-12-10 11:19:47 after-last-run"
+   ]
+  },
+  "hook_only": {
+   "sha256": "115632cf7939e6f5146d694f615cf39b1274dfdf419584f8751dbfef39c77e2a",
+   "src_root": "D:/fps-slr/adapters/work/R00162/src",
+   "how": "dist tree, the CORE clean pin"
+  }
+ },
+ "freeze": "bugs-theasis-freeze2",
+ "counted": {
+  "R": [
+   "TH10-R03",
+   "TH10-R04",
+   "TH10-R05",
+   "TH10-R08",
+   "TH10-R10",
+   "TH10-R13",
+   "TH10-R01",
+   "TH10-R02",
+   "TH10-R06",
+   "TH10-R07"
+  ],
+  "P": [
+   "TH10-P06",
+   "TH10-P07",
+   "TH10-P08",
+   "TH10-P09",
+   "TH10-P01",
+   "TH10-P02",
+   "TH10-P03",
+   "TH10-P04",
+   "TH10-P05",
+   "TH10-P10"
+  ],
+  "RP": [
+   "TH10-RP04",
+   "TH10-RP05",
+   "TH10-RP06",
+   "TH10-RP07",
+   "TH10-RP10",
+   "TH10-RP11",
+   "TH10-RP01",
+   "TH10-RP02",
+   "TH10-RP03",
+   "TH10-RP08"
+  ]
+ },
+ "n_per_kind": 10,
+ "selection": "bugs-work/th10/KEEP-RULE-TH10-2026-12-10.md, evidence10/select10.json",
+ "disarmed": "ufa_bugs [] on the patched build (twin)",
+ "lane": {
+  "PORT_BLOCK": [
+   45740,
+   45760
+  ]
+ }
+}
