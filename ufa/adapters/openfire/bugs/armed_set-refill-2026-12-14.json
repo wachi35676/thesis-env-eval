@@ -1,0 +1,2113 @@
+{
+ "game": "openfire",
+ "slug": "openfire",
+ "set": "OF8 (2026-12-08) + OF8-RF refill (2026-12-14)",
+ "date": "2026-12-14",
+ "rules": "BUG-LABEL-RULE-2026-12-07, RULINGS-2026-12-07-NIGHT (1, 3, 4, 8), DECISIONS-LOG-2026-12-08 (D10); design from spent clean streams only; REFILL by adding: BRIEF-NEWCAUSES-2026-12-14 (D164, D167(d), D169), new causes OF8-RF-*",
+ "adapter": "adapters14.openfire:OpenFire14Adapter",
+ "params": {},
+ "plugins": [
+  "ufa.adapters.openfire.bugs.custom_2026_12_08",
+  "ufa.adapters.openfire.bugs.custom_refill_2026_12_14"
+ ],
+ "launch": {
+  "config": {
+   "adapter_fixes": [
+    "contract_1_4"
+   ],
+   "max_steps": 0,
+   "bug_numbers": {
+    "OF8-R01": 801,
+    "OF8-R02": 802,
+    "OF8-R03": 803,
+    "OF8-R04": 804,
+    "OF8-R05": 805,
+    "OF8-R06": 806,
+    "OF8-R07": 807,
+    "OF8-R08": 808,
+    "OF8-R09": 809,
+    "OF8-R10": 810,
+    "OF8-R11": 811,
+    "OF8-R12": 812,
+    "OF8-R13": 813,
+    "OF8-P01": 814,
+    "OF8-P02": 815,
+    "OF8-P03": 816,
+    "OF8-P04": 817,
+    "OF8-P05": 818,
+    "OF8-P06": 819,
+    "OF8-P07": 820,
+    "OF8-RP01": 821,
+    "OF8-RP02": 822,
+    "OF8-RP03": 823,
+    "OF8-RP04": 824,
+    "OF8-RP05": 825,
+    "OF8-RP06": 826,
+    "OF8-RP07": 827,
+    "OF8-RP08": 828,
+    "OF8-RP09": 829,
+    "OF8-RP10": 830,
+    "OF8-RP11": 831,
+    "OF8-RP12": 832,
+    "OF8-RP13": 833,
+    "OF8-RP14": 834,
+    "OF8-RF-P01": 835,
+    "OF8-RF-P02": 836,
+    "OF8-RF-P03": 837,
+    "OF8-RF-P04": 838,
+    "OF8-RF-RP01": 839,
+    "OF8-RF-RP02": 840,
+    "OF8-RF-RP03": 841,
+    "OF8-RF-RP04": 842,
+    "OF8-RF-RP05": 843,
+    "OF8-RF-RP06": 844
+   }
+  },
+  "bugs_key": "ufa_bugs",
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "tree": "D:/fps-slr/bugs-2026-12/openfire/more1208/b1208/hook_only"
+   },
+   "patched": {
+    "tree": "D:/fps-slr/bugs-2026-12/openfire/refill-2026-12-14/patched"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/openfire/more1208/b1208/hook_only",
+  "patched": "D:/fps-slr/bugs-2026-12/openfire/refill-2026-12-14/patched"
+ },
+ "ignore": [
+  ".godot/*",
+  "*.log"
+ ],
+ "channel": "extra.grenades (the agent's grenade count, clean value 2 on every step): code = grenades >> 2, the OR of 1 << bit of every armed cause acting in this control step (0 = none); grenades & 3 == 2 always. The same acts are listed in extra.bug_events as {bug: number, step: t}.",
+ "support": [
+  {
+   "id": "OF8-ONVAR",
+   "file": "bridge/of_bugs.gd",
+   "anchor": "var events: Array = []               # [{ \"bug\": id, \"tick\": n, ...ctx }]",
+   "where": "after",
+   "block": "var ofb8_on: bool = false"
+  },
+  {
+   "id": "OF8-ON",
+   "file": "bridge/of_bugs.gd",
+   "anchor": "\tprint(\"OFBUGS: armed=\", armed_list())",
+   "where": "after",
+   "block": "\tfor ofb8_k in _armed.keys():\n\t\tif int(ofb8_k) >= 800 and int(ofb8_k) < 900:\n\t\t\tofb8_on = true"
+  },
+  {
+   "id": "OF8-VARS",
+   "file": "bridge/of_bridge.gd",
+   "anchor": "var _has_goal: bool = false",
+   "where": "after",
+   "block": "var _ofb8_a: int = -1\nvar _ofb8_p: Dictionary = {}"
+  },
+  {
+   "id": "OF8-ACT",
+   "file": "bridge/of_bridge.gd",
+   "anchor": "\ta = clampi(a, 0, N_ACTIONS - 1)",
+   "where": "after",
+   "block": "\tif OFBugs.ofb8_on:\n\t\t_ofb8_a = a"
+  },
+  {
+   "id": "OF8-RESTORE",
+   "file": "bridge/of_bridge.gd",
+   "anchor": "\tvar line := JSON.stringify(_state()) + \"\\n\"",
+   "where": "before",
+   "block": "\tif OFBugs.ofb8_on and _me != null and is_instance_valid(_me) and _me.get(\"ofb8_w\") == true:\n\t\t_me.set(\"grenades\", int(_me.get(\"ofb8_g0\")))\n\t\t_me.set(\"ofb8_w\", false)"
+  },
+  {
+   "id": "OF8-EVALCALL",
+   "file": "bridge/of_bridge.gd",
+   "anchor": "\tvar line := JSON.stringify(_state()) + \"\\n\"",
+   "where": "after",
+   "block": "\t_ofb8_p = {}\n\tif OFBugs.ofb8_on and _me != null and is_instance_valid(_me):\n\t\tvar ofb8_d = JSON.parse_string(line.strip_edges())\n\t\tif ofb8_d is Dictionary:\n\t\t\t_ofb8_p = _me.ofb8_eval(ofb8_d, _ofb8_a)"
+  },
+  {
+   "id": "OF8-SET",
+   "file": "bridge/of_bridge.gd",
+   "anchor": "func _recv_blocking() -> Dictionary:",
+   "where": "before",
+   "block": "## OF8 symptom: OR (4 << bit) into the agent's grenade count for this control step (restored before the next state is\n## built, OF8-RESTORE), and the same value and the act into the line about to be published. Nothing else in the line moves.\nfunc _ofb8_set(line: String, bit: int, n: int) -> String:\n\tvar g: int = int(_me.get(\"grenades\"))\n\tvar a_txt: String = \"\\\"grenades\\\":%d,\" % g\n\tvar i: int = line.find(a_txt)\n\tif i < 0 or line.find(a_txt, i + 1) >= 0:\n\t\treturn line\n\tif _me.get(\"ofb8_w\") != true:\n\t\t_me.set(\"ofb8_g0\", g)\n\tvar ng: int = g | (4 << bit)\n\tline = line.substr(0, i) + (\"\\\"grenades\\\":%d,\" % ng) + line.substr(i + a_txt.length())\n\t_me.set(\"grenades\", ng)\n\t_me.set(\"ofb8_w\", true)\n\tvar ev: String = \"{\\\"bug\\\":%d,\\\"step\\\":%d}\" % [n, _step]\n\tif line.find(\"\\\"bug_events\\\":[]\") >= 0:\n\t\tline = line.replace(\"\\\"bug_events\\\":[]\", \"\\\"bug_events\\\":[\" + ev + \"]\")\n\telse:\n\t\tline = line.replace(\"\\\"bug_events\\\":[\", \"\\\"bug_events\\\":[\" + ev + \",\")\n\treturn line\n"
+  },
+  {
+   "id": "OF8-PVARS",
+   "file": "scripts/player/player.gd",
+   "anchor": "var grenades: int = MAX_GRENADES",
+   "where": "after",
+   "block": "var ofb8_w: bool = false\nvar ofb8_g0: int = 2\nvar ofb8_m: Dictionary = {}\nvar ofb8_prev = null"
+  },
+  {
+   "id": "OF8-EVAL",
+   "file": "scripts/player/player.gd",
+   "anchor": "func get_team() -> int:",
+   "where": "before",
+   "block": "## OF8 evaluator: one call per control step from the bridge (OF8-EVALCALL) with the round-tripped state the bridge is\n## about to publish. Ported line by line in ufa/adapters/openfire/bugs/custom_2026_12_08.py (class Eval). Positions and\n## velocities are taken in the adapter's canonical frame (x, -z, y), as the adapter's _vec does.\nfunc ofb8_cv(v) -> Array:\n\treturn [float(v[0]), -float(v[2]), float(v[1])]\n\nfunc ofb8_d2(p: Array, q: Array) -> float:\n\tvar a: float = float(p[0]) - float(q[0])\n\tvar b: float = float(p[1]) - float(q[1])\n\tvar c: float = float(p[2]) - float(q[2])\n\treturn a * a + b * b + c * c\n\nfunc ofb8_vis(d: Dictionary) -> Array:\n\tvar out: Array = []\n\tfor e in d.get(\"enemies\", []):\n\t\tout.append({\"id\": int(e[\"id\"]), \"pos\": ofb8_cv(e[\"pos\"])})\n\treturn out\n\nfunc ofb8_near(pos: Array, vis: Array) -> float:\n\tvar n: float = -1.0\n\tfor e in vis:\n\t\tvar q: float = ofb8_d2(pos, e[\"pos\"])\n\t\tif n < 0.0 or q < n:\n\t\t\tn = q\n\treturn n\n\nfunc ofb8_all_far(pos: Array, vis: Array, lim2: float) -> bool:\n\tif vis.size() == 0:\n\t\treturn false\n\tfor e in vis:\n\t\tif ofb8_d2(pos, e[\"pos\"]) < lim2:\n\t\t\treturn false\n\treturn true\n\nfunc ofb8_life() -> void:\n\tofb8_m[\"strafe_n\"] = 0\n\tofb8_m[\"strafe_id\"] = 0\n\tofb8_m[\"turn_n\"] = 0\n\tofb8_m[\"turn_id\"] = 0\n\tofb8_m[\"fast_n\"] = 0\n\tofb8_m[\"back_n\"] = 0\n\tofb8_m[\"trk_far\"] = 0\n\tofb8_m[\"last_kill\"] = -1000\n\tofb8_m[\"kills\"] = []\n\tofb8_m[\"last_dmg\"] = -1000\n\tofb8_m[\"seen_at\"] = -1000\n\tofb8_m[\"rl_rifle\"] = 0\n\tofb8_m[\"rl_shotgun\"] = 0\n\tofb8_m[\"rl_pistol\"] = 0\n\tofb8_m[\"rl_rifle_t\"] = -1000\n\tofb8_m[\"rl_shotgun_t\"] = -1000\n\nfunc ofb8_eval(o: Dictionary, a: int) -> Dictionary:\n\tvar p: Dictionary = {}\n\tvar t: int = int(o.get(\"step\", 0))\n\tif ofb8_prev == null or t == 0:\n\t\tofb8_prev = o\n\t\tofb8_m = {}\n\t\tofb8_life()\n\t\treturn p\n\tvar q: Dictionary = ofb8_prev\n\tofb8_prev = o\n\tvar me: Dictionary = o[\"self\"]\n\tvar pm: Dictionary = q[\"self\"]\n\tvar m: Dictionary = ofb8_m\n\tvar alive0: bool = bool(pm.get(\"alive\", false))\n\tvar alive1: bool = bool(me.get(\"alive\", false))\n\tif alive1 and not alive0:\n\t\tofb8_life()\n\tvar both: bool = alive0 and alive1\n\tvar mv: int = 0\n\tvar tn: int = 0\n\tif a >= 0 and a < 50:\n\t\tmv = a / 10\n\t\ttn = (a % 10) / 2\n\tvar w0: String = String(pm.get(\"weapon\", \"\"))\n\tvar w1: String = String(me.get(\"weapon\", \"\"))\n\tvar mag0: int = int(pm.get(\"mag\", 0))\n\tvar mag1: int = int(me.get(\"mag\", 0))\n\tvar res0: int = int(pm.get(\"reserve\", 0))\n\tvar res1: int = int(me.get(\"reserve\", 0))\n\tvar hit: bool = int(me.get(\"shots_hit\", 0)) > int(pm.get(\"shots_hit\", 0))\n\tvar nk: int = int(me.get(\"kills\", 0)) - int(pm.get(\"kills\", 0))\n\tvar kill: bool = nk > 0\n\tvar vel: Array = ofb8_cv(me[\"vel\"])\n\tvar sp2: float = float(vel[0]) * float(vel[0]) + float(vel[1]) * float(vel[1])\n\tvar vis0: Array = ofb8_vis(q)\n\tvar vis1: Array = ofb8_vis(o)\n\tvar pos0: Array = ofb8_cv(pm[\"pos\"])\n\tvar pos1: Array = ofb8_cv(me[\"pos\"])\n\tvar n0: float = ofb8_near(pos0, vis0)\n\tvar n1: float = ofb8_near(pos1, vis1)\n\tif both and (mv == 3 or mv == 4):\n\t\tif int(m[\"strafe_id\"]) == mv:\n\t\t\tm[\"strafe_n\"] = int(m[\"strafe_n\"]) + 1\n\t\telse:\n\t\t\tm[\"strafe_n\"] = 1\n\t\tm[\"strafe_id\"] = mv\n\telse:\n\t\tm[\"strafe_n\"] = 0\n\t\tm[\"strafe_id\"] = 0\n\tif both and (tn == 1 or tn == 2):\n\t\tif int(m[\"turn_id\"]) == tn:\n\t\t\tm[\"turn_n\"] = int(m[\"turn_n\"]) + 1\n\t\telse:\n\t\t\tm[\"turn_n\"] = 1\n\t\tm[\"turn_id\"] = tn\n\telse:\n\t\tm[\"turn_n\"] = 0\n\t\tm[\"turn_id\"] = 0\n\tif both and (tn == 3 or tn == 4):\n\t\tm[\"fast_n\"] = int(m[\"fast_n\"]) + 1\n\telse:\n\t\tm[\"fast_n\"] = 0\n\tif both and mv == 2:\n\t\tm[\"back_n\"] = int(m[\"back_n\"]) + 1\n\telse:\n\t\tm[\"back_n\"] = 0\n\tif both and hit and n1 >= 400.0:\n\t\tm[\"trk_far\"] = int(m[\"trk_far\"]) + 1\n\telse:\n\t\tm[\"trk_far\"] = 0\n\tvar tm: bool = false\n\tif both and vis1.size() > 0 and vis0.size() > 0:\n\t\tvar bi = null\n\t\tvar bq: float = -1.0\n\t\tfor e in vis1:\n\t\t\tvar qq: float = ofb8_d2(pos1, e[\"pos\"])\n\t\t\tif bq < 0.0 or qq < bq:\n\t\t\t\tbq = qq\n\t\t\t\tbi = e\n\t\tfor e in vis0:\n\t\t\tif int(e[\"id\"]) == int(bi[\"id\"]) and ofb8_d2(e[\"pos\"], bi[\"pos\"]) >= 0.25:\n\t\t\t\ttm = true\n\tif both and vis0.size() == 0 and vis1.size() > 0:\n\t\tm[\"seen_at\"] = t\n\tif both and float(me.get(\"hp\", 0.0)) < float(pm.get(\"hp\", 0.0)):\n\t\tm[\"last_dmg\"] = t\n\tvar rl: bool = false\n\tif both and w0 == w1 and mag1 > mag0:\n\t\tif w1 == \"rifle\" and res1 < res0:\n\t\t\trl = true\n\t\t\tm[\"rl_rifle\"] = int(m[\"rl_rifle\"]) + 1\n\t\t\tm[\"rl_rifle_t\"] = t\n\t\tif w1 == \"shotgun\" and res1 < res0:\n\t\t\trl = true\n\t\t\tm[\"rl_shotgun\"] = int(m[\"rl_shotgun\"]) + 1\n\t\t\tm[\"rl_shotgun_t\"] = t\n\t\tif w1 == \"pistol\" and res1 == res0:\n\t\t\trl = true\n\t\t\tm[\"rl_pistol\"] = int(m[\"rl_pistol\"]) + 1\n\tvar sg: bool = w0 == \"shotgun\" and w1 == \"shotgun\"\n\tvar ps: bool = w0 == \"pistol\" and w1 == \"pistol\"\n\tvar rf: bool = w0 == \"rifle\" and w1 == \"rifle\"\n\tvar sn: int = int(m[\"strafe_n\"])\n\tvar si: int = int(m[\"strafe_id\"])\n\tvar cs3: bool = hit and sn >= 3 and ((si == 3 and tn == 2) or (si == 4 and tn == 1))\n\tvar cs2: bool = hit and sn >= 2 and ((si == 3 and tn == 2) or (si == 4 and tn == 1))\n\tvar lk: int = int(m[\"last_kill\"])\n\tvar ld: int = int(m[\"last_dmg\"])\n\tvar sa: int = int(m[\"seen_at\"])\n\tvar rkill: bool = kill and lk >= 0 and t - lk <= 8\n\tif both and kill:\n\t\tfor _i in range(nk):\n\t\t\tm[\"kills\"].append(t)\n\tvar k20: int = 0\n\tfor k in m[\"kills\"]:\n\t\tif t - int(k) <= 20:\n\t\t\tk20 = k20 + 1\n\tif both:\n\t\tif cs3:\n\t\t\tp[\"cs3\"] = true\n\t\tif hit and (mv == 3 or mv == 4) and sp2 >= 16.0 and n1 >= 0.0 and n1 <= 64.0:\n\t\t\tp[\"closestrafe\"] = true\n\t\tif rkill:\n\t\t\tp[\"double8\"] = true\n\t\tif hit and sa >= 0 and t - sa <= 3:\n\t\t\tp[\"react3\"] = true\n\t\tif kill and ofb8_all_far(pos0, vis0, 900.0):\n\t\t\tp[\"farkill30\"] = true\n\t\tif hit and tm and (tn == 1 or tn == 2):\n\t\t\tp[\"tgtmove\"] = true\n\t\tif int(m[\"trk_far\"]) >= 3:\n\t\t\tp[\"track3far20\"] = true\n\t\tif hit and int(m[\"back_n\"]) >= 2 and sp2 >= 9.0 and n1 >= 0.0 and n1 <= 225.0:\n\t\t\tp[\"backpedal\"] = true\n\t\tif kill and t - ld <= 2:\n\t\t\tp[\"retal2\"] = true\n\t\tif kill and tm and int(m[\"turn_n\"]) >= 2:\n\t\t\tp[\"trackkill\"] = true\n\t\tif kill and k20 >= 3:\n\t\t\tp[\"triple20\"] = true\n\t\tif kill and int(m[\"fast_n\"]) >= 2:\n\t\t\tp[\"flickkill\"] = true\n\t\tif kill and sp2 >= 16.0 and (mv == 3 or mv == 4):\n\t\t\tp[\"strafekill\"] = true\n\t\tif kill and sg:\n\t\t\tp[\"sgkill\"] = true\n\t\tif kill and ps:\n\t\t\tp[\"pkill\"] = true\n\t\tif hit and sg and int(m[\"rl_shotgun\"]) >= 1:\n\t\t\tp[\"rlsg_hit\"] = true\n\t\tif rl and w1 == \"pistol\":\n\t\t\tp[\"rlpistol\"] = true\n\t\tif kill and ps and int(m[\"rl_pistol\"]) >= 1:\n\t\t\tp[\"rlp_kill\"] = true\n\t\tif kill and sg and int(m[\"rl_shotgun\"]) >= 1:\n\t\t\tp[\"rlsg_kill\"] = true\n\t\tif hit and ps:\n\t\t\tp[\"phit\"] = true\n\t\tif kill and sg and n0 >= 144.0:\n\t\t\tp[\"sgkill12\"] = true\n\t\tif kill and ps and ofb8_all_far(pos0, vis0, 625.0):\n\t\t\tp[\"pfarkill25\"] = true\n\t\tif sg and cs2:\n\t\t\tp[\"sgcs2\"] = true\n\t\tif kill and rf and int(m[\"rl_rifle\"]) >= 1 and t - int(m[\"rl_rifle_t\"]) <= 6:\n\t\t\tp[\"rlrifle_kill6\"] = true\n\t\tif rf and cs3 and int(m[\"rl_rifle\"]) >= 1:\n\t\t\tp[\"rlrifle_cs3\"] = true\n\t\tif kill and sg and sa >= 0 and t - sa <= 6:\n\t\t\tp[\"sgreact6\"] = true\n\t\tif kill and ps and t - ld <= 4:\n\t\t\tp[\"pretal4\"] = true\n\t\tif kill and sg and sp2 >= 16.0:\n\t\t\tp[\"sgmovekill\"] = true\n\t\tif kill and sg and t - ld <= 4:\n\t\t\tp[\"sgretal4\"] = true\n\t\tif kill and ps and lk >= 0 and t - lk <= 10:\n\t\t\tp[\"pdouble10\"] = true\n\t\tif kill and sg and int(m[\"rl_shotgun\"]) >= 1 and t - int(m[\"rl_shotgun_t\"]) <= 6:\n\t\t\tp[\"rlsg_kill6\"] = true\n\t\tif kill and ps and tm:\n\t\t\tp[\"ptgtmove\"] = true\n\t\tif kill and rf and int(m[\"rl_rifle\"]) >= 1 and ofb8_all_far(pos0, vis0, 900.0):\n\t\t\tp[\"rlrifle_far30\"] = true\n\t\tif kill and sg and lk >= 0 and t - lk <= 10:\n\t\t\tp[\"sgdouble10\"] = true\n\t\tif sg:\n\t\t\tp[\"pre_sg\"] = true\n\t\tif ps:\n\t\t\tp[\"pre_ps\"] = true\n\t\tif int(m[\"rl_rifle\"]) >= 1:\n\t\t\tp[\"pre_rlrifle\"] = true\n\t\tif int(m[\"rl_shotgun\"]) >= 1:\n\t\t\tp[\"pre_rlsg\"] = true\n\tif both and kill:\n\t\tm[\"last_kill\"] = t\n\treturn p\n"
+  },
+  {
+   "id": "OFRF-ONVAR",
+   "file": "bridge/of_bugs.gd",
+   "anchor": "var events: Array = []               # [{ \"bug\": id, \"tick\": n, ...ctx }]",
+   "where": "after",
+   "block": "var ofrf_on: bool = false"
+  },
+  {
+   "id": "OFRF-ON",
+   "file": "bridge/of_bugs.gd",
+   "anchor": "\tprint(\"OFBUGS: armed=\", armed_list())",
+   "where": "after",
+   "block": "\tfor ofrf_k in _armed.keys():\n\t\tif int(ofrf_k) >= 835 and int(ofrf_k) < 900:\n\t\t\tofrf_on = true"
+  },
+  {
+   "id": "OFRF-VARS",
+   "file": "bridge/of_bridge.gd",
+   "anchor": "var _has_goal: bool = false",
+   "where": "after",
+   "block": "var _ofrf_p: Dictionary = {}"
+  },
+  {
+   "id": "OFRF-EVALCALL",
+   "file": "bridge/of_bridge.gd",
+   "anchor": "\tvar line := JSON.stringify(_state()) + \"\\n\"",
+   "where": "after",
+   "block": "\t_ofrf_p = {}\n\tif OFBugs.ofrf_on and _me != null and is_instance_valid(_me):\n\t\tvar ofrf_d = JSON.parse_string(line.strip_edges())\n\t\tif ofrf_d is Dictionary:\n\t\t\t_ofrf_p = _me.ofrf_eval(ofrf_d, _ofb8_a)"
+  },
+  {
+   "id": "OFRF-PVARS",
+   "file": "scripts/player/player.gd",
+   "anchor": "var grenades: int = MAX_GRENADES",
+   "where": "after",
+   "block": "var ofrf_m: Dictionary = {}\nvar ofrf_prev = null\nvar ofrf_dsel: String = \"\""
+  },
+  {
+   "id": "OFRF-EVAL",
+   "file": "scripts/player/player.gd",
+   "anchor": "func get_team() -> int:",
+   "where": "before",
+   "block": "## OF8-RF refill evaluator: one call per control step from the bridge (OFRF-EVALCALL) with the round-tripped state the\n## bridge is about to publish. Ported line by line in ufa/adapters/openfire/bugs/custom_refill_2026_12_14.py (class RFEval).\n## Uses the frozen OF8 helpers ofb8_cv, ofb8_vis, ofb8_near (read only). ofrf_dsel: the weapon the last switch selected if\n## that switch was made with the left weapon's magazine at 0, else \"\"; kept for the episode (the slot survives a respawn).\nfunc ofrf_eval(o: Dictionary, a: int) -> Dictionary:\n\tvar p: Dictionary = {}\n\tvar t: int = int(o.get(\"step\", 0))\n\tif ofrf_prev == null or t == 0:\n\t\tofrf_prev = o\n\t\tofrf_m = {\"strafe_n\": 0, \"strafe_id\": 0}\n\t\tofrf_dsel = \"\"\n\t\treturn p\n\tvar q: Dictionary = ofrf_prev\n\tofrf_prev = o\n\tvar me: Dictionary = o[\"self\"]\n\tvar pm: Dictionary = q[\"self\"]\n\tvar m: Dictionary = ofrf_m\n\tvar alive0: bool = bool(pm.get(\"alive\", false))\n\tvar alive1: bool = bool(me.get(\"alive\", false))\n\tif alive1 and not alive0:\n\t\tm[\"strafe_n\"] = 0\n\t\tm[\"strafe_id\"] = 0\n\tvar both: bool = alive0 and alive1\n\tvar mv: int = 0\n\tvar tn: int = 0\n\tif a >= 0 and a < 50:\n\t\tmv = a / 10\n\t\ttn = (a % 10) / 2\n\tvar w0: String = String(pm.get(\"weapon\", \"\"))\n\tvar w1: String = String(me.get(\"weapon\", \"\"))\n\tvar mag0: int = int(pm.get(\"mag\", 0))\n\tvar mag1: int = int(me.get(\"mag\", 0))\n\tvar hit: bool = int(me.get(\"shots_hit\", 0)) > int(pm.get(\"shots_hit\", 0))\n\tvar kill: bool = (int(me.get(\"kills\", 0)) - int(pm.get(\"kills\", 0))) > 0\n\tvar vel: Array = ofb8_cv(me[\"vel\"])\n\tvar sp2: float = float(vel[0]) * float(vel[0]) + float(vel[1]) * float(vel[1])\n\tvar vis0: Array = ofb8_vis(q)\n\tvar vis1: Array = ofb8_vis(o)\n\tvar n0: float = ofb8_near(ofb8_cv(pm[\"pos\"]), vis0)\n\tvar n1: float = ofb8_near(ofb8_cv(me[\"pos\"]), vis1)\n\tif both and (mv == 3 or mv == 4):\n\t\tif int(m[\"strafe_id\"]) == mv:\n\t\t\tm[\"strafe_n\"] = int(m[\"strafe_n\"]) + 1\n\t\telse:\n\t\t\tm[\"strafe_n\"] = 1\n\t\tm[\"strafe_id\"] = mv\n\telse:\n\t\tm[\"strafe_n\"] = 0\n\t\tm[\"strafe_id\"] = 0\n\tif w1 != w0:\n\t\tif both and mag0 == 0:\n\t\t\tofrf_dsel = w1\n\t\telse:\n\t\t\tofrf_dsel = \"\"\n\tvar dsg: bool = w0 == \"shotgun\" and w1 == \"shotgun\" and ofrf_dsel == \"shotgun\"\n\tvar dps: bool = w0 == \"pistol\" and w1 == \"pistol\" and ofrf_dsel == \"pistol\"\n\tvar sn: int = int(m[\"strafe_n\"])\n\tvar si: int = int(m[\"strafe_id\"])\n\tvar cs2: bool = hit and sn >= 2 and ((si == 3 and tn == 2) or (si == 4 and tn == 1))\n\tvar stf: bool = mv == 3 or mv == 4\n\tif both:\n\t\tif kill and dsg:\n\t\t\tp[\"dsgkill\"] = true\n\t\tif hit and dps:\n\t\t\tp[\"dphit\"] = true\n\t\tif dsg and mag0 > 0 and mag1 == 0:\n\t\t\tp[\"dsgempty\"] = true\n\t\tif dps and mag0 > 0 and mag1 == 0:\n\t\t\tp[\"dpempty\"] = true\n\t\tif dsg and kill and stf and sp2 >= 16.0 and n0 >= 0.0 and n0 <= 64.0:\n\t\t\tp[\"dsgcskill\"] = true\n\t\tif dsg and kill and sn >= 3 and sp2 >= 16.0:\n\t\t\tp[\"dsgskill\"] = true\n\t\tif dsg and hit and stf and sp2 >= 16.0 and n1 >= 144.0:\n\t\t\tp[\"dsgfar\"] = true\n\t\tif dps and cs2:\n\t\t\tp[\"dpcs2\"] = true\n\t\tif dps and hit and stf and sp2 >= 16.0 and n1 >= 0.0 and n1 <= 64.0:\n\t\t\tp[\"dpclose\"] = true\n\t\tif dps and kill and sn >= 2 and sp2 >= 16.0:\n\t\t\tp[\"dpskill\"] = true\n\t\tif dsg:\n\t\t\tp[\"pre_dsg\"] = true\n\t\tif dps:\n\t\t\tp[\"pre_dps\"] = true\n\treturn p\n"
+  }
+ ],
+ "causes": [
+  {
+   "id": "OF8-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "number": 801,
+   "bit": 0,
+   "full_predicate": "cs3",
+   "prefix": [],
+   "title": "a hit while the same strafe has been held 3 steps or more and the slow turn of this step is against the strafe (symptom: the agent's grenade count gains the bit 4 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "cs3"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 0
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(801) and _ofb8_p.has(\"cs3\"):\n\t\tline = _ofb8_set(line, 0, 801)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "number": 802,
+   "bit": 1,
+   "full_predicate": "closestrafe",
+   "prefix": [],
+   "title": "a hit while strafing at 4 m/s or more with the nearest visible enemy within 8 m (symptom: the agent's grenade count gains the bit 8 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "closestrafe"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 1
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(802) and _ofb8_p.has(\"closestrafe\"):\n\t\tline = _ofb8_set(line, 1, 802)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R03",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "simple",
+   "number": 803,
+   "bit": 2,
+   "full_predicate": "double8",
+   "prefix": [],
+   "title": "a kill within 8 steps after an earlier kill in the same life (symptom: the agent's grenade count gains the bit 16 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "double8"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 2
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(803) and _ofb8_p.has(\"double8\"):\n\t\tline = _ofb8_set(line, 2, 803)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "number": 804,
+   "bit": 3,
+   "full_predicate": "react3",
+   "prefix": [],
+   "title": "a hit within 3 steps after an enemy came into view when none was in view (symptom: the agent's grenade count gains the bit 32 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "react3"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 3
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(804) and _ofb8_p.has(\"react3\"):\n\t\tline = _ofb8_set(line, 3, 804)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R05",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "number": 805,
+   "bit": 4,
+   "full_predicate": "farkill30",
+   "prefix": [],
+   "title": "a kill while every enemy in view at the step before was 30 m or more away (symptom: the agent's grenade count gains the bit 64 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "farkill30"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 4
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(805) and _ofb8_p.has(\"farkill30\"):\n\t\tline = _ofb8_set(line, 4, 805)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R06",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "number": 806,
+   "bit": 5,
+   "full_predicate": "tgtmove",
+   "prefix": [],
+   "title": "a hit during a slow turn while the nearest enemy in view moved 0.5 m or more since the step before (symptom: the agent's grenade count gains the bit 128 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "tgtmove"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 5
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(806) and _ofb8_p.has(\"tgtmove\"):\n\t\tline = _ofb8_set(line, 5, 806)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R07",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "number": 807,
+   "bit": 6,
+   "full_predicate": "track3far20",
+   "prefix": [],
+   "title": "hits in 3 steps in a row with the nearest enemy in view 20 m or more away at each (symptom: the agent's grenade count gains the bit 256 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "track3far20"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(807) and _ofb8_p.has(\"track3far20\"):\n\t\tline = _ofb8_set(line, 6, 807)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R08",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "number": 808,
+   "bit": 7,
+   "full_predicate": "backpedal",
+   "prefix": [],
+   "title": "a hit after moving backwards for 2 steps or more at 3 m/s or more with the nearest enemy in view within 15 m (symptom: the agent's grenade count gains the bit 512 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "backpedal"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(808) and _ofb8_p.has(\"backpedal\"):\n\t\tline = _ofb8_set(line, 7, 808)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R09",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "number": 809,
+   "bit": 8,
+   "full_predicate": "retal2",
+   "prefix": [],
+   "title": "a kill within 2 steps after the agent lost health (symptom: the agent's grenade count gains the bit 1024 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "retal2"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(809) and _ofb8_p.has(\"retal2\"):\n\t\tline = _ofb8_set(line, 8, 809)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R10",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "complex",
+   "number": 810,
+   "bit": 9,
+   "full_predicate": "trackkill",
+   "prefix": [],
+   "title": "a kill while the same slow turn has been held 2 steps or more and the nearest enemy in view moved 0.5 m or more (symptom: the agent's grenade count gains the bit 2048 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "trackkill"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(810) and _ofb8_p.has(\"trackkill\"):\n\t\tline = _ofb8_set(line, 9, 810)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R11",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "simple",
+   "number": 811,
+   "bit": 10,
+   "full_predicate": "triple20",
+   "prefix": [],
+   "title": "a third kill within 20 steps in the same life (symptom: the agent's grenade count gains the bit 4096 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "triple20"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 10
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(811) and _ofb8_p.has(\"triple20\"):\n\t\tline = _ofb8_set(line, 10, 811)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R12",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "number": 812,
+   "bit": 11,
+   "full_predicate": "flickkill",
+   "prefix": [],
+   "title": "a kill while a fast turn has been held 2 steps or more (symptom: the agent's grenade count gains the bit 8192 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "flickkill"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 11
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(812) and _ofb8_p.has(\"flickkill\"):\n\t\tline = _ofb8_set(line, 11, 812)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-R13",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "simple",
+   "number": 813,
+   "bit": 12,
+   "full_predicate": "strafekill",
+   "prefix": [],
+   "title": "a kill while strafing at 4 m/s or more (symptom: the agent's grenade count gains the bit 16384 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "strafekill"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 12
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(813) and _ofb8_p.has(\"strafekill\"):\n\t\tline = _ofb8_set(line, 12, 813)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-P01",
+   "archetype": "WSW",
+   "class": "P",
+   "tier": "simple",
+   "number": 814,
+   "bit": 13,
+   "full_predicate": "sgkill",
+   "prefix": [],
+   "title": "a kill with the shotgun in hand (selected by a weapon switch) (symptom: the agent's grenade count gains the bit 32768 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "sgkill"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 13
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(814) and _ofb8_p.has(\"sgkill\"):\n\t\tline = _ofb8_set(line, 13, 814)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-P02",
+   "archetype": "WSW",
+   "class": "P",
+   "tier": "simple",
+   "number": 815,
+   "bit": 14,
+   "full_predicate": "pkill",
+   "prefix": [],
+   "title": "a kill with the pistol in hand (selected by two weapon switches, through the shotgun) (symptom: the agent's grenade count gains the bit 65536 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "pkill"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 14
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(815) and _ofb8_p.has(\"pkill\"):\n\t\tline = _ofb8_set(line, 14, 815)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-P03",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "number": 816,
+   "bit": 15,
+   "full_predicate": "rlsg_hit",
+   "prefix": [],
+   "title": "a shotgun hit after a completed shotgun reload earlier in the same life (symptom: the agent's grenade count gains the bit 131072 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "rlsg_hit"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 15
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(816) and _ofb8_p.has(\"rlsg_hit\"):\n\t\tline = _ofb8_set(line, 15, 816)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-P04",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "number": 817,
+   "bit": 16,
+   "full_predicate": "rlpistol",
+   "prefix": [],
+   "title": "a pistol reload completes (symptom: the agent's grenade count gains the bit 262144 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "rlpistol"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 16
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(817) and _ofb8_p.has(\"rlpistol\"):\n\t\tline = _ofb8_set(line, 16, 817)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-P05",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "number": 818,
+   "bit": 17,
+   "full_predicate": "rlp_kill",
+   "prefix": [],
+   "title": "a pistol kill after a completed pistol reload earlier in the same life (symptom: the agent's grenade count gains the bit 524288 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "rlp_kill"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 17
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(818) and _ofb8_p.has(\"rlp_kill\"):\n\t\tline = _ofb8_set(line, 17, 818)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-P06",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "number": 819,
+   "bit": 18,
+   "full_predicate": "rlsg_kill",
+   "prefix": [],
+   "title": "a shotgun kill after a completed shotgun reload earlier in the same life (symptom: the agent's grenade count gains the bit 1048576 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "rlsg_kill"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 18
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(819) and _ofb8_p.has(\"rlsg_kill\"):\n\t\tline = _ofb8_set(line, 18, 819)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-P07",
+   "archetype": "WSW",
+   "class": "P",
+   "tier": "simple",
+   "number": 820,
+   "bit": 19,
+   "full_predicate": "phit",
+   "prefix": [],
+   "title": "a hit with the pistol in hand (symptom: the agent's grenade count gains the bit 2097152 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OF8",
+    "pred": "phit"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 19
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(820) and _ofb8_p.has(\"phit\"):\n\t\tline = _ofb8_set(line, 19, 820)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP01",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "number": 821,
+   "bit": 20,
+   "full_predicate": "sgkill12",
+   "prefix": [
+    "pre_sg"
+   ],
+   "title": "a shotgun kill with the nearest enemy in view at the step before 12 m or more away (symptom: the agent's grenade count gains the bit 4194304 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_sg"
+     },
+     {
+      "type": "OF8",
+      "pred": "sgkill12"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 20
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(821) and _ofb8_p.has(\"sgkill12\"):\n\t\tline = _ofb8_set(line, 20, 821)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP02",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "number": 822,
+   "bit": 21,
+   "full_predicate": "pfarkill25",
+   "prefix": [
+    "pre_ps"
+   ],
+   "title": "a pistol kill while every enemy in view at the step before was 25 m or more away (symptom: the agent's grenade count gains the bit 8388608 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_ps"
+     },
+     {
+      "type": "OF8",
+      "pred": "pfarkill25"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 21
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(822) and _ofb8_p.has(\"pfarkill25\"):\n\t\tline = _ofb8_set(line, 21, 822)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP03",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 823,
+   "bit": 22,
+   "full_predicate": "sgcs2",
+   "prefix": [
+    "pre_sg"
+   ],
+   "title": "a shotgun hit while the same strafe has been held 2 steps or more and the slow turn is against it (symptom: the agent's grenade count gains the bit 16777216 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_sg"
+     },
+     {
+      "type": "OF8",
+      "pred": "sgcs2"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 22
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(823) and _ofb8_p.has(\"sgcs2\"):\n\t\tline = _ofb8_set(line, 22, 823)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP04",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 824,
+   "bit": 23,
+   "full_predicate": "rlrifle_kill6",
+   "prefix": [
+    "pre_rlrifle"
+   ],
+   "title": "a rifle kill within 6 steps after a rifle reload completed (symptom: the agent's grenade count gains the bit 33554432 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_rlrifle"
+     },
+     {
+      "type": "OF8",
+      "pred": "rlrifle_kill6"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 23
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(824) and _ofb8_p.has(\"rlrifle_kill6\"):\n\t\tline = _ofb8_set(line, 23, 824)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP05",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 825,
+   "bit": 24,
+   "full_predicate": "rlrifle_cs3",
+   "prefix": [
+    "pre_rlrifle"
+   ],
+   "title": "a rifle hit under the R01 strafe condition after a completed rifle reload in the same life (symptom: the agent's grenade count gains the bit 67108864 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_rlrifle"
+     },
+     {
+      "type": "OF8",
+      "pred": "rlrifle_cs3"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 24
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(825) and _ofb8_p.has(\"rlrifle_cs3\"):\n\t\tline = _ofb8_set(line, 24, 825)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP06",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "number": 826,
+   "bit": 25,
+   "full_predicate": "sgreact6",
+   "prefix": [
+    "pre_sg"
+   ],
+   "title": "a shotgun kill within 6 steps after an enemy came into view when none was in view (symptom: the agent's grenade count gains the bit 134217728 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_sg"
+     },
+     {
+      "type": "OF8",
+      "pred": "sgreact6"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 25
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(826) and _ofb8_p.has(\"sgreact6\"):\n\t\tline = _ofb8_set(line, 25, 826)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP07",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "number": 827,
+   "bit": 26,
+   "full_predicate": "pretal4",
+   "prefix": [
+    "pre_ps"
+   ],
+   "title": "a pistol kill within 4 steps after the agent lost health (symptom: the agent's grenade count gains the bit 268435456 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_ps"
+     },
+     {
+      "type": "OF8",
+      "pred": "pretal4"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 26
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(827) and _ofb8_p.has(\"pretal4\"):\n\t\tline = _ofb8_set(line, 26, 827)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP08",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "number": 828,
+   "bit": 27,
+   "full_predicate": "sgmovekill",
+   "prefix": [
+    "pre_sg"
+   ],
+   "title": "a shotgun kill while moving at 4 m/s or more (symptom: the agent's grenade count gains the bit 536870912 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_sg"
+     },
+     {
+      "type": "OF8",
+      "pred": "sgmovekill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 27
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(828) and _ofb8_p.has(\"sgmovekill\"):\n\t\tline = _ofb8_set(line, 27, 828)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP09",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "number": 829,
+   "bit": 28,
+   "full_predicate": "sgretal4",
+   "prefix": [
+    "pre_sg"
+   ],
+   "title": "a shotgun kill within 4 steps after the agent lost health (symptom: the agent's grenade count gains the bit 1073741824 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_sg"
+     },
+     {
+      "type": "OF8",
+      "pred": "sgretal4"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 28
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(829) and _ofb8_p.has(\"sgretal4\"):\n\t\tline = _ofb8_set(line, 28, 829)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP10",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "number": 830,
+   "bit": 29,
+   "full_predicate": "pdouble10",
+   "prefix": [
+    "pre_ps"
+   ],
+   "title": "a pistol kill within 10 steps after an earlier kill in the same life (symptom: the agent's grenade count gains the bit 2147483648 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_ps"
+     },
+     {
+      "type": "OF8",
+      "pred": "pdouble10"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 29
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(830) and _ofb8_p.has(\"pdouble10\"):\n\t\tline = _ofb8_set(line, 29, 830)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP11",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 831,
+   "bit": 30,
+   "full_predicate": "rlsg_kill6",
+   "prefix": [
+    "pre_rlsg"
+   ],
+   "title": "a shotgun kill within 6 steps after a shotgun reload completed (symptom: the agent's grenade count gains the bit 4294967296 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_rlsg"
+     },
+     {
+      "type": "OF8",
+      "pred": "rlsg_kill6"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 30
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(831) and _ofb8_p.has(\"rlsg_kill6\"):\n\t\tline = _ofb8_set(line, 30, 831)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP12",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "simple",
+   "number": 832,
+   "bit": 31,
+   "full_predicate": "ptgtmove",
+   "prefix": [
+    "pre_ps"
+   ],
+   "title": "a pistol kill while the nearest enemy in view moved 0.5 m or more since the step before (symptom: the agent's grenade count gains the bit 8589934592 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_ps"
+     },
+     {
+      "type": "OF8",
+      "pred": "ptgtmove"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 31
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(832) and _ofb8_p.has(\"ptgtmove\"):\n\t\tline = _ofb8_set(line, 31, 832)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP13",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 833,
+   "bit": 32,
+   "full_predicate": "rlrifle_far30",
+   "prefix": [
+    "pre_rlrifle"
+   ],
+   "title": "a rifle kill while every enemy in view was 30 m or more away, after a completed rifle reload in the same life (symptom: the agent's grenade count gains the bit 17179869184 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_rlrifle"
+     },
+     {
+      "type": "OF8",
+      "pred": "rlrifle_far30"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 32
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(833) and _ofb8_p.has(\"rlrifle_far30\"):\n\t\tline = _ofb8_set(line, 32, 833)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RP14",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "number": 834,
+   "bit": 33,
+   "full_predicate": "sgdouble10",
+   "prefix": [
+    "pre_sg"
+   ],
+   "title": "a shotgun kill within 10 steps after an earlier kill in the same life (symptom: the agent's grenade count gains the bit 34359738368 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OF8",
+      "pred": "pre_sg"
+     },
+     {
+      "type": "OF8",
+      "pred": "sgdouble10"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 33
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(834) and _ofb8_p.has(\"sgdouble10\"):\n\t\tline = _ofb8_set(line, 33, 834)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RF-P01",
+   "archetype": "WSW",
+   "class": "P",
+   "tier": "complex",
+   "number": 835,
+   "bit": 34,
+   "full_predicate": "dsgkill",
+   "prefix": [],
+   "title": "a kill with the shotgun in hand, the shotgun selected by a switch made with the rifle (the weapon left) at an empty magazine (symptom: the agent's grenade count gains the bit 68719476736 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OFRF",
+    "pred": "dsgkill"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 34
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(835) and _ofrf_p.has(\"dsgkill\"):\n\t\tline = _ofb8_set(line, 34, 835)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RF-P02",
+   "archetype": "WSW",
+   "class": "P",
+   "tier": "complex",
+   "number": 836,
+   "bit": 35,
+   "full_predicate": "dphit",
+   "prefix": [],
+   "title": "a hit with the pistol in hand, the pistol selected by a switch made with the weapon left at an empty magazine (symptom: the agent's grenade count gains the bit 137438953472 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OFRF",
+    "pred": "dphit"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 35
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(836) and _ofrf_p.has(\"dphit\"):\n\t\tline = _ofb8_set(line, 35, 836)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RF-P03",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "number": 837,
+   "bit": 36,
+   "full_predicate": "dsgempty",
+   "prefix": [],
+   "title": "the shotgun's magazine is fired empty, the shotgun selected by a switch made with the weapon left at an empty magazine (symptom: the agent's grenade count gains the bit 274877906944 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OFRF",
+    "pred": "dsgempty"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 36
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(837) and _ofrf_p.has(\"dsgempty\"):\n\t\tline = _ofb8_set(line, 36, 837)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RF-P04",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "complex",
+   "number": 838,
+   "bit": 37,
+   "full_predicate": "dpempty",
+   "prefix": [],
+   "title": "the pistol's magazine is fired empty, the pistol selected by a switch made with the weapon left at an empty magazine (symptom: the agent's grenade count gains the bit 549755813888 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "OFRF",
+    "pred": "dpempty"
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 37
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(838) and _ofrf_p.has(\"dpempty\"):\n\t\tline = _ofb8_set(line, 37, 838)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RF-RP01",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 839,
+   "bit": 38,
+   "full_predicate": "dsgcskill",
+   "prefix": [
+    "pre_dsg"
+   ],
+   "title": "a kill with the dry selected shotgun while strafing at 4 m/s or more with the nearest enemy in view at the step before within 8 m (symptom: the agent's grenade count gains the bit 1099511627776 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OFRF",
+      "pred": "pre_dsg"
+     },
+     {
+      "type": "OFRF",
+      "pred": "dsgcskill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 38
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(839) and _ofrf_p.has(\"dsgcskill\"):\n\t\tline = _ofb8_set(line, 38, 839)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RF-RP02",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 840,
+   "bit": 39,
+   "full_predicate": "dsgskill",
+   "prefix": [
+    "pre_dsg"
+   ],
+   "title": "a kill with the dry selected shotgun while the same strafe has been held 3 steps or more at 4 m/s or more (symptom: the agent's grenade count gains the bit 2199023255552 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OFRF",
+      "pred": "pre_dsg"
+     },
+     {
+      "type": "OFRF",
+      "pred": "dsgskill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 39
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(840) and _ofrf_p.has(\"dsgskill\"):\n\t\tline = _ofb8_set(line, 39, 840)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RF-RP03",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 841,
+   "bit": 40,
+   "full_predicate": "dsgfar",
+   "prefix": [
+    "pre_dsg"
+   ],
+   "title": "a hit with the dry selected shotgun while strafing at 4 m/s or more with the nearest enemy in view 12 m or more away (symptom: the agent's grenade count gains the bit 4398046511104 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OFRF",
+      "pred": "pre_dsg"
+     },
+     {
+      "type": "OFRF",
+      "pred": "dsgfar"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 40
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(841) and _ofrf_p.has(\"dsgfar\"):\n\t\tline = _ofb8_set(line, 40, 841)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RF-RP04",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 842,
+   "bit": 41,
+   "full_predicate": "dpcs2",
+   "prefix": [
+    "pre_dps"
+   ],
+   "title": "a hit with the dry selected pistol while the same strafe has been held 2 steps or more and the slow turn is against it (symptom: the agent's grenade count gains the bit 8796093022208 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OFRF",
+      "pred": "pre_dps"
+     },
+     {
+      "type": "OFRF",
+      "pred": "dpcs2"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 41
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(842) and _ofrf_p.has(\"dpcs2\"):\n\t\tline = _ofb8_set(line, 41, 842)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RF-RP05",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 843,
+   "bit": 42,
+   "full_predicate": "dpclose",
+   "prefix": [
+    "pre_dps"
+   ],
+   "title": "a hit with the dry selected pistol while strafing at 4 m/s or more with the nearest enemy in view within 8 m (symptom: the agent's grenade count gains the bit 17592186044416 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OFRF",
+      "pred": "pre_dps"
+     },
+     {
+      "type": "OFRF",
+      "pred": "dpclose"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 42
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(843) and _ofrf_p.has(\"dpclose\"):\n\t\tline = _ofb8_set(line, 42, 843)"
+    }
+   ]
+  },
+  {
+   "id": "OF8-RF-RP06",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "complex",
+   "number": 844,
+   "bit": 43,
+   "full_predicate": "dpskill",
+   "prefix": [
+    "pre_dps"
+   ],
+   "title": "a kill with the dry selected pistol while the same strafe has been held 2 steps or more at 4 m/s or more (symptom: the agent's grenade count gains the bit 35184372088832 for the step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "description": "a wrong value is written to a game variable when the trigger condition holds (here the agent's grenade count, for one control step)"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "OFRF",
+      "pred": "pre_dps"
+     },
+     {
+      "type": "OFRF",
+      "pred": "dpskill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "OF8_BIT",
+    "bit": 43
+   },
+   "patch": [
+    {
+     "file": "bridge/of_bridge.gd",
+     "anchor": "\t_peer.put_data(line.to_utf8_buffer())",
+     "where": "before",
+     "block": "\tif OFBugs.armed(844) and _ofrf_p.has(\"dpskill\"):\n\t\tline = _ofb8_set(line, 43, 844)"
+    }
+   ]
+  }
+ ],
+ "armed": [
+  "OF8-R01",
+  "OF8-R02",
+  "OF8-R06",
+  "OF8-R07",
+  "OF8-R08",
+  "OF8-P01",
+  "OF8-P02",
+  "OF8-P03",
+  "OF8-P04",
+  "OF8-P05",
+  "OF8-RP03",
+  "OF8-RP04",
+  "OF8-RP05",
+  "OF8-RP11",
+  "OF8-RP13",
+  "OF8-RF-P01",
+  "OF8-RF-P02",
+  "OF8-RF-P03",
+  "OF8-RF-P04",
+  "OF8-RF-RP01",
+  "OF8-RF-RP02",
+  "OF8-RF-RP03",
+  "OF8-RF-RP04",
+  "OF8-RF-RP05",
+  "OF8-RF-RP06"
+ ],
+ "built_not_armed": [
+  "OF8-R03",
+  "OF8-R04",
+  "OF8-R05",
+  "OF8-R09",
+  "OF8-R10",
+  "OF8-R11",
+  "OF8-R12",
+  "OF8-R13",
+  "OF8-P06",
+  "OF8-P07",
+  "OF8-RP01",
+  "OF8-RP02",
+  "OF8-RP06",
+  "OF8-RP07",
+  "OF8-RP08",
+  "OF8-RP09",
+  "OF8-RP10",
+  "OF8-RP12",
+  "OF8-RP14"
+ ],
+ "struck_by_blind_audit": {
+  "OF8-R10": "X2, exact subset of OF8-R06 (and X4, motion read on the wrong body at a kill)",
+  "OF8-P06": "X2, exact subset of OF8-P03 (a kill step is a hit step)",
+  "OF8-P07": "X2, OF8-P02 is its exact subset (pistol hit and pistol kill), near duplicate pair, P02 kept",
+  "OF8-RP12": "X4, target motion read on the wrong body at a kill (the victim leaves the view list)"
+ },
+ "spares": [
+  "OF8-R03",
+  "OF8-R04",
+  "OF8-R05",
+  "OF8-R09",
+  "OF8-R11",
+  "OF8-R12",
+  "OF8-R13",
+  "OF8-RP01",
+  "OF8-RP02",
+  "OF8-RP06",
+  "OF8-RP07",
+  "OF8-RP08",
+  "OF8-RP09",
+  "OF8-RP10",
+  "OF8-RP14"
+ ],
+ "builds": {
+  "frozen_patched": {
+   "sha256": "b09b9d46038850132f58bed7b1fa1fce7c5c0552bbfe4926674e66d768c4215f",
+   "tree": "D:/fps-slr/bugs-2026-12/openfire/more1208/b1208/patched",
+   "files": 3520,
+   "how": "plain tree hash of the served folder (sorted relative paths and contents, every file, .godot included; core_reflex/run.py _tree_sha); measured 2026-12-08 23:43:27 before the first patched launch, 2026-12-09 01:05:00 during the runs and 01:53:24 after the last run: equal (evidence8/tree-hashes.jsonl); the game writes nothing into the tree at run time",
+   "skip_godot_sha256": "17faf022f9e200bfc9b4276ab8f870e64d2bd8452ef5fe7ef14b3730e7f6babc"
+  },
+  "hook_only": {
+   "sha256": "1c3a85428b953597353785e750789df54bb08919714125b515fa6721e98eb2ec",
+   "tree": "D:/fps-slr/bugs-2026-12/openfire/more1208/b1208/hook_only",
+   "files": 3520,
+   "how": "plain tree hash as above; with .godot skipped (ufa.c14_pilot.tree_hash) d5ec19ee5fa1e62bdae9e799f2a8a60de5f176a5734aab6b0d46718cb62f4284, equal to the CORE clean runtime D:/fps-slr/core-games-2026-11-26/openfire/runtime"
+  },
+  "patched": {
+   "sha256": "dc580b83c4aa835f76bf339de0d16e71bb26abee704fcd248e228ec50c4050af",
+   "tree": "D:/fps-slr/bugs-2026-12/openfire/refill-2026-12-14/patched",
+   "files": 3520,
+   "how": "plain tree hash of the served folder (every file, .godot included; core_reflex/run.py _tree_sha); a copy of the frozen hook only tree with bridge/of_bridge.gd, bridge/of_bugs.gd and scripts/player/player.gd rebuilt by patchctl from the refill spec; minus the OFRF and OF8-RF blocks those three files equal the frozen patched files and the tree equals the frozen patched tree b09b9d46 (bugs-work/ofrf/build-rf.json)",
+   "touched_sha256": {
+    "bridge/of_bridge.gd": "b4c9fd4b58a3f276816e5b8c4e5f82bed7ce323d6b7181ea77b06dea54e17483",
+    "bridge/of_bugs.gd": "147253127b75f6986a96473ed2ddcb8ba4142bec2fbb3bfb58e8bdb286c4740c",
+    "scripts/player/player.gd": "3aa842e850e53e97bb0b9d5615ec816a53680451942bc90eb806de33d397351f"
+   }
+  }
+ },
+ "note": "frozen 2026-12-09 as bugs-openfire-freeze2: 15 armed (R 5, P 5, RP 5); 15 spares built and proven, not armed; 4 struck by the blind audit. Strict reading (blind auditor): R 8, P 5, RP 2 (RP04, RP05, RP13 are R). Arming through the adapter needs launch.config.bug_numbers and the served tree bound as adapters14.openfire.OWN_RUNTIME (the adapter overwrites the runtime key). REFILL 2026-12-14: the 10 OF8-RF causes added and armed with the frozen 15 (25 armed); the frozen causes, support blocks, spares and struck lists unchanged; builds.patched is the refill build once measured.",
+ "refill": {
+  "new": [
+   "OF8-RF-P01",
+   "OF8-RF-P02",
+   "OF8-RF-P03",
+   "OF8-RF-P04",
+   "OF8-RF-RP01",
+   "OF8-RF-RP02",
+   "OF8-RF-RP03",
+   "OF8-RF-RP04",
+   "OF8-RF-RP05",
+   "OF8-RF-RP06"
+  ],
+  "frozen_spec": "armed_set_2026-12-08.json at tag bugs-openfire-freeze2 (557e2d934)",
+  "frozen_armed": [
+   "OF8-R01",
+   "OF8-R02",
+   "OF8-R06",
+   "OF8-R07",
+   "OF8-R08",
+   "OF8-P01",
+   "OF8-P02",
+   "OF8-P03",
+   "OF8-P04",
+   "OF8-P05",
+   "OF8-RP03",
+   "OF8-RP04",
+   "OF8-RP05",
+   "OF8-RP11",
+   "OF8-RP13"
+  ],
+  "support_new": [
+   "OFRF-ONVAR",
+   "OFRF-ON",
+   "OFRF-VARS",
+   "OFRF-EVALCALL",
+   "OFRF-PVARS",
+   "OFRF-EVAL"
+  ]
+ }
+}
