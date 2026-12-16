@@ -2897,6 +2897,10 @@
   "patchedrf": {
    "dist_root": "D:/fps-slr/bugs-2026-12/dead_signal_exclusion_zone/refill-2026-12-14/patched/dist-ufa",
    "sha256": "420b2f29bd8fd834e756194d53ae4b4518b2334d2c92282ed8541967c4e77aaf"
+  },
+  "patchedpb": {
+   "dist_root": "D:/fps-slr/bugs-2026-12/dead_signal_exclusion_zone/planbugs-2026-12-16/patched/dist-ufa",
+   "sha256": "40e6a4365c5cefabe337d79e0cbc6af6eb543710f519dd71bee36399127fafbb"
   }
  },
  "refill": {
