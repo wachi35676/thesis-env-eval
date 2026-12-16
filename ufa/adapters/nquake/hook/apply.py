@@ -62,6 +62,9 @@ def patch() -> None:
         "\t\t\t// Logic that gets called every frame for every frogbot\n\t\t\tif (self->isBot)\n\t\t\t{\n")
     sub(src / "bot_botthink.c", "void BotsThinkTime(gedict_t *self)\n{\n",
         "void BotsThinkTime(gedict_t *self)\n{\n#ifdef UFA_HOOK\n\t{ extern int ufa_is_agent(gedict_t *); if (ufa_is_agent(self)) return; }\n#endif\n")
+    # 2026-12-16: the engine calls BotBlocked for every client in a bot slot after a blocked move; for our agent it replaced the command
+    sub(src / "bot_blocked.c", "void BotBlocked(void)\n{\n",
+        "void BotBlocked(void)\n{\n#ifdef UFA_HOOK\n\t{ extern int ufa_is_agent(gedict_t *); if (ufa_is_agent(self)) return; }\n#endif\n")
     sub(src / "combat.c", "\t\ttarg->s.v.health -= take;\n",
         "\t\ttarg->s.v.health -= take;\n#ifdef UFA_HOOK\n\t\t{ extern void ufa_on_damage(gedict_t *, gedict_t *, float, float); ufa_on_damage(targ, attacker, take, save); }\n#endif\n")
     sub(src / "combat.c", "\tgedict_t *oself;\n\n#ifdef BOT_SUPPORT\n\tBotPlayerKilledEvent(targ, attacker, inflictor);\n",

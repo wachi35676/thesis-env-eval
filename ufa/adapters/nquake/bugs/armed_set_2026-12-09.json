@@ -1,0 +1,3474 @@
+{
+ "game": "nquake",
+ "set": "NQ9",
+ "written": "2026-12-09",
+ "status": "frozen",
+ "adapter": "ufa/adapters/nquake/adapter.py",
+ "params": "params.json",
+ "plugins": [
+  "ufa.adapters.nquake.bugs.custom_2026_12_09"
+ ],
+ "tracker": "ufa/adapters/nquake/bugs/custom_2026_12_09.py",
+ "channel": {
+  "field": "observation key uc (a list of channel numbers), printed by the hook only when not empty; copied by bugs-work/more9/nq9_harness.install_channel into obs extra.ufa_chan in every leg ([] when absent)",
+  "latency": "a cause whose gate first passes at step t is named in the observation of step t",
+  "number": "position in custom_2026_12_09.FINAL + 1"
+ },
+ "launch": {
+  "config": {
+   "map": "aerowalk"
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "guard_note": "the shipped adapter passes the ufa_bugs list as the environment variable UFA_BUGS of the game process (adapter.py _start_server); the module reads it once at the first observation",
+  "builds": {
+   "hook_only": {
+    "data_root": "/root/bugs-nquake/nq9/nq9-hook-A/data"
+   },
+   "patched": {
+    "data_root": "/root/bugs-nquake/nq9/nq9-patched-A/data"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/nquake/nq9/src/nq9-hook",
+  "patched": "D:/fps-slr/bugs-2026-12/nquake/nq9/src/nq9-patched"
+ },
+ "ignore": [],
+ "support": [
+  {
+   "id": "NQ9-EVAL",
+   "file": "ktx/src/ufa_hook.c",
+   "anchor": "static void ufa_send_obs(int done, const char *reason)",
+   "where": "before",
+   "block": "/* NQ9 bug round (2026-12-09): ONE gate evaluator per control step, a line by line port of the Python tracker\n   ufa/adapters/nquake/bugs/custom_2026_12_09.py (step_events, Tracker.step, Tracker._feat). ufa_send_obs calls it right\n   before it prints the events of the observation, so it reads the fields and the frame events that very observation carries\n   (positions and speeds through the same \"%.3f\" text the hook prints). Read only: it writes no game field and calls no trap.\n   When UFA_BUGS names no NQ9 cause it returns at once and nothing it does reaches the observation. */\n#define NQ9_N 64\n#define NQ9_NEVER (-100000)\n#define NQ9_MAXP 64\nstatic const char *const nq9_ids[NQ9_N + 1] = { \"\",\n\t\"NQ9-R01\",\n\t\"NQ9-R02\",\n\t\"NQ9-R03\",\n\t\"NQ9-R04\",\n\t\"NQ9-R05\",\n\t\"NQ9-R06\",\n\t\"NQ9-R07\",\n\t\"NQ9-R08\",\n\t\"NQ9-R09\",\n\t\"NQ9-R10\",\n\t\"NQ9-R11\",\n\t\"NQ9-R12\",\n\t\"NQ9-R13\",\n\t\"NQ9-R14\",\n\t\"NQ9-R15\",\n\t\"NQ9-R16\",\n\t\"NQ9-R17\",\n\t\"NQ9-R18\",\n\t\"NQ9-P01\",\n\t\"NQ9-P02\",\n\t\"NQ9-P03\",\n\t\"NQ9-P04\",\n\t\"NQ9-P05\",\n\t\"NQ9-P06\",\n\t\"NQ9-P07\",\n\t\"NQ9-P08\",\n\t\"NQ9-P09\",\n\t\"NQ9-P10\",\n\t\"NQ9-P11\",\n\t\"NQ9-P12\",\n\t\"NQ9-P13\",\n\t\"NQ9-P14\",\n\t\"NQ9-P15\",\n\t\"NQ9-P16\",\n\t\"NQ9-P17\",\n\t\"NQ9-P18\",\n\t\"NQ9-P19\",\n\t\"NQ9-P20\",\n\t\"NQ9-RP01\",\n\t\"NQ9-RP02\",\n\t\"NQ9-RP03\",\n\t\"NQ9-RP04\",\n\t\"NQ9-RP05\",\n\t\"NQ9-RP06\",\n\t\"NQ9-RP07\",\n\t\"NQ9-RP08\",\n\t\"NQ9-RP09\",\n\t\"NQ9-RP10\",\n\t\"NQ9-RP11\",\n\t\"NQ9-RP12\",\n\t\"NQ9-RP13\",\n\t\"NQ9-RP14\",\n\t\"NQ9-RP15\",\n\t\"NQ9-RP16\",\n\t\"NQ9-RP17\",\n\t\"NQ9-RP18\",\n\t\"NQ9-RP19\",\n\t\"NQ9-RP20\",\n\t\"NQ9-RP21\",\n\t\"NQ9-RP22\",\n\t\"NQ9-RP23\",\n\t\"NQ9-RP24\",\n\t\"NQ9-RP25\",\n\t\"NQ9-RP26\" };\nstatic int nq9_loaded, nq9_any, nq9_armed[NQ9_N + 1];\nstatic int nq9_t = -1, nq9_have_prev, nq9_first, nq9_L, nq9_dprev, nq9_h1[8], nq9_h2[8], nq9_refilled_s[4], nq9_bpw_s;\nstatic int nq9_pA, nq9_pW, nq9_pammo[4], nq9_pitems, nq9_pground;\nstatic int nq9_A, nq9_W, nq9_ammo[4], nq9_items, nq9_ground, nq9_resp, nq9_dmgo, nq9_eval;\nstatic int nq9_a1v[NQ9_MAXP], nq9_a1a[NQ9_MAXP], nq9_cv[NQ9_MAXP], nq9_ca[NQ9_MAXP];\nstatic double nq9_cp[NQ9_MAXP][3];\nstatic unsigned char nq9_latched[NQ9_N + 1];\nstatic int nq9_go, nq9_nfire, nq9_fire[NQ9_N];\n/* the features of the step (the C column of the design table); weapon index SG 0, SSG 1, NG 2, SNG 3, GL 4, RL 5, LG 6, AXE 7 */\nstatic int nq_hn[8], nq_kn[8], nq_bu[8], nq_air, nq_react, nq_held, nq_W0, nq_own0, nq_own;\nstatic int nq_fire[4], nq_dry[4], nq_refill[4], nq_refilled[4], nq_bpw, nq_dmgsw, nq_pkbp, nq_pkw;\nstatic double nq_hd[8], nq_kd[8], nq_hs2;\n\nstatic void ufa_nq9_load(void)\n{\n\tstatic char list[4096];\n\tconst char *e = getenv(\"UFA_BUGS\");\n\tchar pat[32];\n\tint i, n = 0, k;\n\n\tnq9_loaded = 1;\n\tlist[n++] = ',';\n\tfor (i = 0; e && e[i] && n < (int)sizeof(list) - 2; i++)\n\t{\n\t\tlist[n++] = (e[i] == ' ' || e[i] == ';' || e[i] == '\\t') ? ',' : e[i];\n\t}\n\tlist[n++] = ',';\n\tlist[n] = 0;\n\tfor (k = 1; k <= NQ9_N; k++)\n\t{\n\t\tsnprintf(pat, sizeof(pat), \",%s,\", nq9_ids[k]);\n\t\tnq9_armed[k] = strstr(list, pat) != NULL;\n\t\tnq9_any |= nq9_armed[k];\n\t}\n}\n\n/* a value as the observation carries it: the hook prints it with \"%.3f\" and the adapter parses that text */\nstatic double ufa_nq9_q3(float x)\n{\n\tchar b[64];\n\n\tsnprintf(b, sizeof(b), \"%.3f\", x);\n\treturn strtod(b, NULL);\n}\n\n/* WCODE of the Python file, from the weapon name the hook prints */\nstatic int ufa_nq9_wcode(const char *n)\n{\n\tif (!strcmp(n, \"shotgun\")) return 1;\n\tif (!strcmp(n, \"super_shotgun\")) return 2;\n\tif (!strcmp(n, \"nailgun\")) return 4;\n\tif (!strcmp(n, \"super_nailgun\")) return 8;\n\tif (!strcmp(n, \"grenade_launcher\")) return 16;\n\tif (!strcmp(n, \"rocket_launcher\")) return 32;\n\tif (!strcmp(n, \"lightning\")) return 64;\n\tif (!strcmp(n, \"axe\")) return 4096;\n\treturn 0;\n}\n\n/* DT of the Python file: the agent's own weapon by the deathtype the hook prints */\nstatic int ufa_nq9_dtbit(const char *dt)\n{\n\tif (!strcmp(dt, \"axe\")) return 4096;\n\tif (!strcmp(dt, \"sg\")) return 1;\n\tif (!strcmp(dt, \"ssg\")) return 2;\n\tif (!strcmp(dt, \"ng\")) return 4;\n\tif (!strcmp(dt, \"sng\")) return 8;\n\tif (!strcmp(dt, \"gl\")) return 16;\n\tif (!strcmp(dt, \"rl\")) return 32;\n\tif (!strcmp(dt, \"lg_beam\")) return 64;\n\treturn 0;\n}\n\nstatic int ufa_nq9_wi(int bit)\n{\n\tswitch (bit)\n\t{\n\t\tcase 1: return 0;\n\t\tcase 2: return 1;\n\t\tcase 4: return 2;\n\t\tcase 8: return 3;\n\t\tcase 16: return 4;\n\t\tcase 32: return 5;\n\t\tcase 64: return 6;\n\t\tcase 4096: return 7;\n\t\tdefault: return -1;\n\t}\n}\n\n/* AMMO_OF of the Python file */\nstatic int ufa_nq9_ammo_of(int w)\n{\n\tswitch (w)\n\t{\n\t\tcase 1: case 2: return 0;\n\t\tcase 4: case 8: return 1;\n\t\tcase 16: case 32: return 2;\n\t\tcase 64: return 3;\n\t\tdefault: return 0;\n\t}\n}\n\n/* _kind and _dt of the Python file: the text before the first ':' and between the first and the second ':' */\nstatic void ufa_nq9_split(const char *d, char *kind, char *dt)\n{\n\tint i = 0, j = 0;\n\n\twhile (d[i] && d[i] != ':')\n\t{\n\t\tif (j < 63) kind[j++] = d[i];\n\t\ti++;\n\t}\n\tkind[j] = 0;\n\tj = 0;\n\tif (d[i] == ':')\n\t{\n\t\ti++;\n\t\twhile (d[i] && d[i] != ':')\n\t\t{\n\t\t\tif (j < 63) dt[j++] = d[i];\n\t\t\ti++;\n\t\t}\n\t}\n\tdt[j] = 0;\n}\n\n/* \"p<n>\" -> n (the actor id of the observation), else -1 */\nstatic int ufa_nq9_pnum(const char *id)\n{\n\tint n = 0, i;\n\n\tif (id[0] != 'p' || !id[1])\n\t{\n\t\treturn -1;\n\t}\n\tfor (i = 1; id[i]; i++)\n\t{\n\t\tif (id[i] < '0' || id[i] > '9') return -1;\n\t\tn = n * 10 + (id[i] - '0');\n\t\tif (n >= NQ9_MAXP) return -1;\n\t}\n\treturn n;\n}\n\nstatic double ufa_nq9_d2(const double *a, const double *b)\n{\n\tdouble dx = a[0] - b[0];\n\tdouble dy = a[1] - b[1];\n\tdouble dz = a[2] - b[2];\n\n\treturn dx * dx + dy * dy + dz * dz;\n}\n\nstatic int ufa_nq9_max(int a, int b)\n{\n\treturn a > b ? a : b;\n}\n\n/* Tracker.step up to the predicates: the observation's values, the step's events, the life reset and the features. */\nstatic void ufa_nq9_begin(gedict_t *a)\n{\n\tgedict_t *p;\n\tdouble pos[3], vx, vy;\n\tchar kind[64], dt[64];\n\tint i, k, n, t, wb, wi, L;\n\n\tnq9_go = 0;\n\tnq9_nfire = 0;\n\tif (!nq9_loaded)\n\t{\n\t\tufa_nq9_load();\n\t}\n\tif (!nq9_any)\n\t{\n\t\treturn;\n\t}\n\tnq9_t++;\n\tt = nq9_t;\n\tnq9_A = ufa_alive(a);\n\tnq9_W = ufa_nq9_wcode(ufa_weapon((int)a->s.v.weapon));\n\tnq9_ammo[0] = (int)a->s.v.ammo_shells;\n\tnq9_ammo[1] = (int)a->s.v.ammo_nails;\n\tnq9_ammo[2] = (int)a->s.v.ammo_rockets;\n\tnq9_ammo[3] = (int)a->s.v.ammo_cells;\n\tnq9_items = (int)a->s.v.items;\n\tnq9_ground = ((int)a->s.v.flags & FL_ONGROUND) ? 1 : 0;\n\tfor (k = 0; k < 3; k++)\n\t{\n\t\tpos[k] = ufa_nq9_q3(a->s.v.origin[k]);\n\t}\n\tvx = ufa_nq9_q3(a->s.v.velocity[0]);\n\tvy = ufa_nq9_q3(a->s.v.velocity[1]);\n\tfor (k = 0; k < NQ9_MAXP; k++)\n\t{\n\t\tnq9_cv[k] = 0;\n\t\tnq9_ca[k] = 0;\n\t}\n\tfor (p = world; (p = find_plr(p));)\n\t{\n\t\tif (p == a)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tn = NUM_FOR_EDICT(p);\n\t\tif (n < 0 || n >= NQ9_MAXP)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tnq9_cv[n] = 1;\n\t\tnq9_ca[n] = ufa_alive(p);\n\t\tfor (k = 0; k < 3; k++)\n\t\t{\n\t\t\tnq9_cp[n][k] = ufa_nq9_q3(p->s.v.origin[k]);\n\t\t}\n\t}\n\tnq9_eval = 0;\n\tnq9_first = !nq9_have_prev;\n\tif (nq9_first)\n\t{\n\t\tfor (k = 0; k < 8; k++)\n\t\t{\n\t\t\tnq9_h1[k] = NQ9_NEVER;\n\t\t\tnq9_h2[k] = NQ9_NEVER;\n\t\t}\n\t\tnq9_dprev = NQ9_NEVER;\n\t\tnq9_L = 0;\n\t\treturn;\n\t}\n\t/* step_events, with the filter of Tracker.step: hits and kills only on opponents alive in the observation before */\n\tfor (k = 0; k < 8; k++)\n\t{\n\t\tnq_hn[k] = 0;\n\t\tnq_kn[k] = 0;\n\t\tnq_bu[k] = 0;\n\t\tnq_hd[k] = -1.0;\n\t\tnq_kd[k] = -1.0;\n\t}\n\tnq9_dmgo = 0;\n\tnq9_resp = 0;\n\tnq_dmgsw = 0;\n\tnq_pkbp = 0;\n\tnq_pkw = 0;\n\tfor (i = 0; i < U.nev; i++)\n\t{\n\t\tufa_ev_t *e = &U.ev[i];\n\t\tint ishit = !strcmp(e->type, \"hit\"), iskill = !strcmp(e->type, \"kill\");\n\n\t\tif ((ishit || iskill) && !strcmp(e->src, \"agent\"))\n\t\t{\n\t\t\tufa_nq9_split(e->detail, kind, dt);\n\t\t\twb = ufa_nq9_dtbit(dt);\n\t\t\twi = ufa_nq9_wi(wb);\n\t\t\tn = ufa_nq9_pnum(e->tgt);\n\t\t\tif (wb && wi >= 0 && !strcmp(kind, \"player\") && n >= 0 && nq9_a1v[n] && nq9_a1a[n] && (nq9_pitems & wb))\n\t\t\t{\n\t\t\t\tdouble d = nq9_cv[n] ? ufa_nq9_d2(pos, nq9_cp[n]) : -1.0;\n\n\t\t\t\tif (ishit)\n\t\t\t\t{\n\t\t\t\t\tnq_hn[wi]++;\n\t\t\t\t\tif (nq9_cv[n] && d > nq_hd[wi]) nq_hd[wi] = d;\n\t\t\t\t}\n\t\t\t\telse\n\t\t\t\t{\n\t\t\t\t\tnq_kn[wi]++;\n\t\t\t\t\tif (nq9_cv[n] && d > nq_kd[wi]) nq_kd[wi] = d;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\telse if (!strcmp(e->type, \"damage_taken\") && !strcmp(e->tgt, \"agent\"))\n\t\t{\n\t\t\tufa_nq9_split(e->detail, kind, dt);\n\t\t\twb = ufa_nq9_dtbit(dt);\n\t\t\tif (!strcmp(kind, \"player\"))\n\t\t\t{\n\t\t\t\tnq9_dmgo = 1;\n\t\t\t}\n\t\t\telse if (!strcmp(kind, \"self\") && (wb == 32 || wb == 16))\n\t\t\t{\n\t\t\t\tnq_dmgsw = wb;\n\t\t\t}\n\t\t}\n\t\telse if (!strcmp(e->type, \"pickup\") && !strcmp(e->src, \"agent\"))\n\t\t{\n\t\t\tif (!strcmp(e->detail, \"backpack\")) nq_pkbp = 1;\n\t\t\tif (!strncmp(e->detail, \"weapon_\", 7)) nq_pkw = 1;\n\t\t}\n\t\telse if (!strcmp(e->type, \"respawn\"))\n\t\t{\n\t\t\tnq9_resp = 1;\n\t\t}\n\t}\n\tif (nq9_resp)\n\t{\n\t\tnq9_L = t;\n\t\tmemset(nq9_latched, 0, sizeof(nq9_latched));\n\t\tfor (k = 0; k < 8; k++)\n\t\t{\n\t\t\tnq9_h1[k] = NQ9_NEVER;\n\t\t\tnq9_h2[k] = NQ9_NEVER;\n\t\t}\n\t\tnq9_dprev = NQ9_NEVER;\n\t\tfor (k = 0; k < 4; k++)\n\t\t{\n\t\t\tnq9_refilled_s[k] = 0;\n\t\t}\n\t\tnq9_bpw_s = 0;\n\t}\n\tnq9_eval = nq9_pA && nq9_A && !nq9_resp;\n\tif (!nq9_eval)\n\t{\n\t\treturn;\n\t}\n\t/* Tracker._feat */\n\tL = nq9_L;\n\tnq_held = (nq9_W == nq9_pW) ? nq9_W : 0;\n\tnq_W0 = nq9_pW;\n\tnq_own0 = nq9_pitems;\n\tnq_own = nq9_items;\n\tfor (k = 0; k < 8; k++)\n\t{\n\t\tnq_bu[k] = nq_hn[k] > 0 && nq9_h2[k] >= ufa_nq9_max(L, t - 11);\n\t}\n\tnq_hs2 = vx * vx + vy * vy;\n\tnq_air = !nq9_pground && !nq9_ground;\n\tnq_react = nq9_dprev >= ufa_nq9_max(L, t - 8);\n\tfor (k = 0; k < 4; k++)\n\t{\n\t\tnq_fire[k] = nq9_ammo[k] < nq9_pammo[k];\n\t\tnq_dry[k] = nq9_pammo[k] > 0 && nq9_ammo[k] <= 0;\n\t\tnq_refill[k] = nq9_pammo[k] <= 0 && nq9_ammo[k] > nq9_pammo[k];\n\t\tnq_refilled[k] = nq9_refilled_s[k];\n\t}\n\tnq_bpw = nq9_bpw_s;\n\tnq9_go = 1;\n}\n\n/* one cause: its gate first passes in this life at this step; the channel names it only when it is armed */\nstatic void ufa_nq9_cause(int n, int pred)\n{\n\tif (!nq9_go || !pred || nq9_latched[n])\n\t{\n\t\treturn;\n\t}\n\tnq9_latched[n] = 1;\n\tif (nq9_armed[n])\n\t{\n\t\tnq9_fire[nq9_nfire++] = n;\n\t}\n}\n\n/* the rest of Tracker.step: the life state after the predicates, then this observation becomes the previous one */\nstatic void ufa_nq9_tail(void)\n{\n\tstatic const int owns[4] = { 0, 4 | 8, 16 | 32, 64 };\n\tint k;\n\n\tif (!nq9_any)\n\t{\n\t\treturn;\n\t}\n\tif (!nq9_first)\n\t{\n\t\tif (nq9_eval)\n\t\t{\n\t\t\tfor (k = 0; k < 4; k++)\n\t\t\t{\n\t\t\t\tif (nq_refill[k] && (nq9_pitems & owns[k])) nq9_refilled_s[k] = 1;\n\t\t\t}\n\t\t\tif (nq_pkbp && !nq_pkw)\n\t\t\t{\n\t\t\t\tnq9_bpw_s |= (nq9_items & ~nq9_pitems) & (8 | 16 | 32 | 64);\n\t\t\t}\n\t\t}\n\t\tif (nq9_A)\n\t\t{\n\t\t\tfor (k = 0; k < 8; k++)\n\t\t\t{\n\t\t\t\tif (nq_hn[k] > 0)\n\t\t\t\t{\n\t\t\t\t\tnq9_h2[k] = nq9_h1[k];\n\t\t\t\t\tnq9_h1[k] = nq9_t;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (nq9_dmgo)\n\t\t\t{\n\t\t\t\tnq9_dprev = nq9_t;\n\t\t\t}\n\t\t}\n\t}\n\tfor (k = 0; k < NQ9_MAXP; k++)\n\t{\n\t\tnq9_a1v[k] = nq9_cv[k];\n\t\tnq9_a1a[k] = nq9_ca[k];\n\t}\n\tnq9_pA = nq9_A;\n\tnq9_pW = nq9_W;\n\tfor (k = 0; k < 4; k++)\n\t{\n\t\tnq9_pammo[k] = nq9_ammo[k];\n\t}\n\tnq9_pitems = nq9_items;\n\tnq9_pground = nq9_ground;\n\tnq9_have_prev = 1;\n}"
+  },
+  {
+   "id": "NQ9-BEGIN",
+   "file": "ktx/src/ufa_hook.c",
+   "anchor": "\tP(\"],\\\"events\\\":[\");",
+   "where": "before",
+   "block": "\tufa_nq9_begin(a);"
+  },
+  {
+   "id": "NQ9-CHAN",
+   "file": "ktx/src/ufa_hook.c",
+   "anchor": "\tP(\"]}\\n\");",
+   "where": "before",
+   "block": "\tufa_nq9_tail();\n\tif (nq9_nfire > 0)\n\t{\n\t\tP(\"],\\\"uc\\\":[\");\n\t\tfor (i = 0; i < nq9_nfire; i++)\n\t\t{\n\t\t\tP(\"%s%d\", i ? \",\" : \"\", nq9_fire[i]);\n\t\t}\n\t}\n"
+  }
+ ],
+ "causes": [
+  {
+   "id": "NQ9-R01",
+   "draft_id": "R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "long range shotgun hit",
+   "family": "long range shotgun hit",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 500 units or more at the step end"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R01",
+    "predicate_c": "nq_hd[0] >= 250000.0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R01",
+    "num": 1
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 1 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(1, nq_hd[0] >= 250000.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R02",
+   "draft_id": "R03",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "shotgun hit burst",
+   "family": "shotgun hit burst",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "several hits inside a window: two earlier steps of this life with a hit of the same weapon in the 11 steps (1.47 s) before"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R02",
+    "predicate_c": "nq_hn[0] > 0 && nq_bu[0]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R02",
+    "num": 2
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 2 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(2, nq_hn[0] > 0 && nq_bu[0]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R03",
+   "draft_id": "R04",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "shotgun hit under fire",
+   "family": "shotgun hit under fire",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R03",
+    "predicate_c": "nq_hn[0] > 0 && nq_react",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R03",
+    "num": 3
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 3 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(3, nq_hn[0] > 0 && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R04",
+   "draft_id": "R05",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "shotgun hit while running",
+   "family": "shotgun hit while running",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R04",
+    "predicate_c": "nq_hn[0] > 0 && nq_hs2 >= 62500.0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R04",
+    "num": 4
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 4 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(4, nq_hn[0] > 0 && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R05",
+   "draft_id": "R07",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "shotgun kill at range",
+   "family": "shotgun kill at range",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun kill of an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "distance bound: a victim of the step at 300 units or more at the step end"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R05",
+    "predicate_c": "nq_kd[0] >= 90000.0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R05",
+    "num": 5
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 5 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(5, nq_kd[0] >= 90000.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R06",
+   "draft_id": "R09",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "shotgun kill under fire",
+   "family": "shotgun kill under fire",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun kill of an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R06",
+    "predicate_c": "nq_kn[0] > 0 && nq_react",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R06",
+    "num": 6
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 6 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(6, nq_kn[0] > 0 && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R07",
+   "draft_id": "R11",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "range hit while running",
+   "family": "range hit while running",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 400 units or more at the step end",
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-R04"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R07",
+    "predicate_c": "nq_hd[0] >= 160000.0 && nq_hs2 >= 62500.0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R07",
+    "num": 7
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 7 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(7, nq_hd[0] >= 160000.0 && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R08",
+   "draft_id": "R12",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "range hit in the air",
+   "family": "range hit in the air",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 300 units or more at the step end",
+    "own motion: off the ground at both ends of the step"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R08",
+    "predicate_c": "nq_hd[0] >= 90000.0 && nq_air",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R08",
+    "num": 8
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 8 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(8, nq_hd[0] >= 90000.0 && nq_air);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R09",
+   "draft_id": "R14",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "range hit under fire",
+   "family": "range hit under fire",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 300 units or more at the step end",
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-R03"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R09",
+    "predicate_c": "nq_hd[0] >= 90000.0 && nq_react",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R09",
+    "num": 9
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 9 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(9, nq_hd[0] >= 90000.0 && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R10",
+   "draft_id": "R15",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "air hit under fire",
+   "family": "air hit under fire",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "own motion: off the ground at both ends of the step",
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-R03"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R10",
+    "predicate_c": "nq_hn[0] > 0 && nq_air && nq_react",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R10",
+    "num": 10
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 10 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(10, nq_hn[0] > 0 && nq_air && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R11",
+   "draft_id": "R16",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "hit burst while running",
+   "family": "hit burst while running",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "several hits inside a window: two earlier steps of this life with a hit of the same weapon in the 11 steps (1.47 s) before",
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-R02",
+    "NQ9-R04"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R11",
+    "predicate_c": "nq_hn[0] > 0 && nq_bu[0] && nq_hs2 >= 62500.0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R11",
+    "num": 11
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 11 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(11, nq_hn[0] > 0 && nq_bu[0] && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R12",
+   "draft_id": "R18",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "kill after a hit burst",
+   "family": "kill after a hit burst",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun kill of an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "several hits inside a window: two earlier steps of this life with a hit of the same weapon in the 11 steps (1.47 s) before"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R12",
+    "predicate_c": "nq_kn[0] > 0 && nq_bu[0]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R12",
+    "num": 12
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 12 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(12, nq_kn[0] > 0 && nq_bu[0]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R13",
+   "draft_id": "R20",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "hit burst under fire",
+   "family": "hit burst under fire",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "several hits inside a window: two earlier steps of this life with a hit of the same weapon in the 11 steps (1.47 s) before",
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-R02",
+    "NQ9-R03"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R13",
+    "predicate_c": "nq_hn[0] > 0 && nq_bu[0] && nq_react",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R13",
+    "num": 13
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 13 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(13, nq_hn[0] > 0 && nq_bu[0] && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R14",
+   "draft_id": "R22",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "range hit in a burst",
+   "family": "range hit in a burst",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 300 units or more at the step end",
+    "several hits inside a window: two earlier steps of this life with a hit of the same weapon in the 11 steps (1.47 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-R02"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R14",
+    "predicate_c": "nq_hd[0] >= 90000.0 && nq_bu[0]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R14",
+    "num": 14
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 14 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(14, nq_hd[0] >= 90000.0 && nq_bu[0]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R15",
+   "draft_id": "R23",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "air hit while running",
+   "family": "air hit while running",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "own motion: off the ground at both ends of the step",
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-R04"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R15",
+    "predicate_c": "nq_hn[0] > 0 && nq_air && nq_hs2 >= 62500.0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R15",
+    "num": 15
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 15 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(15, nq_hn[0] > 0 && nq_air && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R16",
+   "draft_id": "R25",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "range kill while running",
+   "family": "range kill while running",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun kill of an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "distance bound: a victim of the step at 300 units or more at the step end",
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-R05"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R16",
+    "predicate_c": "nq_kd[0] >= 90000.0 && nq_hs2 >= 62500.0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R16",
+    "num": 16
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 16 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(16, nq_kd[0] >= 90000.0 && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R17",
+   "draft_id": "R26",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "kill in the air",
+   "family": "kill in the air",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun kill of an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "own motion: off the ground at both ends of the step"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R17",
+    "predicate_c": "nq_kn[0] > 0 && nq_air",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R17",
+    "num": 17
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 17 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(17, nq_kn[0] > 0 && nq_air);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-R18",
+   "draft_id": "R28",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "air hit in a burst",
+   "family": "air hit in a burst",
+   "chain": [
+    "the shotgun with 25 shells (and the axe) is given in every life: InGameParams client.c 304-317 (items IT_AXE | IT_SHOTGUN, shells 25, nails, rockets and cells 0), reached for the first match life through SM_PrepareClients (match.c 1262, 1280) and for every respawn through k_respawn (client.c 913) and SetRespawnParms (client.c 427-463), so no game step stands before a shotgun hit",
+    "(reflex) a shotgun hit on an opponent (deathtype sg)"
+   ],
+   "reflex": [
+    "several hits inside a window: two earlier steps of this life with a hit of the same weapon in the 11 steps (1.47 s) before",
+    "own motion: off the ground at both ends of the step"
+   ],
+   "shares_steps_of": [
+    "NQ9-R02"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-R18",
+    "predicate_c": "nq_hn[0] > 0 && nq_bu[0] && nq_air",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-R18",
+    "num": 18
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 18 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(18, nq_hn[0] > 0 && nq_bu[0] && nq_air);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P01",
+   "draft_id": "P01",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG use",
+   "family": "LG use",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "fire it: cells fall in a step that began and ended with the lightning gun selected (the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249))"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P01",
+    "predicate_c": "nq_held == 64 && nq_fire[3]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P01",
+    "num": 19
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 19 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(19, nq_held == 64 && nq_fire[3]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P02",
+   "draft_id": "P02",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG hit",
+   "family": "LG hit",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "hit an opponent with it: a damage event of the agent whose deathtype is lg_beam (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P02",
+    "predicate_c": "nq_hn[6] > 0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P02",
+    "num": 20
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 20 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(20, nq_hn[6] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P03",
+   "draft_id": "P03",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL hit",
+   "family": "RL hit",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "hit an opponent with it: a damage event of the agent whose deathtype is rl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P03",
+    "predicate_c": "nq_hn[5] > 0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P03",
+    "num": 21
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 21 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(21, nq_hn[5] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P04",
+   "draft_id": "P04",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "GL hit",
+   "family": "GL hit",
+   "chain": [
+    "own the grenade launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (-688, -832, 248)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "hit an opponent with it: a damage event of the agent whose deathtype is gl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the grenade launcher spends 1 rocket a shot (W_FireGrenade weapons.c 1354, 1377), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P04",
+    "predicate_c": "nq_hn[4] > 0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P04",
+    "num": 22
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 22 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(22, nq_hn[4] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P05",
+   "draft_id": "P05",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "SNG hit",
+   "family": "SNG hit",
+   "chain": [
+    "own the super nailgun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-656, -96, 432) and (-192, -96, 16)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "hit an opponent with it: a damage event of the agent whose deathtype is sng (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the super nailgun spends 2 nails a shot (W_FireSuperSpikes weapons.c 1640, 1655); with 1 nail left it fires a plain nail of deathtype ng (W_FireSpikes 1714), never an sng hit, so the hit needs a shot of that weapon"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P05",
+    "predicate_c": "nq_hn[3] > 0",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P05",
+    "num": 23
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 23 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(23, nq_hn[3] > 0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P06",
+   "draft_id": "P06",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "GL use",
+   "family": "GL use",
+   "chain": [
+    "own the grenade launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (-688, -832, 248)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "fire it: rockets fall in a step that began and ended with the grenade launcher selected (the grenade launcher spends 1 rocket a shot (W_FireGrenade weapons.c 1354, 1377))"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P06",
+    "predicate_c": "nq_held == 16 && nq_fire[2]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P06",
+    "num": 24
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 24 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(24, nq_held == 16 && nq_fire[2]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P07",
+   "draft_id": "P07",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL use",
+   "family": "RL use",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "fire it: rockets fall in a step that began and ended with the rocket launcher selected (the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039))"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P07",
+    "predicate_c": "nq_held == 32 && nq_fire[2]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P07",
+    "num": 25
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 25 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(25, nq_held == 32 && nq_fire[2]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P08",
+   "draft_id": "P09",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG dry",
+   "family": "LG dry",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "fire it (the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249))",
+    "spend the last of the cells: the cells reach 0 in a step that began with the lightning gun selected (at 0 the game switches away from the empty weapon on the next attack, W_CheckNoAmmo weapons.c 2062-2075)"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P08",
+    "predicate_c": "nq_W0 == 64 && nq_dry[3]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P08",
+    "num": 26
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 26 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(26, nq_W0 == 64 && nq_dry[3]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P09",
+   "draft_id": "P10",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL dry",
+   "family": "RL dry",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "fire it (the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039))",
+    "spend the last of the rockets: the rockets reach 0 in a step that began with the rocket launcher selected (at 0 the game switches away from the empty weapon on the next attack, W_CheckNoAmmo weapons.c 2062-2075)"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P09",
+    "predicate_c": "nq_W0 == 32 && nq_dry[2]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P09",
+    "num": 27
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 27 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(27, nq_W0 == 32 && nq_dry[2]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P10",
+   "draft_id": "P11",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "GL dry",
+   "family": "GL dry",
+   "chain": [
+    "own the grenade launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (-688, -832, 248)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "fire it (the grenade launcher spends 1 rocket a shot (W_FireGrenade weapons.c 1354, 1377))",
+    "spend the last of the rockets: the rockets reach 0 in a step that began with the grenade launcher selected (at 0 the game switches away from the empty weapon on the next attack, W_CheckNoAmmo weapons.c 2062-2075)"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P10",
+    "predicate_c": "nq_W0 == 16 && nq_dry[2]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P10",
+    "num": 28
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 28 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(28, nq_W0 == 16 && nq_dry[2]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P11",
+   "draft_id": "P12",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "SNG dry",
+   "family": "SNG dry",
+   "chain": [
+    "own the super nailgun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-656, -96, 432) and (-192, -96, 16)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "fire it (the super nailgun spends 2 nails a shot (W_FireSuperSpikes weapons.c 1640, 1655); with 1 nail left it fires a plain nail of deathtype ng (W_FireSpikes 1714), never an sng hit)",
+    "spend the last of the nails: the nails reach 0 in a step that began with the super nailgun selected (at 0 the game switches away from the empty weapon on the next attack, W_CheckNoAmmo weapons.c 2062-2075)"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P11",
+    "predicate_c": "nq_W0 == 8 && nq_dry[1]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P11",
+    "num": 29
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 29 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(29, nq_W0 == 8 && nq_dry[1]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P12",
+   "draft_id": "P19",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "weapon from a backpack",
+   "family": "weapon from a backpack",
+   "chain": [
+    "a player dies holding a map weapon with ammo and drops a backpack that carries it (DropBackpack items.c 2673-2762, the weapon at 2712-2762); the agent's own pack of an earlier life also counts, BackpackTouch has no owner check",
+    "touch that backpack and gain the weapon's items bit (BackpackTouch items.c 2373, 2530), in a step with no weapon pickup"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P12",
+    "predicate_c": "nq_pkbp && ((nq_own & ~nq_own0) & (8 | 16 | 32 | 64)) != 0 && !nq_pkw",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P12",
+    "num": 30
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 30 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(30, nq_pkbp && ((nq_own & ~nq_own0) & (8 | 16 | 32 | 64)) != 0 && !nq_pkw);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P13",
+   "draft_id": "P21",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "own grenade splash",
+   "family": "own grenade splash",
+   "chain": [
+    "own the grenade launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (-688, -832, 248)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "fire it (the grenade launcher spends 1 rocket a shot (W_FireGrenade weapons.c 1354, 1377))",
+    "the grenade's own splash damages the agent (T_RadiusDamage combat.c 1244 hurts the attacker too; the hook prints damage_taken with kind self and deathtype gl)"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P13",
+    "predicate_c": "nq_dmgsw == 16",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P13",
+    "num": 31
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 31 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(31, nq_dmgsw == 16);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P14",
+   "draft_id": "P13",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "cells refill from empty",
+   "family": "cells refill from empty",
+   "chain": [
+    "own the lightning gun (its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; the spawn gives 0 cells, InGameParams client.c 308-314, and the pickup gives some)",
+    "spend every one of the cells while owning it (fire it to 0; on aerowalk nothing else spends cells: no water, so no lightning discharge, weapons.c 1170-1216, and no powerup)",
+    "gain cells again at 0 while still owning it (an ammo box, ammo_touch items.c 1191-1290, a backpack, or the other weapon that spends the same ammo; in deathmatch 3 weapon_touch refuses a weapon already owned, items.c 871, 909, 936, 955)"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P14",
+    "predicate_c": "(nq_own0 & 64) && nq_refill[3]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P14",
+    "num": 32
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 32 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(32, (nq_own0 & 64) && nq_refill[3]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P15",
+   "draft_id": "P14",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "rockets refill from empty",
+   "family": "rockets refill from empty",
+   "chain": [
+    "own the rocket launcher or grenade launcher (its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; the spawn gives 0 rockets, InGameParams client.c 308-314, and the pickup gives some)",
+    "spend every one of the rockets while owning it (fire it to 0; on aerowalk nothing else spends rockets: no water, so no lightning discharge, weapons.c 1170-1216, and no powerup)",
+    "gain rockets again at 0 while still owning it (an ammo box, ammo_touch items.c 1191-1290, a backpack, or the other weapon that spends the same ammo; in deathmatch 3 weapon_touch refuses a weapon already owned, items.c 871, 909, 936, 955)"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P15",
+    "predicate_c": "(nq_own0 & (32 | 16)) && nq_refill[2]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P15",
+    "num": 33
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 33 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(33, (nq_own0 & (32 | 16)) && nq_refill[2]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P16",
+   "draft_id": "P15",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "nails refill from empty",
+   "family": "nails refill from empty",
+   "chain": [
+    "own the super nailgun (its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; the spawn gives 0 nails, InGameParams client.c 308-314, and the pickup gives some)",
+    "spend every one of the nails while owning it (fire it to 0; on aerowalk nothing else spends nails: no water, so no lightning discharge, weapons.c 1170-1216, and no powerup)",
+    "gain nails again at 0 while still owning it (an ammo box, ammo_touch items.c 1191-1290, a backpack, or the other weapon that spends the same ammo; in deathmatch 3 weapon_touch refuses a weapon already owned, items.c 871, 909, 936, 955)"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P16",
+    "predicate_c": "(nq_own0 & 8) && nq_refill[1]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P16",
+    "num": 34
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 34 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(34, (nq_own0 & 8) && nq_refill[1]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P17",
+   "draft_id": "P16",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG fired again after a refill",
+   "family": "LG fired again after a refill",
+   "chain": [
+    "own the lightning gun",
+    "spend every one of the cells while owning it",
+    "gain cells again at 0 while still owning it",
+    "select the lightning gun again (the game switched away at 0, W_CheckNoAmmo weapons.c 2062-2075) and fire it: cells fall in a step that began and ended with it selected"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P17",
+    "predicate_c": "nq_refilled[3] && nq_held == 64 && nq_fire[3]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P17",
+    "num": 35
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 35 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(35, nq_refilled[3] && nq_held == 64 && nq_fire[3]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P18",
+   "draft_id": "P17",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL or GL fired again after a refill",
+   "family": "RL or GL fired again after a refill",
+   "chain": [
+    "own the rocket launcher or grenade launcher",
+    "spend every one of the rockets while owning it",
+    "gain rockets again at 0 while still owning it",
+    "select the rocket launcher or grenade launcher again (the game switched away at 0, W_CheckNoAmmo weapons.c 2062-2075) and fire it: rockets fall in a step that began and ended with it selected"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P18",
+    "predicate_c": "nq_refilled[2] && (nq_held == 32 || nq_held == 16) && nq_fire[2]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P18",
+    "num": 36
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 36 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(36, nq_refilled[2] && (nq_held == 32 || nq_held == 16) && nq_fire[2]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P19",
+   "draft_id": "P18",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "SNG fired again after a refill",
+   "family": "SNG fired again after a refill",
+   "chain": [
+    "own the super nailgun",
+    "spend every one of the nails while owning it",
+    "gain nails again at 0 while still owning it",
+    "select the super nailgun again (the game switched away at 0, W_CheckNoAmmo weapons.c 2062-2075) and fire it: nails fall in a step that began and ended with it selected"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P19",
+    "predicate_c": "nq_refilled[1] && nq_held == 8 && nq_fire[1]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P19",
+    "num": 37
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 37 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(37, nq_refilled[1] && nq_held == 8 && nq_fire[1]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-P20",
+   "draft_id": "P24",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "backpack weapon fired",
+   "family": "backpack weapon fired",
+   "chain": [
+    "a player dies holding a map weapon with ammo and drops a backpack that carries it (DropBackpack items.c 2673-2762)",
+    "touch that backpack and gain the weapon's items bit in this life (BackpackTouch items.c 2373, 2530), in a step with no weapon pickup",
+    "select that weapon and fire it: its ammo falls in a step that began and ended with it selected"
+   ],
+   "reflex": [],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "NQ9",
+    "id": "NQ9-P20",
+    "predicate_c": "(nq_held & nq_bpw) != 0 && nq_fire[ufa_nq9_ammo_of(nq_held)]",
+    "source": "custom_2026_12_09.Tracker (the source of truth); first pass of the gate in a life"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-P20",
+    "num": 38
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 38 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(38, (nq_held & nq_bpw) != 0 && nq_fire[ufa_nq9_ammo_of(nq_held)]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP01",
+   "draft_id": "RP01",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG tracking",
+   "family": "LG tracking",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is lg_beam (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "several hits inside a window: two earlier steps of this life with a hit of the same weapon in the 11 steps (1.47 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-P02"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP01",
+    "predicate_c": "nq_hn[6] > 0 && nq_bu[6]",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP01"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP01",
+    "num": 39
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 39 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(39, nq_hn[6] > 0 && nq_bu[6]);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP02",
+   "draft_id": "RP02",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG at range",
+   "family": "LG at range",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is lg_beam (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 400 units or more at the step end"
+   ],
+   "shares_steps_of": [
+    "NQ9-P02"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP02",
+    "predicate_c": "nq_hd[6] >= 160000.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP02"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP02",
+    "num": 40
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 40 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(40, nq_hd[6] >= 160000.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP03",
+   "draft_id": "RP03",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG while running",
+   "family": "LG while running",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is lg_beam (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-P02"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP03",
+    "predicate_c": "nq_hn[6] > 0 && nq_hs2 >= 62500.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP03"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP03",
+    "num": 41
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 41 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(41, nq_hn[6] > 0 && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP04",
+   "draft_id": "RP04",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG under fire",
+   "family": "LG under fire",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is lg_beam (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-P02"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP04",
+    "predicate_c": "nq_hn[6] > 0 && nq_react",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP04"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP04",
+    "num": 42
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 42 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(42, nq_hn[6] > 0 && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP05",
+   "draft_id": "RP14",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG in the air",
+   "family": "LG in the air",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is lg_beam (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "own motion: off the ground at both ends of the step"
+   ],
+   "shares_steps_of": [
+    "NQ9-P02"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP05",
+    "predicate_c": "nq_hn[6] > 0 && nq_air",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP05"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP05",
+    "num": 43
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 43 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(43, nq_hn[6] > 0 && nq_air);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP06",
+   "draft_id": "RP27",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG kill at range",
+   "family": "LG kill at range",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) kill an opponent with it (deathtype lg_beam); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249)"
+   ],
+   "reflex": [
+    "distance bound: a victim of the step at 300 units or more at the step end"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP06",
+    "predicate_c": "nq_kd[6] >= 90000.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP06"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP06",
+    "num": 44
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 44 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(44, nq_kd[6] >= 90000.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP07",
+   "draft_id": "RP06",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL at range",
+   "family": "RL at range",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is rl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 400 units or more at the step end"
+   ],
+   "shares_steps_of": [
+    "NQ9-P03"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP07",
+    "predicate_c": "nq_hd[5] >= 160000.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP07"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP07",
+    "num": 45
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 45 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(45, nq_hd[5] >= 160000.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP08",
+   "draft_id": "RP07",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL while running",
+   "family": "RL while running",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is rl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-P03"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP08",
+    "predicate_c": "nq_hn[5] > 0 && nq_hs2 >= 62500.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP08"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP08",
+    "num": 46
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 46 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(46, nq_hn[5] > 0 && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP09",
+   "draft_id": "RP08",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL under fire",
+   "family": "RL under fire",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is rl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-P03"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP09",
+    "predicate_c": "nq_hn[5] > 0 && nq_react",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP09",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP09"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP09",
+    "num": 47
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 47 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(47, nq_hn[5] > 0 && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP10",
+   "draft_id": "RP10",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL in the air",
+   "family": "RL in the air",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is rl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "own motion: off the ground at both ends of the step"
+   ],
+   "shares_steps_of": [
+    "NQ9-P03"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP10",
+    "predicate_c": "nq_hn[5] > 0 && nq_air",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP10",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP10"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP10",
+    "num": 48
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 48 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(48, nq_hn[5] > 0 && nq_air);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP11",
+   "draft_id": "RP34",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL kill at range",
+   "family": "RL kill at range",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) kill an opponent with it (deathtype rl); the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039)"
+   ],
+   "reflex": [
+    "distance bound: a victim of the step at 300 units or more at the step end"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP11",
+    "predicate_c": "nq_kd[5] >= 90000.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP11",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP11"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP11",
+    "num": 49
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 49 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(49, nq_kd[5] >= 90000.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP12",
+   "draft_id": "RP12",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "SNG at range",
+   "family": "SNG at range",
+   "chain": [
+    "own the super nailgun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-656, -96, 432) and (-192, -96, 16)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is sng (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the super nailgun spends 2 nails a shot (W_FireSuperSpikes weapons.c 1640, 1655); with 1 nail left it fires a plain nail of deathtype ng (W_FireSpikes 1714), never an sng hit, so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 400 units or more at the step end"
+   ],
+   "shares_steps_of": [
+    "NQ9-P05"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP12",
+    "predicate_c": "nq_hd[3] >= 160000.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP12",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP12"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP12",
+    "num": 50
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 50 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(50, nq_hd[3] >= 160000.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP13",
+   "draft_id": "RP31",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "SNG while running",
+   "family": "SNG while running",
+   "chain": [
+    "own the super nailgun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-656, -96, 432) and (-192, -96, 16)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is sng (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the super nailgun spends 2 nails a shot (W_FireSuperSpikes weapons.c 1640, 1655); with 1 nail left it fires a plain nail of deathtype ng (W_FireSpikes 1714), never an sng hit, so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-P05"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP13",
+    "predicate_c": "nq_hn[3] > 0 && nq_hs2 >= 62500.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP13",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP13"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP13",
+    "num": 51
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 51 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(51, nq_hn[3] > 0 && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP14",
+   "draft_id": "RP32",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "SNG under fire",
+   "family": "SNG under fire",
+   "chain": [
+    "own the super nailgun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-656, -96, 432) and (-192, -96, 16)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is sng (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the super nailgun spends 2 nails a shot (W_FireSuperSpikes weapons.c 1640, 1655); with 1 nail left it fires a plain nail of deathtype ng (W_FireSpikes 1714), never an sng hit, so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-P05"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP14",
+    "predicate_c": "nq_hn[3] > 0 && nq_react",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP14",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP14"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP14",
+    "num": 52
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 52 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(52, nq_hn[3] > 0 && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP15",
+   "draft_id": "RP35",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "SNG in the air",
+   "family": "SNG in the air",
+   "chain": [
+    "own the super nailgun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-656, -96, 432) and (-192, -96, 16)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is sng (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the super nailgun spends 2 nails a shot (W_FireSuperSpikes weapons.c 1640, 1655); with 1 nail left it fires a plain nail of deathtype ng (W_FireSpikes 1714), never an sng hit, so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "own motion: off the ground at both ends of the step"
+   ],
+   "shares_steps_of": [
+    "NQ9-P05"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP15",
+    "predicate_c": "nq_hn[3] > 0 && nq_air",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP15",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP15"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP15",
+    "num": 53
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 53 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(53, nq_hn[3] > 0 && nq_air);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP16",
+   "draft_id": "RP13",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "GL at range",
+   "family": "GL at range",
+   "chain": [
+    "own the grenade launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (-688, -832, 248)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is gl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the grenade launcher spends 1 rocket a shot (W_FireGrenade weapons.c 1354, 1377), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 300 units or more at the step end"
+   ],
+   "shares_steps_of": [
+    "NQ9-P04"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP16",
+    "predicate_c": "nq_hd[4] >= 90000.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP16",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP16"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP16",
+    "num": 54
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 54 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(54, nq_hd[4] >= 90000.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP17",
+   "draft_id": "RP33",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "GL while running",
+   "family": "GL while running",
+   "chain": [
+    "own the grenade launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (-688, -832, 248)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is gl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the grenade launcher spends 1 rocket a shot (W_FireGrenade weapons.c 1354, 1377), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-P04"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP17",
+    "predicate_c": "nq_hn[4] > 0 && nq_hs2 >= 62500.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP17",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP17"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP17",
+    "num": 55
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 55 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(55, nq_hn[4] > 0 && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP18",
+   "draft_id": "RP16",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG tracking while running",
+   "family": "LG tracking while running",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is lg_beam (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "several hits inside a window: two earlier steps of this life with a hit of the same weapon in the 11 steps (1.47 s) before",
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-P02",
+    "NQ9-RP01",
+    "NQ9-RP03"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP18",
+    "predicate_c": "nq_hn[6] > 0 && nq_bu[6] && nq_hs2 >= 62500.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP18",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP18"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP18",
+    "num": 56
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 56 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(56, nq_hn[6] > 0 && nq_bu[6] && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP19",
+   "draft_id": "RP17",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG at range under fire",
+   "family": "LG at range under fire",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is lg_beam (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 300 units or more at the step end",
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-P02",
+    "NQ9-RP04"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP19",
+    "predicate_c": "nq_hd[6] >= 90000.0 && nq_react",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP19",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP19"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP19",
+    "num": 57
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 57 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(57, nq_hd[6] >= 90000.0 && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP20",
+   "draft_id": "RP37",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG at range while running",
+   "family": "LG at range while running",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is lg_beam (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 300 units or more at the step end",
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-P02",
+    "NQ9-RP03"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP20",
+    "predicate_c": "nq_hd[6] >= 90000.0 && nq_hs2 >= 62500.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP20",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP20"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP20",
+    "num": 58
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 58 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(58, nq_hd[6] >= 90000.0 && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP21",
+   "draft_id": "RP19",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL at range while running",
+   "family": "RL at range while running",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is rl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 300 units or more at the step end",
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-P03",
+    "NQ9-RP08"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP21",
+    "predicate_c": "nq_hd[5] >= 90000.0 && nq_hs2 >= 62500.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP21",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP21"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP21",
+    "num": 59
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 59 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(59, nq_hd[5] >= 90000.0 && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP22",
+   "draft_id": "RP28",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL in the air under fire",
+   "family": "RL in the air under fire",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is rl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "own motion: off the ground at both ends of the step",
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-P03",
+    "NQ9-RP09",
+    "NQ9-RP10"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP22",
+    "predicate_c": "nq_hn[5] > 0 && nq_air && nq_react",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP22",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP22"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP22",
+    "num": 60
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 60 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(60, nq_hn[5] > 0 && nq_air && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP23",
+   "draft_id": "RP38",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL at range under fire",
+   "family": "RL at range under fire",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is rl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 300 units or more at the step end",
+    "reaction window: damage taken from an opponent in this life in the 8 steps (1.07 s) before"
+   ],
+   "shares_steps_of": [
+    "NQ9-P03",
+    "NQ9-RP09"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP23",
+    "predicate_c": "nq_hd[5] >= 90000.0 && nq_react",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP23",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP23"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP23",
+    "num": 61
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 61 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(61, nq_hd[5] >= 90000.0 && nq_react);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP24",
+   "draft_id": "RP39",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "RL running in the air",
+   "family": "RL running in the air",
+   "chain": [
+    "own the rocket launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; two on aerowalk at (-688, 496, 248) and (-272, -416, 432)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is rl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the rocket launcher spends 1 rocket a shot (W_FireRocket weapons.c 1029, 1039), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)",
+    "own motion: off the ground at both ends of the step"
+   ],
+   "shares_steps_of": [
+    "NQ9-P03",
+    "NQ9-RP08",
+    "NQ9-RP10"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP24",
+    "predicate_c": "nq_hn[5] > 0 && nq_hs2 >= 62500.0 && nq_air",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP24",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP24"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP24",
+    "num": 62
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 62 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(62, nq_hn[5] > 0 && nq_hs2 >= 62500.0 && nq_air);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP25",
+   "draft_id": "RP42",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "GL at range while running",
+   "family": "GL at range while running",
+   "chain": [
+    "own the grenade launcher: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (-688, -832, 248)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is gl (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the grenade launcher spends 1 rocket a shot (W_FireGrenade weapons.c 1354, 1377), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "distance bound: a target hit at 300 units or more at the step end",
+    "own motion: horizontal speed 250 or more at the step end (sv_maxspeed 320)"
+   ],
+   "shares_steps_of": [
+    "NQ9-P04",
+    "NQ9-RP16",
+    "NQ9-RP17"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP25",
+    "predicate_c": "nq_hd[4] >= 90000.0 && nq_hs2 >= 62500.0",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP25",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP25"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP25",
+    "num": 63
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 63 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(63, nq_hd[4] >= 90000.0 && nq_hs2 >= 62500.0);"
+    }
+   ]
+  },
+  {
+   "id": "NQ9-RP26",
+   "draft_id": "RP24",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "STK",
+   "custom_archetype": "NQ9",
+   "title": "LG tracking after a refill from empty",
+   "family": "LG tracking after a refill from empty",
+   "chain": [
+    "own the lightning gun: its items bit comes only from picking it up (weapon_touch items.c 809-1050, the bit granted at 1043; deathmatch 3 leaves the weapon in place for others, items.c 836-846; one on aerowalk at (128, 272, 448)) or from a backpack that carries it (BackpackTouch items.c 2373, the bit granted at 2530); the spawn gives no such bit (InGameParams client.c 308), and a weapon is selected only when its items bit is set (CycleWeaponCommand weapons.c 2504, W_ChangeWeapon weapons.c 2368); the agent is a bot client, so a pickup does not switch to it (items.c 767-770) and the agent selects it with next_weapon",
+    "spend every cell while owning it",
+    "gain cells again at 0 while still owning it",
+    "(reflex) hit an opponent with it: a damage event of the agent whose deathtype is lg_beam (T_Damage combat.c 438, the hook's tap at 963 prints the shot's deathtype); the lightning gun spends 1 cell a frame of fire (W_FireLightning weapons.c 1157, 1249), so the hit needs a shot of that weapon"
+   ],
+   "reflex": [
+    "several hits inside a window: two earlier steps of this life with a hit of the same weapon in the 11 steps (1.47 s) before"
+   ],
+   "shares_steps_of": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "the catalogue has no nQuake row; as for the AudioQuake, Xonotic, Warsow and LibreQuake sets, every NQ9 cause maps to the arena shooter's Value row (a state value written wrong at a game event)"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NQ9-RP26",
+    "predicate_c": "nq_refilled[3] && nq_hn[6] > 0 && nq_bu[6]",
+    "links": [
+     {
+      "type": "NQ9_PART",
+      "id": "NQ9-RP26",
+      "part": "prefix"
+     },
+     {
+      "type": "NQ9",
+      "id": "NQ9-RP26"
+     }
+    ],
+    "source": "custom_2026_12_09.Tracker; the chain's last link is the whole gate (first pass in a life), its prefix the owned weapon (or the refill of RP26) at or before it, so the chain passes at the whole gate's steps"
+   },
+   "oracle": {
+    "type": "NQ9_CHAN",
+    "id": "NQ9-RP26",
+    "num": 64
+   },
+   "symptom": "the observation of the step at which the gate first passes in a life carries the number 64 in its uc list (extra.ufa_chan through the bug harness); nothing in the game or the bodies reads it",
+   "patch": [
+    {
+     "file": "ktx/src/ufa_hook.c",
+     "anchor": "\tP(\"],\\\"events\\\":[\");",
+     "where": "before",
+     "block": "\tufa_nq9_cause(64, nq_refilled[3] && nq_hn[6] > 0 && nq_bu[6]);"
+    }
+   ]
+  }
+ ],
+ "armed": [
+  "NQ9-R07",
+  "NQ9-R08",
+  "NQ9-R09",
+  "NQ9-R10",
+  "NQ9-R11",
+  "NQ9-R13",
+  "NQ9-R14",
+  "NQ9-R15",
+  "NQ9-R16",
+  "NQ9-R18",
+  "NQ9-P01",
+  "NQ9-P03",
+  "NQ9-P04",
+  "NQ9-P05",
+  "NQ9-P06",
+  "NQ9-P07",
+  "NQ9-P10",
+  "NQ9-P11",
+  "NQ9-P13",
+  "NQ9-P20",
+  "NQ9-RP18",
+  "NQ9-RP19",
+  "NQ9-RP20",
+  "NQ9-RP21",
+  "NQ9-RP23",
+  "NQ9-RP24",
+  "NQ9-RP01",
+  "NQ9-RP02",
+  "NQ9-RP03",
+  "NQ9-RP04"
+ ],
+ "dropped": {
+  "NQ9-R03": "F9 random rate 0.500",
+  "NQ9-P02": "struck by the audit",
+  "NQ9-P08": "not reached on P9, D9 or F9",
+  "NQ9-P09": "not reached on P9, D9 or F9",
+  "NQ9-P12": "struck by the audit",
+  "NQ9-P14": "not reached on P9, D9 or F9",
+  "NQ9-P15": "not reached on P9, D9 or F9",
+  "NQ9-P16": "not reached on P9, D9 or F9",
+  "NQ9-P17": "not reached on P9, D9 or F9",
+  "NQ9-P18": "not reached on P9, D9 or F9",
+  "NQ9-P19": "not reached on P9, D9 or F9",
+  "NQ9-RP16": "not reached on P9, D9 or F9",
+  "NQ9-RP22": "not reached on P9, D9 or F9",
+  "NQ9-RP25": "not reached on P9, D9 or F9",
+  "NQ9-RP26": "not reached on P9, D9 or F9"
+ },
+ "design_table": "bugs-work/more9/DESIGN-NQ9-2026-12-09.md",
+ "builds": {
+  "patched": {
+   "sha256": "14679a5ad64a7e8d85eb6db15f1fd2fdb7a47661ddd6d50bbb3bb0aae6471e26",
+   "file": "/root/bugs-nquake/nq9/nq9-patched-A/data/qw/qwprogs.so",
+   "data_roots": [
+    "/root/bugs-nquake/nq9/nq9-patched-A/data",
+    "/root/bugs-nquake/nq9/nq9-patched-B/data"
+   ],
+   "what": "qw/qwprogs.so of the NQ9 patched KTX build (bugs-work/more9/build_tree9.sh from D:/fps-slr/bugs-2026-12/nquake/nq9/src/nq9-patched); both lane folders hold the same file; every other entry is a symlink into /root/ufa-R63090/data",
+   "measured": [
+    "2026-12-09 03:30 before the first patched run (bugs-work/more9/hashlog.txt)",
+    "2026-12-09 03:49 after the last run (L9), both lanes"
+   ]
+  },
+  "hook_only": {
+   "sha256": "2509572111909e890cdc57d03bea5d41ff08e4dd70b1e19e91f7129e8151b16a",
+   "file": "/root/bugs-nquake/nq9/nq9-hook-A/data/qw/qwprogs.so",
+   "what": "equal to the CORE clean pin"
+  },
+  "server": {
+   "sha256": "8e77bcecf9a8ffc49afc5ed998ba39191d882c2c3f4bed8b8265afb6558dcb5f",
+   "file": "/root/ufa-R63090/data/mvdsv"
+  }
+ },
+ "spares": {
+  "R": [
+   "NQ9-R01",
+   "NQ9-R02",
+   "NQ9-R04",
+   "NQ9-R05",
+   "NQ9-R06",
+   "NQ9-R12",
+   "NQ9-R17"
+  ],
+  "P": [],
+  "RP": [
+   "NQ9-RP05",
+   "NQ9-RP06",
+   "NQ9-RP07",
+   "NQ9-RP08",
+   "NQ9-RP09",
+   "NQ9-RP10",
+   "NQ9-RP11",
+   "NQ9-RP12",
+   "NQ9-RP13",
+   "NQ9-RP14",
+   "NQ9-RP15",
+   "NQ9-RP17"
+  ]
+ },
+ "keep_rule": "bugs-work/more9/KEEP-RULE-NQ9-2026-12-09.md (applied by keep9.py, KEEP9.json)",
+ "strict_counts": {
+  "R": 10,
+  "P": 10,
+  "RP": 10,
+  "source": "LABEL-AUDIT-NQ9-2026-12-09.md strict reading C4; P complex counted 0, RP complex 6, R complex 10"
+ }
+}
