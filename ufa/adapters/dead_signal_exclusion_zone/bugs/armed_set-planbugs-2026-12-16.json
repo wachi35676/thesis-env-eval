@@ -1,0 +1,2962 @@
+{
+ "game": "dead_signal_exclusion_zone",
+ "adapter": "ufa.adapters.dead_signal_exclusion_zone.adapter:DeadSignalAdapter",
+ "params": "params.json",
+ "plugins": [
+  "ufa.adapters.dead_signal_exclusion_zone.bugs.custom_2026_12_08",
+  "ufa.adapters.dead_signal_exclusion_zone.bugs.custom_refill_2026_12_15",
+  "ufa.adapters.dead_signal_exclusion_zone.bugs.custom_planbugs_2026_12_16"
+ ],
+ "launch": {
+  "config": {
+   "adapter_fixes": [
+    "contract_1_4"
+   ],
+   "max_steps": 0
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {},
+   "patched": {
+    "dist_root": "D:/fps-slr/bugs-2026-12/dead_signal_exclusion_zone/build8/patched/dist-ufa"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/adapters/work/R26875/game",
+  "patched": "D:/fps-slr/bugs-2026-12/dead_signal_exclusion_zone/planbugs-2026-12-16/patched",
+  "sabotage": "D:/fps-slr/bugs-2026-12/dead_signal_exclusion_zone/planbugs-2026-12-16/sabotage"
+ },
+ "ignore": [
+  "node_modules/*",
+  "dist/*",
+  "dist-ufa/*",
+  ".git/*"
+ ],
+ "support": [
+  {
+   "id": "GUARD8",
+   "file": "src/core/Game.ts",
+   "anchor": "export type GameState = 'title' | 'playing' | 'paused' | 'dying' | 'extracting' | 'results';",
+   "block": "const UFA8_IDS: string[] = (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ufa_bugs') || '')).split(',').filter((x) => x.indexOf('DS8-') === 0);\nconst UFA8_ON: boolean = UFA8_IDS.length > 0;\nconst UFA8_P: any[] = [];\nconst UFA8_T: any = { k: [], dd: [], dt: 0, pk: 0 };\nconst UFA8_L: any = { n: 0, t: 0 };\nif (UFA8_ON) (globalThis as any).__UFA8_T = UFA8_T;\nfunction UFA8_TR(): void { UFA8_T.k = []; UFA8_T.dd = []; UFA8_T.dt = 0; UFA8_T.pk = 0; }\nfunction UFA8_ZS(g: any): Map<any, any> {\n  const p = g.player, m = new Map<any, any>();\n  for (const z of g.enemies.zombies) {\n    let los: any = null;\n    if (z.alive) los = !g.level.world.segmentBlocked(p.pos.x, p.eyeY, p.pos.z, z.pos.x, z.pos.y + 1.45 * (z.scale || 1), z.pos.z);\n    m.set(z, { al: !!z.alive, los: los, x: z.pos.x, z: z.pos.z });\n  }\n  return m;\n}\nfunction UFA8_RESET(g: any): void {\n  if (!UFA8_ON) return;\n  UFA8_TR();\n  const L = UFA8_L, w = g.weapons.active;\n  L.n = 0; L.t = 0; L.ks = []; L.lks = []; L.pks = []; L.ldt = -1e9; L.lrel = -1e9; L.lrelp = -1e9; L.ldry = -1e9;\n  L.on = new Map<any, number>();\n  L.pw = w ? w.id : null; L.pmag = w ? w.mag : null; L.pres = w ? w.reserve : null; L.pcash = g.loadout.cash;\n  L.pg = !!g.player.grounded; L.pz = UFA8_ZS(g);\n}\nfunction UFA8_EVAL(g: any): void {\n  if (!UFA8_ON) return;\n  const L = UFA8_L, T = UFA8_T;\n  L.n++;\n  if (L.n % 8 === 1) g.mission.stats.ufa8 = [];\n  if (L.n % 8 !== 0) return;\n  L.t++;\n  const t = L.t, p = g.player, w = g.weapons.active;\n  const W = w ? w.id : null, mag = w ? w.mag : null, PW = L.pw, pmag = L.pmag;\n  const res = w ? w.reserve : null, pres_ = L.pres, cash = g.loadout.cash, pcash = L.pcash;\n  const zs = g.enemies.zombies;\n  const ZS = UFA8_ZS(g), PZ = L.pz;\n  for (const [z, c] of ZS) {\n    if (!c.al) continue;\n    const b = PZ.get(z);\n    if (!b || !b.al) L.on.delete(z);\n    if (c.los === true && !(b && b.al && b.los === true)) L.on.set(z, t);\n  }\n  const rel = W === PW && mag !== null && pmag !== null && mag > pmag;\n  const v2 = p.vel.x * p.vel.x + p.vel.z * p.vel.z;\n  const px = p.pos.x, pz = p.pos.z;\n  const ong = !!p.grounded, pong = L.pg;\n  const pres = (z: any) => zs.indexOf(z) >= 0;\n  const d2 = (z: any) => { const dx = z.pos.x - px, dz = z.pos.z - pz; return dx * dx + dz * dz; };\n  const tm = (z: any) => { const b = PZ.get(z); if (!b || !b.al) return false; const dx = z.pos.x - b.x, dz = z.pos.z - b.z; return dx * dx + dz * dz >= 0.16; };\n  const K = T.k, nk = K.length, DD = T.dd, DT = T.dt, PK = T.pk;\n  const pistol = W === 'pistol';\n  const rres = W === 'rifle' && res !== null && res < 150;\n  const pres60 = pistol && res !== null && res < 60;\n  const kd = (th: number) => K.some((x: any) => pres(x.z) && d2(x.z) >= th);\n  const within = (a: number[], n: number) => a.some((k: number) => t - k <= n);\n  const tg = new Set<any>();\n  for (const x of DD) if (pres(x.z) && d2(x.z) >= 25) tg.add(x.z);\n  let nl = 0;\n  for (const x of K) if (pres(x.z) && d2(x.z) >= 100) nl++;\n  const S: any = { t: t, L: L, K: K, nk: nk, DD: DD, DT: DT, PK: PK, W: W, PW: PW, rel: rel, pmag: pmag, v2: v2, ong: ong, pong: pong,\n    pres: pres, d2: d2, tm: tm, kd: kd, pistol: pistol, res: res, pres_: pres_, rres: rres, pres60: pres60, cash: cash, pcash: pcash,\n    hk: K.some((x: any) => x.head),\n    burst: nk >= 2 || (nk >= 1 && within(L.ks, 7)),\n    lburst: nl >= 2 || (nl >= 1 && within(L.lks, 7)),\n    pburst: pistol && (nk >= 2 || (nk >= 1 && within(L.pks, 7))),\n    multi: tg.size >= 2 };\n  const code: number[] = [];\n  if (p.vitals.alive) { for (const c of UFA8_P) { if (c[2](S)) code.push(c[1]); } }\n  g.mission.stats.ufa8 = code;\n  for (let i = 0; i < nk; i++) L.ks.push(t);\n  for (let i = 0; i < nl; i++) L.lks.push(t);\n  if (pistol) { for (let i = 0; i < nk; i++) L.pks.push(t); }\n  if (DT > 0) L.ldt = t;\n  if (rel) {\n    L.lrel = t;\n    if (pistol) L.lrelp = t;\n    if (pmag === 0) L.ldry = t;\n  }\n  L.pw = W; L.pmag = mag; L.pres = res; L.pcash = cash; L.pg = ong; L.pz = ZS;\n  UFA8_TR();\n}",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "RESET8",
+   "file": "src/core/Game.ts",
+   "anchor": "    this.renderer.grade.uniforms.uToxic.value = 0;",
+   "block": "    UFA8_RESET(this);",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "EVAL8",
+   "file": "src/core/Game.ts",
+   "anchor": "    else if (this.mission.outcome === 'timeout') this.onTimeout();",
+   "block": "    UFA8_EVAL(this);",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "TAP8-KILL",
+   "file": "src/core/Game.ts",
+   "anchor": "    this.mission.stats.kills++;",
+   "block": "    if (UFA8_ON) UFA8_T.k.push({ z: z, head: head });",
+   "where": "before",
+   "comment": "//"
+  },
+  {
+   "id": "TAP8-HURT",
+   "file": "src/core/Game.ts",
+   "anchor": "    const r = applyDamage(v, dmg);",
+   "block": "    if (UFA8_ON) UFA8_T.dt++;",
+   "where": "before",
+   "comment": "//"
+  },
+  {
+   "id": "TAP8-PICK",
+   "file": "src/core/Game.ts",
+   "anchor": "    const drops = this.interact.collectDrops(p.pos.x, p.pos.z);",
+   "block": "    if (UFA8_ON && drops > 0) UFA8_T.pk++;",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "TAP8-DMG",
+   "file": "src/enemies/EnemyManager.ts",
+   "anchor": "    if (!z.alive) return out;",
+   "block": "    { const T8 = (globalThis as any).__UFA8_T; if (T8) T8.dd.push({ z: z, head: head, helm: head && z.helmetHp > 0 && amount > 0 }); }",
+   "where": "after",
+   "comment": "//"
+  },
+  {
+   "id": "GUARD8PB",
+   "file": "src/core/Game.ts",
+   "anchor": "type Interaction =",
+   "block": "function UFA8_PBM(S: any): any {\n  const L = S.L; let m = L.pb;\n  if (!m || m.ks !== L.ks) m = L.pb = { ks: L.ks, t: 0, run: 0, lh: -1e9, la: -1e9, ph: false, pa: false };\n  if (m.t !== S.t) {\n    if (m.ph) m.lh = m.t;\n    if (m.pa) m.la = m.t;\n    m.t = S.t;\n    m.run = S.v2 >= 16 ? m.run + 1 : 0;\n    m.ph = S.v2 >= 16 && S.DD.some((x: any) => UFA8_PBF(S, x, 625));\n    m.pa = !S.ong;\n  }\n  return m;\n}\nfunction UFA8_PBF(S: any, x: any, r2: number): boolean {\n  if (!S.pres(x.z) || !(S.d2(x.z) < r2)) return false;\n  const m = S.L.me, a = m[2] * (x.z.pos.x - m[0]) + m[3] * (x.z.pos.z - m[1]);\n  return a >= 0 || a * a <= S.d2(x.z);\n}",
+   "where": "before",
+   "comment": "//"
+  },
+  {
+   "id": "MOVE8PB",
+   "file": "src/core/Game.ts",
+   "anchor": "    // Defeat checks",
+   "block": "    if (UFA8_ON) UFA8_L.me = [p.pos.x, p.pos.z, p.vel.x, p.vel.z];",
+   "where": "before",
+   "comment": "//"
+  }
+ ],
+ "causes": [
+  {
+   "id": "DS8-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 15 m or more away corrupts the mission ledger (code 0 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R01"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R01"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R01') >= 0) UFA8_P.push(['DS8-R01', 0, (S: any) => (S.kd(225))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a second kill within 7 control steps of another kill (or two in one step) corrupts the mission ledger (code 1 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R02"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R02"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R02') >= 0) UFA8_P.push(['DS8-R02', 1, (S: any) => (S.burst)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R03",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill while the agent moves at 3 m/s or more corrupts the mission ledger (code 2 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R03"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R03"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R03') >= 0) UFA8_P.push(['DS8-R03', 2, (S: any) => (S.nk >= 1 && S.v2 >= 9)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a headshot kill of a zombie 10 m or more away corrupts the mission ledger (code 3 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R04"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R04"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R04') >= 0) UFA8_P.push(['DS8-R04', 3, (S: any) => (S.K.some((x: any) => x.head && S.pres(x.z) && S.d2(x.z) >= 100))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R05",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 5 m or more away while airborne at the start and end of the step corrupts the mission ledger (code 4 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R05"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R05"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R05') >= 0) UFA8_P.push(['DS8-R05', 4, (S: any) => (!S.ong && !S.pong && S.kd(25))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R06",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 5 m or more away within 2 control steps of taking melee damage corrupts the mission ledger (code 5 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R06"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R06"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R06') >= 0) UFA8_P.push(['DS8-R06', 5, (S: any) => ((S.DT > 0 || S.t - S.L.ldt <= 2) && S.kd(25))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R07",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 5 m or more away that moved 0.4 m or more during the step corrupts the mission ledger (code 6 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R07"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R07"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R07') >= 0) UFA8_P.push(['DS8-R07', 6, (S: any) => (S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 25 && S.tm(x.z)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R08",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "damage to two different zombies, each 5 m or more away, in one control step corrupts the mission ledger (code 7 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R08"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R08"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R08') >= 0) UFA8_P.push(['DS8-R08', 7, (S: any) => (S.multi)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R09",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a head hit on a zombie's helmet 10 m or more away corrupts the mission ledger (code 8 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R09"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R09"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R09') >= 0) UFA8_P.push(['DS8-R09', 8, (S: any) => (S.DD.some((x: any) => x.helm && S.pres(x.z) && S.d2(x.z) >= 100))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R10",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 5 m or more away within 8 control steps of it coming into line of sight corrupts the mission ledger (code 9 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R10"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R10"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R10') >= 0) UFA8_P.push(['DS8-R10', 9, (S: any) => (S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 25 && S.L.on.has(x.z) && S.t - S.L.on.get(x.z) <= 8))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R11",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a second kill 10 m or more away within 7 control steps of another such kill (or two in one step) corrupts the mission ledger (code 10 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R11"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R11"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R11') >= 0) UFA8_P.push(['DS8-R11', 10, (S: any) => (S.lburst)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R12",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 15 m or more away while the agent moves at 3 m/s or more corrupts the mission ledger (code 11 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R12"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R12"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R12') >= 0) UFA8_P.push(['DS8-R12', 11, (S: any) => (S.v2 >= 9 && S.kd(225))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R13",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a headshot kill while the agent moves at 3 m/s or more corrupts the mission ledger (code 12 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R13"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R13"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R13') >= 0) UFA8_P.push(['DS8-R13', 12, (S: any) => (S.v2 >= 9 && S.hk)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-R14",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a head hit on a zombie 20 m or more away corrupts the mission ledger (code 13 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-R14"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-R14"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-R14') >= 0) UFA8_P.push(['DS8-R14', 13, (S: any) => (S.DD.some((x: any) => x.head && S.pres(x.z) && S.d2(x.z) >= 400))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P01",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a reload of a partly full magazine completes corrupts the mission ledger (code 14 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P01"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P01"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P01') >= 0) UFA8_P.push(['DS8-P01', 14, (S: any) => (S.rel && S.pmag > 0)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P02",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a reload of an empty magazine completes corrupts the mission ledger (code 15 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P02"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P02"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P02') >= 0) UFA8_P.push(['DS8-P02', 15, (S: any) => (S.rel && S.pmag === 0)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P03",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a pistol reload completes corrupts the mission ledger (code 16 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P03"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P03"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P03') >= 0) UFA8_P.push(['DS8-P03', 16, (S: any) => (S.rel && S.pistol)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P04",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a rifle kill while the rifle reserve is below its starting 150 corrupts the mission ledger (code 17 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P04"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P04"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P04') >= 0) UFA8_P.push(['DS8-P04', 17, (S: any) => (S.nk >= 1 && S.rres)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P05",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a rifle reload completes while the rifle reserve was already below 150 corrupts the mission ledger (code 18 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P05"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P05"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P05') >= 0) UFA8_P.push(['DS8-P05', 18, (S: any) => (S.rel && S.W === 'rifle' && S.pres_ !== null && S.pres_ < 150)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P06",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "an ammunition drop is picked up corrupts the mission ledger (code 19 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P06"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P06"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P06') >= 0) UFA8_P.push(['DS8-P06', 19, (S: any) => (S.PK > 0)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P07",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a pistol kill while the pistol reserve is below its starting 60 corrupts the mission ledger (code 20 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P07"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P07"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P07') >= 0) UFA8_P.push(['DS8-P07', 20, (S: any) => (S.nk >= 1 && S.pres60)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P08",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a pistol reload completes while the pistol reserve was already below 60 corrupts the mission ledger (code 21 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P08"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P08"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P08') >= 0) UFA8_P.push(['DS8-P08', 21, (S: any) => (S.rel && S.pistol && S.pres_ !== null && S.pres_ < 60)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P09",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "the agent's cash reaches 800 or more corrupts the mission ledger (code 22 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P09"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P09"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P09') >= 0) UFA8_P.push(['DS8-P09', 22, (S: any) => (S.cash !== null && S.pcash !== null && S.cash >= 800 && S.pcash < 800)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P10",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a rifle reload empties the rifle reserve corrupts the mission ledger (code 23 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P10"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P10"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P10') >= 0) UFA8_P.push(['DS8-P10', 23, (S: any) => (S.W === 'rifle' && S.PW === 'rifle' && S.res === 0 && S.pres_ !== null && S.pres_ > 0)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-P11",
+   "archetype": "KIL",
+   "class": "P",
+   "title": "a kill with the pistol corrupts the mission ledger (code 24 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DS8",
+    "cid": "DS8-P11"
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-P11"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-P11') >= 0) UFA8_P.push(['DS8-P11', 24, (S: any) => (S.nk >= 1 && S.pistol)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP01",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a pistol kill of a zombie 10 m or more away corrupts the mission ledger (code 25 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "pistol_in"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP01"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP01"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP01') >= 0) UFA8_P.push(['DS8-RP01', 25, (S: any) => (S.pistol && S.kd(100))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP02",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a pistol headshot kill corrupts the mission ledger (code 26 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "pistol_in"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP02"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP02"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP02') >= 0) UFA8_P.push(['DS8-RP02', 26, (S: any) => (S.pistol && S.hk)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP03",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a second pistol kill within 7 control steps of another (or two in one step) corrupts the mission ledger (code 27 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "pistol_in"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP03"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP03"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP03') >= 0) UFA8_P.push(['DS8-RP03', 27, (S: any) => (S.pburst)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP04",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a pistol kill while the agent moves at 3 m/s or more corrupts the mission ledger (code 28 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "pistol_in"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP04"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP04"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP04') >= 0) UFA8_P.push(['DS8-RP04', 28, (S: any) => (S.pistol && S.nk >= 1 && S.v2 >= 9)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP05",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill 1 to 4 control steps after a reload completes corrupts the mission ledger (code 29 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "rel_done"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP05"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP05"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP05') >= 0) UFA8_P.push(['DS8-RP05', 29, (S: any) => (S.nk >= 1 && S.t - S.L.lrel >= 1 && S.t - S.L.lrel <= 4)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP06",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill 15 m or more away 1 to 8 control steps after an empty magazine reload completes corrupts the mission ledger (code 30 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "dry_done"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP06"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP06"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP06') >= 0) UFA8_P.push(['DS8-RP06', 30, (S: any) => (S.kd(225) && S.t - S.L.ldry >= 1 && S.t - S.L.ldry <= 8)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP07",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a rifle kill 15 m or more away while the rifle reserve is below 150 corrupts the mission ledger (code 31 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "rres"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP07"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP07"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP07') >= 0) UFA8_P.push(['DS8-RP07', 31, (S: any) => (S.rres && S.kd(225))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP08",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a headshot kill 1 to 15 control steps after a reload completes corrupts the mission ledger (code 32 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "rel_done"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP08"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP08"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP08') >= 0) UFA8_P.push(['DS8-RP08', 32, (S: any) => (S.hk && S.t - S.L.lrel >= 1 && S.t - S.L.lrel <= 15)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP09",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a pistol kill 1 to 6 control steps after a pistol reload completes corrupts the mission ledger (code 33 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "pistol_in"
+     },
+     {
+      "type": "DS8",
+      "pre": "relp_done"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP09"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP09"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP09') >= 0) UFA8_P.push(['DS8-RP09', 33, (S: any) => (S.pistol && S.nk >= 1 && S.t - S.L.lrelp >= 1 && S.t - S.L.lrelp <= 6)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP10",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a pistol kill 10 m or more away while the pistol reserve is below 60 corrupts the mission ledger (code 34 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "pres60"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP10"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP10"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP10') >= 0) UFA8_P.push(['DS8-RP10', 34, (S: any) => (S.pres60 && S.kd(100))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP11",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a rifle headshot kill while the rifle reserve is below 150 corrupts the mission ledger (code 35 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "rres"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP11"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP11"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP11') >= 0) UFA8_P.push(['DS8-RP11', 35, (S: any) => (S.rres && S.hk)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP12",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a rifle kill while the agent moves at 3 m/s or more and the rifle reserve is below 150 corrupts the mission ledger (code 36 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "rres"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP12"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP12"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP12') >= 0) UFA8_P.push(['DS8-RP12', 36, (S: any) => (S.rres && S.nk >= 1 && S.v2 >= 9)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RP13",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill 20 m or more away after the agent's cash has reached 800 corrupts the mission ledger (code 37 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DS8",
+      "pre": "cash_hi"
+     },
+     {
+      "type": "DS8",
+      "cid": "DS8-RP13"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "DS8_CODE",
+    "cid": "DS8-RP13"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RP13') >= 0) UFA8_P.push(['DS8-RP13', 37, (S: any) => (S.pcash !== null && S.pcash >= 800 && S.kd(400))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a hit on a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 38 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R01"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R01"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R01') >= 0) UFA8_P.push(['DS8-RF-R01', 38, (S: any) => (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a hit on a zombie 12 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 39 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R02"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R02"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R02') >= 0) UFA8_P.push(['DS8-RF-R02', 39, (S: any) => (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 144 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R03",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a hit on a zombie 15 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 40 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R03"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R03"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R03') >= 0) UFA8_P.push(['DS8-RF-R03', 40, (S: any) => (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 225 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a hit on a zombie 18 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 41 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R04"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R04"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R04') >= 0) UFA8_P.push(['DS8-RF-R04', 41, (S: any) => (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 324 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R05",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a hit on a zombie 20 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 42 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R05"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R05"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R05') >= 0) UFA8_P.push(['DS8-RF-R05', 42, (S: any) => (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 400 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R06",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 43 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R06"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R06"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R06') >= 0) UFA8_P.push(['DS8-RF-R06', 43, (S: any) => (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R07",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 11 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 44 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R07"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R07"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R07') >= 0) UFA8_P.push(['DS8-RF-R07', 44, (S: any) => (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 121 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R08",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 12 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 45 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R08"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R08"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R08') >= 0) UFA8_P.push(['DS8-RF-R08', 45, (S: any) => (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 144 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R09",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 13 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 46 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R09"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R09"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R09') >= 0) UFA8_P.push(['DS8-RF-R09', 46, (S: any) => (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 169 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R10",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 14 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 47 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R10"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R10"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R10') >= 0) UFA8_P.push(['DS8-RF-R10', 47, (S: any) => (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 196 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R11",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 15 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 48 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R11"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R11"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R11') >= 0) UFA8_P.push(['DS8-RF-R11', 48, (S: any) => (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 225 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R12",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 16 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 49 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R12"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R12"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R12') >= 0) UFA8_P.push(['DS8-RF-R12', 49, (S: any) => (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 256 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R13",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 17 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 50 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R13"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R13"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R13') >= 0) UFA8_P.push(['DS8-RF-R13', 50, (S: any) => (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 289 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R14",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a kill of a zombie 18 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 51 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R14"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R14"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R14') >= 0) UFA8_P.push(['DS8-RF-R14', 51, (S: any) => (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 324 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R15",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a hit on a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more, within 30 control steps after a kill of this life corrupts the mission ledger (code 52 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R15"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R15"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R15') >= 0) UFA8_P.push(['DS8-RF-R15', 52, (S: any) => (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625) && S.L.ks.some((k: number) => S.t - k <= 30))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-R16",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a head hit on a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more corrupts the mission ledger (code 53 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSRF",
+    "cid": "DS8-RF-R16"
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-R16"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-R16') >= 0) UFA8_P.push(['DS8-RF-R16', 53, (S: any) => (S.v2 >= 16 && S.DD.some((x: any) => x.head && S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP01",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more after an empty magazine reload has completed in this life corrupts the mission ledger (code 54 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "dry"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP01"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP01"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP01') >= 0) UFA8_P.push(['DS8-RF-RP01', 54, (S: any) => ((S.L.ldry > -1e9) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP02",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 15 m to under 25 m away while the agent moves at 4 m/s or more after an empty magazine reload has completed in this life corrupts the mission ledger (code 55 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "dry"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP02"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP02"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP02') >= 0) UFA8_P.push(['DS8-RF-RP02', 55, (S: any) => ((S.L.ldry > -1e9) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 225 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP03",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more after an empty magazine reload has completed in this life corrupts the mission ledger (code 56 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "dry"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP03"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP03"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP03') >= 0) UFA8_P.push(['DS8-RF-RP03', 56, (S: any) => ((S.L.ldry > -1e9) && (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP04",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of a zombie 12 m to under 25 m away while the agent moves at 4 m/s or more after an empty magazine reload has completed in this life corrupts the mission ledger (code 57 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "dry"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP04"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP04"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP04') >= 0) UFA8_P.push(['DS8-RF-RP04', 57, (S: any) => ((S.L.ldry > -1e9) && (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 144 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP05",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 20 m to under 25 m away while the agent moves at 4 m/s or more after an empty magazine reload has completed in this life corrupts the mission ledger (code 58 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "dry"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP05"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP05"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP05') >= 0) UFA8_P.push(['DS8-RF-RP05', 58, (S: any) => ((S.L.ldry > -1e9) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 400 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP06",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more while the rifle is held with its reserve at 120 or less corrupts the mission ledger (code 59 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "rr120"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP06"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP06"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP06') >= 0) UFA8_P.push(['DS8-RF-RP06', 59, (S: any) => ((S.W === 'rifle' && S.res !== null && S.res <= 120) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP07",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more while the rifle is held with its reserve at 120 or less corrupts the mission ledger (code 60 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "rr120"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP07"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP07"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP07') >= 0) UFA8_P.push(['DS8-RF-RP07', 60, (S: any) => ((S.W === 'rifle' && S.res !== null && S.res <= 120) && (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP08",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of a zombie 14 m to under 25 m away while the agent moves at 4 m/s or more while the rifle is held with its reserve at 120 or less corrupts the mission ledger (code 61 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "rr120"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP08"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP08"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP08"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP08') >= 0) UFA8_P.push(['DS8-RF-RP08', 61, (S: any) => ((S.W === 'rifle' && S.res !== null && S.res <= 120) && (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 196 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP09",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 12 m to under 25 m away while the agent moves at 4 m/s or more while the rifle is held with its reserve at 90 or less corrupts the mission ledger (code 62 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "rr90"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP09"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP09"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP09"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP09') >= 0) UFA8_P.push(['DS8-RF-RP09', 62, (S: any) => ((S.W === 'rifle' && S.res !== null && S.res <= 90) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 144 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP10",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of a zombie 11 m to under 25 m away while the agent moves at 4 m/s or more while the rifle is held with its reserve at 90 or less corrupts the mission ledger (code 63 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "rr90"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP10"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP10"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP10"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP10') >= 0) UFA8_P.push(['DS8-RF-RP10', 63, (S: any) => ((S.W === 'rifle' && S.res !== null && S.res <= 90) && (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 121 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP11",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 18 m to under 25 m away while the agent moves at 4 m/s or more while the rifle is held with its reserve at 90 or less corrupts the mission ledger (code 64 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "rr90"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP11"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP11"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP11"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP11') >= 0) UFA8_P.push(['DS8-RF-RP11', 64, (S: any) => ((S.W === 'rifle' && S.res !== null && S.res <= 90) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 324 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP12",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more while the rifle is held with its reserve at 60 or less corrupts the mission ledger (code 65 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "rr60"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP12"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP12"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP12"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP12') >= 0) UFA8_P.push(['DS8-RF-RP12', 65, (S: any) => ((S.W === 'rifle' && S.res !== null && S.res <= 60) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP13",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of a zombie 12 m to under 25 m away while the agent moves at 4 m/s or more while the rifle is held with its reserve at 60 or less corrupts the mission ledger (code 66 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "rr60"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP13"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP13"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP13"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP13') >= 0) UFA8_P.push(['DS8-RF-RP13', 66, (S: any) => ((S.W === 'rifle' && S.res !== null && S.res <= 60) && (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 144 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP14",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 15 m to under 25 m away while the agent moves at 4 m/s or more while the rifle is held with its reserve at 30 or less corrupts the mission ledger (code 67 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "rr30"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP14"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP14"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP14"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP14') >= 0) UFA8_P.push(['DS8-RF-RP14', 67, (S: any) => ((S.W === 'rifle' && S.res !== null && S.res <= 30) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 225 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP15",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more while the rifle is held with its reserve at 30 or less corrupts the mission ledger (code 68 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "rr30"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP15"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP15"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP15"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP15') >= 0) UFA8_P.push(['DS8-RF-RP15', 68, (S: any) => ((S.W === 'rifle' && S.res !== null && S.res <= 30) && (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP16",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more after 5 or more kills in this life corrupts the mission ledger (code 69 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "k5"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP16"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP16"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP16"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP16') >= 0) UFA8_P.push(['DS8-RF-RP16', 69, (S: any) => ((S.L.ks.length >= 5) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP17",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of a zombie 10 m to under 25 m away while the agent moves at 4 m/s or more after 5 or more kills in this life corrupts the mission ledger (code 70 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "k5"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP17"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP17"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP17"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP17') >= 0) UFA8_P.push(['DS8-RF-RP17', 70, (S: any) => ((S.L.ks.length >= 5) && (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 100 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP18",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 12 m to under 25 m away while the agent moves at 4 m/s or more after 3 or more kills 10 m or more away in this life corrupts the mission ledger (code 71 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "lk3"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP18"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP18"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP18"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP18') >= 0) UFA8_P.push(['DS8-RF-RP18', 71, (S: any) => ((S.L.lks.length >= 3) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 144 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP19",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a kill of a zombie 12 m to under 25 m away while the agent moves at 4 m/s or more after 3 or more kills 10 m or more away in this life corrupts the mission ledger (code 72 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "lk3"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP19"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP19"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP19"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP19') >= 0) UFA8_P.push(['DS8-RF-RP19', 72, (S: any) => ((S.L.lks.length >= 3) && (S.v2 >= 16 && S.K.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 144 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-RF-RP20",
+   "archetype": "KIL",
+   "class": "RP",
+   "title": "a hit on a zombie 15 m to under 25 m away while the agent moves at 4 m/s or more after 4 or more kills in this life corrupts the mission ledger (code 73 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "strict": false,
+    "links": [
+     {
+      "type": "DSRF",
+      "pre": "k4"
+     },
+     {
+      "type": "DSRF",
+      "cid": "DS8-RF-RP20"
+     }
+    ],
+    "parts_analysis_only": {
+     "link": {
+      "type": "DSRF",
+      "part": "link",
+      "id": "DS8-RF-RP20"
+     }
+    }
+   },
+   "oracle": {
+    "type": "DSRF_CODE",
+    "cid": "DS8-RF-RP20"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-RF-RP20') >= 0) UFA8_P.push(['DS8-RF-RP20', 73, (S: any) => ((S.L.ks.length >= 4) && (S.v2 >= 16 && S.DD.some((x: any) => S.pres(x.z) && S.d2(x.z) >= 225 && S.d2(x.z) < 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-PB-R01",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a hit on a zombie under 10 m by an agent that is running (4 m/s or more at the end of the last 4 steps, at most 1 m/s of it directed away from that zombie) corrupts the mission ledger (code 74 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSPB",
+    "cid": "DS8-PB-R01"
+   },
+   "oracle": {
+    "type": "DSPB_CODE",
+    "cid": "DS8-PB-R01"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-PB-R01') >= 0) UFA8_P.push(['DS8-PB-R01', 74, (S: any) => (UFA8_PBM(S).run >= 4 && S.DD.some((x: any) => UFA8_PBF(S, x, 100)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-PB-R02",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a second hit in a burst (within 8 steps of an earlier one), each on a zombie under 25 m, by an agent that is running (4 m/s or more at the end of the last 4 steps and at the earlier hit, at most 1 m/s of it directed away from that zombie) corrupts the mission ledger (code 75 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSPB",
+    "cid": "DS8-PB-R02"
+   },
+   "oracle": {
+    "type": "DSPB_CODE",
+    "cid": "DS8-PB-R02"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-PB-R02') >= 0) UFA8_P.push(['DS8-PB-R02', 75, (S: any) => (UFA8_PBM(S).run >= 4 && S.t - UFA8_PBM(S).lh <= 8 && S.DD.some((x: any) => UFA8_PBF(S, x, 625)))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-PB-R03",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a hit by an agent that is running (4 m/s or more at the end of the last 4 steps) and was in the air at the end of one of the 15 steps before corrupts the mission ledger (code 76 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSPB",
+    "cid": "DS8-PB-R03"
+   },
+   "oracle": {
+    "type": "DSPB_CODE",
+    "cid": "DS8-PB-R03"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-PB-R03') >= 0) UFA8_P.push(['DS8-PB-R03', 76, (S: any) => (UFA8_PBM(S).run >= 4 && S.t - UFA8_PBM(S).la <= 15 && S.DD.length >= 1)]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  },
+  {
+   "id": "DS8-PB-R04",
+   "archetype": "KIL",
+   "class": "R",
+   "title": "a hit on a zombie under 25 m by an agent that is running (4 m/s or more at the end of the last 4 steps) and strafes at 3 m/s or more across the line to the zombie corrupts the mission ledger (code 77 in mission.stats.ufa8 for that step)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "source": "Truelove et al. 2021"
+   },
+   "gate": {
+    "type": "DSPB",
+    "cid": "DS8-PB-R04"
+   },
+   "oracle": {
+    "type": "DSPB_CODE",
+    "cid": "DS8-PB-R04"
+   },
+   "patch": [
+    {
+     "file": "src/core/Game.ts",
+     "anchor": "type Interaction =",
+     "block": "if (UFA8_IDS.indexOf('DS8-PB-R04') >= 0) UFA8_P.push(['DS8-PB-R04', 77, (S: any) => (UFA8_PBM(S).run >= 4 && S.DD.some((x: any) => { if (!S.pres(x.z) || !(S.d2(x.z) < 625)) return false; const m = S.L.me, c = m[2] * (x.z.pos.z - m[1]) - m[3] * (x.z.pos.x - m[0]); return c * c >= 9 * S.d2(x.z); }))]);",
+     "where": "before",
+     "comment": "//"
+    }
+   ]
+  }
+ ],
+ "spares": [],
+ "armed": [
+  "DS8-R02",
+  "DS8-R03",
+  "DS8-R04",
+  "DS8-R07",
+  "DS8-R08",
+  "DS8-R11",
+  "DS8-R12",
+  "DS8-R13",
+  "DS8-R14",
+  "DS8-P01",
+  "DS8-P02",
+  "DS8-P03",
+  "DS8-P04",
+  "DS8-P05",
+  "DS8-P06",
+  "DS8-P07",
+  "DS8-P08",
+  "DS8-P10",
+  "DS8-RP01",
+  "DS8-RP02",
+  "DS8-RP03",
+  "DS8-RP04",
+  "DS8-RP05",
+  "DS8-RP07",
+  "DS8-RP08",
+  "DS8-RP10",
+  "DS8-RP12",
+  "DS8-RF-R01",
+  "DS8-RF-R02",
+  "DS8-RF-R03",
+  "DS8-RF-R04",
+  "DS8-RF-R05",
+  "DS8-RF-R06",
+  "DS8-RF-R07",
+  "DS8-RF-R08",
+  "DS8-RF-R09",
+  "DS8-RF-R10",
+  "DS8-RF-R11",
+  "DS8-RF-R12",
+  "DS8-RF-R13",
+  "DS8-RF-R14",
+  "DS8-RF-R15",
+  "DS8-RF-R16",
+  "DS8-RF-RP01",
+  "DS8-RF-RP02",
+  "DS8-RF-RP03",
+  "DS8-RF-RP04",
+  "DS8-RF-RP05",
+  "DS8-RF-RP06",
+  "DS8-RF-RP07",
+  "DS8-RF-RP08",
+  "DS8-RF-RP09",
+  "DS8-RF-RP10",
+  "DS8-RF-RP11",
+  "DS8-RF-RP12",
+  "DS8-RF-RP13",
+  "DS8-RF-RP14",
+  "DS8-RF-RP15",
+  "DS8-RF-RP16",
+  "DS8-RF-RP17",
+  "DS8-RF-RP18",
+  "DS8-RF-RP19",
+  "DS8-RF-RP20",
+  "DS8-PB-R01",
+  "DS8-PB-R02",
+  "DS8-PB-R03",
+  "DS8-PB-R04"
+ ],
+ "spares_off": {
+  "DS8-R05": "spare, cut to equalise (smallest sha256 of the id)",
+  "DS8-R10": "spare, cut to equalise (smallest sha256 of the id)",
+  "DS8-R09": "spare, cut to equalise (smallest sha256 of the id)",
+  "DS8-R01": "spare, cut to equalise (smallest sha256 of the id)",
+  "DS8-R06": "spare, cut to equalise (smallest sha256 of the id)",
+  "DS8-RP11": "spare, cut to equalise (smallest sha256 of the id)",
+  "DS8-RP06": "spare, cut to equalise (smallest sha256 of the id)",
+  "DS8-RP09": "spare, cut to equalise (smallest sha256 of the id)",
+  "DS8-P09": "out of count: A (blind label audit)",
+  "DS8-RP13": "out of count: prefix not an enforced chain (blind label audit)",
+  "DS8-P11": "out of count: random episode rate 0.50 on the fresh block F8, not under the A bar"
+ },
+ "builds": {
+  "patched": {
+   "dist_root": "D:/fps-slr/bugs-2026-12/dead_signal_exclusion_zone/build8/patched/dist-ufa",
+   "sha256": "d2f5cd35aa4adc02fe7bdbd109d49a9efd08e732fe62173e96915103839408cb"
+  },
+  "hook_only": {
+   "dist_root": "D:/fps-slr/adapters/work/R26875/game/dist-ufa",
+   "sha256": "5dea708a13c75778880acd6e97ef037ce7717672cc4037449bd9a16e1a51345e"
+  },
+  "patchedrf": {
+   "dist_root": "D:/fps-slr/bugs-2026-12/dead_signal_exclusion_zone/refill-2026-12-14/patched/dist-ufa",
+   "sha256": "420b2f29bd8fd834e756194d53ae4b4518b2334d2c92282ed8541967c4e77aaf"
+  },
+  "patchedpb": {
+   "dist_root": "D:/fps-slr/bugs-2026-12/dead_signal_exclusion_zone/planbugs-2026-12-16/patched/dist-ufa",
+   "sha256": "40e6a4365c5cefabe337d79e0cbc6af6eb543710f519dd71bee36399127fafbb"
+  }
+ },
+ "refill": {
+  "round": "refill 2026-12-15 (BRIEF-NEWCAUSES-2026-12-14 + addendum LEAD3)",
+  "frozen_tag": "bugs-dead_signal_exclusion_zone-freeze1",
+  "frozen_spec": "ufa/adapters/dead_signal_exclusion_zone/bugs/armed_set-2026-12-08.json",
+  "new_ids": [
+   "DS8-RF-R01",
+   "DS8-RF-R02",
+   "DS8-RF-R03",
+   "DS8-RF-R04",
+   "DS8-RF-R05",
+   "DS8-RF-R06",
+   "DS8-RF-R07",
+   "DS8-RF-R08",
+   "DS8-RF-R09",
+   "DS8-RF-R10",
+   "DS8-RF-R11",
+   "DS8-RF-R12",
+   "DS8-RF-R13",
+   "DS8-RF-R14",
+   "DS8-RF-R15",
+   "DS8-RF-R16",
+   "DS8-RF-RP01",
+   "DS8-RF-RP02",
+   "DS8-RF-RP03",
+   "DS8-RF-RP04",
+   "DS8-RF-RP05",
+   "DS8-RF-RP06",
+   "DS8-RF-RP07",
+   "DS8-RF-RP08",
+   "DS8-RF-RP09",
+   "DS8-RF-RP10",
+   "DS8-RF-RP11",
+   "DS8-RF-RP12",
+   "DS8-RF-RP13",
+   "DS8-RF-RP14",
+   "DS8-RF-RP15",
+   "DS8-RF-RP16",
+   "DS8-RF-RP17",
+   "DS8-RF-RP18",
+   "DS8-RF-RP19",
+   "DS8-RF-RP20"
+  ],
+  "design": "bugs-work/refill/DESIGN-REFILL-2026-12-15.md"
+ },
+ "planbugs": {
+  "round": "plan bug round 2026-12-16 (PLAN-PLAN-BUGS-ROUND-2026-12-16.md, BRIEF-BUILD.md B1)",
+  "refill_tag": "bugs-dead_signal_exclusion_zone-refill-v1-2026-12-14",
+  "refill_spec": "ufa/adapters/dead_signal_exclusion_zone/bugs/armed_set-refill-2026-12-14.json",
+  "new_ids": [
+   "DS8-PB-R01",
+   "DS8-PB-R02",
+   "DS8-PB-R03",
+   "DS8-PB-R04"
+  ],
+  "design": "bugs-work/dspb/DESIGN-DS8-PB-2026-12-16.md"
+ }
+}
