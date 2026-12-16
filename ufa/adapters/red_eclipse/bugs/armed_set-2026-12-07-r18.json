@@ -1,0 +1,3992 @@
+{
+ "game": "red_eclipse",
+ "adapter": "ufa/adapters/red_eclipse/adapter.py",
+ "params": "params-2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.red_eclipse.bugs.custom",
+  "ufa.adapters.red_eclipse.bugs.custom_2026_12_03",
+  "ufa.adapters.red_eclipse.bugs.custom_2026_12_04",
+  "ufa.adapters.red_eclipse.bugs.custom_2026_12_07",
+  "ufa.adapters.red_eclipse.bugs.custom_2026_12_07m",
+  "ufa.adapters.red_eclipse.bugs.custom_2026_12_07r"
+ ],
+ "launch": {
+  "config": {
+   "adapter_fixes": [
+    "contract_1_4"
+   ],
+   "max_steps": 0,
+   "display": 399,
+   "port_range": [
+    44980,
+    45000
+   ]
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "game_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/hook/game",
+    "home_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/hook/home"
+   },
+   "patched": {
+    "game_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/patched20/game",
+    "home_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/patched20/home"
+   },
+   "sabotage": {
+    "game_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/patched20/game",
+    "home_dir": "/mnt/d/fps-slr/bugs-2026-12/red_eclipse/trees/patched20/home"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/red_eclipse/trees/hook/game/src",
+  "patched": "D:/fps-slr/bugs-2026-12/red_eclipse/trees/patched20/game/src",
+  "sabotage": "D:/fps-slr/bugs-2026-12/red_eclipse/trees/patched20/game/src"
+ },
+ "ignore": [
+  "*.o",
+  "*.log",
+  "redeclipse_linux",
+  "*.d"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--",
+   "bash",
+   "/mnt/d/wt/bugs-red_eclipse/bugs-work/build.sh",
+   "{tree}"
+  ],
+  "cwd": "."
+ },
+ "_note": "2026-12-03 bug injection (BUG-WORKER-BRIEF-2026-12-03). hook_only is a clean rebuild of the CORE clean c14 tree, equal by hash to the clean pin. The sabotage entry of launch.builds points at the patched tree and is unused (no sabotage routes this round). Round 2 (step 6): see gen_spec_r2.py. Round 3 (step 6 replacement of RE-KIL-08, -09, -10): see gen_spec_r3.py. Round 4: RE-DMG-06 replaced by RE-DMG-07, see gen_spec_r4.py. Round 5: patch distance quantity corrected, see gen_spec_r5.py. Round 6: RE-KIL-12 and -13 dropped, RE-KIL-14 added, see gen_spec_r6.py. Round 7 (rework freeze2): 17 candidates added, see gen_spec_r7.py. Round 8: second batch of 8 RP candidates added after the confirm2 numbers, see gen_spec_r8.py. Round 9: 8 new candidates from DEV streams, see gen_spec_r9.py. Round 10: 5 new RP candidates from DEV streams, see gen_spec_r10.py. Round 11: 20 new candidates (3 R, 7 P, 10 RP) from DEV streams for freeze4 expansion, see gen_spec_r11.py. Round 12: 8 new R candidates (RE-KIL-131..138) from DEV it0 streams for freeze4 expansion, see gen_spec_r12.py. Round 13: 12 new RP candidates (RE-KIL-141..152) on free rifle kill bits from DEV it0 streams for freeze4 expansion, see gen_spec_r13.py. Round 14 (2026-12-07, strict plan chain rework): tight twins of every AMM link bug (+200), 8 reload terminated P bugs on the points channel (RE-AMM-161..168), 3 P and 5 RP kill terminated candidates on tight links, RE-KIL-71 added to ufa_trk(), see gen_spec_r14.py. Round 15 (2026-12-07, second fresh block c10): 7 new RP candidates RE-KIL-361..367 on the K2 and S12 R links, see gen_spec_r15.py. Round 16 (2026-12-07, more bugs, label rule of 2026-12-07): 30 carried or recovered ids plus 22 new ids, every other r15 cause left out of the build; see bugs-work/more/gen_spec_r16.py. Round 18 (2026-12-07 night, repair round, rulings 3, 4 and 8): exact step gates and patches, own channel per cause, switch and reload prefix links read at the step boundary, see bugs-work/repair/gen_spec_r18.py.",
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "#define UFA_NOAMT (-1e300)",
+   "block": "// UFA_BUGS: comma separated cause ids, read once (first use). Disarmed: an empty list, every test false.\nstatic char ufa_bugs_buf[4096];\nstatic const char *ufa_bugs_ids[128];\nstatic int ufa_bugs_n = -1;\nbool ufa_bug(const char *id)\n{\n    if(ufa_bugs_n < 0)\n    {\n        ufa_bugs_n = 0;\n        const char *e = getenv(\"UFA_BUGS\");\n        if(e && *e)\n        {\n            copystring(ufa_bugs_buf, e, sizeof(ufa_bugs_buf));\n            for(char *p = ufa_bugs_buf; *p && ufa_bugs_n < 128; )\n            {\n                while(*p == ',' || *p == ' ') *p++ = 0;\n                if(!*p) break;\n                ufa_bugs_ids[ufa_bugs_n++] = p;\n                while(*p && *p != ',' && *p != ' ') p++;\n            }\n        }\n    }\n    loopi(ufa_bugs_n) if(!strcmp(ufa_bugs_ids[i], id)) return true;\n    return false;\n}\n// shared tracking (written only while one of the causes that read it is armed)\nint ufa_re_srel[256];           // server: 1 when that client reloaded an emptied smg in its current life\nint ufa_re_shits[256];          // server: smg hits by that client in its current life\nfloat ufa_re_shfar[256];        // server: farthest smg hit (game units) in the current life, including the current call\nfloat ufa_re_shfarp[256];       // server: the same before the current call\nint ufa_re_s3[256];\nint ufa_re_s4[256];             // server: 1 when that client reloaded an emptied smg after a smg hit from 26 m or farther in its life\nint ufa_re_skill[256];\nint ufa_re_s5[256];\nint ufa_re_s6[256];             // server: 1 when that client reloaded an emptied smg after >= 5 smg hits in its life\nint ufa_re_s7[256];             // server: 1 when that client reloaded an emptied smg after an smg hit from 16 m (128 u) or farther in its life\nint ufa_re_srn[256];            // server: emptied smg reloads of that client in its current life             // server: 1 when that client reloaded an emptied smg after >=10 smg hits in its life\nint ufa_re_shspd[256];          // server: 1 when that client landed an smg hit while pspeed >= 48 in its life\nint ufa_re_shspdp[256];         // server: the same before the current call\nint ufa_re_last_sk[256];        // server: gamemillis of previous smg kill in current life (-1 if none)\nint ufa_re_cur_sk[256];         // server: gamemillis of most recent smg kill in current life (-1 if none)          // server: smg kills of that client in its current life             // server: 1 when that client reloaded an emptied smg after an earlier smg hit in its life\nfloat ufa_re_pspeed;            // client: horizontal speed (units per s) of the local player at its last shot\nbool ufa_trk()\n{\n    return ufa_bug(\"RE-KIL-11\") || ufa_bug(\"RE-KIL-41\") || ufa_bug(\"RE-KIL-42\") || ufa_bug(\"RE-KIL-43\") || ufa_bug(\"RE-AMM-41\")\n        || ufa_bug(\"RE-KIL-53\") || ufa_bug(\"RE-DMG-51\")\n        || ufa_bug(\"RE-KIL-102\") || ufa_bug(\"RE-KIL-111\") || ufa_bug(\"RE-KIL-112\") || ufa_bug(\"RE-KIL-113\") || ufa_bug(\"RE-KIL-114\") || ufa_bug(\"RE-KIL-115\") || ufa_bug(\"RE-KIL-116\") || ufa_bug(\"RE-KIL-117\") || ufa_bug(\"RE-KIL-121\") || ufa_bug(\"RE-KIL-122\") || ufa_bug(\"RE-KIL-123\") || ufa_bug(\"RE-KIL-124\") || ufa_bug(\"RE-KIL-125\") || ufa_bug(\"RE-KIL-126\") || ufa_bug(\"RE-KIL-127\") || ufa_bug(\"RE-KIL-128\") || ufa_bug(\"RE-KIL-129\") || ufa_bug(\"RE-KIL-130\") || ufa_bug(\"RE-KIL-138\") || ufa_bug(\"RE-KIL-141\") || ufa_bug(\"RE-KIL-142\") || ufa_bug(\"RE-KIL-143\") || ufa_bug(\"RE-KIL-144\") || ufa_bug(\"RE-KIL-145\") || ufa_bug(\"RE-KIL-146\") || ufa_bug(\"RE-KIL-147\") || ufa_bug(\"RE-KIL-148\") || ufa_bug(\"RE-KIL-149\") || ufa_bug(\"RE-KIL-150\") || ufa_bug(\"RE-KIL-151\") || ufa_bug(\"RE-KIL-152\") || ufa_bug(\"RE-KIL-211\") || ufa_bug(\"RE-KIL-243\") || ufa_bug(\"RE-KIL-253\") || ufa_bug(\"RE-KIL-271\") || ufa_bug(\"RE-KIL-274\") || ufa_bug(\"RE-KIL-327\") || ufa_bug(\"RE-KIL-328\") || ufa_bug(\"RE-KIL-329\") || ufa_bug(\"RE-KIL-330\") || ufa_bug(\"RE-KIL-349\") || ufa_bug(\"RE-KIL-350\") || ufa_bug(\"RE-AMM-161\") || ufa_bug(\"RE-AMM-162\") || ufa_bug(\"RE-AMM-163\") || ufa_bug(\"RE-AMM-164\") || ufa_bug(\"RE-AMM-165\") || ufa_bug(\"RE-AMM-166\") || ufa_bug(\"RE-AMM-167\") || ufa_bug(\"RE-AMM-168\") || ufa_bug(\"RE-KIL-171\") || ufa_bug(\"RE-KIL-172\") || ufa_bug(\"RE-KIL-173\") || ufa_bug(\"RE-KIL-181\") || ufa_bug(\"RE-KIL-182\") || ufa_bug(\"RE-KIL-183\") || ufa_bug(\"RE-KIL-184\") || ufa_bug(\"RE-KIL-185\") || ufa_bug(\"RE-KIL-71\") || ufa_bug(\"RE-KIL-361\") || ufa_bug(\"RE-KIL-362\") || ufa_bug(\"RE-KIL-363\") || ufa_bug(\"RE-KIL-364\") || ufa_bug(\"RE-KIL-365\") || ufa_bug(\"RE-KIL-366\") || ufa_bug(\"RE-KIL-367\") || ufa_bug(\"RE-KIL-87\") || ufa_bug(\"RE-KIL-89\") || ufa_bug(\"RE-KIL-90\") || ufa_bug(\"RE-KIL-91\") || ufa_bug(\"RE-KIL-88\") || ufa_bug(\"RE-KIL-74\") || ufa_bug(\"RE-KIL-81\") || ufa_bug(\"RE-KIL-82\") || ufa_bug(\"RE-KIL-83\") || ufa_bug(\"RE-KIL-86\") || ufa_bug(\"RE-KIL-61\") || ufa_bug(\"RE-KIL-62\") || ufa_bug(\"RE-DMG-61\") || ufa_bug(\"RE-KIL-64\") || ufa_bug(\"RE-KIL-66\") || ufa_bug(\"RE-KIL-408\") || ufa_bug(\"RE-KIL-425\") || ufa_bug(\"RE-KIL-426\") || ufa_bug(\"RE-HIT-430\") || ufa_bug(\"RE-KIL-448\") || ufa_bug(\"RE-REG-446\");\n}\nbool ufa_spd()\n{\n    return ufa_bug(\"RE-KIL-31\") || ufa_bug(\"RE-KIL-53\") || ufa_bug(\"RE-KIL-91\") || ufa_bug(\"RE-KIL-103\") || ufa_bug(\"RE-KIL-116\") || ufa_bug(\"RE-KIL-123\") || ufa_bug(\"RE-KIL-124\") || ufa_bug(\"RE-KIL-126\") || ufa_bug(\"RE-KIL-130\") || ufa_bug(\"RE-KIL-131\") || ufa_bug(\"RE-KIL-132\") || ufa_bug(\"RE-KIL-134\") || ufa_bug(\"RE-KIL-148\") || ufa_bug(\"RE-KIL-253\") || ufa_bug(\"RE-KIL-330\") || ufa_bug(\"RE-KIL-365\") || ufa_bug(\"RE-KIL-366\") || ufa_bug(\"RE-KIL-367\");\n}\n"
+  },
+  {
+   "id": "GUARD-H",
+   "file": "game/game.h",
+   "anchor": "#define MAXNAMELEN 24",
+   "block": "extern bool ufa_bug(const char *id);   // UFA guard, no-op unless the id is in UFA_BUGS\nextern int ufa_re_srel[256], ufa_re_shits[256], ufa_re_s3[256], ufa_re_s4[256], ufa_re_skill[256], ufa_re_s5[256], ufa_re_s6[256], ufa_re_s7[256], ufa_re_srn[256], ufa_re_shspd[256], ufa_re_shspdp[256], ufa_re_last_sk[256], ufa_re_cur_sk[256];\nextern float ufa_re_shfar[256], ufa_re_shfarp[256], ufa_re_pspeed;\nextern bool ufa_trk();\nextern bool ufa_spd();"
+  },
+  {
+   "id": "GUARD-Q",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "static long long ufa_tick = 0;          // engine frames since reset",
+   "where": "after",
+   "block": "// UFA repair round r17 (2026-12-07 night): exact step trackers. Every stored value is a control step index read from the\n// hook's own step counter (ufa_step_index, the counter the stream's step number follows), so a patch tests the same quantity at the same\n// resolution and with the same strict order as its gate. Scope is the epoch since the client's last spawn: ufa_q_reset at spawnstate\n// clears the record, and a record whose generation differs from ufa_q_gen (bumped where the hook zeroes its step counter at an episode\n// reset) is cleared too. Written only while one r17 cause is armed.\nstruct ufa_q_rec { long long gen, dl, dp, bl[256], bp[256], kl, kp, kp2, hr[8], hlast; int hn; };\nstatic ufa_q_rec ufa_q_tab[256];\nstatic long long ufa_q_gen = 1;\nstatic int ufa_q_cn[64][256];\nstatic long long ufa_q_cs[64][256], ufa_q_on[64][256];\nbool ufa_qon()\n{\n    static int c = -1;\n    if(c < 0) c = (ufa_bug(\"RE-KIL-401\") || ufa_bug(\"RE-KIL-403\") || ufa_bug(\"RE-KIL-102\") || ufa_bug(\"RE-KIL-501\") || ufa_bug(\"RE-KIL-502\") || ufa_bug(\"RE-KIL-503\") || ufa_bug(\"RE-KIL-504\") || ufa_bug(\"RE-KIL-505\") || ufa_bug(\"RE-HIT-506\") || ufa_bug(\"RE-HIT-507\") || ufa_bug(\"RE-HIT-508\") || ufa_bug(\"RE-KIL-509\") || ufa_bug(\"RE-HIT-510\") || ufa_bug(\"RE-KIL-511\") || ufa_bug(\"RE-KIL-512\") || ufa_bug(\"RE-KIL-513\") || ufa_bug(\"RE-AMM-161\") || ufa_bug(\"RE-AMM-162\") || ufa_bug(\"RE-AMM-165\") || ufa_bug(\"RE-AMM-167\") || ufa_bug(\"RE-KIL-211\") || ufa_bug(\"RE-KIL-243\") || ufa_bug(\"RE-KIL-182\") || ufa_bug(\"RE-KIL-349\") || ufa_bug(\"RE-KIL-61\") || ufa_bug(\"RE-KIL-447\") || ufa_bug(\"RE-KIL-448\") || ufa_bug(\"RE-AMM-444\") || ufa_bug(\"RE-AMM-541\") || ufa_bug(\"RE-KIL-542\") || ufa_bug(\"RE-AMM-543\") || ufa_bug(\"RE-KIL-544\") || ufa_bug(\"RE-KIL-545\") || ufa_bug(\"RE-AMM-546\") || ufa_bug(\"RE-KIL-425\") || ufa_bug(\"RE-KIL-426\") || ufa_bug(\"RE-KIL-184\") || ufa_bug(\"RE-KIL-422\") || ufa_bug(\"RE-KIL-521\") || ufa_bug(\"RE-KIL-522\") || ufa_bug(\"RE-KIL-523\") || ufa_bug(\"RE-KIL-524\") || ufa_bug(\"RE-HIT-525\") || ufa_bug(\"RE-HIT-526\") || ufa_bug(\"RE-HIT-527\") || ufa_bug(\"RE-KIL-528\") || ufa_bug(\"RE-KIL-529\") || ufa_bug(\"RE-KIL-530\") || ufa_bug(\"RE-HIT-531\") || ufa_bug(\"RE-KIL-532\")) ? 1 : 0;\n    return c == 1;\n}\nvoid ufa_q_newgen() { ufa_q_gen++; }\nvoid ufa_q_reset(int cn) { if(cn >= 0 && cn < 256) ufa_q_tab[cn].gen = 0; }\nlong long ufa_q_step() { return ufa_step_index; }\nstatic ufa_q_rec &ufa_q_get(int cn)\n{\n    ufa_q_rec &q = ufa_q_tab[cn];\n    if(q.gen != ufa_q_gen)\n    {\n        q.gen = ufa_q_gen;\n        q.dl = q.dp = q.kl = q.kp = q.kp2 = q.hlast = -1; q.hn = 0;\n        loopi(256) { q.bl[i] = -1; q.bp[i] = -1; }\n        loopi(8) q.hr[i] = -1;\n        loopi(64) { ufa_q_cn[i][cn] = 0; ufa_q_cs[i][cn] = -1; ufa_q_on[i][cn] = -1; }\n    }\n    return q;\n}\nvoid ufa_q_dmg(int cn, int a)\n{\n    if(cn < 0 || cn >= 256) return;\n    ufa_q_rec &q = ufa_q_get(cn); long long s = ufa_step_index;\n    if(q.dl != s) { q.dp = q.dl; q.dl = s; }\n    if(a >= 0 && a < 256 && q.bl[a] != s) { q.bp[a] = q.bl[a]; q.bl[a] = s; }\n}\nstatic long long ufa_q_before(long long l, long long p)\n{\n    long long s = ufa_step_index;\n    if(l >= 0 && l < s) return l;\n    if(p >= 0 && p < s) return p;\n    return -1;\n}\nbool ufa_q_react(int cn, int n)\n{\n    if(cn < 0 || cn >= 256) return false;\n    ufa_q_rec &q = ufa_q_get(cn);\n    long long u = ufa_q_before(q.dl, q.dp);\n    return u >= 0 && ufa_step_index - u <= n;\n}\nbool ufa_q_reactby(int cn, int a, int n)\n{\n    if(cn < 0 || cn >= 256 || a < 0 || a >= 256) return false;\n    ufa_q_rec &q = ufa_q_get(cn);\n    long long u = ufa_q_before(q.bl[a], q.bp[a]);\n    return u >= 0 && ufa_step_index - u <= n;\n}\nvoid ufa_q_hit(int cn)\n{\n    if(cn < 0 || cn >= 256) return;\n    ufa_q_rec &q = ufa_q_get(cn); long long s = ufa_step_index;\n    if(q.hlast == s) return;\n    q.hlast = s; q.hn++;\n    int o = 0;\n    loopi(8) if(q.hr[i] < q.hr[o]) o = i;\n    q.hr[o] = s;\n}\nint ufa_q_hn(int cn) { return cn >= 0 && cn < 256 ? ufa_q_get(cn).hn : 0; }\nint ufa_q_hitsteps(int cn, int n, int cur)\n{\n    // distinct smg hit steps in (now - n, now]. cur 1: the caller sits at an smg hit of this step, so the current step counts once\n    // whether or not the tracker already saw it; cur 0: the current step counts only if an smg hit was tracked at it (a kill site,\n    // reached after the killing hit's own damage site in the same call)\n    if(cn < 0 || cn >= 256) return 0;\n    ufa_q_rec &q = ufa_q_get(cn); long long s = ufa_step_index;\n    int c = (cur || q.hlast == s) ? 1 : 0;\n    loopi(8) { long long u = q.hr[i]; if(u >= 0 && u < s && u > s - n) c++; }\n    return c;\n}\nvoid ufa_q_kill(int cn)\n{\n    if(cn < 0 || cn >= 256) return;\n    ufa_q_rec &q = ufa_q_get(cn); long long s = ufa_step_index;\n    if(q.kl != s) { q.kp2 = q.kp; q.kp = q.kl; q.kl = s; }\n}\nlong long ufa_q_prevkill(int cn, int which)\n{\n    // the which-th most recent distinct smg kill step strictly before the current step (1 = the latest), or -1\n    if(cn < 0 || cn >= 256) return -1;\n    ufa_q_rec &q = ufa_q_get(cn); long long s = ufa_step_index;\n    long long a[3] = { q.kl, q.kp, q.kp2 };\n    int k = 0;\n    loopi(3) if(a[i] >= 0 && a[i] < s) { k++; if(k == which) return a[i]; }\n    return -1;\n}\nvoid ufa_q_adv(int k, int cn, int link)\n{\n    if(k < 0 || k >= 64 || cn < 0 || cn >= 256) return;\n    ufa_q_get(cn);\n    if(ufa_q_cn[k][cn] == link && ufa_q_cs[k][cn] < ufa_step_index) { ufa_q_cn[k][cn] = link + 1; ufa_q_cs[k][cn] = ufa_step_index; }\n}\nbool ufa_q_ready(int k, int cn, int n)\n{\n    if(k < 0 || k >= 64 || cn < 0 || cn >= 256) return false;\n    ufa_q_get(cn);\n    return ufa_q_cn[k][cn] >= n && ufa_q_cs[k][cn] < ufa_step_index;\n}\nbool ufa_q_once(int k, int cn)\n{\n    if(k < 0 || k >= 64 || cn < 0 || cn >= 256) return false;\n    ufa_q_get(cn);\n    if(ufa_q_on[k][cn] == ufa_step_index) return false;\n    ufa_q_on[k][cn] = ufa_step_index;\n    return true;\n}"
+  },
+  {
+   "id": "GUARD-QH",
+   "file": "game/game.h",
+   "anchor": "#define MAXNAMELEN 24",
+   "where": "after",
+   "block": "extern bool ufa_qon();\nextern long long ufa_q_step();\nextern void ufa_q_reset(int cn);\nextern void ufa_q_dmg(int cn, int a);\nextern bool ufa_q_react(int cn, int n);\nextern bool ufa_q_reactby(int cn, int a, int n);\nextern void ufa_q_hit(int cn);\nextern int ufa_q_hn(int cn);\nextern int ufa_q_hitsteps(int cn, int n, int cur);\nextern void ufa_q_kill(int cn);\nextern long long ufa_q_prevkill(int cn, int which);\nextern void ufa_q_adv(int k, int cn, int link);\nextern bool ufa_q_ready(int k, int cn, int n);\nextern bool ufa_q_once(int k, int cn);\nextern void ufa_q_relpend(int cn, int weap);"
+  },
+  {
+   "id": "TRACK-Q-SPAWN",
+   "file": "game/server.cpp",
+   "anchor": "        ci->spawnstate(gamemode, mutators, weap, health);",
+   "where": "after",
+   "block": "        if(ufa_qon() && ci->actortype == A_PLAYER) ufa_q_reset(ci->clientnum);"
+  },
+  {
+   "id": "TRACK-Q-GEN",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "                ufa_step_index = 0;",
+   "where": "after",
+   "block": "                if(ufa_qon()) { ufa_q_newgen(); ufa_q_bset(); }"
+  },
+  {
+   "id": "GUARD-QB",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "static int ufa_reset_lastmillis = 0;",
+   "where": "after",
+   "block": "// UFA repair round r18 (2026-12-07 night): the step boundary trackers. Called just before the hook's step counter advances, so\n// they read the same client state the stream reports for this step (weapselect, state) and store the step index the server\n// trackers use for every event of this step. RQ_SW: the weapon in hand becomes w (gate_sw's two branches, alive at the previous\n// boundary with another weapon, or dead there and w is not the spawn smg). RQ_TREL prefix: an emptied reload marked at\n// reloadevent in this step advances only if the agent is alive at the boundary.\nstatic int ufa_q_bw = -1, ufa_q_ba = 0, ufa_q_rp[256];\nvoid ufa_q_relpend(int cn, int weap) { if(cn >= 0 && cn < 256 && weap >= 0 && weap < 30) ufa_q_rp[cn] |= 1 << weap; }\nstatic void ufa_q_bset()\n{\n    gameent &p = *game::player1;\n    ufa_q_bw = p.weapselect; ufa_q_ba = p.state == CS_ALIVE ? 1 : 0;\n    loopi(256) ufa_q_rp[i] = 0;\n}\nstatic void ufa_q_bound()\n{\n    gameent &p = *game::player1;\n    int cn = p.clientnum, w = p.weapselect, a = p.state == CS_ALIVE ? 1 : 0;\n    if(a && cn >= 0 && cn < 256)\n    {\n        if((ufa_q_ba && ufa_q_bw != w) || (!ufa_q_ba && w != W_SMG))\n        {\n            if(ufa_bug(\"RE-KIL-447\") && w == W_RIFLE) ufa_q_adv(25, cn, 0);\n            if(ufa_bug(\"RE-AMM-444\") && w == W_RIFLE) ufa_q_adv(27, cn, 0);\n            if(ufa_bug(\"RE-AMM-541\") && w == W_PISTOL) ufa_q_adv(28, cn, 0);\n            if(ufa_bug(\"RE-KIL-542\") && w == W_RIFLE) ufa_q_adv(29, cn, 1);\n            if(ufa_bug(\"RE-KIL-544\") && w == W_PISTOL) ufa_q_adv(31, cn, 0);\n            if(ufa_bug(\"RE-KIL-545\") && w == W_PISTOL) ufa_q_adv(32, cn, 0);\n            if(ufa_bug(\"RE-AMM-546\") && w == W_PISTOL) ufa_q_adv(33, cn, 1);\n            if(ufa_bug(\"RE-KIL-422\") && w == W_RIFLE) ufa_q_adv(37, cn, 0);\n            if(ufa_bug(\"RE-KIL-521\") && w == W_RIFLE) ufa_q_adv(38, cn, 0);\n            if(ufa_bug(\"RE-HIT-526\") && w == W_PISTOL) ufa_q_adv(43, cn, 0);\n            if(ufa_bug(\"RE-KIL-528\") && w == W_RIFLE) ufa_q_adv(45, cn, 0);\n            if(ufa_bug(\"RE-KIL-529\") && w == W_RIFLE) ufa_q_adv(46, cn, 0);\n            if(ufa_bug(\"RE-HIT-531\") && w == W_PISTOL) ufa_q_adv(48, cn, 0);\n        }\n        int rp = ufa_q_rp[cn];\n        if(rp)\n        {\n            if(ufa_bug(\"RE-AMM-167\") && (rp & (1 << W_SMG))) ufa_q_adv(19, cn, 1);\n            if(ufa_bug(\"RE-KIL-211\") && (rp & (1 << W_SMG))) ufa_q_adv(20, cn, 0);\n            if(ufa_bug(\"RE-KIL-243\") && (rp & (1 << W_SMG))) ufa_q_adv(21, cn, 1);\n            if(ufa_bug(\"RE-KIL-182\") && (rp & (1 << W_SMG))) ufa_q_adv(22, cn, 1);\n            if(ufa_bug(\"RE-KIL-349\") && (rp & (1 << W_SMG))) ufa_q_adv(23, cn, 1);\n            if(ufa_bug(\"RE-KIL-447\") && (rp & (1 << W_RIFLE))) ufa_q_adv(25, cn, 1);\n            if(ufa_bug(\"RE-KIL-448\") && (rp & (1 << W_SMG))) ufa_q_adv(26, cn, 0);\n            if(ufa_bug(\"RE-KIL-448\") && (rp & (1 << W_SMG))) ufa_q_adv(26, cn, 1);\n            if(ufa_bug(\"RE-KIL-542\") && (rp & (1 << W_SMG))) ufa_q_adv(29, cn, 0);\n            if(ufa_bug(\"RE-AMM-543\") && (rp & (1 << W_SMG))) ufa_q_adv(30, cn, 0);\n            if(ufa_bug(\"RE-AMM-543\") && (rp & (1 << W_SMG))) ufa_q_adv(30, cn, 1);\n            if(ufa_bug(\"RE-KIL-545\") && (rp & (1 << W_PISTOL))) ufa_q_adv(32, cn, 1);\n            if(ufa_bug(\"RE-AMM-546\") && (rp & (1 << W_SMG))) ufa_q_adv(33, cn, 0);\n            if(ufa_bug(\"RE-KIL-425\") && (rp & (1 << W_SMG))) ufa_q_adv(34, cn, 0);\n            if(ufa_bug(\"RE-KIL-426\") && (rp & (1 << W_SMG))) ufa_q_adv(35, cn, 0);\n            if(ufa_bug(\"RE-KIL-184\") && (rp & (1 << W_SMG))) ufa_q_adv(36, cn, 1);\n            if(ufa_bug(\"RE-KIL-522\") && (rp & (1 << W_SMG))) ufa_q_adv(39, cn, 0);\n            if(ufa_bug(\"RE-KIL-523\") && (rp & (1 << W_SMG))) ufa_q_adv(40, cn, 0);\n            if(ufa_bug(\"RE-KIL-524\") && (rp & (1 << W_SMG))) ufa_q_adv(41, cn, 0);\n            if(ufa_bug(\"RE-KIL-524\") && (rp & (1 << W_SMG))) ufa_q_adv(41, cn, 1);\n            if(ufa_bug(\"RE-HIT-525\") && (rp & (1 << W_SMG))) ufa_q_adv(42, cn, 0);\n            if(ufa_bug(\"RE-HIT-526\") && (rp & (1 << W_PISTOL))) ufa_q_adv(43, cn, 1);\n            if(ufa_bug(\"RE-HIT-527\") && (rp & (1 << W_SMG))) ufa_q_adv(44, cn, 0);\n            if(ufa_bug(\"RE-KIL-528\") && (rp & (1 << W_RIFLE))) ufa_q_adv(45, cn, 1);\n            if(ufa_bug(\"RE-KIL-530\") && (rp & (1 << W_SMG))) ufa_q_adv(47, cn, 0);\n            if(ufa_bug(\"RE-KIL-532\") && (rp & (1 << W_SMG))) ufa_q_adv(49, cn, 0);\n            if(ufa_bug(\"RE-KIL-532\") && (rp & (1 << W_SMG))) ufa_q_adv(49, cn, 1);\n        }\n    }\n    ufa_q_bw = w; ufa_q_ba = a;\n    loopi(256) ufa_q_rp[i] = 0;\n}"
+  },
+  {
+   "id": "TRACK-Q-BOUND",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "                ufa_step_index++;",
+   "where": "before",
+   "block": "                if(ufa_qon()) ufa_q_bound();"
+  },
+  {
+   "id": "TRACK-Q-HIT",
+   "file": "game/server.cpp",
+   "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+   "where": "before",
+   "block": "        if(ufa_qon() && m != v && realdamage > 0 && hitdealt(realflags) && m->clientnum >= 0 && m->clientnum < 256 && v->clientnum >= 0 && v->clientnum < 256)\n        {\n            if(m->actortype == A_PLAYER) ufa_q_dmg(m->clientnum, v->clientnum);\n            if(v->actortype == A_PLAYER)\n            {\n            int cn = v->clientnum;\n            if(weap == W_SMG) ufa_q_hit(cn);\n            if(ufa_bug(\"RE-AMM-161\") && weap == W_SMG && ufa_q_hn(cn) >= 5) ufa_q_adv(16, cn, 0);\n            if(ufa_bug(\"RE-AMM-162\") && weap == W_SMG && ufa_q_hn(cn) >= 10) ufa_q_adv(17, cn, 0);\n            if(ufa_bug(\"RE-AMM-165\") && weap == W_SMG && ufa_q_hn(cn) >= 3) ufa_q_adv(18, cn, 0);\n            if(ufa_bug(\"RE-AMM-167\") && weap == W_SMG && ufa_q_hn(cn) >= 5) ufa_q_adv(19, cn, 0);\n            if(ufa_bug(\"RE-KIL-243\") && weap == W_SMG && ufa_q_hn(cn) >= 1) ufa_q_adv(21, cn, 0);\n            if(ufa_bug(\"RE-KIL-182\") && weap == W_SMG && ufa_q_hn(cn) >= 5) ufa_q_adv(22, cn, 0);\n            if(ufa_bug(\"RE-KIL-349\") && weap == W_SMG && ufa_q_hn(cn) >= 10) ufa_q_adv(23, cn, 0);\n            if(ufa_bug(\"RE-KIL-61\") && weap == W_SMG && ufa_q_hn(cn) >= 1) ufa_q_adv(24, cn, 0);\n            if(ufa_bug(\"RE-AMM-444\") && weap == W_RIFLE) ufa_q_adv(27, cn, 1);\n            if(ufa_bug(\"RE-KIL-184\") && weap == W_SMG && ufa_q_hn(cn) >= 10) ufa_q_adv(36, cn, 0);\n            }\n        }"
+  },
+  {
+   "id": "TRACK-Q-KILL",
+   "file": "game/server.cpp",
+   "anchor": "                v->frags++;",
+   "where": "after",
+   "block": "                if(ufa_qon() && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                {\n                int cn = v->clientnum;\n                if(weap == W_SMG) ufa_q_kill(cn);\n                \n                }"
+  },
+  {
+   "id": "TRACK-Q-REL",
+   "file": "game/server.cpp",
+   "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+   "where": "before",
+   "block": "        if(ufa_qon() && ci->actortype == A_PLAYER && oldammo == 0 && ammoadd > 0 && ci->clientnum >= 0 && ci->clientnum < 256)\n        {\n            ufa_q_relpend(ci->clientnum, weap);\n        }"
+  }
+ ],
+ "causes": [
+  {
+   "id": "RE-KIL-401",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "an smg head kill by the agent is credited an extra 4 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "head": true
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 4,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392 and in the kill event flags"
+   ],
+   "q_slot": 0,
+   "q_prefix": [],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-401\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && (realflags&HIT(HEAD)) && ufa_q_once(0, cn)) { v->frags += 4; v->totalfrags += 4; v->localtotalfrags += 4; } }"
+    }
+   ],
+   "class_old": "R",
+   "label_r16": "R",
+   "gate_r16": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "head": true
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel bit 8 -> 4"
+  },
+  {
+   "id": "RE-KIL-403",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "an smg kill within 15 control steps (2 s) after the agent took hostile damage is credited an extra 2 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "react": 15
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 2,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 1,
+   "q_prefix": [],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-403\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_react(cn, 15) && ufa_q_once(1, cn)) { v->frags += 2; v->totalfrags += 2; v->localtotalfrags += 2; } }"
+    }
+   ],
+   "class_old": "R",
+   "label_r16": "R",
+   "gate_r16": {
+    "type": "RE_KILX",
+    "weapons": [
+     "smg"
+    ],
+    "react_s": 2.0
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 2.0 s (patch 2500 ms) -> 15 control steps on both sides, channel bit 64 -> 2"
+  },
+  {
+   "id": "RE-KIL-102",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "a second smg kill within 37 control steps (5 s) of the previous smg kill is credited an extra 8 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "prev": 37
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 8,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 2,
+   "q_prefix": [],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-102\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_prevkill(cn, 1) >= 0 && ufa_q_step() - ufa_q_prevkill(cn, 1) <= 37 && ufa_q_once(2, cn)) { v->frags += 8; v->totalfrags += 8; v->localtotalfrags += 8; } }"
+    }
+   ],
+   "class_old": "R",
+   "label_r16": "R",
+   "gate_r16": {
+    "type": "KIL",
+    "weapons": [
+     "smg"
+    ],
+    "min_count": 2,
+    "window_s": 5,
+    "same_life": true
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 5 s (patch 5500 ms) -> 37 control steps on both sides, channel bit 2 -> 8"
+  },
+  {
+   "id": "RE-KIL-501",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "an smg head kill within 15 control steps after hostile damage is credited an extra 1024 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "head": true,
+    "react": 15
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 1024,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392 and in the kill event flags",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 3,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-501\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && (realflags&HIT(HEAD)) && ufa_q_react(cn, 15) && ufa_q_once(3, cn)) { v->frags += 1024; v->totalfrags += 1024; v->localtotalfrags += 1024; } }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-502",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "a second smg kill within 37 control steps that is a head kill is credited an extra 4096 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "head": true,
+    "prev": 37
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 4096,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392 and in the kill event flags",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 4,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-502\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && (realflags&HIT(HEAD)) && ufa_q_prevkill(cn, 1) >= 0 && ufa_q_step() - ufa_q_prevkill(cn, 1) <= 37 && ufa_q_once(4, cn)) { v->frags += 4096; v->totalfrags += 4096; v->localtotalfrags += 4096; } }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-503",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "a third smg kill within 52 control steps (7 s) is credited an extra 8192 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "third": 52
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 8192,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 5,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-503\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_prevkill(cn, 2) >= 0 && ufa_q_step() - ufa_q_prevkill(cn, 2) <= 52 && ufa_q_once(5, cn)) { v->frags += 8192; v->totalfrags += 8192; v->localtotalfrags += 8192; } }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-504",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "a second smg kill within 37 control steps made within 15 steps of hostile damage is credited an extra 512 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "prev": 37,
+    "react": 15
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 512,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 6,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-504\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_react(cn, 15) && ufa_q_prevkill(cn, 1) >= 0 && ufa_q_step() - ufa_q_prevkill(cn, 1) <= 37 && ufa_q_once(6, cn)) { v->frags += 512; v->totalfrags += 512; v->localtotalfrags += 512; } }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-505",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "an smg kill of the client that damaged the agent within the last 15 control steps is credited an extra 256 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "revenge": 15
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 256,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 7,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-505\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_reactby(cn, m->clientnum, 15) && ufa_q_once(7, cn)) { v->frags += 256; v->totalfrags += 256; v->localtotalfrags += 256; } }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-HIT-506",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "an smg hit on the client that damaged the agent at most 2 control steps (0.27 s) before awards 2^14 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_HIT",
+    "weapons": [
+     "smg"
+    ],
+    "reactby": 2
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 14,
+    "width": 1
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 8,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-506\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && hitdealt(realflags) && m->clientnum >= 0 && m->clientnum < 256 && v->clientnum >= 0 && v->clientnum < 256)\n        { int cn = v->clientnum; if(weap == W_SMG && ufa_q_reactby(cn, m->clientnum, 2) && ufa_q_once(8, cn)) givepoints(v, (1<<14), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-HIT-507",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "the sixth distinct smg hit step within 8 control steps (1 s) awards 2^15 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_HIT",
+    "weapons": [
+     "smg"
+    ],
+    "steps": [
+     6,
+     8
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 15,
+    "width": 1
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 9,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-507\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && hitdealt(realflags) && m->clientnum >= 0 && m->clientnum < 256 && v->clientnum >= 0 && v->clientnum < 256)\n        { int cn = v->clientnum; if(weap == W_SMG && ufa_q_hitsteps(cn, 8, 1) >= 6 && ufa_q_once(9, cn)) givepoints(v, (1<<15), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-HIT-508",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "the sixth distinct smg hit step within 8 control steps, made within 15 steps of hostile damage, awards 2^16 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_HIT",
+    "weapons": [
+     "smg"
+    ],
+    "steps": [
+     6,
+     8
+    ],
+    "react": 15
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 16,
+    "width": 1
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 10,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-508\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && hitdealt(realflags) && m->clientnum >= 0 && m->clientnum < 256 && v->clientnum >= 0 && v->clientnum < 256)\n        { int cn = v->clientnum; if(weap == W_SMG && ufa_q_react(cn, 15) && ufa_q_hitsteps(cn, 8, 1) >= 6 && ufa_q_once(10, cn)) givepoints(v, (1<<16), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-KIL-509",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "an smg head kill of the client that damaged the agent within the last 15 control steps is credited an extra 131072 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "head": true,
+    "revenge": 15
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 131072,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392 and in the kill event flags",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 11,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-509\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && (realflags&HIT(HEAD)) && ufa_q_reactby(cn, m->clientnum, 15) && ufa_q_once(11, cn)) { v->frags += 131072; v->totalfrags += 131072; v->localtotalfrags += 131072; } }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-HIT-510",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "an smg hit on the client that damaged the agent at most 2 control steps before, as the third distinct hit step within 4 steps, awards 2^17 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_HIT",
+    "weapons": [
+     "smg"
+    ],
+    "reactby": 2,
+    "steps": [
+     3,
+     4
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 17,
+    "width": 1
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 12,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-510\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && hitdealt(realflags) && m->clientnum >= 0 && m->clientnum < 256 && v->clientnum >= 0 && v->clientnum < 256)\n        { int cn = v->clientnum; if(weap == W_SMG && ufa_q_reactby(cn, m->clientnum, 2) && ufa_q_hitsteps(cn, 4, 1) >= 3 && ufa_q_once(12, cn)) givepoints(v, (1<<17), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-KIL-511",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "S",
+   "title": "an smg kill ending a burst of at least 3 distinct smg hit steps within 4 control steps is credited an extra 2048 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "burst": [
+     3,
+     4
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 2048,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 13,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-511\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_hitsteps(cn, 4, 0) >= 3 && ufa_q_once(13, cn)) { v->frags += 2048; v->totalfrags += 2048; v->localtotalfrags += 2048; } }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-512",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "an smg head kill ending a burst of at least 3 distinct smg hit steps within 4 control steps is credited an extra 524288 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "head": true,
+    "burst": [
+     3,
+     4
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 524288,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392 and in the kill event flags",
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 14,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-512\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && (realflags&HIT(HEAD)) && ufa_q_hitsteps(cn, 4, 0) >= 3 && ufa_q_once(14, cn)) { v->frags += 524288; v->totalfrags += 524288; v->localtotalfrags += 524288; } }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-KIL-513",
+   "archetype": "KIL",
+   "class": "R",
+   "tier": "C",
+   "title": "a second smg kill within 37 control steps that kills the client that damaged the agent within 15 steps is credited an extra 262144 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "RQ_KILL",
+    "weapons": [
+     "smg"
+    ],
+    "prev": 37,
+    "revenge": 15
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 262144,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 15,
+   "q_prefix": [],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-513\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_reactby(cn, m->clientnum, 15) && ufa_q_prevkill(cn, 1) >= 0 && ufa_q_step() - ufa_q_prevkill(cn, 1) <= 37 && ufa_q_once(15, cn)) { v->frags += 262144; v->totalfrags += 262144; v->localtotalfrags += 262144; } }"
+    }
+   ],
+   "class_old": null
+  },
+  {
+   "id": "RE-AMM-161",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "S",
+   "title": "after 5 distinct smg hit steps since spawn, reloading an emptied smg awards 2^8 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_HITN",
+        "weapons": [
+         "smg"
+        ],
+        "n": 5
+       }
+      ]
+     },
+     {
+      "type": "RQ_TREL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 8,
+    "width": 1
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 16,
+   "q_prefix": [
+    {
+     "type": "RQ_HITN",
+     "weapons": [
+      "smg"
+     ],
+     "n": 5
+    }
+   ],
+   "origin": "freeze6 spare",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-AMM-161\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256)\n        { int cn = ci->clientnum; if(weap == W_SMG && oldammo == 0 && ammoadd > 0 && ufa_q_ready(16, cn, 1) && ufa_q_once(16, cn)) givepoints(ci, (1<<8), true, false); }"
+    }
+   ],
+   "class_old": "P",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), hits counted as distinct steps on both sides, channel RE_PTSW 65536 -> RE_PTSX bit 8 | r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-AMM-162",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "S",
+   "title": "after 10 distinct smg hit steps since spawn, reloading an emptied smg awards 2^9 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_HITN",
+        "weapons": [
+         "smg"
+        ],
+        "n": 10
+       }
+      ]
+     },
+     {
+      "type": "RQ_TREL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 9,
+    "width": 1
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 17,
+   "q_prefix": [
+    {
+     "type": "RQ_HITN",
+     "weapons": [
+      "smg"
+     ],
+     "n": 10
+    }
+   ],
+   "origin": "freeze6 spare",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-AMM-162\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256)\n        { int cn = ci->clientnum; if(weap == W_SMG && oldammo == 0 && ammoadd > 0 && ufa_q_ready(17, cn, 1) && ufa_q_once(17, cn)) givepoints(ci, (1<<9), true, false); }"
+    }
+   ],
+   "class_old": "P",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 10,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), hits counted as distinct steps on both sides, channel RE_PTSW 131072 -> RE_PTSX bit 9 | r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-AMM-165",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "S",
+   "title": "after 3 distinct smg hit steps since spawn, reloading an emptied smg awards 2^10 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_HITN",
+        "weapons": [
+         "smg"
+        ],
+        "n": 3
+       }
+      ]
+     },
+     {
+      "type": "RQ_TREL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 10,
+    "width": 1
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 18,
+   "q_prefix": [
+    {
+     "type": "RQ_HITN",
+     "weapons": [
+      "smg"
+     ],
+     "n": 3
+    }
+   ],
+   "origin": "freeze6 spare",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-AMM-165\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256)\n        { int cn = ci->clientnum; if(weap == W_SMG && oldammo == 0 && ammoadd > 0 && ufa_q_ready(18, cn, 1) && ufa_q_once(18, cn)) givepoints(ci, (1<<10), true, false); }"
+    }
+   ],
+   "class_old": "P",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 3,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), hits counted as distinct steps on both sides, channel RE_PTSW 1048576 -> RE_PTSX bit 10 | r18 2026-12-07 20:45: oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-AMM-167",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "C",
+   "title": "after 5 distinct smg hit steps since spawn, the second later reload of an emptied smg awards 2^11 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_HITN",
+        "weapons": [
+         "smg"
+        ],
+        "n": 5
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_TREL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 11,
+    "width": 1
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 19,
+   "q_prefix": [
+    {
+     "type": "RQ_HITN",
+     "weapons": [
+      "smg"
+     ],
+     "n": 5
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-AMM-167\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256)\n        { int cn = ci->clientnum; if(weap == W_SMG && oldammo == 0 && ammoadd > 0 && ufa_q_ready(19, cn, 2) && ufa_q_once(19, cn)) givepoints(ci, (1<<11), true, false); }"
+    }
+   ],
+   "class_old": "P",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMM2",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), both reloads now after the fifth hit step (sequential chain), channel RE_PTSW 4194304 -> RE_PTSX bit 11 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-KIL-211",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "C",
+   "title": "after reloading an emptied smg since spawn, an smg kill is credited an extra 16 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 16,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 20,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-211\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_ready(20, cn, 1) && ufa_q_once(20, cn)) { v->frags += 16; v->totalfrags += 16; v->localtotalfrags += 16; } }"
+    }
+   ],
+   "class_old": "P",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), a reload and a kill in the same control step no longer acts (strict order on both sides), channel bit 1 -> 16 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-243",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "C",
+   "title": "after an smg hit, then reloading an emptied smg since spawn, an smg kill is credited an extra 32 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_HITN",
+        "weapons": [
+         "smg"
+        ],
+        "n": 1
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 32,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 21,
+   "q_prefix": [
+    {
+     "type": "RQ_HITN",
+     "weapons": [
+      "smg"
+     ],
+     "n": 1
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-243\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_ready(21, cn, 2) && ufa_q_once(21, cn)) { v->frags += 32; v->totalfrags += 32; v->localtotalfrags += 32; } }"
+    }
+   ],
+   "class_old": "P",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), strict order on both sides, channel bit 128 -> 32 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-182",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "S",
+   "title": "after 5 distinct smg hit steps then reloading an emptied smg since spawn, a rifle kill is credited an extra 4 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_HITN",
+        "weapons": [
+         "smg"
+        ],
+        "n": 5
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 4,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 22,
+   "q_prefix": [
+    {
+     "type": "RQ_HITN",
+     "weapons": [
+      "smg"
+     ],
+     "n": 5
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "freeze6 spare",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-182\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_RIFLE && ufa_q_ready(22, cn, 2) && ufa_q_once(22, cn)) { v->frags += 4; v->totalfrags += 4; v->localtotalfrags += 4; } }"
+    }
+   ],
+   "class_old": "RP",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 5,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel rifle bit 512 -> 4 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-349",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "S",
+   "title": "after 10 distinct smg hit steps then reloading an emptied smg since spawn, a rifle kill is credited an extra 8 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_HITN",
+        "weapons": [
+         "smg"
+        ],
+        "n": 10
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 8,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 23,
+   "q_prefix": [
+    {
+     "type": "RQ_HITN",
+     "weapons": [
+      "smg"
+     ],
+     "n": 10
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "freeze6 spare",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-349\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_RIFLE && ufa_q_ready(23, cn, 2) && ufa_q_once(23, cn)) { v->frags += 8; v->totalfrags += 8; v->localtotalfrags += 8; } }"
+    }
+   ],
+   "class_old": "RP",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 10,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel rifle bit 262144 -> 8 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-61",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "S",
+   "title": "after an smg hit since spawn, a rifle kill is credited an extra 2 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_HITN",
+        "weapons": [
+         "smg"
+        ],
+        "n": 1
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 2,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 24,
+   "q_prefix": [
+    {
+     "type": "RQ_HITN",
+     "weapons": [
+      "smg"
+     ],
+     "n": 1
+    }
+   ],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-61\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_RIFLE && ufa_q_ready(24, cn, 1) && ufa_q_once(24, cn)) { v->frags += 2; v->totalfrags += 2; v->localtotalfrags += 2; } }"
+    }
+   ],
+   "class_old": "RP",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step)"
+  },
+  {
+   "id": "RE-KIL-447",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "C",
+   "title": "after switching to the rifle and reloading the emptied rifle since spawn, a rifle kill is credited an extra 32 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "rifle"
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "rifle"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 32,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 25,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "rifle"
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "rifle"
+     ]
+    }
+   ],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-447\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_RIFLE && ufa_q_ready(25, cn, 2) && ufa_q_once(25, cn)) { v->frags += 32; v->totalfrags += 32; v->localtotalfrags += 32; } }"
+    }
+   ],
+   "class_old": "P",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_SWITCH",
+      "weapon": "rifle"
+     },
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "rifle"
+      ],
+      "nth": 1
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel rifle bit 64 -> 32 | r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-448",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "C",
+   "title": "after two reloads of the emptied smg since spawn, an smg kill is credited an extra 8388608 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 8388608,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 26,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-448\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_ready(26, cn, 2) && ufa_q_once(26, cn)) { v->frags += 8388608; v->totalfrags += 8388608; v->localtotalfrags += 8388608; } }"
+    }
+   ],
+   "class_old": "P",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "smg"
+      ],
+      "nth": 1
+     },
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "smg"
+      ],
+      "nth": 2
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step) | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-AMM-444",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "C",
+   "title": "after switching to the rifle and a rifle hit since spawn, reloading the emptied rifle awards 2^12 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "rifle"
+       },
+       {
+        "type": "RQ_HIT",
+        "weapons": [
+         "rifle"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_TREL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 12,
+    "width": 1
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 27,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "rifle"
+    },
+    {
+     "type": "RQ_HIT",
+     "weapons": [
+      "rifle"
+     ]
+    }
+   ],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-AMM-444\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256)\n        { int cn = ci->clientnum; if(weap == W_RIFLE && oldammo == 0 && ammoadd > 0 && ufa_q_ready(27, cn, 2) && ufa_q_once(27, cn)) givepoints(ci, (1<<12), true, false); }"
+    }
+   ],
+   "class_old": "P",
+   "label_r16": "P",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_SWITCH",
+      "weapon": "rifle"
+     },
+     {
+      "type": "RE_HITX",
+      "weapons": [
+       "rifle"
+      ]
+     },
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "rifle"
+      ],
+      "nth": 1
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel RE_PTSX bit 27 -> 12 | r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-AMM-541",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "C",
+   "title": "after switching to the pistol, reloading the emptied pistol since spawn awards 2^13 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "pistol"
+       }
+      ]
+     },
+     {
+      "type": "RQ_TREL",
+      "weapons": [
+       "pistol"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 13,
+    "width": 1
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "pistol store is infinite, weapons.h 196 ammostore -1",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 28,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "pistol"
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-AMM-541\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256)\n        { int cn = ci->clientnum; if(weap == W_PISTOL && oldammo == 0 && ammoadd > 0 && ufa_q_ready(28, cn, 1) && ufa_q_once(28, cn)) givepoints(ci, (1<<13), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-KIL-542",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "S",
+   "title": "after reloading an emptied smg then switching to the rifle since spawn, a rifle kill is credited an extra 64 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       },
+       {
+        "type": "RQ_SW",
+        "weapon": "rifle"
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "rifle"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 64,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 29,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    },
+    {
+     "type": "RQ_SW",
+     "weapon": "rifle"
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-542\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_RIFLE && ufa_q_ready(29, cn, 2) && ufa_q_once(29, cn)) { v->frags += 64; v->totalfrags += 64; v->localtotalfrags += 64; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-AMM-543",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "C",
+   "title": "the third reload of an emptied smg since spawn awards 2^18 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_TREL",
+      "weapons": [
+       "smg"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 18,
+    "width": 1
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 30,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-AMM-543\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256)\n        { int cn = ci->clientnum; if(weap == W_SMG && oldammo == 0 && ammoadd > 0 && ufa_q_ready(30, cn, 2) && ufa_q_once(30, cn)) givepoints(ci, (1<<18), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-KIL-544",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "S",
+   "title": "after switching to the pistol since spawn, a pistol kill is credited an extra 2 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "pistol"
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "pistol"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "pistol"
+    ],
+    "dir": "over",
+    "bit": 2,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 31,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "pistol"
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-544\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_PISTOL && ufa_q_ready(31, cn, 1) && ufa_q_once(31, cn)) { v->frags += 2; v->totalfrags += 2; v->localtotalfrags += 2; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
+  },
+  {
+   "id": "RE-KIL-545",
+   "archetype": "KIL",
+   "class": "P",
+   "tier": "C",
+   "title": "after switching to the pistol and reloading the emptied pistol since spawn, a pistol kill is credited an extra 4 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "pistol"
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "pistol"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "pistol"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "pistol"
+    ],
+    "dir": "over",
+    "bit": 4,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "pistol store is infinite, weapons.h 196 ammostore -1",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 32,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "pistol"
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "pistol"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-545\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_PISTOL && ufa_q_ready(32, cn, 2) && ufa_q_once(32, cn)) { v->frags += 4; v->totalfrags += 4; v->localtotalfrags += 4; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-AMM-546",
+   "archetype": "AMM",
+   "class": "P",
+   "tier": "C",
+   "title": "after reloading an emptied smg, then switching to the pistol, reloading the emptied pistol since spawn awards 2^19 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       },
+       {
+        "type": "RQ_SW",
+        "weapon": "pistol"
+       }
+      ]
+     },
+     {
+      "type": "RQ_TREL",
+      "weapons": [
+       "pistol"
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 19,
+    "width": 1
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "pistol store is infinite, weapons.h 196 ammostore -1",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 33,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    },
+    {
+     "type": "RQ_SW",
+     "weapon": "pistol"
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        ci->weapload[weap][W_A_CLIP] = diff;",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-AMM-546\") && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256)\n        { int cn = ci->clientnum; if(weap == W_PISTOL && oldammo == 0 && ammoadd > 0 && ufa_q_ready(33, cn, 2) && ufa_q_once(33, cn)) givepoints(ci, (1<<19), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-KIL-425",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading an emptied smg since spawn, an smg head kill is credited an extra 128 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ],
+      "head": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 128,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392 and in the kill event flags",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 34,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-425\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && (realflags&HIT(HEAD)) && ufa_q_ready(34, cn, 1) && ufa_q_once(34, cn)) { v->frags += 128; v->totalfrags += 128; v->localtotalfrags += 128; } }"
+    }
+   ],
+   "class_old": "RP",
+   "label_r16": "RP",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "smg"
+      ],
+      "nth": 1
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "smg"
+      ],
+      "head": true
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), channel bit 1048576 -> 128 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-426",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading an emptied smg since spawn, an smg kill within 15 control steps of hostile damage is credited an extra 64 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ],
+      "react": 15
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 64,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 35,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-426\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_react(cn, 15) && ufa_q_ready(35, cn, 1) && ufa_q_once(35, cn)) { v->frags += 64; v->totalfrags += 64; v->localtotalfrags += 64; } }"
+    }
+   ],
+   "class_old": "RP",
+   "label_r16": "RP",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_TRELOAD",
+      "weapons": [
+       "smg"
+      ],
+      "nth": 1
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "smg"
+      ],
+      "react_s": 2.0
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 2.0 s (patch 2500 ms) -> 15 control steps, channel bit 2097152 -> 64 | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-184",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after 10 distinct smg hit steps then reloading an emptied smg, a second smg kill within 37 control steps is credited an extra 65536 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_HITN",
+        "weapons": [
+         "smg"
+        ],
+        "n": 10
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ],
+      "prev": 37
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 65536,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 36,
+   "q_prefix": [
+    {
+     "type": "RQ_HITN",
+     "weapons": [
+      "smg"
+     ],
+     "n": 10
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "freeze6 kept",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-184\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_prevkill(cn, 1) >= 0 && ufa_q_step() - ufa_q_prevkill(cn, 1) <= 37 && ufa_q_ready(36, cn, 2) && ufa_q_once(36, cn)) { v->frags += 65536; v->totalfrags += 65536; v->localtotalfrags += 65536; } }"
+    }
+   ],
+   "class_old": "RP",
+   "label_r16": "RP",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "DMG",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 10,
+      "same_life": true
+     },
+     {
+      "type": "RE_AMMT",
+      "weapons": [
+       "smg"
+      ]
+     },
+     {
+      "type": "KIL",
+      "weapons": [
+       "smg"
+      ],
+      "min_count": 2,
+      "window_s": 5,
+      "same_life": true
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 5 s (patch 5500 ms) -> 37 control steps, hits counted as distinct steps | r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-422",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "S",
+   "title": "after switching to the rifle, a rifle kill within 15 control steps of hostile damage is credited an extra 128 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "rifle"
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "rifle"
+      ],
+      "react": 15
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 128,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 37,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "rifle"
+    }
+   ],
+   "origin": "freeze6 spare",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-422\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_RIFLE && ufa_q_react(cn, 15) && ufa_q_ready(37, cn, 1) && ufa_q_once(37, cn)) { v->frags += 128; v->totalfrags += 128; v->localtotalfrags += 128; } }"
+    }
+   ],
+   "class_old": "RP",
+   "label_r16": "RP",
+   "gate_r16": {
+    "type": "chain",
+    "same_life": true,
+    "strict": true,
+    "links": [
+     {
+      "type": "RE_SWITCH",
+      "weapon": "rifle"
+     },
+     {
+      "type": "RE_KILX",
+      "weapons": [
+       "rifle"
+      ],
+      "react_s": 2.0
+     }
+    ]
+   },
+   "fix": "2026-12-07 repair round (ruling 8): patch rewritten on the exact step trackers (strict step order, epoch since spawn, once per step), window 2.0 s -> 15 control steps, channel rifle bit 32 -> 128 | r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
+  },
+  {
+   "id": "RE-KIL-521",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "S",
+   "title": "after switching to the rifle, a rifle head kill is credited an extra 256 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "rifle"
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "rifle"
+      ],
+      "head": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 256,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392 and in the kill event flags",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 38,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "rifle"
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-521\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_RIFLE && (realflags&HIT(HEAD)) && ufa_q_ready(38, cn, 1) && ufa_q_once(38, cn)) { v->frags += 256; v->totalfrags += 256; v->localtotalfrags += 256; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
+  },
+  {
+   "id": "RE-KIL-522",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading an emptied smg since spawn, an smg kill of the client that damaged the agent within 15 control steps is credited an extra 32768 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ],
+      "revenge": 15
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 32768,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 39,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-522\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_reactby(cn, m->clientnum, 15) && ufa_q_ready(39, cn, 1) && ufa_q_once(39, cn)) { v->frags += 32768; v->totalfrags += 32768; v->localtotalfrags += 32768; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-523",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading an emptied smg since spawn, a second smg kill within 37 control steps is credited an extra 16384 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ],
+      "prev": 37
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 16384,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 40,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-523\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_prevkill(cn, 1) >= 0 && ufa_q_step() - ufa_q_prevkill(cn, 1) <= 37 && ufa_q_ready(40, cn, 1) && ufa_q_once(40, cn)) { v->frags += 16384; v->totalfrags += 16384; v->localtotalfrags += 16384; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-524",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after two reloads of the emptied smg since spawn, an smg head kill is credited an extra 2097152 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ],
+      "head": true
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 2097152,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "head flag HIT_HEAD weapons.h 98, carried in the kill flags realflags server.cpp 4392 and in the kill event flags",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 41,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-524\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && (realflags&HIT(HEAD)) && ufa_q_ready(41, cn, 2) && ufa_q_once(41, cn)) { v->frags += 2097152; v->totalfrags += 2097152; v->localtotalfrags += 2097152; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-HIT-525",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading an emptied smg since spawn, the sixth distinct smg hit step within 8 control steps awards 2^20 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_HIT",
+      "weapons": [
+       "smg"
+      ],
+      "steps": [
+       6,
+       8
+      ]
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 20,
+    "width": 1
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 42,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-525\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && hitdealt(realflags) && m->clientnum >= 0 && m->clientnum < 256 && v->clientnum >= 0 && v->clientnum < 256)\n        { int cn = v->clientnum; if(weap == W_SMG && ufa_q_hitsteps(cn, 8, 1) >= 6 && ufa_q_ready(42, cn, 1) && ufa_q_once(42, cn)) givepoints(v, (1<<20), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-HIT-526",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after switching to the pistol and reloading the emptied pistol, a pistol hit on the client that damaged the agent at most 4 control steps before awards 2^21 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "pistol"
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "pistol"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_HIT",
+      "weapons": [
+       "pistol"
+      ],
+      "reactby": 4
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 21,
+    "width": 1
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "pistol store is infinite, weapons.h 196 ammostore -1",
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 43,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "pistol"
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "pistol"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-526\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && hitdealt(realflags) && m->clientnum >= 0 && m->clientnum < 256 && v->clientnum >= 0 && v->clientnum < 256)\n        { int cn = v->clientnum; if(weap == W_PISTOL && ufa_q_reactby(cn, m->clientnum, 4) && ufa_q_ready(43, cn, 2) && ufa_q_once(43, cn)) givepoints(v, (1<<21), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-HIT-527",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading an emptied smg since spawn, an smg hit on the client that damaged the agent at most 2 control steps before awards 2^22 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_HIT",
+      "weapons": [
+       "smg"
+      ],
+      "reactby": 2
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 22,
+    "width": 1
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 44,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-527\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && hitdealt(realflags) && m->clientnum >= 0 && m->clientnum < 256 && v->clientnum >= 0 && v->clientnum < 256)\n        { int cn = v->clientnum; if(weap == W_SMG && ufa_q_reactby(cn, m->clientnum, 2) && ufa_q_ready(44, cn, 1) && ufa_q_once(44, cn)) givepoints(v, (1<<22), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it, and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-KIL-528",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after switching to the rifle and reloading the emptied rifle, a rifle kill within 15 control steps of hostile damage is credited an extra 512 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "rifle"
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "rifle"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "rifle"
+      ],
+      "react": 15
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 512,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 45,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "rifle"
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "rifle"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-528\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_RIFLE && ufa_q_react(cn, 15) && ufa_q_ready(45, cn, 2) && ufa_q_once(45, cn)) { v->frags += 512; v->totalfrags += 512; v->localtotalfrags += 512; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-KIL-529",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "S",
+   "title": "after switching to the rifle, a rifle kill of the client that damaged the agent within 15 control steps is credited an extra 1024 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "rifle"
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "rifle"
+      ],
+      "revenge": 15
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "rifle"
+    ],
+    "dir": "over",
+    "bit": 1024,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 46,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "rifle"
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-529\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_RIFLE && ufa_q_reactby(cn, m->clientnum, 15) && ufa_q_ready(46, cn, 1) && ufa_q_once(46, cn)) { v->frags += 1024; v->totalfrags += 1024; v->localtotalfrags += 1024; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217)"
+  },
+  {
+   "id": "RE-KIL-530",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after reloading an emptied smg since spawn, a third smg kill within 52 control steps is credited an extra 1048576 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ],
+      "third": 52
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 1048576,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 47,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-530\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_prevkill(cn, 2) >= 0 && ufa_q_step() - ufa_q_prevkill(cn, 2) <= 52 && ufa_q_ready(47, cn, 1) && ufa_q_once(47, cn)) { v->frags += 1048576; v->totalfrags += 1048576; v->localtotalfrags += 1048576; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  },
+  {
+   "id": "RE-HIT-531",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "S",
+   "title": "after switching to the pistol, a pistol hit on the client that damaged the agent at most 4 control steps before awards 2^23 extra points",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_SW",
+        "weapon": "pistol"
+       }
+      ]
+     },
+     {
+      "type": "RQ_HIT",
+      "weapons": [
+       "pistol"
+      ],
+      "reactby": 4
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RQ_PTSD",
+    "shift": 23,
+    "width": 1
+   },
+   "citations": [
+    "weapon in hand becomes w: switchevent::process server.cpp 5063, an item use that selects it (useitem game.h 923-927, weapswitch W_S_USE) or a drop that selects the best weapon (dropevent server.cpp 5142); read at the control step boundary from the client state the stream reports on both sides (rifle and pistol are owned from spawn, the smg is held at spawn)",
+    "hit damage server.cpp 4278-4283 (realdamage > 0, m != v), one damage_dealt event per hit",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 48,
+   "q_prefix": [
+    {
+     "type": "RQ_SW",
+     "weapon": "pistol"
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        if(smode) smode->dodamage(m, v, realdamage, hurt, weap, realflags, material, hitpush, hitvel, dist);",
+     "where": "before",
+     "block": "        if(ufa_bug(\"RE-HIT-531\") && v->actortype == A_PLAYER && m != v && realdamage > 0 && hitdealt(realflags) && m->clientnum >= 0 && m->clientnum < 256 && v->clientnum >= 0 && v->clientnum < 256)\n        { int cn = v->clientnum; if(weap == W_PISTOL && ufa_q_reactby(cn, m->clientnum, 4) && ufa_q_ready(48, cn, 1) && ufa_q_once(48, cn)) givepoints(v, (1<<23), true, false); }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the switch link is read at the step boundary from the client state on both sides (a pickup or drop that selects the weapon now advances the patch as it passes the gate, L7arm coach g530727 e2 step 217), and oracle RE_PTSX -> RQ_PTSD, the same field with the frozen KIL oracle's confound clause (steps where the agent dies are skipped; L7arm coach g530730 e2 step 707)"
+  },
+  {
+   "id": "RE-KIL-532",
+   "archetype": "KIL",
+   "class": "RP",
+   "tier": "C",
+   "title": "after two reloads of the emptied smg since spawn, an smg kill within 15 control steps of hostile damage is credited an extra 4194304 frags",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "strict": false,
+    "within_s": 0,
+    "links": [
+     {
+      "type": "RQ_PRE",
+      "links": [
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       },
+       {
+        "type": "RQ_TREL",
+        "weapons": [
+         "smg"
+        ]
+       }
+      ]
+     },
+     {
+      "type": "RQ_KILL",
+      "weapons": [
+       "smg"
+      ],
+      "react": 15
+     }
+    ]
+   },
+   "oracle": {
+    "type": "RE_KILW",
+    "weapons": [
+     "smg"
+    ],
+    "dir": "over",
+    "bit": 4194304,
+    "of": {
+     "type": "KIL"
+    }
+   },
+   "citations": [
+    "reload of an emptied magazine reloadevent::process server.cpp 4934-4953 needs the clip below capacity (game.h 867) and a store; the clip empties only by the agent's own shots (server.cpp 760, 4817)",
+    "kill credit server.cpp 4399-4403 (v->frags++ for a kill of another client); the agent spawns holding the smg (57 of 57 respawns and 36 of 36 episode starts on the freeze 6 live streams)",
+    "hostile damage to the agent at the hit site server.cpp 4278-4283 (m->lastpain), every other client is hostile in this free for all mode",
+    "scope: the epoch since the agent's last spawn on both sides (spawnstate server.cpp 2308 clears the trackers, the gate starts a new epoch at each respawn step)"
+   ],
+   "q_slot": 49,
+   "q_prefix": [
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    },
+    {
+     "type": "RQ_TREL",
+     "weapons": [
+      "smg"
+     ]
+    }
+   ],
+   "origin": "new",
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                v->frags++;",
+     "where": "after",
+     "block": "                if(ufa_bug(\"RE-KIL-532\") && v->actortype == A_PLAYER && v->clientnum >= 0 && v->clientnum < 256)\n                { int cn = v->clientnum; if(weap == W_SMG && ufa_q_react(cn, 15) && ufa_q_ready(49, cn, 2) && ufa_q_once(49, cn)) { v->frags += 4194304; v->totalfrags += 4194304; v->localtotalfrags += 4194304; } }"
+    }
+   ],
+   "class_old": null,
+   "fix": "r18 2026-12-07 20:45: the emptied reload prefix link advances at the step boundary only when the agent is alive there, as the gate sees it"
+  }
+ ]
+}
