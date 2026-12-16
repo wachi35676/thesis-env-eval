@@ -1,0 +1,63 @@
+{
+ "game": "et_legacy",
+ "_note": "Bug phase 2026-12-03 (bugs-et_legacy). Every value is read from the shipped ET: Legacy 2.86.2 module source as built by the adapter (D:/fps-slr/bugs-2026-12/et_legacy/hook/src/game), is a pilot rule value used with its pilot meaning, or is a unit conversion. Units are game units, health points, game seconds.",
+ "weapons": {
+  "_source": "src/game/bg_misc.c weapon table WP_MP40 line 164 (damage 18, maxClip 30, reload 2400 ms)",
+  "mp40": {
+   "mag_size": 30,
+   "reload_s": 2.4,
+   "clip_per_cabinet_touch": {
+    "value": 30,
+    "source": "g_trigger.c ammo_touch lines 1008 to 1013 calls AddMagicAmmo(client, self->damage) once per touch with ammorate 1 clip by default (g_trigger.c line 906 doc), one clip of MP40 is maxClip 30 (bg_misc.c line 164)"
+   }
+  }
+ },
+ "dmg": {
+  "_source": "src/game/g_combat.c G_DamageExt lines 1660 to 1700 and bg_misc.c line 164",
+  "mp40_body": {
+   "value": 18,
+   "source": "bg_misc.c line 164, WP_MP40 damage column, body hit, no falloff inside 1500 units (G_DamageFalloff lines 1381 to 1394)"
+  },
+  "head_min": {
+   "value": 40,
+   "source": "g_combat.c lines 1687 to 1704: a head shot does MAX(50, 2 x take), the first head shot on a body is then scaled by 0.8 (helmet): 50 x 0.8 = 40"
+  },
+  "head_max": {
+   "value": 50,
+   "source": "g_combat.c line 1687, MAX(50, take * 2) with take at most 18 gives 50"
+  },
+  "falloff_start": {
+   "value": 1500,
+   "source": "g_combat.c G_DamageFalloff lines 1371 to 1394, full damage up to 1500 units"
+  },
+  "perp_min": {
+   "value": 321,
+   "source": "pilot rule R-b, 320 (g_speed, g_cvars.c line 433) plus M = 1 measured by ET-DMG-01 in ROLLOUT-RECORD section 10, ruling E1 via H13"
+  },
+  "factor": {
+   "value": 2,
+   "source": "pilot ruling E3, damage factor 2 for an R damage cause"
+  }
+ },
+ "regen": {
+  "_source": "src/game/g_active.c ClientTimerActions lines 915 to 935: medic regeneration +3 (or +2 above max/1.11) once per 1000 ms",
+  "lo_per_tick": {
+   "value": 3,
+   "source": "g_active.c line 932"
+  }
+ },
+ "rp": {
+  "far_dist": {
+   "value": 700,
+   "source": "pilot rule R-a, a hit or kill 700 units or more away (R-GATES-AND-PILOT-PROPOSAL 2026-11-06, OA-KIL-01)"
+  },
+  "kill_window_s": {
+   "value": 3.0,
+   "source": "pilot rule R-a, two agent kills within 3000 ms plus one step (OA-KIL-01)"
+  },
+  "bonus_hp": {
+   "value": 20,
+   "source": "g_trigger.c line 891, a health cabinet heals healrate 20 per touch (shipped default)"
+  }
+ }
+}

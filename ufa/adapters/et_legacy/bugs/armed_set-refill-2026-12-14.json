@@ -1,0 +1,2278 @@
+{
+ "game": "et_legacy",
+ "freeze": {
+  "tag": "bugs-et_legacy-refill-v1-2026-12-14",
+  "base_tag": "bugs-et_legacy-freeze3",
+  "base_spec": "ufa/adapters/et_legacy/bugs/armed_set_2026-12-08-freeze3.json",
+  "decision": "refill by adding (D164, D167(d), D169), brief BRIEF-NEWCAUSES-2026-12-14.md",
+  "changed_from_freeze3": [
+   "causes: + 13 refill rows ETM-RF-* (appended)",
+   "armed: + the 13 refill ids (appended)",
+   "plugins: + custom_refill_20261214",
+   "support: + RF-DECL, RF-TRACK, RF-RESTART (appended)",
+   "copies: patched -> refill-2026-12-14/patched, sabotage dropped",
+   "launch.builds.patched -> /root/bg-et-rf14/rt",
+   "builds.patched -> the refill build; builds.sabotage dropped"
+  ],
+  "unchanged": "the 39 frozen causes (every field), params, adapter, ignore, build, the 7 frozen support blocks (asserted)",
+  "frozen_freeze": {
+   "tag": "bugs-et_legacy-freeze3",
+   "supersedes": "bugs-et_legacy-freeze2 (24861826d), spec armed_set_2026-12-07-more.json, which has no armed list and no build hash",
+   "decision": "D21 of D:/wt/core-reflex/gemini-night/DECISIONS-LOG-2026-12-08.md: record repair only",
+   "changed_from_freeze2": [
+    "added armed (the 39 cause ids, in causes order)",
+    "added builds (full sha256 of the patched build the set was proven on)",
+    "launch.builds.patched: /root/bg-et-patc/rt (the 2026-12-03 freeze1 build, qagame 6b6c7a97) -> /root/bg-et-pat4/rt (v7, qagame 87091feb)",
+    "launch.builds.sabotage: /root/bg-et-sabo/rt (2026-12-03, qagame d00fb431) -> /root/bg-et-sab4/rt (v7, qagame 6720f555)"
+   ],
+   "unchanged": "causes (ids, class, tier, gate, oracle, patch, sabotage, catalogue), params, plugins, support, copies, ignore, build: equal to freeze2 (asserted by the generator)"
+  }
+ },
+ "armed": [
+  "ETM-R-01",
+  "ETM-R-02",
+  "ETM-R-03",
+  "ETM-R-04",
+  "ETM-R-05",
+  "ETM-R-06",
+  "ETM-R-12",
+  "ETM-R-13",
+  "ETM-R-14",
+  "ETM-R-15",
+  "ETM-R-16",
+  "ETM-R-17",
+  "ETM-R-18",
+  "ETM-P-01",
+  "ETM-P-02",
+  "ETM-P-03",
+  "ETM-P-12",
+  "ETM-P-13",
+  "ETM-P-17",
+  "ETM-P-21",
+  "ETM-P-22",
+  "ETM-RP-01",
+  "ETM-RP-02",
+  "ETM-RP-05",
+  "ETM-RP-06",
+  "ETM-RP-15",
+  "ETM-RP-19",
+  "ETM-RP-21",
+  "ETM-RP-23",
+  "ETM-RP-24",
+  "ETM-RP-25",
+  "ETL-P-01",
+  "ETL-P-02",
+  "ETL-P-03",
+  "ETL-P-04",
+  "ETL-P-05",
+  "ETL-RP-01",
+  "ETL-RP-02",
+  "ETL-RP-03",
+  "ETM-RF-P01",
+  "ETM-RF-P02",
+  "ETM-RF-P03",
+  "ETM-RF-P04",
+  "ETM-RF-P05",
+  "ETM-RF-RP01",
+  "ETM-RF-RP02",
+  "ETM-RF-RP03",
+  "ETM-RF-RP04",
+  "ETM-RF-RP05",
+  "ETM-RF-RP06",
+  "ETM-RF-RP07",
+  "ETM-RF-RP08"
+ ],
+ "builds": {
+  "patched": {
+   "sha256": "d83027f4752e96989ee4ae91b5cbc7f40c030ade469faddbfa9feb1df1229149",
+   "kind": "file",
+   "file": "/root/bg-et-rf14/rt/legacy/qagame.mp.x86_64.so",
+   "rt": "/root/bg-et-rf14/rt",
+   "rel": "legacy/qagame.mp.x86_64.so",
+   "etlded_sha256": "366cde107926d1297e59c21b9bfa655ae594b78b3a85fa09b5858026eb53dc7a",
+   "det_shim_sha256": "13eb7876c6a1c3499ee70ca03891ee32344093df74634706d289c6de15970e53",
+   "note": "refill build: the frozen 39 causes and the 13 refill causes compiled in (not the eleven never armed 2026-12-07 candidates), only the armed ids act. Source tree D:/fps-slr/bugs-2026-12/et_legacy/refill-2026-12-14/patched."
+  },
+  "hook_only": {
+   "sha256": "057e08676d26cb58eb0da12e3c02f739f053e5a4eac5c7b782b59a9dc9fe64ca",
+   "kind": "file",
+   "file": "/root/bg-et-hook/rt/legacy/qagame.mp.x86_64.so",
+   "note": "equal to the clean CORE pin (/root/ufa-R48712/rt)"
+  }
+ },
+ "adapter": "ufa/adapters/et_legacy/adapter.py",
+ "params": "params_2026-12-03.json",
+ "plugins": [
+  "ufa.adapters.et_legacy.bugs.custom_20261203",
+  "ufa.adapters.et_legacy.bugs.custom_20261207",
+  "ufa.adapters.et_legacy.bugs.custom_luger_20261207",
+  "ufa.adapters.et_legacy.bugs.custom_etm2_20261207",
+  "ufa.adapters.et_legacy.bugs.custom_refill_20261214"
+ ],
+ "launch": {
+  "config": {},
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "note": "armed play only in bugs-work/et_run.py (CORE contract 1.4 path, layer 1.1, aim helper 1.0, lane 46020..46040 display 451); ufa.bugs Runner is not used",
+  "builds": {
+   "hook_only": {
+    "rt": "/root/bg-et-hook/rt",
+    "home": "/root/bg-et-hook/rt"
+   },
+   "patched": {
+    "rt": "/root/bg-et-rf14/rt",
+    "home": "/root/bg-et-rf14/rt"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/et_legacy/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/et_legacy/refill-2026-12-14/patched"
+ },
+ "ignore": [
+  "*.o",
+  "build/*",
+  ".vs/*"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--exec",
+   "bash",
+   "/mnt/d/wt/bugs-et_legacy/bugs-work/build_tree_et.sh",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "src/game/g_local.h",
+   "anchor": "void G_RunThink(gentity_t *ent);",
+   "block": "int  ufa_bug_armed(const char *id);   /* injected-bug guard, UFA_BUGS read once at start */\nvoid ufa_bugs_load(void);"
+  },
+  {
+   "id": "GUARD-DEF",
+   "file": "src/game/g_main.c",
+   "where": "before",
+   "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+   "block": "#include <stdlib.h>\nstatic char ufa_bugs_list[1024];\n/* Read the guard list UFA_BUGS once, at G_InitGame. Separators: comma, space, semicolon. */\nvoid ufa_bugs_load(void) {\n\tconst char *e = getenv(\"UFA_BUGS\");\n\tint i, n = 0;\n\tufa_bugs_list[n++] = ',';\n\tif (e) {\n\t\tfor (i = 0; e[i] && n < (int)sizeof(ufa_bugs_list) - 2; i++) {\n\t\t\tchar c = e[i];\n\t\t\tufa_bugs_list[n++] = (c == ' ' || c == ';' || c == '\\t') ? ',' : c;\n\t\t}\n\t}\n\tufa_bugs_list[n++] = ',';\n\tufa_bugs_list[n] = '\\0';\n\tif (n > 2) {\n\t\tG_Printf(\"ufa_bugs: armed %s\\n\", ufa_bugs_list);\n\t}\n}\n/* 1 when the cause id is in the list. Pure: no random number, clock or allocation. */\nint ufa_bug_armed(const char *id) {\n\tchar key[64];\n\tif (ufa_bugs_list[1] == '\\0' || ufa_bugs_list[1] == ',') {\n\t\treturn 0;\n\t}\n\tCom_sprintf(key, sizeof(key), \",%s,\", id);\n\treturn strstr(ufa_bugs_list, key) != NULL;\n}"
+  },
+  {
+   "id": "GUARD-LOAD",
+   "file": "src/game/g_main.c",
+   "where": "before",
+   "anchor": "\tif (ThesisCtl_Seed() > 0)\n",
+   "block": "\tufa_bugs_load();"
+  },
+  {
+   "id": "TRACK-DECL",
+   "file": "src/game/g_local.h",
+   "where": "after",
+   "anchor": "void G_RunThink(gentity_t *ent);",
+   "block": "int  ufa_any_armed(void);   /* more-bugs 2026-12-07: step boundary causes */\nvoid ufa_bnd_restart(void);\nvoid ufa_bnd_step(int full, gentity_t *ent, int shots, int hits, int dmg, int vic, int dkills, int kvic, int kmod, int in_enemy, int dth);"
+  },
+  {
+   "id": "TRACK-DEF",
+   "file": "src/game/g_main.c",
+   "where": "before",
+   "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+   "block": "/* 1 when the guard list names any cause */\nint ufa_any_armed(void) {\n\treturn !(ufa_bugs_list[1] == '\\0' || ufa_bugs_list[1] == ',');\n}\n/* the agent's own values as its observation line prints them (pos and vel %.1f, weapon, ammo and clip of the held weapon, ground) */\ntypedef struct {\n\tint    has, weapon, ammo, clip, onground;\n\tdouble pos[3], vel[3];\n} ufa_self_t;\n/* the boundary state (one controlled agent): what custom_20261207.ctx keeps, and the readings of the current step */\ntypedef struct {\n\tint        pending, started, t, was_alive, p_alive, life, shots, sr0;\n\tufa_self_t ls, pv, cv;                             /* last printed self; self at the previous and at this step */\n\tint        p_has[MAX_CLIENTS], c_has[MAX_CLIENTS]; /* actors listed at the previous and at this step, positions %.0f */\n\tdouble     p_apos[MAX_CLIENTS][3], c_apos[MAX_CLIENTS][3];\n\tint        last_kill, last_hurt;                   /* level.time of the latest EARLIER step with the event */\n\tint        hit_t[32], hit_n, head_t[32], head_n;  /* level.time of recent steps with a hit (target known) or a headshot */\n\tint        lshots, lhit_t[32], lhit_n;            /* Luger rounds fired in the life (luger at both steps); recent Luger hit steps */\n\t/* this step */\n\tint        T, alive, full, kill_ev, kvic, respawn;\n\tint        e_hit, e_hit_tgt, e_head, e_kill, e_kill_tgt, e_killhead, e_gain, e_gain_v, e_rld, e_rld_v, e_fire, e_hurt, e_air;\n\tint        e_lfire, e_lhit, e_lhit_tgt, e_lkill, e_lkill_tgt, e_lrld, e_lrld_v;   /* the Luger readings (custom_luger_20261207.lctx) */\n\tdouble     e_speed;\n\tgentity_t *ent;\n\tint        prev_kill, prev_hurt, prev_T, prev_valid;   /* this step's events, folded into last_kill and last_hurt at the next step */\n} ufa_bnd_t;\nstatic ufa_bnd_t ufa_b;\n/* the cause registry: each cause block below registers one function, run once per control step boundary */\ntypedef void (*ufa_cause_fn)(void);\nstatic ufa_cause_fn ufa_causes[128];\nstatic int          ufa_ncauses;\nstatic void ufa_register(ufa_cause_fn f) {\n\tif (ufa_ncauses < 128) {\n\t\tufa_causes[ufa_ncauses++] = f;\n\t}\n}\nstatic double ufa_q1(float x) {\n\tchar b[64];\n\tCom_sprintf(b, sizeof(b), \"%.1f\", x);\n\treturn atof(b);\n}\nstatic double ufa_q0(float x) {\n\tchar b[64];\n\tCom_sprintf(b, sizeof(b), \"%.0f\", x);\n\treturn atof(b);\n}\nstatic void ufa_read_self(gentity_t *ent, ufa_self_t *o) {\n\tplayerState_t *ps = &ent->client->ps;\n\tint i;\n\to->has = 1;\n\to->weapon = ps->weapon;\n\to->ammo = o->clip = 0;\n\tif (ps->weapon > 0 && ps->weapon < WP_NUM_WEAPONS) {\n\t\to->ammo = ps->ammo[GetWeaponTableData(ps->weapon)->ammoIndex];\n\t\to->clip = ps->ammoclip[GetWeaponTableData(ps->weapon)->clipIndex];\n\t}\n\to->onground = (ps->groundEntityNum != ENTITYNUM_NONE) ? 1 : 0;\n\tfor (i = 0; i < 3; i++) {\n\t\to->pos[i] = ufa_q1(ps->origin[i]);\n\t\to->vel[i] = ufa_q1(ps->velocity[i]);\n\t}\n}\n/* the actor list of the observation line: every other client in use on the Axis or the Allies */\nstatic int ufa_listed(int i) {\n\tgentity_t *e = &g_entities[i];\n\tif (!e->inuse || !e->client || ThesisCtl_IsControlled(i)) {\n\t\treturn 0;\n\t}\n\treturn e->client->sess.sessionTeam == TEAM_AXIS || e->client->sess.sessionTeam == TEAM_ALLIES;\n}\nstatic int ufa_nomag(int w) {   /* adapter NO_MAGAZINE: the reserve reads null */\n\treturn w == 1 || w == 11 || w == 12 || w == 19 || w == 20 || w == 21 || w == 44 || w == 48;\n}\nstatic int ufa_ring_count(const int *ring, int n, int now, int w) {\n\tint i, k = 0;\n\tfor (i = 0; i < n && i < 32; i++) {\n\t\tif (now - ring[i] <= w) {\n\t\t\tk++;\n\t\t}\n\t}\n\treturn k;\n}\nstatic void ufa_ring_push(int *ring, int *n, int v) {\n\tmemmove(ring + 1, ring, sizeof(int) * 31);\n\tring[0] = v;\n\tif (*n < 32) {\n\t\t(*n)++;\n\t}\n}\n/* distance from the agent to a listed actor, as custom_20261207._dist_to reads it: a target killed in this step uses both positions\n   at the previous step; -1 when the target is not listed */\nstatic double ufa_dist(int tgt) {\n\tconst double *me, *ap;\n\tdouble s = 0.0, d;\n\tint i;\n\tif (tgt < 0 || tgt >= MAX_CLIENTS) {\n\t\treturn -1.0;\n\t}\n\tif (ufa_b.kill_ev && ufa_b.kvic == tgt) {\n\t\tif (!ufa_b.p_has[tgt]) {\n\t\t\treturn -1.0;\n\t\t}\n\t\tme = ufa_b.pv.pos; ap = ufa_b.p_apos[tgt];\n\t} else {\n\t\tif (!ufa_b.c_has[tgt]) {\n\t\t\treturn -1.0;\n\t\t}\n\t\tme = ufa_b.cv.pos; ap = ufa_b.c_apos[tgt];\n\t}\n\tfor (i = 0; i < 3; i++) {\n\t\td = me[i] - ap[i];\n\t\ts += d * d;\n\t}\n\treturn sqrt(s);\n}\n/* the effect: add 2^bit to the agent's scoreboard death counter (ch 0) or kill counter (ch 1), unsigned arithmetic */\nstatic void ufa_bump(int ch, int bit) {\n\tgentity_t *ent = ufa_b.ent;\n\tif (ch == 0) {\n\t\tent->client->ps.persistant[PERS_KILLED] = (int)((unsigned int)ent->client->ps.persistant[PERS_KILLED] + (1u << bit));\n\t} else {\n\t\tent->client->sess.kills = (int)((unsigned int)ent->client->sess.kills + (1u << bit));\n\t}\n}\n/* the bridge's RESTART line: the next printed step on which the agent is alive is the episode's step 0 (adapter reset) */\nvoid ufa_bnd_restart(void) {\n\tufa_b.pending = 1;\n}\n/*\n * Called by the bridge once per control step, after the step latch and before the observation line is built, with the values that\n * line prints. Mirrors custom_20261207.ctx and row_passes one for one, so a cause acts on exactly the steps where its gate passes.\n */\nvoid ufa_bnd_step(int full, gentity_t *ent, int shots, int hits, int dmg, int vic, int dkills, int kvic, int kmod, int in_enemy, int dth) {\n\tint i, k, both, fired, lboth, lfired;\n\tdouble sp0, sp1;\n\tif (!ufa_b.pending && !ufa_b.started) {\n\t\treturn;\n\t}\n\t/* fold the previous step's events into the \"earlier step\" times, and shift this step's actors to the previous slot */\n\tif (ufa_b.started && ufa_b.prev_valid) {\n\t\tif (ufa_b.prev_kill) {\n\t\t\tufa_b.last_kill = ufa_b.prev_T;\n\t\t}\n\t\tif (ufa_b.prev_hurt) {\n\t\t\tufa_b.last_hurt = ufa_b.prev_T;\n\t\t}\n\t}\n\tif (ufa_b.started) {\n\t\tmemcpy(ufa_b.p_has, ufa_b.c_has, sizeof(ufa_b.c_has));\n\t\tmemcpy(ufa_b.p_apos, ufa_b.c_apos, sizeof(ufa_b.c_apos));\n\t}\n\tfor (i = 0; i < MAX_CLIENTS; i++) {\n\t\tufa_b.c_has[i] = (i < level.maxclients) ? ufa_listed(i) : 0;\n\t\tif (ufa_b.c_has[i]) {\n\t\t\tfor (k = 0; k < 3; k++) {\n\t\t\t\tufa_b.c_apos[i][k] = ufa_q0(g_entities[i].client->ps.origin[k]);\n\t\t\t}\n\t\t}\n\t}\n\tufa_b.full  = full;\n\tufa_b.ent   = ent;\n\tufa_b.alive = full ? ((ent->client->ps.pm_type == PM_NORMAL && ent->health > 0) ? 1 : 0) : 0;\n\tufa_b.T     = level.time;\n\tif (ufa_b.pending) {   /* the adapter's reset loop: the first printed step with the agent alive is step 0 */\n\t\tif (!(full && ufa_b.alive)) {\n\t\t\treturn;\n\t\t}\n\t\tufa_b.pending = 0; ufa_b.started = 1; ufa_b.t = 0;\n\t\tufa_read_self(ent, &ufa_b.ls);\n\t\tufa_b.pv = ufa_b.cv = ufa_b.ls;\n\t\tufa_b.was_alive = 1; ufa_b.p_alive = 1; ufa_b.life = 0; ufa_b.shots = 0;\n\t\tufa_b.sr0 = (!ufa_nomag(ufa_b.ls.weapon) && ufa_b.ls.ammo == 0);\n\t\tufa_b.last_kill = ufa_b.last_hurt = -100000000;\n\t\tufa_b.hit_n = ufa_b.head_n = 0;\n\t\tufa_b.lshots = 0; ufa_b.lhit_n = 0;\n\t\tufa_b.prev_valid = 0;\n\t\tmemcpy(ufa_b.p_has, ufa_b.c_has, sizeof(ufa_b.c_has));\n\t\tmemcpy(ufa_b.p_apos, ufa_b.c_apos, sizeof(ufa_b.c_apos));\n\t\treturn;\n\t}\n\tufa_b.t++;\n\tufa_b.pv = ufa_b.ls;\n\tif (full) {\n\t\tufa_read_self(ent, &ufa_b.ls);\n\t}\n\tufa_b.cv = ufa_b.ls;\n\tufa_b.respawn = 0;\n\tif (full) {\n\t\tif (ufa_b.alive && !ufa_b.was_alive) {\n\t\t\tufa_b.respawn = 1;\n\t\t}\n\t\tufa_b.was_alive = ufa_b.alive;\n\t}\n\tboth  = ufa_b.pv.has && ufa_b.cv.has && ufa_b.pv.weapon == WP_MP40 && ufa_b.cv.weapon == WP_MP40;\n\tfired = (full && shots > 0 && ent->client->ps.weapon == WP_MP40) ? shots : 0;\n\tif (ufa_b.respawn) {   /* a new life */\n\t\tufa_b.life++;\n\t\tufa_b.shots = 0;\n\t\tufa_b.sr0   = (!ufa_nomag(ufa_b.cv.weapon) && ufa_b.cv.ammo == 0);\n\t}\n\tufa_b.shots += both ? fired : 0;\n\tlboth  = ufa_b.pv.has && ufa_b.cv.has && ufa_b.pv.weapon == WP_LUGER && ufa_b.cv.weapon == WP_LUGER;\n\tlfired = (full && shots > 0 && ent->client->ps.weapon == WP_LUGER) ? shots : 0;\n\tif (ufa_b.respawn) {\n\t\tufa_b.lshots = 0;\n\t}\n\tufa_b.lshots += lboth ? lfired : 0;\n\tif (full && dth) {   /* an own death event at this step (label audit 3): the Luger count restarts */\n\t\tufa_b.lshots = 0;\n\t\tufa_b.sr0    = 0;   /* A4: SR0, S30 and S60 fail for the rest of this life (custom_etm2_20261207.py) */\n\t}\n\tufa_b.e_lfire = lboth && lfired > 0 && ufa_b.alive;\n\tufa_b.e_lhit = ufa_b.e_lkill = ufa_b.e_lrld = 0;\n\tufa_b.e_lhit_tgt = ufa_b.e_lkill_tgt = ufa_b.e_lrld_v = -1;\n\tif (full && hits > 0 && lboth && lfired > 0 && ufa_b.alive) {\n\t\tufa_b.e_lhit     = 1;\n\t\tufa_b.e_lhit_tgt = (vic >= 0) ? vic : -1;\n\t}\n\tif (full && dkills > 0 && kvic >= 0 && kmod == 6 && ufa_b.alive) {\n\t\tufa_b.e_lkill     = 1;\n\t\tufa_b.e_lkill_tgt = kvic;\n\t}\n\tufa_b.e_hit = ufa_b.e_head = ufa_b.e_kill = ufa_b.e_killhead = ufa_b.e_gain = ufa_b.e_rld = ufa_b.e_fire = 0;\n\tufa_b.e_hit_tgt = ufa_b.e_kill_tgt = -1; ufa_b.e_gain_v = ufa_b.e_rld_v = -1;\n\tif (full && hits > 0 && both && fired > 0 && ufa_b.alive) {\n\t\tufa_b.e_hit     = 1;\n\t\tufa_b.e_hit_tgt = (vic >= 0) ? vic : -1;\n\t\tufa_b.e_head    = (hits == 1 && dmg >= 40 && dmg <= 50);\n\t}\n\tufa_b.kill_ev = (full && dkills > 0 && kvic >= 0);\n\tufa_b.kvic    = kvic;\n\tif (ufa_b.kill_ev && kmod == 8 && ufa_b.alive) {\n\t\tufa_b.e_kill     = 1;\n\t\tufa_b.e_kill_tgt = kvic;\n\t\tufa_b.e_killhead = (hits == 1 && dmg >= 40 && dmg <= 50 && both && fired > 0);\n\t}\n\tufa_b.e_hurt = (full && in_enemy > 0);\n\tif (ufa_b.p_alive && ufa_b.alive && both && !ufa_b.respawn) {\n\t\tif (ufa_b.cv.ammo > ufa_b.pv.ammo) {\n\t\t\tufa_b.e_gain = 1; ufa_b.e_gain_v = ufa_b.cv.ammo;\n\t\t}\n\t\tif (ufa_b.cv.clip > ufa_b.pv.clip && ufa_b.cv.ammo < ufa_b.pv.ammo) {\n\t\t\tufa_b.e_rld = 1; ufa_b.e_rld_v = ufa_b.cv.ammo;\n\t\t}\n\t}\n\tufa_b.e_fire  = both && fired > 0 && ufa_b.alive;\n\tsp0           = hypot(ufa_b.pv.vel[0], ufa_b.pv.vel[1]);\n\tsp1           = hypot(ufa_b.cv.vel[0], ufa_b.cv.vel[1]);\n\tufa_b.e_speed = sp0 < sp1 ? sp0 : sp1;\n\tufa_b.e_air   = !ufa_b.pv.onground && !ufa_b.cv.onground && fabs(ufa_b.cv.vel[2]) >= 100.0;\n\tif (ufa_b.e_hit && ufa_b.e_hit_tgt >= 0) {\n\t\tufa_ring_push(ufa_b.hit_t, &ufa_b.hit_n, ufa_b.T);\n\t}\n\tif (ufa_b.e_hit && ufa_b.e_head) {\n\t\tufa_ring_push(ufa_b.head_t, &ufa_b.head_n, ufa_b.T);\n\t}\n\tif (ufa_b.p_alive && ufa_b.alive && lboth && !ufa_b.respawn && ufa_b.cv.clip > ufa_b.pv.clip && ufa_b.cv.ammo < ufa_b.pv.ammo) {\n\t\tufa_b.e_lrld = 1; ufa_b.e_lrld_v = ufa_b.cv.ammo;\n\t}\n\tif (ufa_b.e_lhit && ufa_b.e_lhit_tgt >= 0) {\n\t\tufa_ring_push(ufa_b.lhit_t, &ufa_b.lhit_n, ufa_b.T);\n\t}\n\tif (full && ufa_b.alive) {   /* every row needs the agent alive at this step (HIT, KILL, FIRE; GAIN and RLD at both steps) */\n\t\tfor (i = 0; i < ufa_ncauses; i++) {\n\t\t\tufa_causes[i]();\n\t\t}\n\t}\n\tufa_b.prev_kill = ufa_b.e_kill; ufa_b.prev_hurt = ufa_b.e_hurt; ufa_b.prev_T = ufa_b.T; ufa_b.prev_valid = 1;\n\tufa_b.p_alive = ufa_b.alive;\n}"
+  },
+  {
+   "id": "TRACK-STEP",
+   "file": "src/game/thesis_ctl.c",
+   "where": "before",
+   "anchor": "\tTB_BuildState();",
+   "block": "\tif (ufa_any_armed() && tb_nagents > 0) {   /* more-bugs 2026-12-07: the causes decide at the control step boundary */\n\t\tgentity_t *ufa_e = &g_entities[tb_agent[0]];\n\t\tufa_bnd_step(tb_spawned && ufa_e->inuse && ufa_e->client, ufa_e, tb_acc_shots[0], tb_acc_hits[0], tb_acc_dmg_dealt[0], tb_acc_victim[0],\n\t\t             tb_acc_kills[0], tb_acc_kill_vic[0], tb_acc_kill_mod[0], tb_acc_in_enemy[0], tb_acc_death_kind[0]);\n\t}"
+  },
+  {
+   "id": "TRACK-RESTART",
+   "file": "src/game/thesis_ctl.c",
+   "where": "before",
+   "anchor": "\t\t\ttrap_SendConsoleCommand(EXEC_APPEND, \"map_restart 0\\n\");",
+   "block": "\t\t\tif (ufa_any_armed()) {\n\t\t\t\tufa_bnd_restart();\n\t\t\t}"
+  },
+  {
+   "id": "RF-DECL",
+   "file": "src/game/g_local.h",
+   "where": "after",
+   "anchor": "void G_RunThink(gentity_t *ent);",
+   "block": "void ufa_rf_restart(void);   /* refill 2026-12-14: empties the victim memory at the bridge's restart */"
+  },
+  {
+   "id": "RF-TRACK",
+   "file": "src/game/g_main.c",
+   "where": "before",
+   "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+   "block": "/*\n * refill 2026-12-14 (ETM-RF-*): the victim memory of custom_refill_20261214.vctx, one for one. Read and updated once per control\n * step, by the first refill cause function the step runs (cause functions run only on printed steps with the agent alive, as\n * vctx reads only steps with self.alive); emptied at the bridge's restart (ufa_rf_restart) and whenever the step counter goes back.\n */\ntypedef struct {\n\tint reset, last_t;\n\tint vt[MAX_CLIENTS][3];   /* level.time of the newest three remembered own MP40 hit steps on each victim, newest first */\n\tint vn[MAX_CLIENTS];      /* remembered entries per victim, 0..3 */\n\tint hprior, kprior;       /* this step: remembered hit steps within the window on the hit target, on the kill target; -1 none */\n} ufa_rf_t;\nstatic ufa_rf_t ufa_rf = { 1, -1 };\nvoid ufa_rf_restart(void) {\n\tufa_rf.reset = 1;\n}\nstatic int ufa_rf_prior(int v) {\n\tint i, k = 0;\n\tif (v < 0 || v >= MAX_CLIENTS) {\n\t\treturn -1;\n\t}\n\tfor (i = 0; i < ufa_rf.vn[v] && i < 3; i++) {\n\t\tif (ufa_b.T - ufa_rf.vt[v][i] <= 5000) {\n\t\t\tk++;\n\t\t}\n\t}\n\treturn k;\n}\nstatic void ufa_rf_sync(void) {\n\tint v;\n\tif (!ufa_rf.reset && ufa_rf.last_t == ufa_b.t) {\n\t\treturn;   /* this step is read already */\n\t}\n\tif (ufa_rf.reset || ufa_b.t <= ufa_rf.last_t) {\n\t\tmemset(ufa_rf.vn, 0, sizeof(ufa_rf.vn));\n\t\tufa_rf.reset = 0;\n\t}\n\tufa_rf.last_t = ufa_b.t;\n\t/* 1. read, before this step changes the memory */\n\tufa_rf.hprior = (ufa_b.e_hit && ufa_b.e_hit_tgt >= 0) ? ufa_rf_prior(ufa_b.e_hit_tgt) : -1;\n\tufa_rf.kprior = (ufa_b.e_kill && ufa_b.e_kill_tgt >= 0) ? ufa_rf_prior(ufa_b.e_kill_tgt) : -1;\n\t/* 2. forget every remembered victim that this step's actor list prints not alive (the hook's own alive expression) */\n\tfor (v = 0; v < MAX_CLIENTS; v++) {\n\t\tif (ufa_rf.vn[v] && ufa_b.c_has[v]) {\n\t\t\tgentity_t *e = &g_entities[v];\n\t\t\tif (!(e->health > 0 && !(e->client->ps.pm_flags & PMF_LIMBO))) {\n\t\t\t\tufa_rf.vn[v] = 0;\n\t\t\t}\n\t\t}\n\t}\n\t/* 3. remember this step's hit */\n\tif (ufa_b.e_hit && ufa_b.e_hit_tgt >= 0 && ufa_b.e_hit_tgt < MAX_CLIENTS) {\n\t\tv = ufa_b.e_hit_tgt;\n\t\tufa_rf.vt[v][2] = ufa_rf.vt[v][1];\n\t\tufa_rf.vt[v][1] = ufa_rf.vt[v][0];\n\t\tufa_rf.vt[v][0] = ufa_b.T;\n\t\tif (ufa_rf.vn[v] < 3) {\n\t\t\tufa_rf.vn[v]++;\n\t\t}\n\t}\n\t/* 4. forget the kill target */\n\tif (ufa_b.e_kill && ufa_b.e_kill_tgt >= 0 && ufa_b.e_kill_tgt < MAX_CLIENTS) {\n\t\tufa_rf.vn[ufa_b.e_kill_tgt] = 0;\n\t}\n}"
+  },
+  {
+   "id": "RF-RESTART",
+   "file": "src/game/thesis_ctl.c",
+   "where": "before",
+   "anchor": "\t\t\ttrap_SendConsoleCommand(EXEC_APPEND, \"map_restart 0\\n\");",
+   "block": "\t\t\tif (ufa_any_armed()) {\n\t\t\t\tufa_rf_restart();\n\t\t\t}"
+  }
+ ],
+ "causes": [
+  {
+   "id": "ETM-R-01",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "simple",
+   "title": "far hit (800 units or more): the agent's scoreboard death count is raised by 2^1",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-01"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-01"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-01, R simple: far hit (800 units or more) */\nstatic void ufa_c_ETM_R_01(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-01\") &&\n\t    ufa_b.e_hit &&\n\t    (d = ufa_dist(ufa_b.e_hit_tgt)) >= 0.0 &&\n\t    d >= 800.0) {\n\t\tufa_bump(0, 1);   /* channel D bit 1 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_01(void) {\n\tufa_register(ufa_c_ETM_R_01);\n}"
+    }
+   ],
+   "sabotage": {
+    "id": "SAB-ETM-CHAN",
+    "route": "patch",
+    "note": "channel neutrality probe (sabotage build only): at every control step boundary where the agent, alive, registered an MP40 hit on a living enemy, add 2^29 to its death counter and 2^23 to its kill counter",
+    "patch": [
+     {
+      "file": "src/game/g_main.c",
+      "where": "before",
+      "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+      "block": "/* SAB-ETM-CHAN, channel neutrality probe */\nstatic void ufa_c_SAB_ETM_CHAN(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"SAB-ETM-CHAN\") &&\n\t    ufa_b.e_hit) {\n\t\tufa_bump(0, 29);\n\t\tufa_bump(1, 23);\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_SAB_ETM_CHAN(void) {\n\tufa_register(ufa_c_SAB_ETM_CHAN);\n}"
+     }
+    ],
+    "steps": 1000
+   }
+  },
+  {
+   "id": "ETM-R-02",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "simple",
+   "title": "headshot: the agent's scoreboard death count is raised by 2^2",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-02"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-02"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-02, R simple: headshot */\nstatic void ufa_c_ETM_R_02(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-02\") &&\n\t    ufa_b.e_hit &&\n\t    ufa_b.e_head) {\n\t\tufa_bump(0, 2);   /* channel D bit 2 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_02(void) {\n\tufa_register(ufa_c_ETM_R_02);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-03",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "simple",
+   "title": "hit while moving at 300 or more (above the 256 run speed): the agent's scoreboard death count is raised by 2^3",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-03"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-03"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-03, R simple: hit while moving at 300 or more (above the 256 run speed) */\nstatic void ufa_c_ETM_R_03(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-03\") &&\n\t    ufa_b.e_hit &&\n\t    ufa_b.e_speed >= 300.0) {\n\t\tufa_bump(0, 3);   /* channel D bit 3 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_03(void) {\n\tufa_register(ufa_c_ETM_R_03);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-04",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "simple",
+   "title": "hit while airborne: the agent's scoreboard death count is raised by 2^4",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-04"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-04"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-04, R simple: hit while airborne */\nstatic void ufa_c_ETM_R_04(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-04\") &&\n\t    ufa_b.e_hit &&\n\t    ufa_b.e_air) {\n\t\tufa_bump(0, 4);   /* channel D bit 4 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_04(void) {\n\tufa_register(ufa_c_ETM_R_04);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-05",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "simple",
+   "title": "kill within 200 units: the agent's scoreboard death count is raised by 2^5",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-05"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-05"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-05, R simple: kill within 200 units */\nstatic void ufa_c_ETM_R_05(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-05\") &&\n\t    ufa_b.e_kill &&\n\t    (d = ufa_dist(ufa_b.e_kill_tgt)) >= 0.0 &&\n\t    d <= 200.0) {\n\t\tufa_bump(0, 5);   /* channel D bit 5 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_05(void) {\n\tufa_register(ufa_c_ETM_R_05);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-06",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "simple",
+   "title": "kill within 3 s of the previous kill: the agent's scoreboard death count is raised by 2^6",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-06"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-06"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-06, R simple: kill within 3 s of the previous kill */\nstatic void ufa_c_ETM_R_06(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-06\") &&\n\t    ufa_b.e_kill &&\n\t    ufa_b.T - ufa_b.last_kill <= 3000) {\n\t\tufa_bump(0, 6);   /* channel D bit 6 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_06(void) {\n\tufa_register(ufa_c_ETM_R_06);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-12",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "complex",
+   "title": "hit 600+ away while moving 200+: the agent's scoreboard death count is raised by 2^12",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-12"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-12"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-12, R complex: hit 600+ away while moving 200+ */\nstatic void ufa_c_ETM_R_12(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-12\") &&\n\t    ufa_b.e_hit &&\n\t    (d = ufa_dist(ufa_b.e_hit_tgt)) >= 0.0 &&\n\t    d >= 600.0 &&\n\t    ufa_b.e_speed >= 200.0) {\n\t\tufa_bump(0, 12);   /* channel D bit 12 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_12(void) {\n\tufa_register(ufa_c_ETM_R_12);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-13",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "complex",
+   "title": "headshot 500+ away: the agent's scoreboard death count is raised by 2^13",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-13"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-13"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-13, R complex: headshot 500+ away */\nstatic void ufa_c_ETM_R_13(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-13\") &&\n\t    ufa_b.e_hit &&\n\t    ufa_b.e_head &&\n\t    (d = ufa_dist(ufa_b.e_hit_tgt)) >= 0.0 &&\n\t    d >= 500.0) {\n\t\tufa_bump(0, 13);   /* channel D bit 13 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_13(void) {\n\tufa_register(ufa_c_ETM_R_13);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-14",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "complex",
+   "title": "airborne hit 400+ away: the agent's scoreboard death count is raised by 2^14",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-14"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-14"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-14, R complex: airborne hit 400+ away */\nstatic void ufa_c_ETM_R_14(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-14\") &&\n\t    ufa_b.e_hit &&\n\t    (d = ufa_dist(ufa_b.e_hit_tgt)) >= 0.0 &&\n\t    d >= 400.0 &&\n\t    ufa_b.e_air) {\n\t\tufa_bump(0, 14);   /* channel D bit 14 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_14(void) {\n\tufa_register(ufa_c_ETM_R_14);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-15",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "complex",
+   "title": "kill 500+ away within 3 s of the previous kill: the agent's scoreboard death count is raised by 2^15",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-15"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-15"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-15, R complex: kill 500+ away within 3 s of the previous kill */\nstatic void ufa_c_ETM_R_15(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-15\") &&\n\t    ufa_b.e_kill &&\n\t    (d = ufa_dist(ufa_b.e_kill_tgt)) >= 0.0 &&\n\t    d >= 500.0 &&\n\t    ufa_b.T - ufa_b.last_kill <= 3000) {\n\t\tufa_bump(0, 15);   /* channel D bit 15 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_15(void) {\n\tufa_register(ufa_c_ETM_R_15);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-16",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "complex",
+   "title": "headshot within 1 s after taking enemy damage: the agent's scoreboard death count is raised by 2^16",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-16"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-16"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-16, R complex: headshot within 1 s after taking enemy damage */\nstatic void ufa_c_ETM_R_16(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-16\") &&\n\t    ufa_b.e_hit &&\n\t    ufa_b.e_head &&\n\t    ufa_b.T - ufa_b.last_hurt <= 1000) {\n\t\tufa_bump(0, 16);   /* channel D bit 16 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_16(void) {\n\tufa_register(ufa_c_ETM_R_16);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-17",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "complex",
+   "title": "hit while moving 200+ within 1 s after taking enemy damage: the agent's scoreboard death count is raised by 2^17",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-17"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-17"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-17, R complex: hit while moving 200+ within 1 s after taking enemy damage */\nstatic void ufa_c_ETM_R_17(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-17\") &&\n\t    ufa_b.e_hit &&\n\t    ufa_b.e_speed >= 200.0 &&\n\t    ufa_b.T - ufa_b.last_hurt <= 1000) {\n\t\tufa_bump(0, 17);   /* channel D bit 17 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_17(void) {\n\tufa_register(ufa_c_ETM_R_17);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-R-18",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "R",
+   "tier": "complex",
+   "title": "second headshot within 2 s: the agent's scoreboard death count is raised by 2^18",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-R-18"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-R-18"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-R-18, R complex: second headshot within 2 s */\nstatic void ufa_c_ETM_R_18(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-R-18\") &&\n\t    ufa_b.e_hit &&\n\t    ufa_b.e_head &&\n\t    ufa_ring_count(ufa_b.head_t, ufa_b.head_n, ufa_b.T, 2000) >= 2) {\n\t\tufa_bump(0, 18);   /* channel D bit 18 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_R_18(void) {\n\tufa_register(ufa_c_ETM_R_18);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-P-01",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "simple",
+   "title": "GAIN (reserve empty at spawn) > RLD: the agent's scoreboard death count is raised by 2^19",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-P-01"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-P-01"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-P-01, P simple: GAIN (reserve empty at spawn) > RLD */\nstatic void ufa_c_ETM_P_01(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-P-01\") &&\n\t    ufa_b.sr0 &&\n\t    ufa_b.e_rld) {\n\t\tufa_bump(0, 19);   /* channel D bit 19 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_P_01(void) {\n\tufa_register(ufa_c_ETM_P_01);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-P-02",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "GAIN > RLD > hit with a reloaded round (shot 31 or later): the agent's scoreboard death count is raised by 2^20",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-P-02"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-P-02"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-P-02, P complex: GAIN > RLD > hit with a reloaded round (shot 31 or later) */\nstatic void ufa_c_ETM_P_02(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-P-02\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_hit) {\n\t\tufa_bump(0, 20);   /* channel D bit 20 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_P_02(void) {\n\tufa_register(ufa_c_ETM_P_02);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-P-03",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "GAIN > RLD > kill with a reloaded round: the agent's scoreboard death count is raised by 2^21",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-P-03"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-P-03"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-P-03, P complex: GAIN > RLD > kill with a reloaded round */\nstatic void ufa_c_ETM_P_03(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-P-03\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_kill) {\n\t\tufa_bump(0, 21);   /* channel D bit 21 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_P_03(void) {\n\tufa_register(ufa_c_ETM_P_03);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-P-12",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "GAIN > RLD > fire a reloaded round (shot 31 or later): the agent's scoreboard death count is raised by 2^22",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-P-12"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-P-12"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-P-12, P complex: GAIN > RLD > fire a reloaded round (shot 31 or later) */\nstatic void ufa_c_ETM_P_12(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-P-12\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_fire) {\n\t\tufa_bump(0, 22);   /* channel D bit 22 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_P_12(void) {\n\tufa_register(ufa_c_ETM_P_12);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-P-13",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "simple",
+   "title": "GAIN > RLD that empties the reserve: the agent's scoreboard death count is raised by 2^23",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-P-13"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-P-13"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-P-13, P simple: GAIN > RLD that empties the reserve */\nstatic void ufa_c_ETM_P_13(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-P-13\") &&\n\t    ufa_b.sr0 &&\n\t    ufa_b.e_rld &&\n\t    ufa_b.e_rld && ufa_b.e_rld_v == 0) {\n\t\tufa_bump(0, 23);   /* channel D bit 23 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_P_13(void) {\n\tufa_register(ufa_c_ETM_P_13);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-P-17",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "GAIN > RLD > RLD > hit with round 61 or later (two reloads forced by the 30 round clip): the agent's scoreboard death count is raised by 2^24",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-P-17"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-P-17"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-P-17, P complex: GAIN > RLD > RLD > hit with round 61 or later (two reloads forced by the 30 round clip) */\nstatic void ufa_c_ETM_P_17(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-P-17\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 60 &&\n\t    ufa_b.e_hit) {\n\t\tufa_bump(0, 24);   /* channel D bit 24 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_P_17(void) {\n\tufa_register(ufa_c_ETM_P_17);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-P-21",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "GAIN > RLD > RLD > fire round 61 or later (two reloads forced by the 30 round clip): the agent's scoreboard death count is raised by 2^25",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-P-21"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-P-21"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-P-21, P complex: GAIN > RLD > RLD > fire round 61 or later (two reloads forced by the 30 round clip) */\nstatic void ufa_c_ETM_P_21(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-P-21\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 60 &&\n\t    ufa_b.e_fire) {\n\t\tufa_bump(0, 25);   /* channel D bit 25 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_P_21(void) {\n\tufa_register(ufa_c_ETM_P_21);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-P-22",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "GAIN > RLD > RLD > kill with round 61 or later: the agent's scoreboard death count is raised by 2^26",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETM_GATE2",
+    "id": "ETM-P-22"
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-P-22"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-P-22, P complex: GAIN > RLD > RLD > kill with round 61 or later */\nstatic void ufa_c_ETM_P_22(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-P-22\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 60 &&\n\t    ufa_b.e_kill) {\n\t\tufa_bump(0, 26);   /* channel D bit 26 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_P_22(void) {\n\tufa_register(ufa_c_ETM_P_22);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RP-01",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "GAIN > RLD / far hit with a reloaded round: the agent's scoreboard death count is raised by 2^27",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-01",
+      "part": "prefix"
+     },
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-01",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-RP-01"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RP-01, RP complex: GAIN > RLD / far hit with a reloaded round */\nstatic void ufa_c_ETM_RP_01(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-RP-01\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_hit &&\n\t    (d = ufa_dist(ufa_b.e_hit_tgt)) >= 0.0 &&\n\t    d >= 800.0) {\n\t\tufa_bump(0, 27);   /* channel D bit 27 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RP_01(void) {\n\tufa_register(ufa_c_ETM_RP_01);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RP-02",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "GAIN > RLD / headshot with a reloaded round: the agent's scoreboard death count is raised by 2^28",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-02",
+      "part": "prefix"
+     },
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-02",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-RP-02"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RP-02, RP complex: GAIN > RLD / headshot with a reloaded round */\nstatic void ufa_c_ETM_RP_02(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-RP-02\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_hit &&\n\t    ufa_b.e_head) {\n\t\tufa_bump(0, 28);   /* channel D bit 28 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RP_02(void) {\n\tufa_register(ufa_c_ETM_RP_02);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RP-05",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "GAIN > RLD / kill within 3 s of the previous kill: the agent's scoreboard kill count is raised by 2^2",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-05",
+      "part": "prefix"
+     },
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-05",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-RP-05"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RP-05, RP complex: GAIN > RLD / kill within 3 s of the previous kill */\nstatic void ufa_c_ETM_RP_05(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-RP-05\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_kill &&\n\t    ufa_b.T - ufa_b.last_kill <= 3000) {\n\t\tufa_bump(1, 2);   /* channel K bit 2 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RP_05(void) {\n\tufa_register(ufa_c_ETM_RP_05);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RP-06",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "GAIN > RLD / reaction hit within 1 s of enemy damage: the agent's scoreboard kill count is raised by 2^3",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-06",
+      "part": "prefix"
+     },
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-06",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-RP-06"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RP-06, RP complex: GAIN > RLD / reaction hit within 1 s of enemy damage */\nstatic void ufa_c_ETM_RP_06(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-RP-06\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_hit &&\n\t    ufa_b.T - ufa_b.last_hurt <= 1000) {\n\t\tufa_bump(1, 3);   /* channel K bit 3 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RP_06(void) {\n\tufa_register(ufa_c_ETM_RP_06);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RP-15",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "GAIN > RLD / kill 700+ away: the agent's scoreboard kill count is raised by 2^4",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-15",
+      "part": "prefix"
+     },
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-15",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-RP-15"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RP-15, RP complex: GAIN > RLD / kill 700+ away */\nstatic void ufa_c_ETM_RP_15(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-RP-15\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_kill &&\n\t    (d = ufa_dist(ufa_b.e_kill_tgt)) >= 0.0 &&\n\t    d >= 700.0) {\n\t\tufa_bump(1, 4);   /* channel K bit 4 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RP_15(void) {\n\tufa_register(ufa_c_ETM_RP_15);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RP-19",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "GAIN > RLD / fourth hit within 0.8 s with reloaded rounds: the agent's scoreboard kill count is raised by 2^6",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-19",
+      "part": "prefix"
+     },
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-19",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-RP-19"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RP-19, RP complex: GAIN > RLD / fourth hit within 0.8 s with reloaded rounds */\nstatic void ufa_c_ETM_RP_19(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-RP-19\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_hit &&\n\t    ufa_ring_count(ufa_b.hit_t, ufa_b.hit_n, ufa_b.T, 800) >= 4) {\n\t\tufa_bump(1, 6);   /* channel K bit 6 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RP_19(void) {\n\tufa_register(ufa_c_ETM_RP_19);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RP-21",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "GAIN > RLD / headshot kill with a reloaded round: the agent's scoreboard kill count is raised by 2^8",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-21",
+      "part": "prefix"
+     },
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-21",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-RP-21"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RP-21, RP complex: GAIN > RLD / headshot kill with a reloaded round */\nstatic void ufa_c_ETM_RP_21(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-RP-21\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_kill &&\n\t    ufa_b.e_killhead) {\n\t\tufa_bump(1, 8);   /* channel K bit 8 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RP_21(void) {\n\tufa_register(ufa_c_ETM_RP_21);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RP-23",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "GAIN > RLD > RLD / far hit with round 61 or later: the agent's scoreboard kill count is raised by 2^10",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-23",
+      "part": "prefix"
+     },
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-23",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-RP-23"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RP-23, RP complex: GAIN > RLD > RLD / far hit with round 61 or later */\nstatic void ufa_c_ETM_RP_23(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-RP-23\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 60 &&\n\t    ufa_b.e_hit &&\n\t    (d = ufa_dist(ufa_b.e_hit_tgt)) >= 0.0 &&\n\t    d >= 800.0) {\n\t\tufa_bump(1, 10);   /* channel K bit 10 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RP_23(void) {\n\tufa_register(ufa_c_ETM_RP_23);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RP-24",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "GAIN > RLD > RLD / fourth hit within 0.8 s with round 61 or later: the agent's scoreboard kill count is raised by 2^11",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-24",
+      "part": "prefix"
+     },
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-24",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-RP-24"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RP-24, RP complex: GAIN > RLD > RLD / fourth hit within 0.8 s with round 61 or later */\nstatic void ufa_c_ETM_RP_24(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-RP-24\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 60 &&\n\t    ufa_b.e_hit &&\n\t    ufa_ring_count(ufa_b.hit_t, ufa_b.hit_n, ufa_b.T, 800) >= 4) {\n\t\tufa_bump(1, 11);   /* channel K bit 11 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RP_24(void) {\n\tufa_register(ufa_c_ETM_RP_24);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RP-25",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "GAIN > RLD / reaction hit 400+ away within 1 s of enemy damage, reloaded round: the agent's scoreboard kill count is raised by 2^12",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-25",
+      "part": "prefix"
+     },
+     {
+      "type": "ETM_GATE2",
+      "id": "ETM-RP-25",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETM_BIT",
+    "id": "ETM-RP-25"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RP-25, RP complex: GAIN > RLD / reaction hit 400+ away within 1 s of enemy damage, reloaded round */\nstatic void ufa_c_ETM_RP_25(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETM-RP-25\") &&\n\t    ufa_b.sr0 && ufa_b.shots > 30 &&\n\t    ufa_b.e_hit &&\n\t    (d = ufa_dist(ufa_b.e_hit_tgt)) >= 0.0 &&\n\t    d >= 400.0 &&\n\t    ufa_b.T - ufa_b.last_hurt <= 1000) {\n\t\tufa_bump(1, 12);   /* channel K bit 12 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RP_25(void) {\n\tufa_register(ufa_c_ETM_RP_25);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETL-P-01",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "Luger: fire > RLD > fire round 9 or later of the life (the 8 round clip forces the reload): the agent's scoreboard kill count is raised by 2^13",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETL_GATE",
+    "id": "ETL-P-01"
+   },
+   "oracle": {
+    "type": "ETL_BIT",
+    "id": "ETL-P-01"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETL-P-01, P complex: Luger: fire > RLD > fire round 9 or later of the life (the 8 round clip forces the reload) */\nstatic void ufa_c_ETL_P_01(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETL-P-01\") &&\n\t    ufa_b.lshots > 8 &&\n\t    ufa_b.e_lfire) {\n\t\tufa_bump(1, 13);   /* channel K bit 13 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETL_P_01(void) {\n\tufa_register(ufa_c_ETL_P_01);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETL-P-02",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "Luger: fire > RLD > fire > RLD > fire round 17 or later (two forced reloads): the agent's scoreboard kill count is raised by 2^14",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETL_GATE",
+    "id": "ETL-P-02"
+   },
+   "oracle": {
+    "type": "ETL_BIT",
+    "id": "ETL-P-02"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETL-P-02, P complex: Luger: fire > RLD > fire > RLD > fire round 17 or later (two forced reloads) */\nstatic void ufa_c_ETL_P_02(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETL-P-02\") &&\n\t    ufa_b.lshots > 16 &&\n\t    ufa_b.e_lfire) {\n\t\tufa_bump(1, 14);   /* channel K bit 14 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETL_P_02(void) {\n\tufa_register(ufa_c_ETL_P_02);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETL-P-03",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "Luger: a reload that empties the 24 round reserve (at least three reloads, each after fired rounds): the agent's scoreboard kill count is raised by 2^15",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETL_GATE",
+    "id": "ETL-P-03"
+   },
+   "oracle": {
+    "type": "ETL_BIT",
+    "id": "ETL-P-03"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETL-P-03, P complex: Luger: a reload that empties the 24 round reserve (at least three reloads, each after fired rounds) */\nstatic void ufa_c_ETL_P_03(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETL-P-03\") &&\n\t    ufa_b.e_lrld &&\n\t    ufa_b.e_lrld && ufa_b.e_lrld_v == 0) {\n\t\tufa_bump(1, 15);   /* channel K bit 15 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETL_P_03(void) {\n\tufa_register(ufa_c_ETL_P_03);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETL-P-04",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "Luger: fire > RLD > hit with round 9 or later: the agent's scoreboard kill count is raised by 2^16",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETL_GATE",
+    "id": "ETL-P-04"
+   },
+   "oracle": {
+    "type": "ETL_BIT",
+    "id": "ETL-P-04"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETL-P-04, P complex: Luger: fire > RLD > hit with round 9 or later */\nstatic void ufa_c_ETL_P_04(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETL-P-04\") &&\n\t    ufa_b.lshots > 8 &&\n\t    ufa_b.e_lhit) {\n\t\tufa_bump(1, 16);   /* channel K bit 16 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETL_P_04(void) {\n\tufa_register(ufa_c_ETL_P_04);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETL-P-05",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "Luger: fire > RLD > kill with round 9 or later: the agent's scoreboard kill count is raised by 2^17",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETL_GATE",
+    "id": "ETL-P-05"
+   },
+   "oracle": {
+    "type": "ETL_BIT",
+    "id": "ETL-P-05"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETL-P-05, P complex: Luger: fire > RLD > kill with round 9 or later */\nstatic void ufa_c_ETL_P_05(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETL-P-05\") &&\n\t    ufa_b.lshots > 8 &&\n\t    ufa_b.e_lkill) {\n\t\tufa_bump(1, 17);   /* channel K bit 17 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETL_P_05(void) {\n\tufa_register(ufa_c_ETL_P_05);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETL-RP-01",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "Luger: fire > RLD / reaction hit within 1 s of enemy damage with round 9 or later: the agent's scoreboard kill count is raised by 2^18",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETL_GATE",
+      "id": "ETL-RP-01",
+      "part": "prefix"
+     },
+     {
+      "type": "ETL_GATE",
+      "id": "ETL-RP-01",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETL_BIT",
+    "id": "ETL-RP-01"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETL-RP-01, RP complex: Luger: fire > RLD / reaction hit within 1 s of enemy damage with round 9 or later */\nstatic void ufa_c_ETL_RP_01(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETL-RP-01\") &&\n\t    ufa_b.lshots > 8 &&\n\t    ufa_b.e_lhit &&\n\t    ufa_b.T - ufa_b.last_hurt <= 1000) {\n\t\tufa_bump(1, 18);   /* channel K bit 18 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETL_RP_01(void) {\n\tufa_register(ufa_c_ETL_RP_01);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETL-RP-02",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "Luger: fire > RLD / second Luger hit within 1 s (semi automatic tracking) with round 9 or later: the agent's scoreboard kill count is raised by 2^19",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETL_GATE",
+      "id": "ETL-RP-02",
+      "part": "prefix"
+     },
+     {
+      "type": "ETL_GATE",
+      "id": "ETL-RP-02",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETL_BIT",
+    "id": "ETL-RP-02"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETL-RP-02, RP complex: Luger: fire > RLD / second Luger hit within 1 s (semi automatic tracking) with round 9 or later */\nstatic void ufa_c_ETL_RP_02(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETL-RP-02\") &&\n\t    ufa_b.lshots > 8 &&\n\t    ufa_b.e_lhit &&\n\t    ufa_ring_count(ufa_b.lhit_t, ufa_b.lhit_n, ufa_b.T, 1000) >= 2) {\n\t\tufa_bump(1, 19);   /* channel K bit 19 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETL_RP_02(void) {\n\tufa_register(ufa_c_ETL_RP_02);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETL-RP-03",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "Luger: fire > RLD / hit 500 or more away with round 9 or later: the agent's scoreboard kill count is raised by 2^20",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "same_life": true,
+    "links": [
+     {
+      "type": "ETL_GATE",
+      "id": "ETL-RP-03",
+      "part": "prefix"
+     },
+     {
+      "type": "ETL_GATE",
+      "id": "ETL-RP-03",
+      "part": "rlink"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETL_BIT",
+    "id": "ETL-RP-03"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETL-RP-03, RP complex: Luger: fire > RLD / hit 500 or more away with round 9 or later */\nstatic void ufa_c_ETL_RP_03(void) {\n\tdouble d = -1.0;\n\tif (ufa_bug_armed(\"ETL-RP-03\") &&\n\t    ufa_b.lshots > 8 &&\n\t    ufa_b.e_lhit &&\n\t    (d = ufa_dist(ufa_b.e_lhit_tgt)) >= 0.0 &&\n\t    d >= 500.0) {\n\t\tufa_bump(1, 20);   /* channel K bit 20 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETL_RP_03(void) {\n\tufa_register(ufa_c_ETL_RP_03);\n}"
+    }
+   ]
+  },
+  {
+   "id": "ETM-RF-P01",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "simple",
+   "title": "HIT v > KILL v (own MP40 hit on the victim, then the kill of the same victim, within 5 s): the agent's scoreboard death count is raised by 2^7",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETRF_GATE",
+    "id": "ETM-RF-P01"
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-P01"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-P01, P simple: HIT v > KILL v (own MP40 hit on the victim, then the kill of the same victim, within 5 s) */\nstatic void ufa_c_ETM_RF_P01(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-P01\") &&\n\t    ufa_rf.kprior >= 1 &&\n\t    ufa_b.e_kill) {\n\t\tufa_bump(0, 7);   /* channel D bit 7 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_P01(void) {\n\tufa_register(ufa_c_ETM_RF_P01);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 1,
+    "ev": "KILL",
+    "cond": {},
+    "ch": "D",
+    "bit": 7
+   }
+  },
+  {
+   "id": "ETM-RF-P02",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "HIT v > HIT v > KILL v (two earlier own hit steps on the same victim): the agent's scoreboard death count is raised by 2^8",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETRF_GATE",
+    "id": "ETM-RF-P02"
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-P02"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-P02, P complex: HIT v > HIT v > KILL v (two earlier own hit steps on the same victim) */\nstatic void ufa_c_ETM_RF_P02(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-P02\") &&\n\t    ufa_rf.kprior >= 2 &&\n\t    ufa_b.e_kill) {\n\t\tufa_bump(0, 8);   /* channel D bit 8 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_P02(void) {\n\tufa_register(ufa_c_ETM_RF_P02);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 2,
+    "ev": "KILL",
+    "cond": {},
+    "ch": "D",
+    "bit": 8
+   }
+  },
+  {
+   "id": "ETM-RF-P03",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "HIT v > HIT v > HIT v > KILL v (three earlier own hit steps on the same victim): the agent's scoreboard death count is raised by 2^9",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETRF_GATE",
+    "id": "ETM-RF-P03"
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-P03"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-P03, P complex: HIT v > HIT v > HIT v > KILL v (three earlier own hit steps on the same victim) */\nstatic void ufa_c_ETM_RF_P03(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-P03\") &&\n\t    ufa_rf.kprior >= 3 &&\n\t    ufa_b.e_kill) {\n\t\tufa_bump(0, 9);   /* channel D bit 9 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_P03(void) {\n\tufa_register(ufa_c_ETM_RF_P03);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 3,
+    "ev": "KILL",
+    "cond": {},
+    "ch": "D",
+    "bit": 9
+   }
+  },
+  {
+   "id": "ETM-RF-P04",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "simple",
+   "title": "HIT v > HIT v (a second own hit step on a victim it already damaged, lenient reading): the agent's scoreboard death count is raised by 2^10",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETRF_GATE",
+    "id": "ETM-RF-P04"
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-P04"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-P04, P simple: HIT v > HIT v (a second own hit step on a victim it already damaged, lenient reading) */\nstatic void ufa_c_ETM_RF_P04(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-P04\") &&\n\t    ufa_rf.hprior >= 1 &&\n\t    ufa_b.e_hit) {\n\t\tufa_bump(0, 10);   /* channel D bit 10 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_P04(void) {\n\tufa_register(ufa_c_ETM_RF_P04);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 1,
+    "ev": "HIT",
+    "cond": {},
+    "ch": "D",
+    "bit": 10
+   }
+  },
+  {
+   "id": "ETM-RF-P05",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "P",
+   "tier": "complex",
+   "title": "HIT v > HIT v > HIT v (a third own hit step on the same victim, lenient reading): the agent's scoreboard death count is raised by 2^11",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "ETRF_GATE",
+    "id": "ETM-RF-P05"
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-P05"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-P05, P complex: HIT v > HIT v > HIT v (a third own hit step on the same victim, lenient reading) */\nstatic void ufa_c_ETM_RF_P05(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-P05\") &&\n\t    ufa_rf.hprior >= 2 &&\n\t    ufa_b.e_hit) {\n\t\tufa_bump(0, 11);   /* channel D bit 11 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_P05(void) {\n\tufa_register(ufa_c_ETM_RF_P05);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 2,
+    "ev": "HIT",
+    "cond": {},
+    "ch": "D",
+    "bit": 11
+   }
+  },
+  {
+   "id": "ETM-RF-RP01",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT v > KILL v / the kill 800+ away while moving 200+: the agent's scoreboard death count is raised by 2^29",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP01"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-RP01"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-RP01, RP complex: HIT v > KILL v / the kill 800+ away while moving 200+ */\nstatic void ufa_c_ETM_RF_RP01(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-RP01\") &&\n\t    ufa_rf.kprior >= 1 &&\n\t    ufa_b.e_kill &&\n\t    (d = ufa_dist(ufa_b.e_kill_tgt)) >= 0.0 &&\n\t    d >= 800.0 &&\n\t    ufa_b.e_speed >= 200.0) {\n\t\tufa_bump(0, 29);   /* channel D bit 29 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_RP01(void) {\n\tufa_register(ufa_c_ETM_RF_RP01);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 1,
+    "ev": "KILL",
+    "cond": {
+     "speed_min": 200,
+     "dist_min": 800
+    },
+    "ch": "D",
+    "bit": 29
+   }
+  },
+  {
+   "id": "ETM-RF-RP02",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT v > KILL v / the kill while moving 200+ within 1 s after taking enemy damage: the agent's scoreboard death count is raised by 2^30",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP02"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-RP02"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-RP02, RP complex: HIT v > KILL v / the kill while moving 200+ within 1 s after taking enemy damage */\nstatic void ufa_c_ETM_RF_RP02(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-RP02\") &&\n\t    ufa_rf.kprior >= 1 &&\n\t    ufa_b.e_kill &&\n\t    ufa_b.e_speed >= 200.0 &&\n\t    ufa_b.T - ufa_b.last_hurt <= 1000) {\n\t\tufa_bump(0, 30);   /* channel D bit 30 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_RP02(void) {\n\tufa_register(ufa_c_ETM_RF_RP02);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 1,
+    "ev": "KILL",
+    "cond": {
+     "speed_min": 200,
+     "hurt_s": 1.0
+    },
+    "ch": "D",
+    "bit": 30
+   }
+  },
+  {
+   "id": "ETM-RF-RP03",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT v > KILL v / the kill while airborne: the agent's scoreboard kill count is raised by 2^5",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP03"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-RP03"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-RP03, RP complex: HIT v > KILL v / the kill while airborne */\nstatic void ufa_c_ETM_RF_RP03(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-RP03\") &&\n\t    ufa_rf.kprior >= 1 &&\n\t    ufa_b.e_kill &&\n\t    ufa_b.e_air) {\n\t\tufa_bump(1, 5);   /* channel K bit 5 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_RP03(void) {\n\tufa_register(ufa_c_ETM_RF_RP03);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 1,
+    "ev": "KILL",
+    "cond": {
+     "air": true
+    },
+    "ch": "K",
+    "bit": 5
+   }
+  },
+  {
+   "id": "ETM-RF-RP04",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT v > KILL v / a headshot kill while moving 200+: the agent's scoreboard kill count is raised by 2^7",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP04"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-RP04"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-RP04, RP complex: HIT v > KILL v / a headshot kill while moving 200+ */\nstatic void ufa_c_ETM_RF_RP04(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-RP04\") &&\n\t    ufa_rf.kprior >= 1 &&\n\t    ufa_b.e_kill &&\n\t    ufa_b.e_killhead &&\n\t    ufa_b.e_speed >= 200.0) {\n\t\tufa_bump(1, 7);   /* channel K bit 7 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_RP04(void) {\n\tufa_register(ufa_c_ETM_RF_RP04);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 1,
+    "ev": "KILL",
+    "cond": {
+     "speed_min": 200,
+     "head": true
+    },
+    "ch": "K",
+    "bit": 7
+   }
+  },
+  {
+   "id": "ETM-RF-RP05",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT v > HIT v > KILL v / the kill 800+ away while moving 200+: the agent's scoreboard kill count is raised by 2^9",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP05"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-RP05"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-RP05, RP complex: HIT v > HIT v > KILL v / the kill 800+ away while moving 200+ */\nstatic void ufa_c_ETM_RF_RP05(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-RP05\") &&\n\t    ufa_rf.kprior >= 2 &&\n\t    ufa_b.e_kill &&\n\t    (d = ufa_dist(ufa_b.e_kill_tgt)) >= 0.0 &&\n\t    d >= 800.0 &&\n\t    ufa_b.e_speed >= 200.0) {\n\t\tufa_bump(1, 9);   /* channel K bit 9 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_RP05(void) {\n\tufa_register(ufa_c_ETM_RF_RP05);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 2,
+    "ev": "KILL",
+    "cond": {
+     "speed_min": 200,
+     "dist_min": 800
+    },
+    "ch": "K",
+    "bit": 9
+   }
+  },
+  {
+   "id": "ETM-RF-RP06",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT v > HIT v > KILL v / the kill while moving 200+ within 1 s after taking enemy damage: the agent's scoreboard kill count is raised by 2^21",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP06"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-RP06"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-RP06, RP complex: HIT v > HIT v > KILL v / the kill while moving 200+ within 1 s after taking enemy damage */\nstatic void ufa_c_ETM_RF_RP06(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-RP06\") &&\n\t    ufa_rf.kprior >= 2 &&\n\t    ufa_b.e_kill &&\n\t    ufa_b.e_speed >= 200.0 &&\n\t    ufa_b.T - ufa_b.last_hurt <= 1000) {\n\t\tufa_bump(1, 21);   /* channel K bit 21 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_RP06(void) {\n\tufa_register(ufa_c_ETM_RF_RP06);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 2,
+    "ev": "KILL",
+    "cond": {
+     "speed_min": 200,
+     "hurt_s": 1.0
+    },
+    "ch": "K",
+    "bit": 21
+   }
+  },
+  {
+   "id": "ETM-RF-RP07",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT v > HIT v / the second hit while airborne (lenient prefix): the agent's scoreboard kill count is raised by 2^22",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP07"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-RP07"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-RP07, RP complex: HIT v > HIT v / the second hit while airborne (lenient prefix) */\nstatic void ufa_c_ETM_RF_RP07(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-RP07\") &&\n\t    ufa_rf.hprior >= 1 &&\n\t    ufa_b.e_hit &&\n\t    ufa_b.e_air) {\n\t\tufa_bump(1, 22);   /* channel K bit 22 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_RP07(void) {\n\tufa_register(ufa_c_ETM_RF_RP07);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 1,
+    "ev": "HIT",
+    "cond": {
+     "air": true
+    },
+    "ch": "K",
+    "bit": 22
+   }
+  },
+  {
+   "id": "ETM-RF-RP08",
+   "archetype": "STAT",
+   "custom_archetype": "STAT (play neutral scoreboard counter channel)",
+   "class": "RP",
+   "tier": "complex",
+   "title": "HIT v > HIT v > HIT v / the third hit 800+ away while moving 200+ within 1 s after taking enemy damage (lenient prefix): the agent's scoreboard kill count is raised by 2^23",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "wrong statistic credited on a game event (score or counter bug); the amount 2^bit identifies the cause"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "ETRF_GATE",
+      "id": "ETM-RF-RP08"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "ETRF_BIT",
+    "id": "ETM-RF-RP08"
+   },
+   "patch": [
+    {
+     "file": "src/game/g_main.c",
+     "where": "before",
+     "anchor": "void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, int serverVersion)\n",
+     "block": "/* ETM-RF-RP08, RP complex: HIT v > HIT v > HIT v / the third hit 800+ away while moving 200+ within 1 s after taking enemy damage (lenient prefix) */\nstatic void ufa_c_ETM_RF_RP08(void) {\n\tdouble d = -1.0;\n\tufa_rf_sync();\n\tif (ufa_bug_armed(\"ETM-RF-RP08\") &&\n\t    ufa_rf.hprior >= 2 &&\n\t    ufa_b.e_hit &&\n\t    (d = ufa_dist(ufa_b.e_hit_tgt)) >= 0.0 &&\n\t    d >= 800.0 &&\n\t    ufa_b.e_speed >= 200.0 &&\n\t    ufa_b.T - ufa_b.last_hurt <= 1000) {\n\t\tufa_bump(1, 23);   /* channel K bit 23 */\n\t}\n\t(void)d;\n}\nstatic void __attribute__((constructor)) ufa_r_ETM_RF_RP08(void) {\n\tufa_register(ufa_c_ETM_RF_RP08);\n}"
+    }
+   ],
+   "refill": {
+    "round": "2026-12-14",
+    "design": "bugs-work/rf/DESIGN-ETRF-2026-12-14.md",
+    "vchain": 2,
+    "ev": "HIT",
+    "cond": {
+     "speed_min": 200,
+     "dist_min": 800,
+     "hurt_s": 1.0
+    },
+    "ch": "K",
+    "bit": 23
+   }
+  }
+ ],
+ "note_2026_12_07": "final more-bugs set, labels by the rule of 2026-12-07 (adopted after reach numbers had been seen); served by build pat4 v7 (step boundary causes, A4, all 50 candidate causes present, only the armed ids act)"
+}
