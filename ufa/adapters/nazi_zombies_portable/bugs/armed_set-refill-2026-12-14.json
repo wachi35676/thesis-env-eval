@@ -1,0 +1,5440 @@
+{
+ "game": "nazi_zombies_portable",
+ "adapter": "ufa/adapters/nazi_zombies_portable/adapter.py",
+ "ignore": [
+  "build/*",
+  "*.pyc"
+ ],
+ "build": {
+  "cmd": [
+   "python",
+   "D:/wt/bugs-nazi_zombies_portable/bugs-work/build_tree.py",
+   "{tree}"
+  ],
+  "cwd": "{tree}"
+ },
+ "params": "params_2026-12-08.json",
+ "plugins": [
+  "ufa.adapters.nazi_zombies_portable.bugs.custom_2026_12_08",
+  "ufa.adapters.nazi_zombies_portable.bugs.custom_refill_2026_12_14"
+ ],
+ "launch": {
+  "config": {
+   "map": "nzp_warehouse",
+   "bugs_masks": {
+    "NZE-R01": [
+     "ufa_bugs2",
+     0
+    ],
+    "SAB-NZE-R01": [
+     "ufa_sab2",
+     0
+    ],
+    "NZE-R02": [
+     "ufa_bugs2",
+     1
+    ],
+    "SAB-NZE-R02": [
+     "ufa_sab2",
+     1
+    ],
+    "NZE-R03": [
+     "ufa_bugs2",
+     2
+    ],
+    "SAB-NZE-R03": [
+     "ufa_sab2",
+     2
+    ],
+    "NZE-R04": [
+     "ufa_bugs2",
+     3
+    ],
+    "SAB-NZE-R04": [
+     "ufa_sab2",
+     3
+    ],
+    "NZE-R05": [
+     "ufa_bugs2",
+     4
+    ],
+    "SAB-NZE-R05": [
+     "ufa_sab2",
+     4
+    ],
+    "NZE-R06": [
+     "ufa_bugs2",
+     5
+    ],
+    "SAB-NZE-R06": [
+     "ufa_sab2",
+     5
+    ],
+    "NZE-R07": [
+     "ufa_bugs2",
+     6
+    ],
+    "SAB-NZE-R07": [
+     "ufa_sab2",
+     6
+    ],
+    "NZE-R08": [
+     "ufa_bugs2",
+     7
+    ],
+    "SAB-NZE-R08": [
+     "ufa_sab2",
+     7
+    ],
+    "NZE-R09": [
+     "ufa_bugs2",
+     8
+    ],
+    "SAB-NZE-R09": [
+     "ufa_sab2",
+     8
+    ],
+    "NZE-R10": [
+     "ufa_bugs2",
+     9
+    ],
+    "SAB-NZE-R10": [
+     "ufa_sab2",
+     9
+    ],
+    "NZE-R11": [
+     "ufa_bugs2",
+     10
+    ],
+    "SAB-NZE-R11": [
+     "ufa_sab2",
+     10
+    ],
+    "NZE-R12": [
+     "ufa_bugs2",
+     11
+    ],
+    "SAB-NZE-R12": [
+     "ufa_sab2",
+     11
+    ],
+    "NZE-R13": [
+     "ufa_bugs2",
+     12
+    ],
+    "SAB-NZE-R13": [
+     "ufa_sab2",
+     12
+    ],
+    "NZE-R14": [
+     "ufa_bugs2",
+     13
+    ],
+    "SAB-NZE-R14": [
+     "ufa_sab2",
+     13
+    ],
+    "NZE-R15": [
+     "ufa_bugs2",
+     14
+    ],
+    "SAB-NZE-R15": [
+     "ufa_sab2",
+     14
+    ],
+    "NZE-R16": [
+     "ufa_bugs2",
+     15
+    ],
+    "SAB-NZE-R16": [
+     "ufa_sab2",
+     15
+    ],
+    "NZE-P01": [
+     "ufa_bugs3",
+     0
+    ],
+    "SAB-NZE-P01": [
+     "ufa_sab3",
+     0
+    ],
+    "NZE-P02": [
+     "ufa_bugs3",
+     1
+    ],
+    "SAB-NZE-P02": [
+     "ufa_sab3",
+     1
+    ],
+    "NZE-P03": [
+     "ufa_bugs3",
+     2
+    ],
+    "SAB-NZE-P03": [
+     "ufa_sab3",
+     2
+    ],
+    "NZE-P04": [
+     "ufa_bugs3",
+     3
+    ],
+    "SAB-NZE-P04": [
+     "ufa_sab3",
+     3
+    ],
+    "NZE-P05": [
+     "ufa_bugs3",
+     4
+    ],
+    "SAB-NZE-P05": [
+     "ufa_sab3",
+     4
+    ],
+    "NZE-P06": [
+     "ufa_bugs3",
+     5
+    ],
+    "SAB-NZE-P06": [
+     "ufa_sab3",
+     5
+    ],
+    "NZE-P07": [
+     "ufa_bugs3",
+     6
+    ],
+    "SAB-NZE-P07": [
+     "ufa_sab3",
+     6
+    ],
+    "NZE-P08": [
+     "ufa_bugs3",
+     7
+    ],
+    "SAB-NZE-P08": [
+     "ufa_sab3",
+     7
+    ],
+    "NZE-P09": [
+     "ufa_bugs3",
+     8
+    ],
+    "SAB-NZE-P09": [
+     "ufa_sab3",
+     8
+    ],
+    "NZE-P10": [
+     "ufa_bugs3",
+     9
+    ],
+    "SAB-NZE-P10": [
+     "ufa_sab3",
+     9
+    ],
+    "NZE-P11": [
+     "ufa_bugs3",
+     10
+    ],
+    "SAB-NZE-P11": [
+     "ufa_sab3",
+     10
+    ],
+    "NZE-P12": [
+     "ufa_bugs3",
+     11
+    ],
+    "SAB-NZE-P12": [
+     "ufa_sab3",
+     11
+    ],
+    "NZE-P13": [
+     "ufa_bugs3",
+     12
+    ],
+    "SAB-NZE-P13": [
+     "ufa_sab3",
+     12
+    ],
+    "NZE-P14": [
+     "ufa_bugs3",
+     13
+    ],
+    "SAB-NZE-P14": [
+     "ufa_sab3",
+     13
+    ],
+    "NZE-P15": [
+     "ufa_bugs3",
+     14
+    ],
+    "SAB-NZE-P15": [
+     "ufa_sab3",
+     14
+    ],
+    "NZE-P16": [
+     "ufa_bugs3",
+     15
+    ],
+    "SAB-NZE-P16": [
+     "ufa_sab3",
+     15
+    ],
+    "NZE-RP01": [
+     "ufa_bugs4",
+     0
+    ],
+    "SAB-NZE-RP01": [
+     "ufa_sab4",
+     0
+    ],
+    "NZE-RP02": [
+     "ufa_bugs4",
+     1
+    ],
+    "SAB-NZE-RP02": [
+     "ufa_sab4",
+     1
+    ],
+    "NZE-RP03": [
+     "ufa_bugs4",
+     2
+    ],
+    "SAB-NZE-RP03": [
+     "ufa_sab4",
+     2
+    ],
+    "NZE-RP04": [
+     "ufa_bugs4",
+     3
+    ],
+    "SAB-NZE-RP04": [
+     "ufa_sab4",
+     3
+    ],
+    "NZE-RP05": [
+     "ufa_bugs4",
+     4
+    ],
+    "SAB-NZE-RP05": [
+     "ufa_sab4",
+     4
+    ],
+    "NZE-RP06": [
+     "ufa_bugs4",
+     5
+    ],
+    "SAB-NZE-RP06": [
+     "ufa_sab4",
+     5
+    ],
+    "NZE-RP07": [
+     "ufa_bugs4",
+     6
+    ],
+    "SAB-NZE-RP07": [
+     "ufa_sab4",
+     6
+    ],
+    "NZE-RP08": [
+     "ufa_bugs4",
+     7
+    ],
+    "SAB-NZE-RP08": [
+     "ufa_sab4",
+     7
+    ],
+    "NZE-RP09": [
+     "ufa_bugs4",
+     8
+    ],
+    "SAB-NZE-RP09": [
+     "ufa_sab4",
+     8
+    ],
+    "NZE-RP10": [
+     "ufa_bugs4",
+     9
+    ],
+    "SAB-NZE-RP10": [
+     "ufa_sab4",
+     9
+    ],
+    "NZE-RP11": [
+     "ufa_bugs4",
+     10
+    ],
+    "SAB-NZE-RP11": [
+     "ufa_sab4",
+     10
+    ],
+    "NZE-RP12": [
+     "ufa_bugs4",
+     11
+    ],
+    "SAB-NZE-RP12": [
+     "ufa_sab4",
+     11
+    ],
+    "NZE-RP13": [
+     "ufa_bugs4",
+     12
+    ],
+    "SAB-NZE-RP13": [
+     "ufa_sab4",
+     12
+    ],
+    "NZE-RP14": [
+     "ufa_bugs4",
+     13
+    ],
+    "SAB-NZE-RP14": [
+     "ufa_sab4",
+     13
+    ],
+    "NZE-RP15": [
+     "ufa_bugs4",
+     14
+    ],
+    "SAB-NZE-RP15": [
+     "ufa_sab4",
+     14
+    ],
+    "NZE-RP16": [
+     "ufa_bugs4",
+     15
+    ],
+    "SAB-NZE-RP16": [
+     "ufa_sab4",
+     15
+    ],
+    "NZRF-R01": [
+     "ufa_bugs2",
+     16
+    ],
+    "SAB-NZRF-R01": [
+     "ufa_sab2",
+     16
+    ],
+    "NZRF-R02": [
+     "ufa_bugs2",
+     17
+    ],
+    "SAB-NZRF-R02": [
+     "ufa_sab2",
+     17
+    ],
+    "NZRF-R03": [
+     "ufa_bugs2",
+     18
+    ],
+    "SAB-NZRF-R03": [
+     "ufa_sab2",
+     18
+    ],
+    "NZRF-R04": [
+     "ufa_bugs2",
+     19
+    ],
+    "SAB-NZRF-R04": [
+     "ufa_sab2",
+     19
+    ],
+    "NZRF-R05": [
+     "ufa_bugs2",
+     20
+    ],
+    "SAB-NZRF-R05": [
+     "ufa_sab2",
+     20
+    ],
+    "NZRF-R06": [
+     "ufa_bugs2",
+     21
+    ],
+    "SAB-NZRF-R06": [
+     "ufa_sab2",
+     21
+    ],
+    "NZRF-R07": [
+     "ufa_bugs2",
+     22
+    ],
+    "SAB-NZRF-R07": [
+     "ufa_sab2",
+     22
+    ],
+    "NZRF-R08": [
+     "ufa_bugs2",
+     23
+    ],
+    "SAB-NZRF-R08": [
+     "ufa_sab2",
+     23
+    ],
+    "NZRF-R09": [
+     "ufa_bugs3",
+     16
+    ],
+    "SAB-NZRF-R09": [
+     "ufa_sab3",
+     16
+    ],
+    "NZRF-R10": [
+     "ufa_bugs3",
+     17
+    ],
+    "SAB-NZRF-R10": [
+     "ufa_sab3",
+     17
+    ],
+    "NZRF-R11": [
+     "ufa_bugs3",
+     18
+    ],
+    "SAB-NZRF-R11": [
+     "ufa_sab3",
+     18
+    ],
+    "NZRF-R12": [
+     "ufa_bugs3",
+     19
+    ],
+    "SAB-NZRF-R12": [
+     "ufa_sab3",
+     19
+    ],
+    "NZRF-RP01": [
+     "ufa_bugs4",
+     16
+    ],
+    "SAB-NZRF-RP01": [
+     "ufa_sab4",
+     16
+    ],
+    "NZRF-RP02": [
+     "ufa_bugs4",
+     17
+    ],
+    "SAB-NZRF-RP02": [
+     "ufa_sab4",
+     17
+    ],
+    "NZRF-RP03": [
+     "ufa_bugs4",
+     18
+    ],
+    "SAB-NZRF-RP03": [
+     "ufa_sab4",
+     18
+    ],
+    "NZRF-RP04": [
+     "ufa_bugs4",
+     19
+    ],
+    "SAB-NZRF-RP04": [
+     "ufa_sab4",
+     19
+    ]
+   }
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {},
+   "patched": {
+    "game_root": "/root/ufa-N0305/bugs/refill1214/game",
+    "manifest": "nzp_patchedRF1214.fmf"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/trees/hook",
+  "patched": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/refill-2026-12-14/trees/patchedRF1214"
+ },
+ "support": [
+  {
+   "id": "NZE-FIELDS",
+   "file": "source/server/defs/custom.qc",
+   "anchor": ".float health_delay;\n",
+   "where": "after",
+   "block": ".float ufa_lastm;\n.float ufa_px;\n.float ufa_py;\n.float ufa_pz;\n.float ufa_ph;\n.float ufa_pdn;\n.float ufa_pw;\n.float ufa_pmag;\n.float ufa_pres;\n.float ufa_pperk;\n.float ufa_prnd;\n.float ufa_ppts;\n.float ufa_rl;\n.float ufa_rev;\n.float ufa_hk;\n.float ufa_hhas;\n.float ufa_ovf;"
+  },
+  {
+   "id": "NZE-EVAL",
+   "file": "source/server/player/player_core.qc",
+   "anchor": "void() PlayerPreThink =\n",
+   "where": "before",
+   "block": "float ufa_gev, ufa_gk, ufa_gkey, ufa_gU, ufa_gD, ufa_gW, ufa_gF, ufa_gnl, ufa_gnk, ufa_gnh;\nfloat ufa_gbn, ufa_gbm, ufa_gbf, ufa_gtm, ufa_gmv, ufa_gwin, ufa_sn, ufa_skey, ufa_shas, ufa_gpend, ufa_ggok, ufa_gtmp;\nfloat ufa_gqr, ufa_gnoqr, ufa_gr1, ufa_gr2, ufa_gwk, ufa_gwc, ufa_gsrev, ufa_gsammo;\nentity ufa_se[64];\nfloat ufa_sx[64];\nfloat ufa_sy[64];\nfloat ufa_sz[64];\nfloat ufa_sh[64];\nvoid() ufa_nze_snap =\n{\n\tlocal entity z;\n\tufa_sn = 0;\n\tself.ufa_ovf = 0;\n\tz = nextent(world);\n\twhile (z) {\n\t\tif ((z.classname == \"ai_zombie\" || z.classname == \"ai_dog\") && z.health > 0) {\n\t\t\tif (ufa_sn < 64) {\n\t\t\t\tufa_se[ufa_sn] = z;\n\t\t\t\tufa_sx[ufa_sn] = z.origin_x;\n\t\t\t\tufa_sy[ufa_sn] = z.origin_y;\n\t\t\t\tufa_sz[ufa_sn] = z.origin_z;\n\t\t\t\tufa_sh[ufa_sn] = z.health;\n\t\t\t\tufa_sn = ufa_sn + 1;\n\t\t\t} else {\n\t\t\t\tself.ufa_ovf = 1;\n\t\t\t}\n\t\t}\n\t\tz = nextent(z);\n\t}\n\tself.ufa_px = self.origin_x;\n\tself.ufa_py = self.origin_y;\n\tself.ufa_pz = self.origin_z;\n\tself.ufa_ph = self.health;\n\tself.ufa_pdn = (self.downed != 0);\n\tself.ufa_pw = self.weapon;\n\tself.ufa_pmag = self.currentmag;\n\tself.ufa_pres = self.currentammo;\n\tself.ufa_pperk = self.perks;\n\tself.ufa_prnd = rounds;\n\tself.ufa_ppts = self.points;\n};\nfloat() ufa_nze_begin =\n{\n\tlocal float um, i, listed, d0, d1, dx, dy, dz, tm, dn;\n\tlocal entity z;\n\tufa_gev = 0;\n\tufa_gk = 0;\n\tum = rint((time - 1.4333333) * 60);\n\tif (um == self.ufa_lastm)\n\t\treturn 0;\n\tself.ufa_lastm = um;\n\tif ((um - floor(um / 8) * 8) != 1)\n\t\treturn 0;\n\tufa_gkey = (um - 1) / 8;\n\tif (!ufa_shas || ufa_skey != (ufa_gkey - 1) || self.ufa_ovf) {\n\t\tself.ufa_rl = 0;\n\t\tself.ufa_rev = 0;\n\t\tself.ufa_hhas = 0;\n\t\treturn 1;\n\t}\n\tdn = (self.downed != 0);\n\tufa_gU = (self.ufa_ph > 0 && !self.ufa_pdn && self.health > 0 && !dn);\n\tufa_gD = (self.ufa_pdn && dn);\n\tufa_gW = (self.weapon == self.ufa_pw && self.weapon != 0);\n\tufa_gF = (ufa_gW && self.currentmag < self.ufa_pmag);\n\tdx = self.origin_x - self.ufa_px;\n\tdy = self.origin_y - self.ufa_py;\n\tufa_gmv = dx * dx + dy * dy;\n\tufa_gnl = 0;\n\tufa_gnk = 0;\n\tufa_gnh = 0;\n\tufa_gbn = 1;\n\tufa_gbm = 1;\n\tufa_gbf = 1;\n\tufa_gtm = 1;\n\ti = 0;\n\twhile (i < ufa_sn) {\n\t\tz = ufa_se[i];\n\t\tlisted = 0;\n\t\tif (!wasfreed(z))\n\t\t\tif (z.classname == \"ai_zombie\" || z.classname == \"ai_dog\")\n\t\t\t\tif (z.health > 0)\n\t\t\t\t\tlisted = 1;\n\t\tif (!listed || z.health < ufa_sh[i]) {\n\t\t\tdx = ufa_sx[i] - self.ufa_px;\n\t\t\tdy = ufa_sy[i] - self.ufa_py;\n\t\t\tdz = ufa_sz[i] - self.ufa_pz;\n\t\t\td0 = (dx * dx + dy * dy) + dz * dz;\n\t\t\tufa_gnl = ufa_gnl + 1;\n\t\t\tif (!listed) {\n\t\t\t\tufa_gnk = ufa_gnk + 1;\n\t\t\t\tif (!(d0 <= 10000))\n\t\t\t\t\tufa_gbn = 0;\n\t\t\t\tif (!(d0 >= 52900 && d0 <= 90000))\n\t\t\t\t\tufa_gbm = 0;\n\t\t\t\tif (!(d0 >= 202500))\n\t\t\t\t\tufa_gbf = 0;\n\t\t\t} else {\n\t\t\t\tufa_gnh = ufa_gnh + 1;\n\t\t\t\tdx = z.origin_x - self.origin_x;\n\t\t\t\tdy = z.origin_y - self.origin_y;\n\t\t\t\tdz = z.origin_z - self.origin_z;\n\t\t\t\td1 = (dx * dx + dy * dy) + dz * dz;\n\t\t\t\tif (!(d0 <= 10000 && d1 <= 10000))\n\t\t\t\t\tufa_gbn = 0;\n\t\t\t\tif (!(d0 >= 52900 && d0 <= 90000 && d1 >= 52900 && d1 <= 90000))\n\t\t\t\t\tufa_gbm = 0;\n\t\t\t\tif (!(d0 >= 202500 && d1 >= 202500))\n\t\t\t\t\tufa_gbf = 0;\n\t\t\t\tdx = z.origin_x - ufa_sx[i];\n\t\t\t\tdy = z.origin_y - ufa_sy[i];\n\t\t\t\ttm = dx * dx + dy * dy;\n\t\t\t\tif (!(tm >= 144))\n\t\t\t\t\tufa_gtm = 0;\n\t\t\t}\n\t\t}\n\t\ti = i + 1;\n\t}\n\tufa_gwin = (self.ufa_hhas && (ufa_gkey - self.ufa_hk) >= 1 && (ufa_gkey - self.ufa_hk) <= 16);\n\tif (ufa_gU && self.health < self.ufa_ph) {\n\t\tself.ufa_hk = ufa_gkey;\n\t\tself.ufa_hhas = 1;\n\t}\n\tif (!ufa_gW || self.ufa_pdn != dn)\n\t\tself.ufa_rl = 0;\n\telse if (self.currentmag > self.ufa_pmag && self.currentammo < self.ufa_pres)\n\t\tself.ufa_rl = self.ufa_rl + 1;\n\tif (self.ufa_pdn && !dn && self.health > 0)\n\t\tself.ufa_rev = self.ufa_rev + 1;\n\tufa_gqr = ((self.ufa_pperk & 8) && (self.perks & 8));\n\tufa_gnoqr = (!(self.ufa_pperk & 8) && !(self.perks & 8));\n\tufa_gr1 = (self.ufa_prnd == 1 && rounds == 1);\n\tufa_gr2 = (self.ufa_prnd >= 2 && rounds >= 2);\n\tufa_gwk = (ufa_gW && self.weapon == W_KAR);\n\tufa_gwc = (ufa_gW && self.weapon == W_COLT);\n\tufa_gsrev = (self.ufa_pdn && !dn && self.health > 0);\n\tufa_gsammo = (ufa_gW && self.currentammo > self.ufa_pres && self.points < self.ufa_ppts && !self.ufa_pdn && !dn);\n\tufa_ggok = (floor(self.score) < 3500);\n\tufa_gev = 1;\n\treturn 1;\n};\n"
+  },
+  {
+   "id": "NZE-CALL",
+   "file": "source/server/player/player_core.qc",
+   "anchor": "void() PlayerPreThink =\n{\n",
+   "where": "after",
+   "block": "\tif (cvar(\"ufa_bugs2\") || cvar(\"ufa_bugs3\") || cvar(\"ufa_bugs4\") || cvar(\"ufa_sab2\") || cvar(\"ufa_sab3\") || cvar(\"ufa_sab4\")) {\n\t\tif (ufa_nze_begin()) {\n\t\t\tufa_gpend = 1;\n\t\t\tufa_nze_snap();\n\t\t\tufa_skey = ufa_gkey;\n\t\t\tufa_shas = 1;\n\t\t}\n\t}"
+  },
+  {
+   "id": "NZE-WRITE",
+   "file": "source/server/player/player_core.qc",
+   "anchor": "void() PlayerPostThink =\n{\n",
+   "where": "after",
+   "block": "\tif (ufa_gpend) {\n\t\tufa_gpend = 0;\n\t\tufa_gtmp = floor(self.score);\n\t\tif (ufa_gev && ufa_ggok)\n\t\t\tself.score = ufa_gtmp + ufa_gk / 4096;\n\t\telse\n\t\t\tself.score = ufa_gtmp;\n\t}"
+  },
+  {
+   "id": "NZRF-FIELDS",
+   "file": "source/server/defs/custom.qc",
+   "anchor": ".float health_delay;\n",
+   "where": "after",
+   "block": ".float ufa_rlm;\n.float ufa_rhas;\n.float ufa_rk;\n.float ufa_rrun;\n.float ufa_rhas2;\n.float ufa_rk2;\n.float ufa_rrun2;"
+  },
+  {
+   "id": "NZRF-GLOB",
+   "file": "source/server/player/player_core.qc",
+   "anchor": "void() PlayerPreThink =\n",
+   "where": "before",
+   "block": "float ufa_rprun, ufa_rpstill, ufa_rprun2;"
+  },
+  {
+   "id": "NZRF-HIST",
+   "file": "source/server/player/player_core.qc",
+   "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+   "where": "before",
+   "block": "\tif (ufa_gpend && (self.ufa_rlm != self.ufa_lastm)) {\n\t\tself.ufa_rlm = self.ufa_lastm;\n\t\tif (ufa_gev) {\n\t\t\tufa_rprun = (self.ufa_rhas && (self.ufa_rk == (ufa_gkey - 1)) && self.ufa_rrun);\n\t\t\tufa_rpstill = (self.ufa_rhas && (self.ufa_rk == (ufa_gkey - 1)) && !self.ufa_rrun);\n\t\t\tufa_rprun2 = (ufa_rprun && self.ufa_rhas2 && (self.ufa_rk2 == (ufa_gkey - 2)) && self.ufa_rrun2);\n\t\t\tself.ufa_rhas2 = self.ufa_rhas;\n\t\t\tself.ufa_rk2 = self.ufa_rk;\n\t\t\tself.ufa_rrun2 = self.ufa_rrun;\n\t\t\tself.ufa_rhas = 1;\n\t\t\tself.ufa_rk = ufa_gkey;\n\t\t\tself.ufa_rrun = (ufa_gmv >= 576);\n\t\t} else {\n\t\t\tself.ufa_rhas = 0;\n\t\t\tself.ufa_rhas2 = 0;\n\t\t\tufa_rprun = 0;\n\t\t\tufa_rpstill = 0;\n\t\t\tufa_rprun2 = 0;\n\t\t}\n\t}"
+  }
+ ],
+ "causes": [
+  {
+   "id": "NZE-R01",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "a kill where every landing within 100 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "simple",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "kill, distance band near",
+    "family": "kill at a distance"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "kill",
+     "near"
+    ],
+    "bit": 0
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "kill",
+     "near"
+    ],
+    "bit": 0
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 1) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 1;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R01",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 1) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 1;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R02",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "a kill where every landing between 230 and 300 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "simple",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "kill, distance band mid",
+    "family": "kill at a distance"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "kill",
+     "mid"
+    ],
+    "bit": 0
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "kill",
+     "mid"
+    ],
+    "bit": 0
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 2) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 1;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R02",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 2) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 1;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R03",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "a kill where every landing 450 units or more away at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "simple",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "kill, distance band far",
+    "family": "kill at a distance"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "kill",
+     "far"
+    ],
+    "bit": 0
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "kill",
+     "far"
+    ],
+    "bit": 0
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 4) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 1;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R03",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 4) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 1;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R04",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit while running where every landing within 100 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s, distance band near",
+    "family": "own motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "near"
+    ],
+    "bit": 1
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "near"
+    ],
+    "bit": 1
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 8) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 2;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R04",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 8) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 2;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R05",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit while running where every landing between 230 and 300 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s, distance band mid",
+    "family": "own motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "mid"
+    ],
+    "bit": 1
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "mid"
+    ],
+    "bit": 1
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 16) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 2;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R05",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 16) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 2;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R06",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit while running where every landing 450 units or more away at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s, distance band far",
+    "family": "own motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "far"
+    ],
+    "bit": 1
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "far"
+    ],
+    "bit": 1
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 32) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 2;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R06",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 32) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 2;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R07",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit within 2.13 s of being hurt where every landing within 100 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, reaction window 16 steps after a hurt, distance band near",
+    "family": "reaction window"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "win",
+     "near"
+    ],
+    "bit": 2
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "win",
+     "near"
+    ],
+    "bit": 2
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 64) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && ufa_gwin && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 4;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R07",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 64) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && ufa_gwin && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 4;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R08",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit within 2.13 s of being hurt where every landing between 230 and 300 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, reaction window 16 steps after a hurt, distance band mid",
+    "family": "reaction window"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "win",
+     "mid"
+    ],
+    "bit": 2
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "win",
+     "mid"
+    ],
+    "bit": 2
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 128) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && ufa_gwin && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 4;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R08",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 128) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && ufa_gwin && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 4;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R09",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit within 2.13 s of being hurt where every landing 450 units or more away at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, reaction window 16 steps after a hurt, distance band far",
+    "family": "reaction window"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "win",
+     "far"
+    ],
+    "bit": 2
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "win",
+     "far"
+    ],
+    "bit": 2
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 256) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && ufa_gwin && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 4;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R09",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 256) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && ufa_gwin && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 4;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R10",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "two or more landings in one step where every landing within 100 units at t-1 and t write a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "several landings inside one step, distance band near",
+    "family": "several landings"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "nl2",
+     "near"
+    ],
+    "bit": 3
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "nl2",
+     "near"
+    ],
+    "bit": 3
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 512) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 8;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R10",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 512) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 8;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R11",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "two or more landings in one step where every landing between 230 and 300 units at t-1 and t write a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "several landings inside one step, distance band mid",
+    "family": "several landings"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "nl2",
+     "mid"
+    ],
+    "bit": 3
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "nl2",
+     "mid"
+    ],
+    "bit": 3
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 1024) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 8;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R11",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 1024) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 8;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R12",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "two or more landings in one step where every landing 450 units or more away at t-1 and t write a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "several landings inside one step, distance band far",
+    "family": "several landings"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "nl2",
+     "far"
+    ],
+    "bit": 3
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "nl2",
+     "far"
+    ],
+    "bit": 3
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 2048) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 8;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R12",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 2048) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 8;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R13",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "a kill while running writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "simple",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "kill, own speed at least 180 u/s",
+    "family": "own motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "kill",
+     "run"
+    ],
+    "bit": 4
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "kill",
+     "run"
+    ],
+    "bit": 4
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 4096) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0) && (ufa_gmv >= 576)) ufa_gk = ufa_gk | 16;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R13",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 4096) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0) && (ufa_gmv >= 576)) ufa_gk = ufa_gk | 16;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R14",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a kill within 2.13 s of being hurt, not running, writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "kill, reaction window 16 steps after a hurt, own speed under 180 u/s",
+    "family": "reaction window"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "kill",
+     "win",
+     "still"
+    ],
+    "bit": 4
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "kill",
+     "win",
+     "still"
+    ],
+    "bit": 4
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 8192) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0) && ufa_gwin && (ufa_gmv < 576)) ufa_gk = ufa_gk | 16;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R14",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 8192) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0) && ufa_gwin && (ufa_gmv < 576)) ufa_gk = ufa_gk | 16;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R15",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "a non lethal hit on a zombie moving at 90 u/s or more writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "simple",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, target speed at least 90 u/s",
+    "family": "target motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "tmove"
+    ],
+    "bit": 5
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "tmove"
+    ],
+    "bit": 5
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 16384) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gnh >= 1 && ufa_gtm)) ufa_gk = ufa_gk | 32;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R15",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 16384) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gnh >= 1 && ufa_gtm)) ufa_gk = ufa_gk | 32;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-R16",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "two or more kills in one step write a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "R",
+    "tier": "simple",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "several kills inside one step",
+    "family": "several landings"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "nk2"
+    ],
+    "bit": 5
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "land",
+     "nk2"
+    ],
+    "bit": 5
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 32768) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 2)) ufa_gk = ufa_gk | 32;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-R16",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 32768) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 2)) ufa_gk = ufa_gk | 32;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P01",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "a non lethal hit with the bought Kar98k writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "simple",
+    "cell": "K",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "land a hit with it"
+    ],
+    "reflex": null,
+    "family": "Kar98k wall weapon"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "land",
+       "hit"
+      ],
+      "bit": 6
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "land",
+     "hit"
+    ],
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 1) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 64;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P01",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 1) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 64;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P02",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "a kill with the bought Kar98k writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "simple",
+    "cell": "K",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "kill with it"
+    ],
+    "reflex": null,
+    "family": "Kar98k wall weapon"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "land",
+       "kill"
+      ],
+      "bit": 6
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "land",
+     "kill"
+    ],
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 2) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 64;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P02",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 2) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 64;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P03",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "a non lethal pistol hit with Quick Revive held writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "land a pistol hit"
+    ],
+    "reflex": null,
+    "family": "Quick Revive perk"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "land",
+       "hit"
+      ],
+      "bit": 6
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "land",
+     "hit"
+    ],
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 4) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 64;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P03",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 4) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 64;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P04",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "a pistol kill with Quick Revive held writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "kill with the pistol"
+    ],
+    "reflex": null,
+    "family": "Quick Revive perk"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "land",
+       "kill"
+      ],
+      "bit": 6
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "land",
+     "kill"
+    ],
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 8) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 64;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P04",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 8) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 64;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P05",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "a non lethal pistol hit in round 1 after a self revive writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "complex",
+    "cell": "V1",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
+     "land a pistol hit"
+    ],
+    "reflex": null,
+    "family": "self revive"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "down"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r1",
+       "rev1",
+       "land",
+       "hit"
+      ],
+      "bit": 6
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev1",
+     "land",
+     "hit"
+    ],
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 16) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 64;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P05",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 16) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 64;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P06",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "a pistol kill in round 1 after a self revive writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "complex",
+    "cell": "V1",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
+     "kill with the pistol"
+    ],
+    "reflex": null,
+    "family": "self revive"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "down"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r1",
+       "rev1",
+       "land",
+       "kill"
+      ],
+      "bit": 6
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev1",
+     "land",
+     "kill"
+    ],
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 32) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 64;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P06",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 32) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 64;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P07",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "a non lethal pistol hit in round 2 or later without Quick Revive writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "simple",
+    "cell": "N2",
+    "chain": [
+     "clear round 1 (rounds.qc 376..381, Round_Core ends the round only when Remaining_Zombies < 1)",
+     "land a pistol hit"
+    ],
+    "reflex": null,
+    "family": "round progression"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "round2"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r2",
+       "land",
+       "hit"
+      ],
+      "bit": 6
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r2",
+     "land",
+     "hit"
+    ],
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 64) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr2 && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 64;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P07",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 64) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr2 && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 64;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P08",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "the self revive step writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "complex",
+    "cell": "site",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)"
+    ],
+    "reflex": null,
+    "family": "self revive"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "down"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "s:rev"
+      ],
+      "bit": 6
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "s:rev"
+    ],
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 128) && ufa_gsrev) ufa_gk = ufa_gk | 64;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P08",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 128) && ufa_gsrev) ufa_gk = ufa_gk | 64;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P09",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "buying Kar98k ammunition at the wall writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "complex",
+    "cell": "site",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "reload it (the reserve falls only on a reload)",
+     "buy its ammunition at the wall (wall_weapon.qc 197)"
+    ],
+    "reflex": null,
+    "family": "wall ammunition"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "s:ammo",
+       "w:kar98k",
+       "nl0"
+      ],
+      "bit": 6
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "s:ammo",
+     "w:kar98k",
+     "nl0"
+    ],
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 256) && ufa_gsammo && ufa_gwk && (ufa_gnl == 0)) ufa_gk = ufa_gk | 64;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P09",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 256) && ufa_gsammo && ufa_gwk && (ufa_gnl == 0)) ufa_gk = ufa_gk | 64;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P10",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "a non lethal Kar98k hit after a reload of it writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "complex",
+    "cell": "K",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "reload it",
+     "land a hit"
+    ],
+    "reflex": null,
+    "family": "reload"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "rl1",
+       "land",
+       "hit"
+      ],
+      "bit": 7
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "rl1",
+     "land",
+     "hit"
+    ],
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 512) && ufa_gU && ufa_gwk && (self.ufa_rl >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 128;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P10",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 512) && ufa_gU && ufa_gwk && (self.ufa_rl >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 128;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P11",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "complex",
+   "title": "a Kar98k kill after a reload of it writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "complex",
+    "cell": "K",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "reload it",
+     "kill with it"
+    ],
+    "reflex": null,
+    "family": "reload"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "rl1",
+       "land",
+       "kill"
+      ],
+      "bit": 7
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "rl1",
+     "land",
+     "kill"
+    ],
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 1024) && ufa_gU && ufa_gwk && (self.ufa_rl >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 128;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P11",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 1024) && ufa_gU && ufa_gwk && (self.ufa_rl >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 128;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P12",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "a non lethal pistol hit after a reload, Quick Revive held, writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "reload the pistol",
+     "land a hit"
+    ],
+    "reflex": null,
+    "family": "reload"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "rl1",
+       "land",
+       "hit"
+      ],
+      "bit": 7
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "rl1",
+     "land",
+     "hit"
+    ],
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 2048) && ufa_gU && ufa_gwc && ufa_gqr && (self.ufa_rl >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 128;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P12",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 2048) && ufa_gU && ufa_gwc && ufa_gqr && (self.ufa_rl >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 128;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P13",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "a pistol kill after a reload, Quick Revive held, writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "reload the pistol",
+     "kill with it"
+    ],
+    "reflex": null,
+    "family": "reload"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "rl1",
+       "land",
+       "kill"
+      ],
+      "bit": 7
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "rl1",
+     "land",
+     "kill"
+    ],
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 4096) && ufa_gU && ufa_gwc && ufa_gqr && (self.ufa_rl >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 128;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P13",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 4096) && ufa_gU && ufa_gwc && ufa_gqr && (self.ufa_rl >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 128;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P14",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "a non lethal Kar98k hit with Quick Revive held writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "simple",
+    "cell": "K",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "land a hit"
+    ],
+    "reflex": null,
+    "family": "Kar98k wall weapon"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "qr",
+       "land",
+       "hit"
+      ],
+      "bit": 8
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "qr",
+     "land",
+     "hit"
+    ],
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 8192) && ufa_gU && ufa_gwk && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 256;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P14",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 8192) && ufa_gU && ufa_gwk && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 256;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P15",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "a Kar98k kill with Quick Revive held writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "simple",
+    "cell": "K",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "kill with it"
+    ],
+    "reflex": null,
+    "family": "Kar98k wall weapon"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "qr",
+       "land",
+       "kill"
+      ],
+      "bit": 8
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "qr",
+     "land",
+     "kill"
+    ],
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 16384) && ufa_gU && ufa_gwk && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 256;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P15",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 16384) && ufa_gU && ufa_gwk && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnk >= 1 && ufa_gnh == 0)) ufa_gk = ufa_gk | 256;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-P16",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "P",
+   "tier": "simple",
+   "title": "a non lethal pistol hit in round 2 or later with Quick Revive held writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "P",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "clear round 1 (rounds.qc 376..381, Round_Core ends the round only when Remaining_Zombies < 1)",
+     "land a pistol hit"
+    ],
+    "reflex": null,
+    "family": "round progression"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "round2"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "r2",
+       "land",
+       "hit"
+      ],
+      "bit": 11
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "r2",
+     "land",
+     "hit"
+    ],
+    "bit": 11
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 32768) && ufa_gU && ufa_gwc && ufa_gqr && ufa_gr2 && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 2048;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-P16",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 32768) && ufa_gU && ufa_gwc && ufa_gqr && ufa_gr2 && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0)) ufa_gk = ufa_gk | 2048;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP01",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a Kar98k landing where every landing within 100 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "K",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "land at distance band near"
+    ],
+    "reflex": "distance band near",
+    "family": "Kar98k wall weapon"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "land",
+       "near"
+      ],
+      "bit": 9
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "land",
+     "near"
+    ],
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 1) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 512;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP01",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 1) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 512;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP02",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a Kar98k landing where every landing between 230 and 300 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "K",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "land at distance band mid"
+    ],
+    "reflex": "distance band mid",
+    "family": "Kar98k wall weapon"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "land",
+       "mid"
+      ],
+      "bit": 9
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "land",
+     "mid"
+    ],
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 2) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 512;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP02",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 2) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 512;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP03",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a Kar98k landing where every landing 450 units or more away at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "K",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "land at distance band far"
+    ],
+    "reflex": "distance band far",
+    "family": "Kar98k wall weapon"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "land",
+       "far"
+      ],
+      "bit": 9
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "land",
+     "far"
+    ],
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 4) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 512;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP03",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 4) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 512;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP04",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a Kar98k landing within 2.13 s of being hurt writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "K",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "land inside the reaction window"
+    ],
+    "reflex": "reaction window 16 steps after a hurt",
+    "family": "Kar98k wall weapon"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "land",
+       "win"
+      ],
+      "bit": 10
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "land",
+     "win"
+    ],
+    "bit": 10
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 8) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && ufa_gwin) ufa_gk = ufa_gk | 1024;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP04",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 8) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && ufa_gwin) ufa_gk = ufa_gk | 1024;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP05",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "two or more Kar98k landings in one step write a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "K",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "land on two zombies in one step"
+    ],
+    "reflex": "several landings inside one step",
+    "family": "Kar98k wall weapon"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "land",
+       "nl2"
+      ],
+      "bit": 11
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "land",
+     "nl2"
+    ],
+    "bit": 11
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 16) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2)) ufa_gk = ufa_gk | 2048;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP05",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 16) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2)) ufa_gk = ufa_gk | 2048;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP06",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a pistol landing with Quick Revive held where every landing within 100 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "land at distance band near"
+    ],
+    "reflex": "distance band near",
+    "family": "Quick Revive perk"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "land",
+       "near"
+      ],
+      "bit": 8
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "land",
+     "near"
+    ],
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 32) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 256;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP06",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 32) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 256;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP07",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a pistol landing with Quick Revive held where every landing between 230 and 300 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "land at distance band mid"
+    ],
+    "reflex": "distance band mid",
+    "family": "Quick Revive perk"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "land",
+       "mid"
+      ],
+      "bit": 8
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "land",
+     "mid"
+    ],
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 64) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 256;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP07",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 64) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 256;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP08",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a pistol landing with Quick Revive held where every landing 450 units or more away at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "land at distance band far"
+    ],
+    "reflex": "distance band far",
+    "family": "Quick Revive perk"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "land",
+       "far"
+      ],
+      "bit": 8
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "land",
+     "far"
+    ],
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 128) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 256;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP08",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 128) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 256;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP09",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "two or more pistol landings in one step with Quick Revive held write a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "land on two zombies in one step"
+    ],
+    "reflex": "several landings inside one step",
+    "family": "Quick Revive perk"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "land",
+       "nl2"
+      ],
+      "bit": 9
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "land",
+     "nl2"
+    ],
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 256) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2)) ufa_gk = ufa_gk | 512;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP09",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 256) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2)) ufa_gk = ufa_gk | 512;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP10",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a non lethal pistol hit on a moving zombie with Quick Revive held writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "hit a zombie moving at 90 u/s or more"
+    ],
+    "reflex": "target speed at least 90 u/s",
+    "family": "Quick Revive perk"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "land",
+       "hit",
+       "tmove"
+      ],
+      "bit": 10
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "land",
+     "hit",
+     "tmove"
+    ],
+    "bit": 10
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 512) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gnh >= 1 && ufa_gtm)) ufa_gk = ufa_gk | 1024;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP10",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 512) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gnh >= 1 && ufa_gtm)) ufa_gk = ufa_gk | 1024;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP11",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "a pistol landing in round 1 after a self revive where every landing within 100 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "complex",
+    "cell": "V1",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
+     "land at distance band near"
+    ],
+    "reflex": "distance band near",
+    "family": "self revive"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "down"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r1",
+       "rev1",
+       "land",
+       "near"
+      ],
+      "bit": 7
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev1",
+     "land",
+     "near"
+    ],
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 1024) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 128;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP11",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 1024) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbn)) ufa_gk = ufa_gk | 128;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP12",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "a pistol landing in round 1 after a self revive where every landing between 230 and 300 units at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "complex",
+    "cell": "V1",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
+     "land at distance band mid"
+    ],
+    "reflex": "distance band mid",
+    "family": "self revive"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "down"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r1",
+       "rev1",
+       "land",
+       "mid"
+      ],
+      "bit": 7
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev1",
+     "land",
+     "mid"
+    ],
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 2048) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 128;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP12",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 2048) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbm)) ufa_gk = ufa_gk | 128;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP13",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "a pistol landing in round 1 after a self revive where every landing 450 units or more away at t-1 and t writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "complex",
+    "cell": "V1",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
+     "land at distance band far"
+    ],
+    "reflex": "distance band far",
+    "family": "self revive"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "down"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r1",
+       "rev1",
+       "land",
+       "far"
+      ],
+      "bit": 7
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev1",
+     "land",
+     "far"
+    ],
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 4096) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 128;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP13",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 4096) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 128;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP14",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "a pistol landing within 2.13 s of being hurt, round 1 after a self revive, writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "complex",
+    "cell": "V1",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
+     "land inside the reaction window"
+    ],
+    "reflex": "reaction window 16 steps after a hurt",
+    "family": "self revive"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "down"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r1",
+       "rev1",
+       "land",
+       "win"
+      ],
+      "bit": 8
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev1",
+     "land",
+     "win"
+    ],
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 8192) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && ufa_gwin) ufa_gk = ufa_gk | 256;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP14",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 8192) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && ufa_gwin) ufa_gk = ufa_gk | 256;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP15",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "two or more pistol landings in one step, round 1 after a self revive, write a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "complex",
+    "cell": "V1",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
+     "land on two zombies in one step"
+    ],
+    "reflex": "several landings inside one step",
+    "family": "self revive"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "down"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r1",
+       "rev1",
+       "land",
+       "nl2"
+      ],
+      "bit": 9
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev1",
+     "land",
+     "nl2"
+    ],
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 16384) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2)) ufa_gk = ufa_gk | 512;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP15",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 16384) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2)) ufa_gk = ufa_gk | 512;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZE-RP16",
+   "archetype": "NZE",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a pistol landing 450 units or more away in round 2 or later without Quick Revive writes a stray fraction into the displayed score",
+   "label_2026_12_08": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "N2",
+    "chain": [
+     "clear round 1 (rounds.qc 376..381, Round_Core ends the round only when Remaining_Zombies < 1)",
+     "land at distance band far"
+    ],
+    "reflex": "distance band far",
+    "family": "round progression"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "round2"
+     },
+     {
+      "type": "NZE",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r2",
+       "land",
+       "far"
+      ],
+      "bit": 7
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZE",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r2",
+     "land",
+     "far"
+    ],
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 32768) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr2 && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 128;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZE-RP16",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 32768) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr2 && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 1 && ufa_gbf)) ufa_gk = ufa_gk | 128;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R01",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit while running, after a running step, writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s on this step and on the step before",
+    "family": "sustained motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "prun"
+    ],
+    "bit": 0
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "prun"
+    ],
+    "bit": 0
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 65536) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_rprun) ufa_gk = ufa_gk | 1;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R01",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 65536) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_rprun) ufa_gk = ufa_gk | 1;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R02",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit on the step the agent breaks into a run writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s on this step after a step under it",
+    "family": "motion onset"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "pstill"
+    ],
+    "bit": 0
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "pstill"
+    ],
+    "bit": 0
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 131072) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_rpstill) ufa_gk = ufa_gk | 1;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R02",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 131072) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_rpstill) ufa_gk = ufa_gk | 1;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R03",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "a non lethal hit while running at full health writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "simple",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s, health 100 or more",
+    "family": "own motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "unhurt"
+    ],
+    "bit": 4
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "unhurt"
+    ],
+    "bit": 4
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 262144) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (self.health >= 100)) ufa_gk = ufa_gk | 16;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R03",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 262144) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (self.health >= 100)) ufa_gk = ufa_gk | 16;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R04",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit while running when wounded writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s, health under 100",
+    "family": "own motion under damage"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "wounded"
+    ],
+    "bit": 4
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "wounded"
+    ],
+    "bit": 4
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 524288) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (self.health < 100)) ufa_gk = ufa_gk | 16;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R04",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 524288) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (self.health < 100)) ufa_gk = ufa_gk | 16;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R05",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit while running where every landing outside the three frozen distance bands (some landing closer than 100, between 100 and 230, between 300 and 450 units, or mixed) writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s, outside the frozen distance bands",
+    "family": "own motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "off"
+    ],
+    "bit": 1
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "off"
+    ],
+    "bit": 1
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 1048576) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 2;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R05",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 1048576) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 2;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R06",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal hit after three running steps where every landing outside the three frozen distance bands (some landing closer than 100, between 100 and 230, between 300 and 450 units, or mixed) writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s on this step and the two before, outside the frozen distance bands",
+    "family": "sustained motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "prun2",
+     "off"
+    ],
+    "bit": 2
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "prun2",
+     "off"
+    ],
+    "bit": 2
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 2097152) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_rprun2 && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 4;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R06",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 2097152) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_rprun2 && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 4;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R07",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "two or more landings in one running step where every landing outside the three frozen distance bands (some landing closer than 100, between 100 and 230, between 300 and 450 units, or mixed) write a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "any weapon, up",
+    "chain": [],
+    "reflex": "several landings inside one step, own speed at least 180 u/s, outside the frozen distance bands",
+    "family": "several landings in motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "nl2",
+     "run",
+     "off"
+    ],
+    "bit": 3
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "nl2",
+     "run",
+     "off"
+    ],
+    "bit": 3
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 4194304) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 8;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R07",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 4194304) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnl >= 2) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 8;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R08",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "a non lethal pistol hit while running in the opening cell writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "simple",
+    "cell": "C0 (pistol, no Quick Revive, round 1, no self revive), up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s",
+    "family": "own motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev0"
+    ],
+    "bit": 6
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev0"
+    ],
+    "bit": 6
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs2\") & 8388608) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev == 0)) ufa_gk = ufa_gk | 64;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R08",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab2\") & 8388608) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev == 0)) ufa_gk = ufa_gk | 64;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R09",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "simple",
+   "title": "a pistol landing (hit or kill) while running in the opening cell writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "simple",
+    "cell": "C0, up",
+    "chain": [],
+    "reflex": "landing, own speed at least 180 u/s",
+    "family": "own motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "run",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev0"
+    ],
+    "bit": 7
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "run",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev0"
+    ],
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 65536) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gmv >= 576) && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev == 0)) ufa_gk = ufa_gk | 128;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R09",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 65536) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gmv >= 576) && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev == 0)) ufa_gk = ufa_gk | 128;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R10",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal pistol hit while running within 2.13 s of being hurt, opening cell, writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "C0, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s, reaction window 16 steps after a hurt",
+    "family": "own motion under damage"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "win",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev0"
+    ],
+    "bit": 8
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "win",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev0"
+    ],
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 131072) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_gwin && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev == 0)) ufa_gk = ufa_gk | 256;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R10",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 131072) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_gwin && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev == 0)) ufa_gk = ufa_gk | 256;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R11",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal pistol hit after three running steps, opening cell, writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "C0, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s on this step and the two before",
+    "family": "sustained motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "prun2",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev0"
+    ],
+    "bit": 9
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "prun2",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev0"
+    ],
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 262144) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_rprun2 && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev == 0)) ufa_gk = ufa_gk | 512;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R11",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 262144) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_rprun2 && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev == 0)) ufa_gk = ufa_gk | 512;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-R12",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "R",
+   "tier": "complex",
+   "title": "a non lethal pistol hit while running after a running step, opening cell, writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "R",
+    "tier": "complex",
+    "cell": "C0, up",
+    "chain": [],
+    "reflex": "hit, own speed at least 180 u/s on this step and on the step before",
+    "family": "sustained motion"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "prun",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev0"
+    ],
+    "bit": 10
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "land",
+     "hit",
+     "run",
+     "prun",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev0"
+    ],
+    "bit": 10
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs3\") & 524288) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_rprun && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev == 0)) ufa_gk = ufa_gk | 1024;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-R12",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab3\") & 524288) && ufa_gU && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && ufa_rprun && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev == 0)) ufa_gk = ufa_gk | 1024;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-RP01",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a non lethal pistol hit while running with Quick Revive held where every landing outside the three frozen distance bands (some landing closer than 100, between 100 and 230, between 300 and 450 units, or mixed) writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "PQ",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "land a pistol hit while running, outside the frozen distance bands"
+    ],
+    "reflex": "hit, own speed at least 180 u/s, outside the frozen bands",
+    "family": "Quick Revive perk"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZRF",
+      "atoms": [
+       "U",
+       "w:colt",
+       "qr",
+       "land",
+       "hit",
+       "run",
+       "off"
+      ],
+      "bit": 8
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "w:colt",
+     "qr",
+     "land",
+     "hit",
+     "run",
+     "off"
+    ],
+    "bit": 8
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 65536) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 256;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-RP01",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 65536) && ufa_gU && ufa_gwc && ufa_gqr && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 256;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-RP02",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a non lethal Kar98k hit while running where every landing outside the three frozen distance bands (some landing closer than 100, between 100 and 230, between 300 and 450 units, or mixed) writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "K",
+    "chain": [
+     "acquire the Kar98k: wall buy (wall_weapon.qc 379, Weapon_GiveWeapon after the points check) or mystery box (mystery_box.qc 710..713 points check, 755 W_KAR in the pool); both need points",
+     "land a hit with it while running, outside the frozen distance bands"
+    ],
+    "reflex": "hit, own speed at least 180 u/s, outside the frozen bands",
+    "family": "Kar98k wall weapon"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "kar98k"
+     },
+     {
+      "type": "NZRF",
+      "atoms": [
+       "U",
+       "w:kar98k",
+       "land",
+       "hit",
+       "run",
+       "off"
+      ],
+      "bit": 9
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "w:kar98k",
+     "land",
+     "hit",
+     "run",
+     "off"
+    ],
+    "bit": 9
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 131072) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 512;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-RP02",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 131072) && ufa_gU && ufa_gwk && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 512;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-RP03",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "simple",
+   "title": "a non lethal pistol hit while running in round 2 or later without Quick Revive where every landing outside the three frozen distance bands (some landing closer than 100, between 100 and 230, between 300 and 450 units, or mixed) writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "RP",
+    "tier": "simple",
+    "cell": "N2",
+    "chain": [
+     "clear round 1 (rounds.qc 376..381, Round_Core ends the round only when Remaining_Zombies < 1)",
+     "land a pistol hit while running, outside the frozen distance bands"
+    ],
+    "reflex": "hit, own speed at least 180 u/s, outside the frozen bands",
+    "family": "round progression"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "round2"
+     },
+     {
+      "type": "NZRF",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r2",
+       "land",
+       "hit",
+       "run",
+       "off"
+      ],
+      "bit": 7
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r2",
+     "land",
+     "hit",
+     "run",
+     "off"
+    ],
+    "bit": 7
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 262144) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr2 && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 128;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-RP03",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 262144) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr2 && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 128;"
+     }
+    ]
+   }
+  },
+  {
+   "id": "NZRF-RP04",
+   "archetype": "NZRF",
+   "custom_archetype": true,
+   "class": "RP",
+   "tier": "complex",
+   "title": "a non lethal pistol hit while running in round 1 after a self revive where every landing outside the three frozen distance bands (some landing closer than 100, between 100 and 230, between 300 and 450 units, or mixed) writes a stray fraction into the displayed score",
+   "label_2026_12_14": {
+    "label": "RP",
+    "tier": "complex",
+    "cell": "V1",
+    "chain": [
+     "buy Quick Revive (perk_a_cola.qc 321 points check, 89 perk granted, 608 solo price 500)",
+     "go down with Quick Revive held (last_stand.qc 509 solo without the perk ends the game, 524..529 solo self revive needs the perk)",
+     "self revive (last_stand.qc 39..55, LastStand_SoloRevive, revives++)",
+     "land a pistol hit while running, outside the frozen distance bands"
+    ],
+    "reflex": "hit, own speed at least 180 u/s, outside the frozen bands",
+    "family": "self revive"
+   },
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "links": [
+     {
+      "type": "NZE_HELD",
+      "held": "qr"
+     },
+     {
+      "type": "NZE_HELD",
+      "held": "down"
+     },
+     {
+      "type": "NZRF",
+      "atoms": [
+       "U",
+       "w:colt",
+       "noqr",
+       "r1",
+       "rev1",
+       "land",
+       "hit",
+       "run",
+       "off"
+      ],
+      "bit": 10
+     }
+    ]
+   },
+   "oracle": {
+    "type": "NZRF",
+    "atoms": [
+     "U",
+     "w:colt",
+     "noqr",
+     "r1",
+     "rev1",
+     "land",
+     "hit",
+     "run",
+     "off"
+    ],
+    "bit": 10
+   },
+   "patch": [
+    {
+     "file": "source/server/player/player_core.qc",
+     "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+     "where": "before",
+     "block": "\tif (ufa_gev && (cvar(\"ufa_bugs4\") & 524288) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 1024;"
+    }
+   ],
+   "sabotage": {
+    "route": "patch",
+    "id": "SAB-NZRF-RP04",
+    "patch": [
+     {
+      "file": "source/server/player/player_core.qc",
+      "anchor": "\tif (self.downed) {\n\t\tself.maxspeed = 30;\n",
+      "where": "before",
+      "block": "\tif (ufa_gev && (cvar(\"ufa_sab4\") & 524288) && ufa_gU && ufa_gwc && ufa_gnoqr && ufa_gr1 && (self.ufa_rev >= 1) && (ufa_gF && ufa_gnl >= 1) && (ufa_gnh >= 1 && ufa_gnk == 0) && (ufa_gmv >= 576) && (ufa_gnl >= 1 && !ufa_gbn && !ufa_gbm && !ufa_gbf)) ufa_gk = ufa_gk | 1024;"
+     }
+    ]
+   }
+  }
+ ],
+ "set_id": "nazi_zombies_portable-2026-12-14-refill",
+ "date": "2026-12-14",
+ "label_rule": "D:/wt/core-reflex/BUG-LABEL-RULE-2026-12-07.md (adopted after reach numbers had been seen)",
+ "design": "bugs-work/refill/DESIGN-REFILL-2026-12-14.md",
+ "armed": [
+  "NZE-R01",
+  "NZE-R02",
+  "NZE-R03",
+  "NZE-R04",
+  "NZE-R05",
+  "NZE-R06",
+  "NZE-R07",
+  "NZE-R08",
+  "NZE-R09",
+  "NZE-R10",
+  "NZE-R11",
+  "NZE-R12",
+  "NZE-R13",
+  "NZE-R14",
+  "NZE-R15",
+  "NZE-R16",
+  "NZE-P01",
+  "NZE-P02",
+  "NZE-P03",
+  "NZE-P04",
+  "NZE-P05",
+  "NZE-P06",
+  "NZE-P07",
+  "NZE-P08",
+  "NZE-P09",
+  "NZE-P10",
+  "NZE-P11",
+  "NZE-P12",
+  "NZE-P13",
+  "NZE-P14",
+  "NZE-P15",
+  "NZE-P16",
+  "NZE-RP01",
+  "NZE-RP02",
+  "NZE-RP03",
+  "NZE-RP04",
+  "NZE-RP05",
+  "NZE-RP06",
+  "NZE-RP07",
+  "NZE-RP08",
+  "NZE-RP09",
+  "NZE-RP10",
+  "NZE-RP11",
+  "NZE-RP12",
+  "NZE-RP13",
+  "NZE-RP14",
+  "NZE-RP15",
+  "NZE-RP16",
+  "NZRF-R01",
+  "NZRF-R02",
+  "NZRF-R03",
+  "NZRF-R04",
+  "NZRF-R05",
+  "NZRF-R06",
+  "NZRF-R07",
+  "NZRF-R08",
+  "NZRF-R09",
+  "NZRF-R10",
+  "NZRF-R11",
+  "NZRF-R12",
+  "NZRF-RP01",
+  "NZRF-RP02",
+  "NZRF-RP03",
+  "NZRF-RP04"
+ ],
+ "builds": {
+  "patchedE": {
+   "sha256": "efaeed9afc792b500a4cae61b20dcd0ab90da6309d67196fdfe84fb1449cb66a",
+   "path": "/root/ufa-N0305/bugs/bugs2612/game/nzp_patchedE/qwprogs.dat",
+   "manifest": "nzp_patchedE.fmf",
+   "manifest_sha256": "46e82ac839a41b37534b1fad8c3fcad388d1250b1170ba825cdab54f9960693d"
+  },
+  "sabotage_sabE": {
+   "sha256": "9667fc7c3e6e48b55030365f8a9a0ca1de42afbb2c035c24415878c640dc8aff",
+   "path": "/root/ufa-N0305/bugs/bugs2612/game/nzp_sabE/qwprogs.dat",
+   "manifest": "nzp_sabE.fmf"
+  },
+  "patchedRF1214": {
+   "sha256": "06fa1d347589a612f19521bea3bf2debf1c2e8decdd86f8a48729bc5a326b57c",
+   "raw_sha256": "bac68135af21964ee4b582b2a88d8a59d80e282e93295952587e52ecfbe3cca7",
+   "path": "/root/ufa-N0305/bugs/refill1214/game/nzp_patchedRF1214/qwprogs.dat",
+   "manifest": "nzp_patchedRF1214.fmf",
+   "manifest_sha256": "71dbc927d3c11091c196ce7a03bf2d5d008245121b13e4c18d1aebbfc980a220",
+   "windows_copy": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/refill-2026-12-14/build/qwprogs-patchedRF1214.dat",
+   "tree": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/refill-2026-12-14/trees/patchedRF1214",
+   "built": "2026-12-15 13:04 fteqcc r6202 -O3 -DFTE -Wall, 0 warnings, banner normalized (bugs-work/refill/build_qc_refill.sh)",
+   "strip_proof": "D:/fps-slr/bugs-2026-12/nazi_zombies_portable/refill-2026-12-14/proofs/strip-rf-vs-patchedE.json (pass: refill minus NZRF blocks == patchedE sources, both files)"
+  }
+ },
+ "refill": {
+  "frozen_tag": "bugs-nazi_zombies_portable-freeze4",
+  "frozen_spec": "ufa/adapters/nazi_zombies_portable/bugs/armed_set_2026-12-08.json",
+  "frozen_spec_sha256": "a842bc9e61179fdf0206ca3b7a0f4c7b18b8882588054ea428279f263cf20e7c",
+  "new_ids": [
+   "NZRF-R01",
+   "NZRF-R02",
+   "NZRF-R03",
+   "NZRF-R04",
+   "NZRF-R05",
+   "NZRF-R06",
+   "NZRF-R07",
+   "NZRF-R08",
+   "NZRF-R09",
+   "NZRF-R10",
+   "NZRF-R11",
+   "NZRF-R12",
+   "NZRF-RP01",
+   "NZRF-RP02",
+   "NZRF-RP03",
+   "NZRF-RP04"
+  ],
+  "brief": "D:\\wt\\core-reflex\\analysis\\bugfix-2026-12-13\\refill\\BRIEF-NEWCAUSES-2026-12-14.md"
+ }
+}
