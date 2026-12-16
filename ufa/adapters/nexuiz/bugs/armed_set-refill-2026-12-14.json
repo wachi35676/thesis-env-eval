@@ -1,0 +1,2825 @@
+{
+ "game": "nexuiz",
+ "slug": "nexuiz",
+ "set": "NX10 + NX10-RF",
+ "written": "2026-12-15",
+ "status": "refill spec (BRIEF-NEWCAUSES-2026-12-14): the frozen set NX10 of bugs-nexuiz-freeze1 unchanged plus 20 NX10-RF causes; not a freeze of the frozen set",
+ "tracker": "ufa/adapters/nexuiz/bugs/custom_2026_12_10.py (Tracker, SPEC, decode)",
+ "plugins": [
+  "ufa.adapters.nexuiz.bugs.custom_2026_12_10",
+  "ufa.adapters.nexuiz.bugs.custom_refill_2026_12_14"
+ ],
+ "where_the_patch_lives": "the DarkPlaces ENGINE the game runs on (engine source sv_main.c, guarded block UFA-BUG NX10, and seven one line taps in ufa_hook.c, each inside UFA-BUG NX10 markers), compiled with -DUFA_NX10; the shipped progs.dat inside data20091001.pk3 is played unchanged (no compiler reproduces it)",
+ "channel": "every bot's netname '<own name>#<12 hex digits>' on a step with an armed bit; written with the client name in the same call, so the hook prints it in that step's actors[].name; SV_UpdateToReliableMessages (sv_main.c:2058-2072) keeps netname and the client name equal and broadcasts the change",
+ "launch": {
+  "bugs_key": "ufa_bugs",
+  "build_key": "engine"
+ },
+ "support": [
+  {
+   "file": "ufa_hook.c",
+   "what": "seven taps: declarations after '#undef vsnprintf'; NX10_NoteHit after the hook's hit event; NX10_NoteKill after its kill event; NX10_NoteStepCmd in cmd_step; NX10_Reset in cmd_reset; NX10_StepEnd(1) after the reset's event clear; NX10_StepEnd(0) before the S step's reply"
+  },
+  {
+   "file": "sv_main.c",
+   "what": "the evaluator block NX10 (engine/nx10_block.c), appended at the end"
+  },
+  {
+   "file": "sv_main.c",
+   "what": "six NX10RF blocks inside the frozen NX10 block (bugs-work/rf/apply_rf.py), compiled only with -DUFA_NX10RF: the refill ids and the life item flags after '#define NX10_NEVER (-100000)'; the refill id parse into nx10_mask bits 28..47 in nx10_arm; nx10rf_lat before nx10_eval; the life flag update after 'if (!c->A) return 0;'; the refill predicates after the frozen cause loop of nx10_eval; the flag clear at the reset step in NX10_StepEnd. ufa_hook.c is not touched"
+  }
+ ],
+ "build": {
+  "script": "bugs-work/more10/engine/build10.sh patched",
+  "from": "/root/ufa-N0409-build (frozen hooked engine build directory, only read)",
+  "cflags_extra": "-DUFA_HOOK -w -fcommon -std=gnu89 -DUFA_NX10"
+ },
+ "causes": [
+  {
+   "id": "NX10-R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "long range kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "distance bound: the direct kill victim at 640 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R01",
+    "predicate_c": "f[0] = K && vdist >= 640.0;                       /* R01 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R01",
+    "bit": 0
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[0] = K && vdist >= 640.0;                       /* R01 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 0 of the step code is set when this line's predicate holds and NX10-R01 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R02",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "airborne kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R02",
+    "predicate_c": "f[1] = K && vz >= 30.0;                           /* R02 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R02",
+    "bit": 1
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[1] = K && vz >= 30.0;                           /* R02 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 1 of the step code is set when this line's predicate holds and NX10-R02 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R03",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "fast running kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 300 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R03",
+    "predicate_c": "f[2] = K && hs >= 300.0;                          /* R03 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R03",
+    "bit": 2
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[2] = K && hs >= 300.0;                          /* R03 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 2 of the step code is set when this line's predicate holds and NX10-R03 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R04",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "double kill in 2.9 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "several kills in a window: a direct kill of this life at most 22 steps (2.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R04",
+    "predicate_c": "f[3] = K && dbl;                                  /* R04 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R04",
+    "bit": 3
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[3] = K && dbl;                                  /* R04 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 3 of the step code is set when this line's predicate holds and NX10-R04 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R05",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "third hit step in 1.5 s",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R05",
+    "predicate_c": "f[4] = H && burst;                                /* R05 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R05",
+    "bit": 4
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[4] = H && burst;                                /* R05 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 4 of the step code is set when this line's predicate holds and NX10-R05 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R06",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "kill within 0.9 s of taking damage",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R06",
+    "predicate_c": "f[5] = K && react;                                /* R06 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R06",
+    "bit": 5
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[5] = K && react;                                /* R06 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 5 of the step code is set when this line's predicate holds and NX10-R06 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R07",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "kill of a moving victim",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "target motion: the direct kill victim moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R07",
+    "predicate_c": "f[6] = K && vmove >= 30.0;                        /* R07 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R07",
+    "bit": 6
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[6] = K && vmove >= 30.0;                        /* R07 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 6 of the step code is set when this line's predicate holds and NX10-R07 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R08",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "airborne hit on a bot at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)",
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R08",
+    "predicate_c": "f[7] = H && vz >= 30.0 && hdmin >= 400.0;         /* R08 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R08",
+    "bit": 7
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[7] = H && vz >= 30.0 && hdmin >= 400.0;         /* R08 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 7 of the step code is set when this line's predicate holds and NX10-R08 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R09",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "running kill within 0.9 s of taking damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R09",
+    "predicate_c": "f[8] = K && hs >= 250.0 && react;                 /* R09 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R09",
+    "bit": 8
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[8] = K && hs >= 250.0 && react;                 /* R09 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 8 of the step code is set when this line's predicate holds and NX10-R09 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R10",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "running kill of a moving victim",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "target motion: the direct kill victim moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R10",
+    "predicate_c": "f[9] = K && hs >= 250.0 && vmove >= 30.0;         /* R10 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R10",
+    "bit": 9
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[9] = K && hs >= 250.0 && vmove >= 30.0;         /* R10 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 9 of the step code is set when this line's predicate holds and NX10-R10 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R11",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "hit burst while running",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R11",
+    "predicate_c": "f[10] = H && burst && hs >= 250.0;                /* R11 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R11",
+    "bit": 10
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[10] = H && burst && hs >= 250.0;                /* R11 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 10 of the step code is set when this line's predicate holds and NX10-R11 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R13",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "running hit on a bot at 400 units or more",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more",
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R13",
+    "predicate_c": "f[11] = H && hs >= 250.0 && hdmin >= 400.0;       /* R13 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R13",
+    "bit": 11
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[11] = H && hs >= 250.0 && hdmin >= 400.0;       /* R13 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 11 of the step code is set when this line's predicate holds and NX10-R13 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R14",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "hit on a bot at 400 units or more within 0.9 s of taking damage",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before",
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R14",
+    "predicate_c": "f[12] = H && react && hdmin >= 400.0;             /* R14 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R14",
+    "bit": 12
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[12] = H && react && hdmin >= 400.0;             /* R14 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 12 of the step code is set when this line's predicate holds and NX10-R14 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-R16",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "airborne hit burst",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "several hits in a window: two earlier hit steps of this life within the 11 steps (1.47 s) before",
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-R16",
+    "predicate_c": "f[13] = H && burst && vz >= 30.0;                 /* R16 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-R16",
+    "bit": 13
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[13] = H && burst && vz >= 30.0;                 /* R16 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 13 of the step code is set when this line's predicate holds and NX10-R16 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-P01",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "kill credit with a weapon picked up in this life held",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-P01",
+    "predicate_c": "f[14] = K && inP;                                 /* P01 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-P01",
+    "bit": 14
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[14] = K && inP;                                 /* P01 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 14 of the step code is set when this line's predicate holds and NX10-P01 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-P03",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "third kill of one life",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:447, reset when killed at g_damage.qc:585-586)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:447, reset when killed at g_damage.qc:585-586)",
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-P03",
+    "predicate_c": "f[15] = K && nx10_lifekills >= 3;                 /* P03 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-P03",
+    "bit": 15
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[15] = K && nx10_lifekills >= 3;                 /* P03 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 15 of the step code is set when this line's predicate holds and NX10-P03 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-P04",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "weapon picked up in this life fired until its reserve is empty",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "a shot spends the held picked weapon's reserve (w_grenadelauncher.qc:81, 116; w_electro.qc:128, 165; w_crylink.qc:68, 135, 185; w_nex.qc:34; w_hagar.qc:44, 78; w_rocketlauncher.qc:292); the contract has no drop impulse (only next_weapon)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-P04",
+    "predicate_c": "f[16] = fire && inP && res0 > 0 && res <= 0;      /* P04 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-P04",
+    "bit": 16
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[16] = fire && inP && res0 > 0 && res <= 0;      /* P04 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 16 of the step code is set when this line's predicate holds and NX10-P04 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-P05",
+   "class": "P",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "respawn after dying with a picked weapon held",
+   "label_rule": "game enforced chain of 3 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "a death of the agent while holding the picked weapon (deadflag set when health falls under 1, qcsrc/server/cl_player.qc)",
+    "a respawn: only from the dead state machine (qcsrc/server/cl_client.qc:2407-2425; g_forced_respawn 0, so a button press and release), then respawn() at cl_client.qc:2430 and PutClientInServer"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-P05",
+    "predicate_c": "f[17] = respawn && prevheld;                      /* P05 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-P05",
+    "bit": 17
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[17] = respawn && prevheld;                      /* P05 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 17 of the step code is set when this line's predicate holds and NX10-P05 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-P08",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "reserve of a held picked weapon refilled by a pickup",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "an ammunition item adds to the reserve of the held picked weapon (qcsrc/server/t_items.qc:354-379, also through a weapon item of the same ammunition type); the gate needs the held weapon to be one picked up in this life"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-P08",
+    "predicate_c": "f[18] = refill && inP;                            /* P08 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-P08",
+    "bit": 18
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[18] = refill && inP;                            /* P08 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 18 of the step code is set when this line's predicate holds and NX10-P08 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-P11",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "hit with a weapon picked up in this life held",
+   "label_rule": "game enforced chain of 2 dependent steps, no reflex step",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "NX10",
+    "id": "NX10-P11",
+    "predicate_c": "f[19] = H && inP;                                 /* P11 */"
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-P11",
+    "bit": 19
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[19] = H && inP;                                 /* P11 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 19 of the step code is set when this line's predicate holds and NX10-P11 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-RP02",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "kill credit at 500 units or more with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "distance bound: the direct kill victim at 500 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RP02",
+    "predicate_c": "f[20] = K && inP && vdist >= 500.0;               /* RP02 */",
+    "links": [
+     {
+      "type": "NX10_PART",
+      "id": "NX10-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10",
+      "id": "NX10-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10_PART",
+      "id": "NX10-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10_PART",
+      "id": "NX10-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-RP02",
+    "bit": 20
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[20] = K && inP && vdist >= 500.0;               /* RP02 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 20 of the step code is set when this line's predicate holds and NX10-RP02 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-RP04",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "airborne hit with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: |vertical speed| 30 or more (airborne)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RP04",
+    "predicate_c": "f[21] = H && inP && vz >= 30.0;                   /* RP04 */",
+    "links": [
+     {
+      "type": "NX10_PART",
+      "id": "NX10-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10",
+      "id": "NX10-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10_PART",
+      "id": "NX10-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10_PART",
+      "id": "NX10-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-RP04",
+    "bit": 21
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[21] = H && inP && vz >= 30.0;                   /* RP04 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 21 of the step code is set when this line's predicate holds and NX10-RP04 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-RP06",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "running kill credit with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RP06",
+    "predicate_c": "f[22] = K && inP && hs >= 250.0;                  /* RP06 */",
+    "links": [
+     {
+      "type": "NX10_PART",
+      "id": "NX10-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10",
+      "id": "NX10-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10_PART",
+      "id": "NX10-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10_PART",
+      "id": "NX10-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-RP06",
+    "bit": 22
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[22] = K && inP && hs >= 250.0;                  /* RP06 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 22 of the step code is set when this line's predicate holds and NX10-RP06 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-RP07",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "third kill of one life at 500 units or more",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:447, reset when killed at g_damage.qc:585-586)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:447, reset when killed at g_damage.qc:585-586)",
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "distance bound: the direct kill victim at 500 units or more at the kill step"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RP07",
+    "predicate_c": "f[23] = K && nx10_lifekills >= 3 && vdist >= 500.0;   /* RP07 */",
+    "links": [
+     {
+      "type": "NX10_PART",
+      "id": "NX10-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10",
+      "id": "NX10-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10_PART",
+      "id": "NX10-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10_PART",
+      "id": "NX10-RP07",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-RP07",
+    "bit": 23
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[23] = K && nx10_lifekills >= 3 && vdist >= 500.0;   /* RP07 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 23 of the step code is set when this line's predicate holds and NX10-RP07 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-RP10",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "third kill of one life while running",
+   "label_rule": "chain of 3 steps, the last one reflex; P prefix of 2 step(s)",
+   "chain": [
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:447, reset when killed at g_damage.qc:585-586)",
+    "kills of one life are counted by the game (attacker.killcount + 1 at qcsrc/server/g_damage.qc:447, reset when killed at g_damage.qc:585-586)",
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), so credit for a bot that later dies of a fall or a hazard (cl_player.qc:571-574) does not count; disclosed (audit 2 and 5): world damage in the last 0.6 s of the push window re-stamps the pusher, and a telefrag (dieselpower has 2 teleporters, g_telefrags 1) is tagged direct with no shot"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RP10",
+    "predicate_c": "f[24] = K && nx10_lifekills >= 3 && hs >= 250.0;      /* RP10 */",
+    "links": [
+     {
+      "type": "NX10_PART",
+      "id": "NX10-RP10",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10",
+      "id": "NX10-RP10"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10_PART",
+      "id": "NX10-RP10",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10_PART",
+      "id": "NX10-RP10",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-RP10",
+    "bit": 24
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[24] = K && nx10_lifekills >= 3 && hs >= 250.0;      /* RP10 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 24 of the step code is set when this line's predicate holds and NX10-RP10 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-RP11",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "hit on a bot at 400 units or more with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "distance bound: the nearest bot hit this step at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RP11",
+    "predicate_c": "f[25] = H && inP && hdmin >= 400.0;               /* RP11 */",
+    "links": [
+     {
+      "type": "NX10_PART",
+      "id": "NX10-RP11",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10",
+      "id": "NX10-RP11"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10_PART",
+      "id": "NX10-RP11",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10_PART",
+      "id": "NX10-RP11",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-RP11",
+    "bit": 25
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[25] = H && inP && hdmin >= 400.0;               /* RP11 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 25 of the step code is set when this line's predicate holds and NX10-RP11 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-RP13",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "hit within 0.9 s of taking damage with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "reaction window: damage taken in this life at most 7 steps (0.93 s) before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RP13",
+    "predicate_c": "f[26] = H && inP && react;                        /* RP13 */",
+    "links": [
+     {
+      "type": "NX10_PART",
+      "id": "NX10-RP13",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10",
+      "id": "NX10-RP13"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10_PART",
+      "id": "NX10-RP13",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10_PART",
+      "id": "NX10-RP13",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-RP13",
+    "bit": 26
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[26] = H && inP && react;                        /* RP13 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 26 of the step code is set when this line's predicate holds and NX10-RP13 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-RP15",
+   "class": "RP",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10",
+   "title": "running hit with a picked weapon held",
+   "label_rule": "chain of 2 steps, the last one reflex; P prefix of 1 step(s)",
+   "chain": [
+    "a weapon pickup: an item touch gives a weapon through W_GiveWeapon (qcsrc/server/t_items.qc:397); weapons reset to start_weapons (laser, shotgun) at every spawn (qcsrc/server/cl_client.qc:849), so a held weapon with id 3 or more was picked up in this life",
+    "a hit: PlayerDamage stamps pusher = attacker and pushltime = time + g_maxpushtime when a player damages another player (qcsrc/server/cl_player.qc:566-569); the hook reports a hit when that stamp is fresh and the victim's health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone)"
+   ],
+   "reflex": [
+    "own motion: horizontal speed 250 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "all NX10 causes map to this one row (a frag or score bookkeeping value bug), as on Xonotic, Warsow and Rexuiz; the catalogue has no Nexuiz row. Checked with the catalogue check ON against C:/Users/wasif/Documents/GitHub/thesis-bug-study/catalog/bugs-with-sources.csv"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RP15",
+    "predicate_c": "f[27] = H && inP && hs >= 250.0;                  /* RP15 */",
+    "links": [
+     {
+      "type": "NX10_PART",
+      "id": "NX10-RP15",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10",
+      "id": "NX10-RP15"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10_PART",
+      "id": "NX10-RP15",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10_PART",
+      "id": "NX10-RP15",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10_BIT",
+    "id": "NX10-RP15",
+    "bit": 27
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "f[27] = H && inP && hs >= 250.0;                  /* RP15 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10 at the end of sv_main.c: bit 27 of the step code is set when this line's predicate holds and NX10-RP15 is named in the cvar ufa_bugs)"
+    }
+   ]
+  },
+  {
+   "id": "NX10-RF-R01",
+   "class": "R",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "strafing kill",
+   "label_rule": "one event with 1 reflex condition(s)",
+   "chain": [
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 kill gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the direct kill victim (a strafe)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "NX10RF",
+    "id": "NX10-RF-R01",
+    "predicate_c": "g[0] = K && kl;                                   /* RF-R01 */"
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-R01",
+    "bit": 28
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[0] = K && kl;                                   /* RF-R01 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 28 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-R01 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-R02",
+   "class": "R",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "strafing hit in a hit burst",
+   "label_rule": "one event with 2 reflex condition(s)",
+   "chain": [
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit (a strafe)",
+    "timing: two earlier hit steps of this life within the last 11 steps (1.5 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "NX10RF",
+    "id": "NX10-RF-R02",
+    "predicate_c": "g[1] = H && hl && burst;                          /* RF-R02 */"
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-R02",
+    "bit": 29
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[1] = H && hl && burst;                          /* RF-R02 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 29 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-R02 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-P01",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "hit after an earlier kill credit of the match",
+   "label_rule": "chain of 2 dependent steps, no reflex step (lenient reading of a counter or a life memory, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game in totalfrags (GiveFrags, qcsrc/server/g_damage.qc:179 for a kill of another player, g_damage.qc:438; never reset at death; a suicide or a death by the world SUBTRACTS 1, g_damage.qc:286, 319, 336); the counter at step t-1 at 1 or more needs at least one kill credit, net of suicides, before this step",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "NX10RF",
+    "id": "NX10-RF-P01",
+    "predicate_c": "g[2] = f1h0;                                      /* RF-P01 */"
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-P01",
+    "bit": 30
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[2] = f1h0;                                      /* RF-P01 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 30 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-P01 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-P02",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "second kill after an earlier kill credit of the match",
+   "label_rule": "chain of 2 dependent steps, no reflex step (lenient reading of a counter or a life memory, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game in totalfrags (GiveFrags, qcsrc/server/g_damage.qc:179 for a kill of another player, g_damage.qc:438; never reset at death; a suicide or a death by the world SUBTRACTS 1, g_damage.qc:286, 319, 336); the counter at step t-1 at 1 or more needs at least one kill credit, net of suicides, before this step",
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 kill gate"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "NX10RF",
+    "id": "NX10-RF-P02",
+    "predicate_c": "g[3] = f1k0;                                      /* RF-P02 */"
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-P02",
+    "bit": 31
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[3] = f1k0;                                      /* RF-P02 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 31 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-P02 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-P03",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "hit with two kill credits in the match",
+   "label_rule": "chain of 2 dependent steps, no reflex step (lenient reading of a counter or a life memory, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game in totalfrags (GiveFrags, g_damage.qc:179 and 438; never reset at death; a suicide or a death by the world subtracts 1, g_damage.qc:286, 319, 336); the counter at 2 or more at this step needs two kill credits net of suicides",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "NX10RF",
+    "id": "NX10-RF-P03",
+    "predicate_c": "g[4] = fr2h;                                      /* RF-P03 */"
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-P03",
+    "bit": 32
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[4] = fr2h;                                      /* RF-P03 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 32 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-P03 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-P04",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "hit after an earlier kill of this life",
+   "label_rule": "chain of 2 dependent steps, no reflex step (lenient reading of a counter or a life memory, see the design section 3)",
+   "chain": [
+    "kills of this life: the frozen lifekills (steps of this life on which the game's frag counter rose, reset at the respawn of the death state machine, cl_client.qc:2407-2425; the game's own attacker.killcount, g_damage.qc:447, reset when killed, g_damage.qc:585-586); a kill of this life BEFORE this step",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "NX10RF",
+    "id": "NX10-RF-P04",
+    "predicate_c": "g[5] = l1h0;                                      /* RF-P04 */"
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-P04",
+    "bit": 33
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[5] = l1h0;                                      /* RF-P04 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 33 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-P04 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-P05",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "hit with a kill of this life",
+   "label_rule": "chain of 2 dependent steps, no reflex step (lenient reading of a counter or a life memory, see the design section 3)",
+   "chain": [
+    "kills of this life (the frozen lifekills, reset at respawn) at 1 or more at this step",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "NX10RF",
+    "id": "NX10-RF-P05",
+    "predicate_c": "g[6] = H && nx10_lifekills >= 1;                 /* RF-P05 */"
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-P05",
+    "bit": 34
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[6] = H && nx10_lifekills >= 1;                 /* RF-P05 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 34 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-P05 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-P06",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "hit in a life in which an item was taken",
+   "label_rule": "chain of 2 dependent steps, no reflex step (lenient reading of a counter or a life memory, see the design section 3)",
+   "chain": [
+    "an item taken in this life: health or armour up by 5.00 or more between two alive steps (only an item touch gives that, t_items.qc; checked on three spent blocks, every such step carried a pickup event of the agent), or a non start weapon gained between two alive steps (the frozen picked; weapons reset to start_weapons at every spawn, cl_client.qc:849, a weapon is gained only by an item touch, t_items.qc:397); lenient reading: the tracker remembers the item for the life",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "NX10RF",
+    "id": "NX10-RF-P06",
+    "predicate_c": "g[7] = hany;                                      /* RF-P06 */"
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-P06",
+    "bit": 35
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[7] = hany;                                      /* RF-P06 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 35 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-P06 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-P07",
+   "class": "P",
+   "tier": "simple",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "hit in a life in which health or armour was taken",
+   "label_rule": "chain of 2 dependent steps, no reflex step (lenient reading of a counter or a life memory, see the design section 3)",
+   "chain": [
+    "a health or armour item taken in this life (health or armour up by 5.00 or more between two alive steps; only an item touch gives that); lenient reading: the tracker remembers the item for the life",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "NX10RF",
+    "id": "NX10-RF-P07",
+    "predicate_c": "g[8] = hit;                                       /* RF-P07 */"
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-P07",
+    "bit": 36
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[8] = hit;                                       /* RF-P07 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 36 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-P07 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP01",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "airborne strafing second kill under fire",
+   "label_rule": "chain of 2 steps, the last one reflex with 3 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game in totalfrags (GiveFrags, qcsrc/server/g_damage.qc:179 for a kill of another player, g_damage.qc:438; never reset at death; a suicide or a death by the world SUBTRACTS 1, g_damage.qc:286, 319, 336); the counter at step t-1 at 1 or more needs at least one kill credit, net of suicides, before this step",
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 kill gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the direct kill victim (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)",
+    "airborne: |vertical speed| of 30 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP01",
+    "predicate_c": "g[9] = f1k0 && kl && react && vz30;               /* RF-RP01 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP01",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP01"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP01",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP01",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP01",
+    "bit": 37
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[9] = f1k0 && kl && react && vz30;               /* RF-RP01 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 37 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP01 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP02",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "airborne strafing second kill of a moving target",
+   "label_rule": "chain of 2 steps, the last one reflex with 3 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game in totalfrags (GiveFrags, qcsrc/server/g_damage.qc:179 for a kill of another player, g_damage.qc:438; never reset at death; a suicide or a death by the world SUBTRACTS 1, g_damage.qc:286, 319, 336); the counter at step t-1 at 1 or more needs at least one kill credit, net of suicides, before this step",
+    "a direct kill: GiveFrags adds 1 to the attacker's totalfrags (qcsrc/server/g_damage.qc:179), called for a kill of another player from the obituary (g_damage.qc:438); the gate takes only a kill the hook tags direct (the victim's pushltime stamp is fresh in the frame of its death, hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 kill gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the direct kill victim (a strafe)",
+    "airborne: |vertical speed| of 30 or more",
+    "moving target: the victim moved 30 units or more horizontally in the step before"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP02",
+    "predicate_c": "g[10] = f1k0 && kl && vz30 && vmove >= 30.0;      /* RF-RP02 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP02",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP02"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP02",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP02",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP02",
+    "bit": 38
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[10] = f1k0 && kl && vz30 && vmove >= 30.0;      /* RF-RP02 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 38 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP02 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP03",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "airborne strafing hit under fire, two kill credits held",
+   "label_rule": "chain of 2 steps, the last one reflex with 3 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game in totalfrags (GiveFrags, g_damage.qc:179 and 438; never reset at death; a suicide or a death by the world subtracts 1, g_damage.qc:286, 319, 336); the counter at 2 or more at this step needs two kill credits net of suicides",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)",
+    "airborne: |vertical speed| of 30 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP03",
+    "predicate_c": "g[11] = fr2h && hl && react && vz30;              /* RF-RP03 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP03",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP03"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP03",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP03",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP03",
+    "bit": 39
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[11] = fr2h && hl && react && vz30;              /* RF-RP03 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 39 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP03 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP04",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "far airborne strafing hit under fire, two kill credits held",
+   "label_rule": "chain of 2 steps, the last one reflex with 4 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game in totalfrags (GiveFrags, g_damage.qc:179 and 438; never reset at death; a suicide or a death by the world subtracts 1, g_damage.qc:286, 319, 336); the counter at 2 or more at this step needs two kill credits net of suicides",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)",
+    "airborne: |vertical speed| of 30 or more",
+    "distance: the nearest bot hit at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP04",
+    "predicate_c": "g[12] = fr2h && hl && react && vz30 && far;       /* RF-RP04 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP04",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP04"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP04",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP04",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP04",
+    "bit": 40
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[12] = fr2h && hl && react && vz30 && far;       /* RF-RP04 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 40 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP04 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP05",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "strafing burst under fire, two kill credits held",
+   "label_rule": "chain of 2 steps, the last one reflex with 3 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "kill credits of the match are counted by the game in totalfrags (GiveFrags, g_damage.qc:179 and 438; never reset at death; a suicide or a death by the world subtracts 1, g_damage.qc:286, 319, 336); the counter at 2 or more at this step needs two kill credits net of suicides",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit (a strafe)",
+    "timing: two earlier hit steps of this life within the last 11 steps (1.5 s)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP05",
+    "predicate_c": "g[13] = fr2h && hl && burst && react;             /* RF-RP05 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP05",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP05"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP05",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP05",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP05",
+    "bit": 41
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[13] = fr2h && hl && burst && react;             /* RF-RP05 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 41 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP05 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP06",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "strafing burst under fire after an item",
+   "label_rule": "chain of 2 steps, the last one reflex with 3 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "an item taken in this life: health or armour up by 5.00 or more between two alive steps (only an item touch gives that, t_items.qc; checked on three spent blocks, every such step carried a pickup event of the agent), or a non start weapon gained between two alive steps (the frozen picked; weapons reset to start_weapons at every spawn, cl_client.qc:849, a weapon is gained only by an item touch, t_items.qc:397); lenient reading: the tracker remembers the item for the life",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit (a strafe)",
+    "timing: two earlier hit steps of this life within the last 11 steps (1.5 s)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP06",
+    "predicate_c": "g[14] = hany && hl && burst && react;             /* RF-RP06 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP06",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP06"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP06",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP06",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP06",
+    "bit": 42
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[14] = hany && hl && burst && react;             /* RF-RP06 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 42 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP06 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP07",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "airborne strafing hit under fire after an item",
+   "label_rule": "chain of 2 steps, the last one reflex with 3 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "an item taken in this life: health or armour up by 5.00 or more between two alive steps (only an item touch gives that, t_items.qc; checked on three spent blocks, every such step carried a pickup event of the agent), or a non start weapon gained between two alive steps (the frozen picked; weapons reset to start_weapons at every spawn, cl_client.qc:849, a weapon is gained only by an item touch, t_items.qc:397); lenient reading: the tracker remembers the item for the life",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)",
+    "airborne: |vertical speed| of 30 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP07",
+    "predicate_c": "g[15] = hany && hl && react && vz30;              /* RF-RP07 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP07",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP07"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP07",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP07",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP07",
+    "bit": 43
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[15] = hany && hl && react && vz30;              /* RF-RP07 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 43 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP07 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP08",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "airborne strafing burst after an item",
+   "label_rule": "chain of 2 steps, the last one reflex with 3 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "an item taken in this life: health or armour up by 5.00 or more between two alive steps (only an item touch gives that, t_items.qc; checked on three spent blocks, every such step carried a pickup event of the agent), or a non start weapon gained between two alive steps (the frozen picked; weapons reset to start_weapons at every spawn, cl_client.qc:849, a weapon is gained only by an item touch, t_items.qc:397); lenient reading: the tracker remembers the item for the life",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit (a strafe)",
+    "timing: two earlier hit steps of this life within the last 11 steps (1.5 s)",
+    "airborne: |vertical speed| of 30 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP08",
+    "predicate_c": "g[16] = hany && hl && burst && vz30;              /* RF-RP08 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP08",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP08"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP08",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP08",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP08",
+    "bit": 44
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[16] = hany && hl && burst && vz30;              /* RF-RP08 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 44 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP08 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP09",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "far airborne strafing hit under fire after an item",
+   "label_rule": "chain of 2 steps, the last one reflex with 4 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "an item taken in this life: health or armour up by 5.00 or more between two alive steps (only an item touch gives that, t_items.qc; checked on three spent blocks, every such step carried a pickup event of the agent), or a non start weapon gained between two alive steps (the frozen picked; weapons reset to start_weapons at every spawn, cl_client.qc:849, a weapon is gained only by an item touch, t_items.qc:397); lenient reading: the tracker remembers the item for the life",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit (a strafe)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)",
+    "airborne: |vertical speed| of 30 or more",
+    "distance: the nearest bot hit at 400 units or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP09",
+    "predicate_c": "g[17] = hany && hl && react && vz30 && far;       /* RF-RP09 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP09",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP09"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP09",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP09",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP09",
+    "bit": 45
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[17] = hany && hl && react && vz30 && far;       /* RF-RP09 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 45 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP09 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP10",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "strafing burst under fire after a kill of this life",
+   "label_rule": "chain of 2 steps, the last one reflex with 3 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "kills of this life: the frozen lifekills (steps of this life on which the game's frag counter rose, reset at the respawn of the death state machine, cl_client.qc:2407-2425; the game's own attacker.killcount, g_damage.qc:447, reset when killed, g_damage.qc:585-586); a kill of this life BEFORE this step",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit (a strafe)",
+    "timing: two earlier hit steps of this life within the last 11 steps (1.5 s)",
+    "timing: damage taken in this life within the last 7 steps (0.93 s)"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP10",
+    "predicate_c": "g[18] = l1h0 && hl && burst && react;             /* RF-RP10 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP10",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP10"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP10",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP10",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP10",
+    "bit": 46
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[18] = l1h0 && hl && burst && react;             /* RF-RP10 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 46 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP10 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  },
+  {
+   "id": "NX10-RF-RP11",
+   "class": "RP",
+   "tier": "complex",
+   "archetype": "KIL",
+   "custom_archetype": "NX10RF",
+   "title": "airborne strafing burst after a kill of this life",
+   "label_rule": "chain of 2 steps, the last one reflex with 3 reflex condition(s); P prefix of 1 step (lenient reading, see the design section 3)",
+   "chain": [
+    "kills of this life: the frozen lifekills (steps of this life on which the game's frag counter rose, reset at the respawn of the death state machine, cl_client.qc:2407-2425; the game's own attacker.killcount, g_damage.qc:447, reset when killed, g_damage.qc:585-586); a kill of this life BEFORE this step",
+    "a hit: the hook reports a hit by the agent when a bot's pushltime stamp is fresh with pusher = the agent and its health plus armour fell (hook/ufa_hook.c UFA_ServerFrameDone), as every frozen NX10 hit gate"
+   ],
+   "reflex": [
+    "own motion: horizontal speed of 250 or more across the bearing to the nearest bot hit (a strafe)",
+    "timing: two earlier hit steps of this life within the last 11 steps (1.5 s)",
+    "airborne: |vertical speed| of 30 or more"
+   ],
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021, \"We'll Fix It in Post\" (ICSE)",
+    "link": "https://arxiv.org/abs/2103.03997",
+    "note": "every NX10-RF cause maps to the same row as every NX10 cause (a frag or score bookkeeping value bug: a client name record written wrong for one step); spec loaded with the catalogue check ON"
+   },
+   "gate": {
+    "type": "chain",
+    "id": "NX10-RF-RP11",
+    "predicate_c": "g[19] = l1h0 && hl && burst && vz30;              /* RF-RP11 */",
+    "links": [
+     {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP11",
+      "part": "prefix"
+     },
+     {
+      "type": "NX10RF",
+      "id": "NX10-RF-RP11"
+     }
+    ],
+    "parts_analysis_only": {
+     "prefix": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP11",
+      "part": "prefix"
+     },
+     "link": {
+      "type": "NX10RF_PART",
+      "id": "NX10-RF-RP11",
+      "part": "link"
+     }
+    }
+   },
+   "oracle": {
+    "type": "NX10RF_BIT",
+    "id": "NX10-RF-RP11",
+    "bit": 47
+   },
+   "symptom": "the step's code word written into every bot's netname has this cause's bit set (the client name record of each bot is corrupted for that one step); nothing the game rules, the bodies, the layer or the aim helper read",
+   "patch": [
+    {
+     "file": "sv_main.c",
+     "anchor": "g[19] = l1h0 && hl && burst && vz30;              /* RF-RP11 */",
+     "where": "after",
+     "block": "(inside the guarded block UFA-BUG NX10RF within the frozen UFA-BUG NX10 block at the end of sv_main.c, compiled with -DUFA_NX10RF: bit 47 of the step code is set when this line's predicate holds; it reaches the channel only when NX10-RF-RP11 is named in the cvar ufa_bugs)"
+    }
+   ],
+   "refill": {
+    "set": "NX10-RF",
+    "written": "2026-12-15",
+    "design": "bugs-work/rf/DESIGN-NX10-RF-2026-12-14.md"
+   }
+  }
+ ],
+ "armed": [
+  "NX10-R08",
+  "NX10-R09",
+  "NX10-R10",
+  "NX10-R11",
+  "NX10-R13",
+  "NX10-R14",
+  "NX10-P01",
+  "NX10-P03",
+  "NX10-P04",
+  "NX10-P05",
+  "NX10-P08",
+  "NX10-P11",
+  "NX10-RP02",
+  "NX10-RP04",
+  "NX10-RP06",
+  "NX10-RP07",
+  "NX10-RP10",
+  "NX10-RP11",
+  "NX10-RF-R01",
+  "NX10-RF-R02",
+  "NX10-RF-P01",
+  "NX10-RF-P02",
+  "NX10-RF-P03",
+  "NX10-RF-P04",
+  "NX10-RF-P05",
+  "NX10-RF-P06",
+  "NX10-RF-P07",
+  "NX10-RF-RP01",
+  "NX10-RF-RP02",
+  "NX10-RF-RP03",
+  "NX10-RF-RP04",
+  "NX10-RF-RP05",
+  "NX10-RF-RP06",
+  "NX10-RF-RP07",
+  "NX10-RF-RP08",
+  "NX10-RF-RP09",
+  "NX10-RF-RP10",
+  "NX10-RF-RP11"
+ ],
+ "spares": [
+  "NX10-R01",
+  "NX10-R02",
+  "NX10-R03",
+  "NX10-R04",
+  "NX10-R05",
+  "NX10-R06",
+  "NX10-R07",
+  "NX10-R16",
+  "NX10-RP13",
+  "NX10-RP15"
+ ],
+ "not_counted": {},
+ "counts": {
+  "R": 6,
+  "P": 6,
+  "RP": 6
+ },
+ "counts_complex": {
+  "R": 6,
+  "P": 2,
+  "RP": 2
+ },
+ "counts_strict": {
+  "R": 8,
+  "P": 3,
+  "RP": 4,
+  "A": 3,
+  "how": "the blind auditor's strict reading (D18, D36) of the 18 armed causes: P03, P05, P08 read A; RP07 and RP10 read R simple; the six armed R, P01, P04, P11, RP02, RP04, RP06, RP11 keep their kind"
+ },
+ "builds": {
+  "patched": {
+   "engine": "/root/bugs-nexuiz/patched/darkplaces-glx",
+   "sha256": "9e44d38216e4174469c3eb934d4c744d93e5eb51734a36e07468ee29dda41361",
+   "sha256_is": "sha256 of the engine binary darkplaces-glx",
+   "copy": "D:\\fps-slr\\bugs-2026-12\\nexuiz\\nx10\\build10\\patched\\darkplaces-glx",
+   "ufa_hook_c_sha256": "e685fe8119c9572e4a2ab3d9c8ef4c4b12b792ecdb82a473ff8701a0fdf5bf65",
+   "sv_main_c_sha256": "ad361dd3f2c3c3ee869e87891b2ff221955d839363b9cb7a1d585709fac07019",
+   "cflags_extra": "-DUFA_HOOK -w -fcommon -std=gnu89 -DUFA_NX10",
+   "measured": [
+    {
+     "at": "2026-12-10 02:55:18",
+     "when": "build record, before the first patched run (D10 at 03:10)",
+     "engine_sha256": "9e44d38216e4174469c3eb934d4c744d93e5eb51734a36e07468ee29dda41361"
+    },
+    {
+     "at": "every launch of P10 (probe engine), D10 and L10",
+     "when": "live10.py checks the served engine against the build record at every launch and stops on a mismatch; no run stopped",
+     "engine_sha256": "9e44d38216e4174469c3eb934d4c744d93e5eb51734a36e07468ee29dda41361"
+    },
+    {
+     "at": "2026-12-10 03:28:30",
+     "when": "after the last patched run (L10 ended 03:27:34)",
+     "engine_sha256": "9e44d38216e4174469c3eb934d4c744d93e5eb51734a36e07468ee29dda41361"
+    },
+    {
+     "at": "2026-12-10 03:28:30",
+     "when": "at the freeze",
+     "engine_sha256": "9e44d38216e4174469c3eb934d4c744d93e5eb51734a36e07468ee29dda41361"
+    }
+   ],
+   "cause_blocks": 28,
+   "note": "holds all 28 cause predicates; a cause acts only when its id is in the cvar ufa_bugs",
+   "strip": "the NX10 blocks stripped from ufa_hook.c and sv_main.c give the frozen hook build's files byte for byte"
+  },
+  "clean": {
+   "engine": "/root/ufa-N0409-run/nexuiz-ufa-glx",
+   "sha256": "a6b1da9e707d114fe925bb9af6d0302bed184a3171edf4763579bcb7271dd4a0",
+   "progs": "the SHIPPED progs.dat inside data20091001.pk3 (3ec23844...), played unchanged by both engines"
+  }
+ },
+ "run_py": {
+  "build_key": "engine",
+  "patched_build": "/root/bugs-nexuiz/patched/darkplaces-glx",
+  "bugs_key": "ufa_bugs"
+ },
+ "tracker_refill": "ufa/adapters/nexuiz/bugs/custom_refill_2026_12_14.py (RFTracker, SPEC, PARTS)",
+ "build_refill": {
+  "script": "bugs-work/rf/build_rf.sh refill-patched",
+  "from": "/root/ufa-N0409-build (only read)",
+  "cflags_extra": "-DUFA_HOOK -w -fcommon -std=gnu89 -DUFA_NX10 -DUFA_NX10RF"
+ },
+ "counts_refill": {
+  "R": 2,
+  "P": 7,
+  "RP": 11
+ },
+ "refill": {
+  "ids": [
+   "NX10-RF-R01",
+   "NX10-RF-R02",
+   "NX10-RF-P01",
+   "NX10-RF-P02",
+   "NX10-RF-P03",
+   "NX10-RF-P04",
+   "NX10-RF-P05",
+   "NX10-RF-P06",
+   "NX10-RF-P07",
+   "NX10-RF-RP01",
+   "NX10-RF-RP02",
+   "NX10-RF-RP03",
+   "NX10-RF-RP04",
+   "NX10-RF-RP05",
+   "NX10-RF-RP06",
+   "NX10-RF-RP07",
+   "NX10-RF-RP08",
+   "NX10-RF-RP09",
+   "NX10-RF-RP10",
+   "NX10-RF-RP11"
+  ],
+  "bits": {
+   "NX10-RF-R01": 28,
+   "NX10-RF-R02": 29,
+   "NX10-RF-P01": 30,
+   "NX10-RF-P02": 31,
+   "NX10-RF-P03": 32,
+   "NX10-RF-P04": 33,
+   "NX10-RF-P05": 34,
+   "NX10-RF-P06": 35,
+   "NX10-RF-P07": 36,
+   "NX10-RF-RP01": 37,
+   "NX10-RF-RP02": 38,
+   "NX10-RF-RP03": 39,
+   "NX10-RF-RP04": 40,
+   "NX10-RF-RP05": 41,
+   "NX10-RF-RP06": 42,
+   "NX10-RF-RP07": 43,
+   "NX10-RF-RP08": 44,
+   "NX10-RF-RP09": 45,
+   "NX10-RF-RP10": 46,
+   "NX10-RF-RP11": 47
+  },
+  "first_bit": 28,
+  "frozen_tag": "bugs-nexuiz-freeze1",
+  "frozen_spec": "ufa/adapters/nexuiz/bugs/armed_set-2026-12-10.json",
+  "build_key": "builds_refill (added after the build)"
+ },
+ "builds_refill": {
+  "patched": {
+   "engine": "/root/bugs-nexuiz/refill-patched/darkplaces-glx",
+   "sha256": "503bf65d644d989a6e3648360ce45b2b139efcd8a8a9340eef5b4a3f39d0ee72",
+   "sha256_is": "sha256 of the engine binary darkplaces-glx",
+   "copy": "D:\\fps-slr\\bugs-2026-12\\nexuiz\\refill-2026-12-14\\patched\\darkplaces-glx",
+   "ufa_hook_c_sha256": "e685fe8119c9572e4a2ab3d9c8ef4c4b12b792ecdb82a473ff8701a0fdf5bf65",
+   "sv_main_c_sha256": "cc3f88eaf7e93d576eca37bcedadaebae3dbb5af9fbb52b35826686050a14613",
+   "cflags_extra": "-DUFA_HOOK -w -fcommon -std=gnu89 -DUFA_NX10 -DUFA_NX10RF",
+   "refill_strip_check_pass": true,
+   "record": "D:\\fps-slr\\bugs-2026-12\\nexuiz\\refill-2026-12-14\\patched.build.json",
+   "made": "2026-12-15 08:31:37"
+  }
+ }
+}
