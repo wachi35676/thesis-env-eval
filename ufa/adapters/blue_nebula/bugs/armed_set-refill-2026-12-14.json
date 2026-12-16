@@ -1,0 +1,3618 @@
+{
+ "game": "blue_nebula",
+ "adapter": "ufa/adapters/blue_nebula/adapter.py",
+ "params": "params_2026-11-08.json",
+ "plugins": [
+  "ufa.adapters.blue_nebula.bugs.custom_2026_12_07"
+ ],
+ "label_rule": "D:/wt/core-reflex/BUG-LABEL-RULE-2026-12-07.md (labels by structure, adopted after reach numbers had been seen)",
+ "launch": {
+  "config": {
+   "adapter_fixes": [
+    "contract_1_4"
+   ],
+   "max_steps": 0
+  },
+  "bugs_key": "ufa_bugs",
+  "humanlike": true,
+  "steps": 1000,
+  "builds": {
+   "hook_only": {
+    "binary": "/root/ufa-bugs/blue_nebula/hook/build/bin/blue-nebula_linux",
+    "home_dir": "/tmp/bn-bugs-home-hook"
+   },
+   "patched": {
+    "binary": "/root/ufa-bugs/blue_nebula/patchedrf/bin/blue-nebula_ufa",
+    "home_dir": "/tmp/bn-bugs-home-patchedrf"
+   }
+  }
+ },
+ "copies": {
+  "hook_only": "D:/fps-slr/bugs-2026-12/blue_nebula/hook/src",
+  "patched": "D:/fps-slr/bugs-2026-12/blue_nebula/refill-2026-12-14/src",
+  "sabotage": "D:/fps-slr/bugs-2026-12/blue_nebula/refill-2026-12-14/sab-unused"
+ },
+ "ignore": [
+  "*.o"
+ ],
+ "build": {
+  "cmd": [
+   "wsl.exe",
+   "-d",
+   "Ubuntu",
+   "--",
+   "bash",
+   "/mnt/d/wt/bugs-blue_nebula-refill/bugs-work/rf/build_rf.sh",
+   "{tree}"
+  ],
+  "cwd": "."
+ },
+ "support": [
+  {
+   "id": "GUARD",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "#define UFA_NOAMT (-1e300)   // no amount (NaN tests are unreliable under -ffast-math)",
+   "block": "// UFA_BUGS: comma separated cause ids, read once (first use). Disarmed: an empty list, every test false.\nstatic char ufa_bugs_buf[8192];\nstatic const char *ufa_bugs_ids[160];\nstatic int ufa_bugs_n = -1;\nstatic void ufa_bugs_read()\n{\n    if(ufa_bugs_n >= 0) return;\n    ufa_bugs_n = 0;\n    const char *e = getenv(\"UFA_BUGS\");\n    if(e && *e)\n    {\n        copystring(ufa_bugs_buf, e, sizeof(ufa_bugs_buf));\n        for(char *p = ufa_bugs_buf; *p && ufa_bugs_n < 160; )\n        {\n            while(*p == ',' || *p == ' ') *p++ = 0;\n            if(!*p) break;\n            ufa_bugs_ids[ufa_bugs_n++] = p;\n            while(*p && *p != ',' && *p != ' ') p++;\n        }\n    }\n}\nbool ufa_bug(const char *id)\n{\n    ufa_bugs_read();\n    loopi(ufa_bugs_n) if(!strcmp(ufa_bugs_ids[i], id)) return true;\n    return false;\n}\nbool ufa_any()\n{\n    ufa_bugs_read();\n    return ufa_bugs_n > 0;\n}"
+  },
+  {
+   "id": "SNAP7",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "static long long ufa_tick = 0;          // engine frames since reset",
+   "block": "// UFA 2026-12-07 round (bugs-blue_nebula): read only snapshot of the state the hook emits at the end of every step, taken only while\n// some cause is armed. Patched causes read it so that their distance and speed tests see exactly the floats of the observation record.\nstatic vec ufa7_so[256], ufa7_sv;\nstatic bool ufa7_sok[256];\nstatic int ufa7_scn = -1;\nstatic long long ufa7_sstep = -1;\nstatic void ufa7_snapshot()\n{\n    if(!ufa_any()) return;\n    memset(ufa7_sok, 0, sizeof(ufa7_sok));\n    gameent &p = game::player1;\n    if(p.clientnum >= 0 && p.clientnum < 256) { ufa7_so[p.clientnum] = p.o; ufa7_sok[p.clientnum] = true; }\n    ufa7_scn = p.clientnum;\n    ufa7_sv = vec(p.vel).add(p.falling);\n    loopv(game::players) { gameent *d = game::players[i]; if(d && d != &p && d->clientnum >= 0 && d->clientnum < 256) { ufa7_so[d->clientnum] = d->o; ufa7_sok[d->clientnum] = true; } }\n    ufa7_sstep = ufa_step_index;\n}\nlong long ufa7_stepno() { return ufa_step_index + 1; }     // the record index of the control step whose frames are running\nbool ufa7_snap_o(int cn, vec &o) { if(cn < 0 || cn >= 256 || !ufa7_sok[cn] || ufa7_sstep != ufa_step_index) return false; o = ufa7_so[cn]; return true; }\nbool ufa7_snap_vel(int cn, vec &v) { if(cn != ufa7_scn || ufa7_sstep != ufa_step_index) return false; v = ufa7_sv; return true; }"
+  },
+  {
+   "id": "SNAP7-STEP",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "                ufa_step_index++;",
+   "block": "                ufa7_snapshot();"
+  },
+  {
+   "id": "SNAP7-RESET",
+   "file": "game/ufa_hook.cpp",
+   "anchor": "                ufa_tick = 0;",
+   "block": "                ufa7_snapshot();"
+  },
+  {
+   "id": "GUARD-H",
+   "file": "game/game.h",
+   "anchor": "#define MAXNAMELEN 24",
+   "block": "extern bool ufa_bug(const char *id);   // UFA guard, no-op unless the id is in UFA_BUGS\nextern bool ufa_any();   // UFA guard, true when some id is armed\nextern long long ufa7_stepno();   // UFA 2026-12-07 round: step grid and end of step snapshot (ufa_hook.cpp)\nextern bool ufa7_snap_o(int cn, vec &o);\nextern bool ufa7_snap_vel(int cn, vec &v);"
+  },
+  {
+   "id": "TRACK7",
+   "file": "game/server.cpp",
+   "anchor": "    void takeammo(clientinfo *ci, int weap, int amt = 1) { ci->ammo[weap] = max(ci->ammo[weap]-amt, 0); }",
+   "block": "    // UFA tracker of the 2026-12-07 round (bugs-blue_nebula), version 2: life counters of the agent (actortype A_PLAYER) on the\n    // control step grid of the observation. Written only while some cause is armed (ufa_any), read only by cause blocks. Counts of\n    // the running step stay pending and are committed when the step changes; a switch or an emptied reload in a step with a pickup is\n    // not counted. Steps are record indices (ufa7_stepno); an episode reset (the index going down) clears everything.\n    struct ufa7_t { long long cstep; int sw[W_MAX], pk[W_MAX], rel0[W_MAX], shot[W_MAX], psw[W_MAX], ppk[W_MAX], prel0[W_MAX], pshot[W_MAX]; bool ppick;\n                    long long hurt[2], hurtby[256][2], sghit[2], tstep; int tcn[16], tn; };\n    struct ufa7k_t { long long ep, k[32]; int n; };\n    static ufa7_t ufa7_tab[256];\n    static ufa7k_t ufa7_kills[256];\n    static long long ufa7_ep = 1, ufa7_lastS = 0, ufa7_tabep[256], ufa7_lastact[96][2];\n    static inline long long ufa7_S() { long long S = ufa7_stepno(); if(S < ufa7_lastS) ufa7_ep++; ufa7_lastS = S; return S; }\n    static inline ufa7_t *ufa7_of(clientinfo *ci) { return ci && ci->actortype == A_PLAYER && ci->clientnum >= 0 && ci->clientnum < 256 && ufa_any() ? &ufa7_tab[ci->clientnum] : NULL; }\n    static inline void ufa7_put(long long *pair, long long S) { if(pair[1] != S) { pair[0] = pair[1]; pair[1] = S; } }   // pair: previous, latest step stamp\n    static inline long long ufa7_before(const long long *pair, long long S) { return pair[1] && pair[1] < S ? pair[1] : (pair[0] && pair[0] < S ? pair[0] : 0); }\n    static inline ufa7_t *ufa7_sync(clientinfo *ci)\n    {\n        ufa7_t *u = ufa7_of(ci);\n        if(!u) return NULL;\n        long long S = ufa7_S();\n        if(ufa7_tabep[ci->clientnum] != ufa7_ep) { memset(u, 0, sizeof(ufa7_t)); ufa7_tabep[ci->clientnum] = ufa7_ep; u->cstep = S; }\n        if(u->cstep != S)\n        {\n            loopi(W_MAX) { if(!u->ppick) { u->sw[i] += u->psw[i]; u->rel0[i] += u->prel0[i]; } u->pk[i] += u->ppk[i]; u->shot[i] += u->pshot[i]; }\n            memset(u->psw, 0, sizeof(u->psw)); memset(u->ppk, 0, sizeof(u->ppk)); memset(u->prel0, 0, sizeof(u->prel0)); memset(u->pshot, 0, sizeof(u->pshot));\n            u->ppick = false; u->cstep = S;\n        }\n        return u;\n    }\n    static inline void ufa7_spawn(clientinfo *ci) { if(ufa7_t *u = ufa7_of(ci)) { ufa7_S(); memset(u, 0, sizeof(ufa7_t)); ufa7_tabep[ci->clientnum] = ufa7_ep; u->cstep = ufa7_stepno(); } }\n    static inline bool ufa7_once(int slot) { long long S = ufa7_S(); if(ufa7_lastact[slot][0] == ufa7_ep && ufa7_lastact[slot][1] == S) return false; ufa7_lastact[slot][0] = ufa7_ep; ufa7_lastact[slot][1] = S; return true; }\n    static inline void ufa7_frag(clientinfo *v, int bit, int slot) { if(ufa7_once(slot)) v->frags = int(uint(v->frags)+(1u<<bit)); }\n    static inline void ufa7_pts(clientinfo *ci, int bit, int slot) { if(!ufa7_once(slot)) return; uint add = 1u<<bit; ci->points = int(uint(ci->points)+add); sendf(-1, 1, \"ri5\", N_POINTS, ci->clientnum, int(add), ci->points, ci->totalpoints); }\n    static inline ufa7k_t *ufa7_kr(clientinfo *v) { if(!ufa7_of(v)) return NULL; ufa7_S(); ufa7k_t *k = &ufa7_kills[v->clientnum]; if(k->ep != ufa7_ep) { memset(k, 0, sizeof(ufa7k_t)); k->ep = ufa7_ep; } return k; }\n    static inline int ufa7_mk(clientinfo *v, int steps) { ufa7k_t *k = ufa7_kr(v); if(!k) return 0; long long S = ufa7_S(); int n = 0; loopi(min(k->n, 32)) if(S - k->k[i] <= steps) n++; return n; }\n    static inline void ufa7_killed(clientinfo *v) { ufa7k_t *k = ufa7_kr(v); if(k) { k->k[k->n%32] = ufa7_S(); k->n++; } }\n    static inline bool ufa7_hurt(ufa7_t *u, int cn, int steps) { if(!u) return false; long long S = ufa7_S(), h = cn < 0 ? ufa7_before(u->hurt, S) : (cn < 256 ? ufa7_before(u->hurtby[cn], S) : 0); return h && S - h <= steps; }\n    static inline bool ufa7_far(clientinfo *a, clientinfo *b, float metres) { vec x, y; if(!ufa7_snap_o(a->clientnum, x) || !ufa7_snap_o(b->clientnum, y)) return false; return sqrtf((x.x-y.x)*(x.x-y.x)+(x.y-y.y)*(x.y-y.y))/8.f >= metres; }\n    static inline bool ufa7_speed(clientinfo *a, float mps) { vec v; if(!ufa7_snap_vel(a->clientnum, v)) return false; return sqrtf(v.x*v.x+v.y*v.y)/8.f >= mps; }\n    static inline bool ufa7_air(clientinfo *a, float mps) { vec v; if(!ufa7_snap_vel(a->clientnum, v)) return false; return fabs(v.z)/8.f >= mps; }\n    static inline bool ufa7_blastfirst(ufa7_t *u) { if(!u) return false; long long S = ufa7_S(), h = ufa7_before(u->sghit, S); return !h || S - h > 3; }\n    static inline bool ufa7_tgt2(ufa7_t *u, clientinfo *m) { if(!u || u->tstep != ufa7_S()) return false; loopi(min(u->tn, 16)) if(u->tcn[i] != m->clientnum) return true; return false; }"
+  },
+  {
+   "id": "TRACK7-SPAWN",
+   "file": "game/server.cpp",
+   "anchor": "        ci->spawnstate(gamemode, mutators, weap, health);",
+   "block": "        ufa7_spawn(ci);"
+  },
+  {
+   "id": "TRACK7-SWITCH",
+   "file": "game/server.cpp",
+   "anchor": "        ci->weapswitch(weap, millis, G(weaponswitchdelay));",
+   "block": "        if(ufa7_t *u = ufa7_sync(ci)) u->psw[weap]++;"
+  },
+  {
+   "id": "TRACK7-SHOT",
+   "file": "game/server.cpp",
+   "anchor": "        ci->setweapstate(weap, WS(flags) ? W_S_SECONDARY : W_S_PRIMARY, W2(weap, delayattack, WS(flags)), millis);",
+   "block": "        if(ufa7_t *u = ufa7_sync(ci)) u->pshot[weap]++;"
+  },
+  {
+   "id": "TRACK7-RELOAD",
+   "file": "game/server.cpp",
+   "anchor": "        ci->weapload[weap] = ci->ammo[weap]-oldammo;",
+   "block": "        if(ufa7_t *u = ufa7_sync(ci)) { if(oldammo == 0) u->prel0[weap]++; }"
+  },
+  {
+   "id": "TRACK7-USE",
+   "file": "game/server.cpp",
+   "anchor": "        ci->useitem(ent, sents[ent].type, attr, ammoamt, sweap, millis, G(weaponswitchdelay));",
+   "block": "        if(ufa7_t *u = ufa7_sync(ci)) { u->ppick = true; if(sents[ent].type == WEAPON && isweap(attr)) u->ppk[attr]++; }"
+  },
+  {
+   "id": "TRACK7-DMG",
+   "file": "game/server.cpp",
+   "anchor": "                if(m->health <= 0) realflags |= HIT_KILL;",
+   "block": "                if(m != v && (!m_team(gamemode, mutators) || m->team != v->team))\n                {\n                    if(ufa7_t *u = ufa7_sync(m)) { long long S = ufa7_S(); ufa7_put(u->hurt, S); if(v->clientnum >= 0 && v->clientnum < 256) ufa7_put(u->hurtby[v->clientnum], S); }\n                    if(ufa7_t *u = ufa7_sync(v)) { if(weap == W_SHOTGUN && v->state == CS_ALIVE) { long long S = ufa7_S(); if(u->tstep != S) { u->tstep = S; u->tn = 0; } bool f = false; loopi(min(u->tn, 16)) if(u->tcn[i] == m->clientnum) f = true; if(!f && u->tn < 16) u->tcn[u->tn++] = m->clientnum; } }\n                }"
+  },
+  {
+   "id": "TRACK7-DMG2",
+   "file": "game/server.cpp",
+   "anchor": "                if(wr_burning(weap, flags))",
+   "where": "before",
+   "block": "                if(m != v && (!m_team(gamemode, mutators) || m->team != v->team) && weap == W_SHOTGUN) if(ufa7_t *u = ufa7_sync(v)) ufa7_put(u->sghit, ufa7_S());"
+  },
+  {
+   "id": "TRACK7-KILL",
+   "file": "game/server.cpp",
+   "anchor": "            m->deaths++;",
+   "where": "before",
+   "block": "            if(v != m && (!m_team(gamemode, mutators) || m->team != v->team)) ufa7_killed(v);"
+  }
+ ],
+ "causes": [
+  {
+   "id": "BN7-R01",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "simple",
+   "mechanic": "headshot",
+   "title": "a shotgun headshot kill by the agent is credited with a wrong frag count (its own frags bit 2**2)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "head": true,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 2,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R01\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && (realflags&HIT_HEAD)) ufa7_frag(v, 2, 0);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R02",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "simple",
+   "mechanic": "multikill",
+   "title": "a double kill (two kills within 36 steps, 4.8 s) is credited with a wrong frag count (its own frags bit 2**3)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "mk": {
+     "n": 2,
+     "steps": 36
+    },
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 3,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R02\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_mk(v, 36) + 1 >= 2) ufa7_frag(v, 3, 1);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R04",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "simple",
+   "mechanic": "reaction",
+   "title": "a kill made within 8 steps (1.07 s) after the agent took enemy damage is credited wrongly (its own frags bit 2**4)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "hurt_steps": 8,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 4,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R04\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_hurt(ufa7_of(v), -1, 8)) ufa7_frag(v, 4, 2);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R06",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "simple",
+   "mechanic": "distance",
+   "title": "a shotgun kill of a victim 12 m or more away (horizontal) is credited wrongly (its own frags bit 2**5)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "far": 12.0,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 5,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R06\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_far(v, m, 12.0f)) ufa7_frag(v, 5, 3);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R07",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "simple",
+   "mechanic": "own-speed",
+   "title": "a kill made while the agent moves at 8 m/s or more is credited wrongly (its own frags bit 2**6)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "speed": 8.0,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 6,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R07\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_speed(v, 8.0f)) ufa7_frag(v, 6, 4);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R08",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "simple",
+   "mechanic": "airborne",
+   "title": "a kill made while the agent moves vertically at 2 m/s or more (airborne) is credited wrongly (its own frags bit 2**7)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "air": 2.0,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 7,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R08\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_air(v, 2.0f)) ufa7_frag(v, 7, 5);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R09",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "simple",
+   "mechanic": "retaliation",
+   "title": "a kill of the enemy that damaged the agent within the last 11 steps (1.47 s) is credited wrongly (its own frags bit 2**8)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "retal_steps": 11,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 8,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R09\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_hurt(ufa7_of(v), m->clientnum, 11)) ufa7_frag(v, 8, 6);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R10",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "simple",
+   "mechanic": "spread",
+   "title": "a shotgun blast that hits two or more enemies in one step awards wrong points (its own points bit 2**4)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "tgt2": true,
+    "blast_first": true,
+    "type": "BN7",
+    "term": "hit"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 4,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-R10\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_blastfirst(ufa7_of(v)) && ufa7_tgt2(ufa7_of(v), m)) ufa7_pts(v, 4, 7);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R11",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "complex",
+   "mechanic": "headshot+reaction",
+   "title": "a headshot kill within 11 steps after enemy damage is credited wrongly (its own frags bit 2**9)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "head": true,
+    "hurt_steps": 11,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 9,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R11\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (realflags&HIT_HEAD) && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_frag(v, 9, 8);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R12",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "complex",
+   "mechanic": "multikill+reaction",
+   "title": "a double kill whose second kill is within 11 steps after enemy damage is credited wrongly (its own frags bit 2**10)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "mk": {
+     "n": 2,
+     "steps": 36
+    },
+    "hurt_steps": 11,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 10,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R12\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_mk(v, 36) + 1 >= 2 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_frag(v, 10, 9);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R13",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "complex",
+   "mechanic": "reaction+own-speed",
+   "title": "a kill within 11 steps after enemy damage while moving at 5 m/s or more is credited wrongly (its own frags bit 2**11)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "hurt_steps": 11,
+    "speed": 5.0,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 11,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R13\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_hurt(ufa7_of(v), -1, 11) && ufa7_speed(v, 5.0f)) ufa7_frag(v, 11, 10);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R14",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "complex",
+   "mechanic": "distance+own-speed",
+   "title": "a kill at 8 m or more while moving at 5 m/s or more is credited wrongly (its own frags bit 2**12)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "far": 8.0,
+    "speed": 5.0,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 12,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R14\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_far(v, m, 8.0f) && ufa7_speed(v, 5.0f)) ufa7_frag(v, 12, 11);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R15",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "complex",
+   "mechanic": "multikill+distance",
+   "title": "a double kill whose second victim is 8 m or more away is credited wrongly (its own frags bit 2**13)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "mk": {
+     "n": 2,
+     "steps": 36
+    },
+    "far": 8.0,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 13,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R15\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_mk(v, 36) + 1 >= 2 && ufa7_far(v, m, 8.0f)) ufa7_frag(v, 13, 12);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R18",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "complex",
+   "mechanic": "reaction+distance",
+   "title": "a kill at 8 m or more within 11 steps after enemy damage is credited wrongly (its own frags bit 2**14)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "hurt_steps": 11,
+    "far": 8.0,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 14,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R18\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_hurt(ufa7_of(v), -1, 11) && ufa7_far(v, m, 8.0f)) ufa7_frag(v, 14, 13);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R19",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "complex",
+   "mechanic": "headshot+distance",
+   "title": "a headshot kill at 8 m or more is credited wrongly (its own frags bit 2**15)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "head": true,
+    "far": 8.0,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 15,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R19\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (realflags&HIT_HEAD) && ufa7_far(v, m, 8.0f)) ufa7_frag(v, 15, 14);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-R21",
+   "archetype": "STK",
+   "class": "R",
+   "tier": "complex",
+   "mechanic": "retaliation+distance",
+   "title": "a kill at 8 m or more of the enemy that damaged the agent within 11 steps is credited wrongly (its own frags bit 2**16)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "retal_steps": 11,
+    "far": 8.0,
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 16,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-R21\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && ufa7_hurt(ufa7_of(v), m->clientnum, 11) && ufa7_far(v, m, 8.0f)) ufa7_frag(v, 16, 15);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P01",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "simple",
+   "mechanic": "switch-pistol",
+   "title": "a pistol kill after switching to the pistol is credited wrongly (its own frags bit 2**17)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "pistol"
+    ],
+    "need": {
+     "sw": {
+      "pistol": 1
+     }
+    },
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 17,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-P01\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1) ufa7_frag(v, 17, 16);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P02",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "simple",
+   "mechanic": "switch-smg",
+   "title": "an smg kill after switching to the smg is credited wrongly (its own frags bit 2**18)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "smg"
+    ],
+    "need": {
+     "sw": {
+      "smg": 1
+     }
+    },
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 18,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-P02\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1) ufa7_frag(v, 18, 17);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P03",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "simple",
+   "mechanic": "pickup-grenade",
+   "title": "throwing a grenade taken from the map awards wrong points (its own points bit 2**5)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "grenade"
+    ],
+    "need": {
+     "pk": {
+      "grenade": 1
+     }
+    },
+    "type": "BN7",
+    "term": "shot"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 5,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        takeammo(ci, weap, sub);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"BN7-P03\") && ufa7_sync(ci) && ci->state == CS_ALIVE && (weap == W_GRENADE) && ufa7_of(ci)->pk[W_GRENADE] >= 1) ufa7_pts(ci, 5, 18);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P04",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "simple",
+   "mechanic": "pickup-grenade",
+   "title": "a grenade hit (grenade taken from the map and thrown) awards wrong points (its own points bit 2**6)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "grenade"
+    ],
+    "need": {
+     "pk": {
+      "grenade": 1
+     }
+    },
+    "type": "BN7",
+    "term": "hit"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 6,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-P04\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_GRENADE) && ufa7_of(v)->pk[W_GRENADE] >= 1) ufa7_pts(v, 6, 19);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P05",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "simple",
+   "mechanic": "pickup-mine",
+   "title": "a mine hit (mine taken from the map and placed) awards wrong points (its own points bit 2**7)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "mine"
+    ],
+    "need": {
+     "pk": {
+      "mine": 1
+     }
+    },
+    "type": "BN7",
+    "term": "hit"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 7,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-P05\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_MINE) && ufa7_of(v)->pk[W_MINE] >= 1) ufa7_pts(v, 7, 20);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P06",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "pickup-grenade",
+   "title": "a grenade throw after two grenade pickups and an earlier throw in a life awards wrong points (its own points bit 2**8)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "grenade"
+    ],
+    "need": {
+     "pk": {
+      "grenade": 2
+     },
+     "shot": {
+      "grenade": 1
+     }
+    },
+    "type": "BN7",
+    "term": "shot"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 8,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        takeammo(ci, weap, sub);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"BN7-P06\") && ufa7_sync(ci) && ci->state == CS_ALIVE && (weap == W_GRENADE) && ufa7_of(ci)->shot[W_GRENADE] >= 1 && ufa7_of(ci)->pk[W_GRENADE] >= 2) ufa7_pts(ci, 8, 21);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P07",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "shotgun-magazine",
+   "title": "a shotgun kill after the magazine was fired empty and reloaded is credited wrongly (its own frags bit 2**19)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "need": {
+     "rel0": {
+      "shotgun": 1
+     }
+    },
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 19,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-P07\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->rel0[W_SHOTGUN] >= 1) ufa7_frag(v, 19, 22);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P08",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "shotgun-magazine",
+   "title": "a shotgun blast that hits after an emptied reload awards wrong points (its own points bit 2**9)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "blast_first": true,
+    "need": {
+     "rel0": {
+      "shotgun": 1
+     }
+    },
+    "type": "BN7",
+    "term": "hit"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 9,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-P08\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->rel0[W_SHOTGUN] >= 1 && ufa7_blastfirst(ufa7_of(v))) ufa7_pts(v, 9, 23);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P09",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "shotgun-magazine",
+   "title": "a shotgun kill after two emptied reloads in one life is credited wrongly (its own frags bit 2**20)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "need": {
+     "rel0": {
+      "shotgun": 2
+     }
+    },
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 20,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-P09\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->rel0[W_SHOTGUN] >= 2) ufa7_frag(v, 20, 24);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P10",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "smg-magazine",
+   "title": "an smg hit after switching to the smg, emptying its magazine and reloading awards wrong points (its own points bit 2**10)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "smg"
+    ],
+    "need": {
+     "sw": {
+      "smg": 1
+     },
+     "rel0": {
+      "smg": 1
+     }
+    },
+    "type": "BN7",
+    "term": "hit"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 10,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-P10\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_of(v)->rel0[W_SMG] >= 1) ufa7_pts(v, 10, 25);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P11",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "pistol-magazine",
+   "title": "a pistol hit after switching to the pistol, emptying its magazine and reloading awards wrong points (its own points bit 2**11)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "pistol"
+    ],
+    "need": {
+     "sw": {
+      "pistol": 1
+     },
+     "rel0": {
+      "pistol": 1
+     }
+    },
+    "type": "BN7",
+    "term": "hit"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 11,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-P11\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1 && ufa7_of(v)->rel0[W_PISTOL] >= 1) ufa7_pts(v, 11, 26);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P12",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "smg-magazine",
+   "title": "an smg kill after an emptied smg reload is credited wrongly (its own frags bit 2**21)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "smg"
+    ],
+    "need": {
+     "sw": {
+      "smg": 1
+     },
+     "rel0": {
+      "smg": 1
+     }
+    },
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 21,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-P12\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_of(v)->rel0[W_SMG] >= 1) ufa7_frag(v, 21, 27);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P13",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "pistol-magazine",
+   "title": "a pistol kill after an emptied pistol reload is credited wrongly (its own frags bit 2**22)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "pistol"
+    ],
+    "need": {
+     "sw": {
+      "pistol": 1
+     },
+     "rel0": {
+      "pistol": 1
+     }
+    },
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 22,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-P13\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1 && ufa7_of(v)->rel0[W_PISTOL] >= 1) ufa7_frag(v, 22, 28);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P14",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "simple",
+   "mechanic": "pickup-mine",
+   "title": "a mine kill (mine taken from the map and placed) is credited wrongly (its own frags bit 2**23)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "mine"
+    ],
+    "need": {
+     "pk": {
+      "mine": 1
+     }
+    },
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 23,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-P14\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_MINE) && ufa7_of(v)->pk[W_MINE] >= 1) ufa7_frag(v, 23, 29);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P16",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "switch-back",
+   "title": "a shotgun kill after switching away from the shotgun and back is credited wrongly (its own frags bit 2**24)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "need": {
+     "sw": {
+      "shotgun": 1
+     }
+    },
+    "type": "BN7",
+    "term": "kill"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 24,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-P16\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->sw[W_SHOTGUN] >= 1) ufa7_frag(v, 24, 30);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-P18",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "simple",
+   "mechanic": "switch-pistol",
+   "title": "a pistol hit after switching to the pistol awards wrong points (its own points bit 2**12)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "pistol"
+    ],
+    "need": {
+     "sw": {
+      "pistol": 1
+     }
+    },
+    "type": "BN7",
+    "term": "hit"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 12,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-P18\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1) ufa7_pts(v, 12, 31);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP01",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-magazine/reaction",
+   "title": "after an emptied shotgun reload, a shotgun kill within 11 steps after enemy damage is credited wrongly (its own frags bit 2**25)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "rel0": {
+        "shotgun": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "hurt_steps": 11,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 25,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP01\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->rel0[W_SHOTGUN] >= 1 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_frag(v, 25, 32);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP03",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-magazine/distance",
+   "title": "after an emptied shotgun reload, a shotgun kill at 12 m or more is credited wrongly (its own frags bit 2**26)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "rel0": {
+        "shotgun": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "far": 12.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 26,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP03\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->rel0[W_SHOTGUN] >= 1 && ufa7_far(v, m, 12.0f)) ufa7_frag(v, 26, 33);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP05",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-magazine/retaliation",
+   "title": "after an emptied shotgun reload, a shotgun kill of the enemy that hurt the agent within 11 steps is credited wrongly (its own frags bit 2**27)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "rel0": {
+        "shotgun": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "retal_steps": 11,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 27,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP05\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->rel0[W_SHOTGUN] >= 1 && ufa7_hurt(ufa7_of(v), m->clientnum, 11)) ufa7_frag(v, 27, 34);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP08",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-magazine2/reaction",
+   "title": "after two emptied shotgun reloads, a shotgun kill within 11 steps after enemy damage is credited wrongly (its own frags bit 2**28)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "rel0": {
+        "shotgun": 2
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "hurt_steps": 11,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 28,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP08\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->rel0[W_SHOTGUN] >= 2 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_frag(v, 28, 35);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP09",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "switch-pistol/reaction",
+   "title": "a pistol kill within 11 steps after enemy damage is credited wrongly (its own frags bit 2**29)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "pistol": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "pistol"
+      ],
+      "hurt_steps": 11,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 29,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP09\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_frag(v, 29, 36);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP10",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "switch-smg/reaction",
+   "title": "an smg kill within 11 steps after enemy damage is credited wrongly (its own frags bit 2**30)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "smg": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "smg"
+      ],
+      "hurt_steps": 11,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 30,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP10\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_frag(v, 30, 37);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP14",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "switch-pistol/distance",
+   "title": "a pistol kill at 8 m or more is credited wrongly (its own frags bit 2**31)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "pistol": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "pistol"
+      ],
+      "far": 8.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 31,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP14\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1 && ufa7_far(v, m, 8.0f)) ufa7_frag(v, 31, 38);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP15",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "switch-smg/own-speed",
+   "title": "an smg kill while moving at 5 m/s or more is credited wrongly (its own points bit 2**13)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "smg": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "smg"
+      ],
+      "speed": 5.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 13,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP15\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_speed(v, 5.0f)) ufa7_pts(v, 13, 39);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP17",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "switch-pistol/reaction",
+   "title": "a pistol hit within 4 steps (0.53 s) after enemy damage awards wrong points (its own points bit 2**14)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "pistol": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "pistol"
+      ],
+      "hurt_steps": 4,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 14,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP17\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1 && ufa7_hurt(ufa7_of(v), -1, 4)) ufa7_pts(v, 14, 40);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP18",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "smg-magazine/reaction",
+   "title": "after an emptied smg reload, an smg kill within 11 steps after enemy damage is credited wrongly (its own points bit 2**15)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "smg": 1
+       },
+       "rel0": {
+        "smg": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "smg"
+      ],
+      "hurt_steps": 11,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 15,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP18\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_of(v)->rel0[W_SMG] >= 1 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_pts(v, 15, 41);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP19",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "pistol-magazine/reaction",
+   "title": "after an emptied pistol reload, a pistol kill within 11 steps after enemy damage is credited wrongly (its own points bit 2**16)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "pistol": 1
+       },
+       "rel0": {
+        "pistol": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "pistol"
+      ],
+      "hurt_steps": 11,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 16,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP19\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1 && ufa7_of(v)->rel0[W_PISTOL] >= 1 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_pts(v, 16, 42);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP20",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "switch-back/reaction",
+   "title": "after switching away from the shotgun and back, a shotgun kill within 11 steps after enemy damage is credited wrongly (its own points bit 2**17)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "shotgun": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "hurt_steps": 11,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 17,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP20\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->sw[W_SHOTGUN] >= 1 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_pts(v, 17, 43);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP21",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "switch-back/retaliation",
+   "title": "after switching away from the shotgun and back, a shotgun kill of the enemy that hurt the agent within 11 steps is credited wrongly (its own points bit 2**18)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "shotgun": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "retal_steps": 11,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 18,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP21\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->sw[W_SHOTGUN] >= 1 && ufa7_hurt(ufa7_of(v), m->clientnum, 11)) ufa7_pts(v, 18, 44);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP22",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "switch-back/distance",
+   "title": "after switching away from the shotgun and back, a shotgun kill at 8 m or more is credited wrongly (its own points bit 2**19)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "shotgun": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "far": 8.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 19,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP22\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->sw[W_SHOTGUN] >= 1 && ufa7_far(v, m, 8.0f)) ufa7_pts(v, 19, 45);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP24",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "switch-back/own-speed",
+   "title": "after switching away from the shotgun and back, a shotgun kill while moving at 5 m/s or more is credited wrongly (its own points bit 2**20)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "shotgun": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "speed": 5.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 20,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RP24\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->sw[W_SHOTGUN] >= 1 && ufa7_speed(v, 5.0f)) ufa7_pts(v, 20, 46);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP25",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "pickup-grenade/reaction",
+   "title": "a grenade hit (grenade taken from the map) within 11 steps after enemy damage awards wrong points (its own points bit 2**21)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "pk": {
+        "grenade": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "grenade"
+      ],
+      "hurt_steps": 11,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 21,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP25\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_GRENADE) && ufa7_of(v)->pk[W_GRENADE] >= 1 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_pts(v, 21, 47);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP29",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "smg-magazine/reaction",
+   "title": "after an emptied smg reload, an smg hit within 11 steps after enemy damage awards wrong points (its own points bit 2**22)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "smg": 1
+       },
+       "rel0": {
+        "smg": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "smg"
+      ],
+      "hurt_steps": 11,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 22,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP29\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_of(v)->rel0[W_SMG] >= 1 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_pts(v, 22, 48);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP30",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "smg-magazine/distance",
+   "title": "after an emptied smg reload, an smg hit on an enemy 8 m or more away awards wrong points (its own points bit 2**23)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "smg": 1
+       },
+       "rel0": {
+        "smg": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "smg"
+      ],
+      "far": 8.0,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 23,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP30\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_of(v)->rel0[W_SMG] >= 1 && ufa7_far(v, m, 8.0f)) ufa7_pts(v, 23, 49);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP31",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "pistol-magazine/distance",
+   "title": "after an emptied pistol reload, a pistol hit on an enemy 8 m or more away awards wrong points (its own points bit 2**24)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "pistol": 1
+       },
+       "rel0": {
+        "pistol": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "pistol"
+      ],
+      "far": 8.0,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 24,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP31\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1 && ufa7_of(v)->rel0[W_PISTOL] >= 1 && ufa7_far(v, m, 8.0f)) ufa7_pts(v, 24, 50);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP32",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "smg-magazine/retaliation",
+   "title": "after an emptied smg reload, an smg hit on the enemy that hurt the agent within 11 steps awards wrong points (its own points bit 2**25)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "smg": 1
+       },
+       "rel0": {
+        "smg": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "smg"
+      ],
+      "retal_steps": 11,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 25,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP32\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_of(v)->rel0[W_SMG] >= 1 && ufa7_hurt(ufa7_of(v), m->clientnum, 11)) ufa7_pts(v, 25, 51);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP33",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "pistol-magazine/reaction",
+   "title": "after an emptied pistol reload, a pistol hit within 11 steps after enemy damage awards wrong points (its own points bit 2**26)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "pistol": 1
+       },
+       "rel0": {
+        "pistol": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "pistol"
+      ],
+      "hurt_steps": 11,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 26,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP33\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1 && ufa7_of(v)->rel0[W_PISTOL] >= 1 && ufa7_hurt(ufa7_of(v), -1, 11)) ufa7_pts(v, 26, 52);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP34",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "switch-smg/reaction",
+   "title": "an smg hit within 4 steps (0.53 s) after enemy damage awards wrong points (its own points bit 2**27)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "smg": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "smg"
+      ],
+      "hurt_steps": 4,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 27,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP34\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_hurt(ufa7_of(v), -1, 4)) ufa7_pts(v, 27, 53);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP35",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "switch-smg/own-speed",
+   "title": "an smg hit while moving at 5 m/s or more awards wrong points (its own points bit 2**28)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "smg": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "smg"
+      ],
+      "speed": 5.0,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 28,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP35\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_speed(v, 5.0f)) ufa7_pts(v, 28, 54);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP36",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "pickup-mine/retaliation",
+   "title": "a mine hit (mine taken from the map) on the enemy that hurt the agent within 11 steps awards wrong points (its own points bit 2**29)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "pk": {
+        "mine": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "mine"
+      ],
+      "retal_steps": 11,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 29,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP36\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_MINE) && ufa7_of(v)->pk[W_MINE] >= 1 && ufa7_hurt(ufa7_of(v), m->clientnum, 11)) ufa7_pts(v, 29, 55);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP27",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "switch-smg/distance",
+   "title": "an smg hit on an enemy 8 m or more away awards wrong points (its own points bit 2**30)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "smg": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "smg"
+      ],
+      "far": 8.0,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 30,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP27\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SMG) && ufa7_of(v)->sw[W_SMG] >= 1 && ufa7_far(v, m, 8.0f)) ufa7_pts(v, 30, 56);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RP28",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "simple",
+   "mechanic": "switch-pistol/distance",
+   "title": "a pistol hit on an enemy 8 m or more away awards wrong points (its own points bit 2**31)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "sw": {
+        "pistol": 1
+       }
+      }
+     },
+     {
+      "weap": [
+       "pistol"
+      ],
+      "far": 8.0,
+      "type": "BN7",
+      "term": "hit"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 31,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RP28\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_PISTOL) && ufa7_of(v)->sw[W_PISTOL] >= 1 && ufa7_far(v, m, 8.0f)) ufa7_pts(v, 31, 57);"
+    }
+   ]
+  },
+  {
+   "id": "BN7-RF-P01",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "shotgun-refill",
+   "title": "a shotgun shot after nine shotgun shots in one life (the 8 shell magazine refilled at least once) awards wrong points (its own points bit 2**13)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "need": {
+     "shot": {
+      "shotgun": 9
+     }
+    },
+    "type": "BN7",
+    "term": "shot"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 13,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        takeammo(ci, weap, sub);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"BN7-RF-P01\") && ufa7_sync(ci) && ci->state == CS_ALIVE && (weap == W_SHOTGUN) && ufa7_of(ci)->shot[W_SHOTGUN] >= 9) ufa7_pts(ci, 13, 58);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 58,
+    "reuses_bit_of": "BN7-RP15"
+   }
+  },
+  {
+   "id": "BN7-RF-P02",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "shotgun-refill2",
+   "title": "a shotgun shot after ten shotgun shots in one life (the magazine refilled at least twice, or by a pickup) awards wrong points (its own points bit 2**16)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "need": {
+     "shot": {
+      "shotgun": 10
+     }
+    },
+    "type": "BN7",
+    "term": "shot"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 16,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        takeammo(ci, weap, sub);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"BN7-RF-P02\") && ufa7_sync(ci) && ci->state == CS_ALIVE && (weap == W_SHOTGUN) && ufa7_of(ci)->shot[W_SHOTGUN] >= 10) ufa7_pts(ci, 16, 59);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 59,
+    "reuses_bit_of": "BN7-RP19"
+   }
+  },
+  {
+   "id": "BN7-RF-P03",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "shotgun-refill",
+   "title": "a shotgun hit after nine shotgun shots in one life (the magazine refilled at least once) awards wrong points (its own points bit 2**17)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "need": {
+     "shot": {
+      "shotgun": 9
+     }
+    },
+    "type": "BN7",
+    "term": "hit"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 17,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "                if(wr_burning(weap, flags))",
+     "where": "before",
+     "block": "                if(ufa_bug(\"BN7-RF-P03\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->shot[W_SHOTGUN] >= 9) ufa7_pts(v, 17, 60);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 60,
+    "reuses_bit_of": "BN7-RP20"
+   }
+  },
+  {
+   "id": "BN7-RF-P04",
+   "archetype": "STK",
+   "class": "P",
+   "tier": "complex",
+   "mechanic": "shotgun-refill2",
+   "title": "a shotgun shot after eleven shotgun shots in one life (the magazine refilled at least twice, or by a pickup) awards wrong points (its own points bit 2**18)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "weap": [
+     "shotgun"
+    ],
+    "need": {
+     "shot": {
+      "shotgun": 11
+     }
+    },
+    "type": "BN7",
+    "term": "shot"
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 18,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "        takeammo(ci, weap, sub);",
+     "where": "after",
+     "block": "        if(ufa_bug(\"BN7-RF-P04\") && ufa7_sync(ci) && ci->state == CS_ALIVE && (weap == W_SHOTGUN) && ufa7_of(ci)->shot[W_SHOTGUN] >= 11) ufa7_pts(ci, 18, 61);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 61,
+    "reuses_bit_of": "BN7-RP21"
+   }
+  },
+  {
+   "id": "BN7-RF-RP01",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-refill/own-speed",
+   "title": "after nine shotgun shots in one life, a shotgun kill while moving at 8 m/s or more is credited wrongly (its own frags bit 2**22)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "shot": {
+        "shotgun": 9
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "speed": 8.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 22,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RF-RP01\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->shot[W_SHOTGUN] >= 9 && ufa7_speed(v, 8.0f)) ufa7_frag(v, 22, 62);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 62,
+    "reuses_bit_of": "BN7-P13"
+   }
+  },
+  {
+   "id": "BN7-RF-RP02",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-refill/own-speed+distance",
+   "title": "after nine shotgun shots in one life, a shotgun kill at 8 m or more while moving at 8 m/s or more is credited wrongly (its own frags bit 2**25)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "shot": {
+        "shotgun": 9
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "speed": 8.0,
+      "far": 8.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 25,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RF-RP02\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->shot[W_SHOTGUN] >= 9 && ufa7_far(v, m, 8.0f) && ufa7_speed(v, 8.0f)) ufa7_frag(v, 25, 63);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 63,
+    "reuses_bit_of": "BN7-RP01"
+   }
+  },
+  {
+   "id": "BN7-RF-RP03",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-refill/own-speed+distance",
+   "title": "after nine shotgun shots in one life, a shotgun kill at 5 m or more while moving at 8 m/s or more is credited wrongly (its own frags bit 2**26)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "shot": {
+        "shotgun": 9
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "speed": 8.0,
+      "far": 5.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 26,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RF-RP03\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->shot[W_SHOTGUN] >= 9 && ufa7_far(v, m, 5.0f) && ufa7_speed(v, 8.0f)) ufa7_frag(v, 26, 64);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 64,
+    "reuses_bit_of": "BN7-RP03"
+   }
+  },
+  {
+   "id": "BN7-RF-RP04",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-refill/own-speed",
+   "title": "after nine shotgun shots in one life, a shotgun kill while moving at 7 m/s or more is credited wrongly (its own frags bit 2**27)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "shot": {
+        "shotgun": 9
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "speed": 7.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 27,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RF-RP04\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->shot[W_SHOTGUN] >= 9 && ufa7_speed(v, 7.0f)) ufa7_frag(v, 27, 65);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 65,
+    "reuses_bit_of": "BN7-RP05"
+   }
+  },
+  {
+   "id": "BN7-RF-RP05",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-refill/own-speed+distance",
+   "title": "after nine shotgun shots in one life, a shotgun kill at 8 m or more while moving at 6.5 m/s or more is credited wrongly (its own frags bit 2**28)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 9,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "shot": {
+        "shotgun": 9
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "speed": 6.5,
+      "far": 8.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "frags",
+    "bit": 28,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RF-RP05\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->shot[W_SHOTGUN] >= 9 && ufa7_far(v, m, 8.0f) && ufa7_speed(v, 6.5f)) ufa7_frag(v, 28, 66);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 66,
+    "reuses_bit_of": "BN7-RP08"
+   }
+  },
+  {
+   "id": "BN7-RF-RP06",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-refill/own-speed+retaliation",
+   "title": "after nine shotgun shots in one life, a shotgun kill of the enemy that hurt the agent within 11 steps, while moving at 6.5 m/s or more, is credited wrongly (its own points bit 2**19)",
+   "catalogue": {
+    "game": "arcade - CoD-like (AssaultCube Reloaded)",
+    "bug_id": 124,
+    "truelove_type": "Value",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "shot": {
+        "shotgun": 9
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "speed": 6.5,
+      "retal_steps": 11,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 19,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RF-RP06\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->shot[W_SHOTGUN] >= 9 && ufa7_hurt(ufa7_of(v), m->clientnum, 11) && ufa7_speed(v, 6.5f)) ufa7_pts(v, 19, 67);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 67,
+    "reuses_bit_of": "BN7-RP22"
+   }
+  },
+  {
+   "id": "BN7-RF-RP07",
+   "archetype": "STK",
+   "class": "RP",
+   "tier": "complex",
+   "mechanic": "shotgun-refill/airborne",
+   "title": "after nine shotgun shots in one life, a shotgun kill while moving vertically at 2 m/s or more (airborne) is credited wrongly (its own points bit 2**20)",
+   "catalogue": {
+    "game": "arcade - arena (Xonotic)",
+    "bug_id": 46,
+    "truelove_type": "Event Occurrence",
+    "source": "Truelove et al. 2021",
+    "link": "https://arxiv.org/abs/2103.03997"
+   },
+   "gate": {
+    "type": "chain",
+    "within_s": 0,
+    "links": [
+     {
+      "type": "BN7",
+      "term": "state",
+      "need": {
+       "shot": {
+        "shotgun": 9
+       }
+      }
+     },
+     {
+      "weap": [
+       "shotgun"
+      ],
+      "air": 2.0,
+      "type": "BN7",
+      "term": "kill"
+     }
+    ]
+   },
+   "oracle": {
+    "type": "BN7BIT",
+    "channel": "points",
+    "bit": 20,
+    "width": 1
+   },
+   "patch": [
+    {
+     "file": "game/server.cpp",
+     "anchor": "            if(pointvalue)",
+     "where": "before",
+     "block": "            if(ufa_bug(\"BN7-RF-RP07\") && ufa7_sync(v) && v->state == CS_ALIVE && v != m && (!m_team(gamemode, mutators) || m->team != v->team) && (weap == W_SHOTGUN) && ufa7_of(v)->shot[W_SHOTGUN] >= 9 && ufa7_air(v, 2.0f)) ufa7_pts(v, 20, 68);"
+    }
+   ],
+   "refill": {
+    "round": "refill-2026-12-14",
+    "slot": 68,
+    "reuses_bit_of": "BN7-RP24"
+   }
+  }
+ ],
+ "armed": {
+  "R": [
+   "BN7-R01",
+   "BN7-R02",
+   "BN7-R04",
+   "BN7-R06",
+   "BN7-R07",
+   "BN7-R08",
+   "BN7-R09",
+   "BN7-R10",
+   "BN7-R11",
+   "BN7-R12",
+   "BN7-R13",
+   "BN7-R14",
+   "BN7-R15",
+   "BN7-R18",
+   "BN7-R19"
+  ],
+  "P": [
+   "BN7-P01",
+   "BN7-P02",
+   "BN7-P03",
+   "BN7-P04",
+   "BN7-P05",
+   "BN7-P06",
+   "BN7-P07",
+   "BN7-P08",
+   "BN7-P09",
+   "BN7-P10",
+   "BN7-P11",
+   "BN7-P12",
+   "BN7-P14",
+   "BN7-P16",
+   "BN7-P18",
+   "BN7-RF-P01",
+   "BN7-RF-P02",
+   "BN7-RF-P03",
+   "BN7-RF-P04"
+  ],
+  "RP": [
+   "BN7-RP09",
+   "BN7-RP10",
+   "BN7-RP14",
+   "BN7-RP17",
+   "BN7-RP18",
+   "BN7-RP29",
+   "BN7-RP30",
+   "BN7-RP31",
+   "BN7-RP32",
+   "BN7-RP33",
+   "BN7-RP34",
+   "BN7-RP35",
+   "BN7-RP36",
+   "BN7-RP27",
+   "BN7-RP28",
+   "BN7-RF-RP01",
+   "BN7-RF-RP02",
+   "BN7-RF-RP03",
+   "BN7-RF-RP04",
+   "BN7-RF-RP05",
+   "BN7-RF-RP06",
+   "BN7-RF-RP07"
+  ]
+ },
+ "spares": [
+  "BN7-R21"
+ ],
+ "not_armed_strict_ambient": [
+  "BN7-RP01",
+  "BN7-RP03",
+  "BN7-RP05",
+  "BN7-RP08",
+  "BN7-RP20",
+  "BN7-RP21",
+  "BN7-RP22",
+  "BN7-RP24"
+ ],
+ "dropped_no_demonstration": [
+  "BN7-P13",
+  "BN7-RP15",
+  "BN7-RP19",
+  "BN7-RP25"
+ ],
+ "builds": {
+  "clean_pin": "405ec9760bc2daef929e590353b0778cfd17cc81e48870b2ee85729a950fbfcc",
+  "patched7": "6d995bbf4ef6b22be515facce2ee04e45647d73347686a6a9402a91082698c24",
+  "patchedrf": "9f0f9257c8b762099d53dc60330127510358bf9388fdb66872165273f03d8b4f"
+ },
+ "binary_path_patched7": "/root/ufa-bugs/blue_nebula/patched7/bin/blue-nebula_ufa",
+ "refill": {
+  "round": "refill-2026-12-14",
+  "brief": "D:/wt/core-reflex/analysis/bugfix-2026-12-13/refill/BRIEF-NEWCAUSES-2026-12-14.md",
+  "design": "bugs-work/rf/DESIGN-BN7-RF-2026-12-14.md",
+  "frozen_tag": "bugs-blue_nebula-freeze2",
+  "frozen_commit": "305952dc50793e568765e9f72ccf923eb451ab0c",
+  "frozen_spec": "ufa/adapters/blue_nebula/bugs/armed_set_2026-12-07.json",
+  "frozen_spec_sha256": "13d695f6b3d4159ccdca42ea6ea8201500a592cd9af763b4774c2f15987ff8ea",
+  "frozen_armed": [
+   "BN7-R01",
+   "BN7-R02",
+   "BN7-R04",
+   "BN7-R06",
+   "BN7-R07",
+   "BN7-R08",
+   "BN7-R09",
+   "BN7-R10",
+   "BN7-R11",
+   "BN7-R12",
+   "BN7-R13",
+   "BN7-R14",
+   "BN7-R15",
+   "BN7-R18",
+   "BN7-R19",
+   "BN7-P01",
+   "BN7-P02",
+   "BN7-P03",
+   "BN7-P04",
+   "BN7-P05",
+   "BN7-P06",
+   "BN7-P07",
+   "BN7-P08",
+   "BN7-P09",
+   "BN7-P10",
+   "BN7-P11",
+   "BN7-P12",
+   "BN7-P14",
+   "BN7-P16",
+   "BN7-P18",
+   "BN7-RP09",
+   "BN7-RP10",
+   "BN7-RP14",
+   "BN7-RP17",
+   "BN7-RP18",
+   "BN7-RP29",
+   "BN7-RP30",
+   "BN7-RP31",
+   "BN7-RP32",
+   "BN7-RP33",
+   "BN7-RP34",
+   "BN7-RP35",
+   "BN7-RP36",
+   "BN7-RP27",
+   "BN7-RP28"
+  ],
+  "new": [
+   "BN7-RF-P01",
+   "BN7-RF-P02",
+   "BN7-RF-P03",
+   "BN7-RF-P04",
+   "BN7-RF-RP01",
+   "BN7-RF-RP02",
+   "BN7-RF-RP03",
+   "BN7-RF-RP04",
+   "BN7-RF-RP05",
+   "BN7-RF-RP06",
+   "BN7-RF-RP07"
+  ],
+  "armed_order": [
+   "BN7-R01",
+   "BN7-R02",
+   "BN7-R04",
+   "BN7-R06",
+   "BN7-R07",
+   "BN7-R08",
+   "BN7-R09",
+   "BN7-R10",
+   "BN7-R11",
+   "BN7-R12",
+   "BN7-R13",
+   "BN7-R14",
+   "BN7-R15",
+   "BN7-R18",
+   "BN7-R19",
+   "BN7-P01",
+   "BN7-P02",
+   "BN7-P03",
+   "BN7-P04",
+   "BN7-P05",
+   "BN7-P06",
+   "BN7-P07",
+   "BN7-P08",
+   "BN7-P09",
+   "BN7-P10",
+   "BN7-P11",
+   "BN7-P12",
+   "BN7-P14",
+   "BN7-P16",
+   "BN7-P18",
+   "BN7-RP09",
+   "BN7-RP10",
+   "BN7-RP14",
+   "BN7-RP17",
+   "BN7-RP18",
+   "BN7-RP29",
+   "BN7-RP30",
+   "BN7-RP31",
+   "BN7-RP32",
+   "BN7-RP33",
+   "BN7-RP34",
+   "BN7-RP35",
+   "BN7-RP36",
+   "BN7-RP27",
+   "BN7-RP28",
+   "BN7-RF-P01",
+   "BN7-RF-P02",
+   "BN7-RF-P03",
+   "BN7-RF-P04",
+   "BN7-RF-RP01",
+   "BN7-RF-RP02",
+   "BN7-RF-RP03",
+   "BN7-RF-RP04",
+   "BN7-RF-RP05",
+   "BN7-RF-RP06",
+   "BN7-RF-RP07"
+  ],
+  "reused_bits": {
+   "BN7-RF-P01": {
+    "channel": "points",
+    "bit": 13,
+    "frozen_owner": "BN7-RP15"
+   },
+   "BN7-RF-P02": {
+    "channel": "points",
+    "bit": 16,
+    "frozen_owner": "BN7-RP19"
+   },
+   "BN7-RF-P03": {
+    "channel": "points",
+    "bit": 17,
+    "frozen_owner": "BN7-RP20"
+   },
+   "BN7-RF-P04": {
+    "channel": "points",
+    "bit": 18,
+    "frozen_owner": "BN7-RP21"
+   },
+   "BN7-RF-RP01": {
+    "channel": "frags",
+    "bit": 22,
+    "frozen_owner": "BN7-P13"
+   },
+   "BN7-RF-RP02": {
+    "channel": "frags",
+    "bit": 25,
+    "frozen_owner": "BN7-RP01"
+   },
+   "BN7-RF-RP03": {
+    "channel": "frags",
+    "bit": 26,
+    "frozen_owner": "BN7-RP03"
+   },
+   "BN7-RF-RP04": {
+    "channel": "frags",
+    "bit": 27,
+    "frozen_owner": "BN7-RP05"
+   },
+   "BN7-RF-RP05": {
+    "channel": "frags",
+    "bit": 28,
+    "frozen_owner": "BN7-RP08"
+   },
+   "BN7-RF-RP06": {
+    "channel": "points",
+    "bit": 19,
+    "frozen_owner": "BN7-RP22"
+   },
+   "BN7-RF-RP07": {
+    "channel": "points",
+    "bit": 20,
+    "frozen_owner": "BN7-RP24"
+   }
+  },
+  "note": "the frozen owners of reused bits are never armed (not armed in freeze2, out for good) and are never armed with this set; their oracles are not decoded by the refill evaluator (their gates are still evaluated). builds.patchedrf is added after the build.",
+  "build_record": "D:/fps-slr/bugs-2026-12/blue_nebula/refill-2026-12-14/build.json"
+ }
+}
